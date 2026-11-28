@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   defaultProfileGoals,
+  goalCurrent,
   hydrateProfileGoals,
   isValidGoalValue,
   normalizeGoalValue,
@@ -30,6 +31,18 @@ test('profile goals hydrate from saved userData without losing history', () => {
   assert.deepEqual(hydrated.workouts_per_week.history, [{ value: 5 }]);
   assert.equal(hydrated.daily_water.current, 7);
   assert.equal(hydrated.daily_protein.current, 150);
+});
+
+test('goalCurrent reads both saved goal shapes', () => {
+  const goals = {
+    workouts_per_week: { current: 5, history: [] },
+    daily_water: 7,
+    bedtime: { current: '', history: [] },
+  };
+  assert.equal(goalCurrent(goals, 'workouts_per_week', 3), 5);
+  assert.equal(goalCurrent(goals, 'daily_water', 8), 7);
+  assert.equal(goalCurrent(goals, 'bedtime', '10:30'), '10:30');
+  assert.equal(goalCurrent(goals, 'daily_steps', 10000), 10000);
 });
 
 test('goal values validate and fall back to defaults', () => {

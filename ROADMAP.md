@@ -245,6 +245,10 @@ passes and production access is approved, release in this order:
    - One home card with suggested workout, macro target, small habit, and AI tip.
    - Uttar AI references actual logged sets, reps, calories, streaks, and runs.
    - No paywall, quota, subscription, or upgrade UI.
+   - Website-only preview already on `main`: Home coach card, “Why this workout?”,
+     post-workout debrief, plain-English Insights summary, and Uttar AI next-action
+     buttons. These use counts/aggregates, have deterministic fallbacks, and do not
+     write data. They are not bundled into a native release until explicit approval.
 
 3. **Then — Google Health Connect**
    - Android-only; do not claim Apple Health support.

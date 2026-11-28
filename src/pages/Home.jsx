@@ -17,6 +17,7 @@ import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import { getPendingWorkoutLogs, WORKOUT_LOGS_CHANGED } from '@/lib/workoutLogQueue'
 import { track } from '@/lib/usageAnalytics'
 import DailyCheckIn from '@/components/home/DailyCheckIn'
+import DailyCoachCard from '@/components/home/DailyCoachCard'
 import GoalsTrackerButton from '@/components/home/GoalsTrackerButton'
 import { getDailyQuote } from '@/components/home/DailyQuote'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
@@ -293,6 +294,14 @@ export default function Home() {
             ))}
           </div>
         </section>
+
+        <DailyCoachCard
+          logs={logs}
+          userData={userDoc}
+          recommended={recommended}
+          scheduled={scheduled}
+          todayLogged={todayLogged}
+        />
 
         {/* Start */}
         {(customWorkouts.some((w) => !w.is_split_template) || recommended) && (

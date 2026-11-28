@@ -67,6 +67,13 @@ export const APP_DESTINATIONS = [
     keywords: ['stats', 'statistics', 'progress', 'charts', 'trend', 'streak', 'volume'],
   },
   {
+    path: '/insights?view=stats#my-goals',
+    label: 'Update my goals',
+    title: 'Insights · My Goals',
+    description: 'Edit workout, nutrition, sleep, and activity goals. Changes are saved only when you tap the check next to a goal.',
+    keywords: ['goals', 'my goals', 'update goals', 'edit goals', 'target', 'targets', 'workout goal'],
+  },
+  {
     path: '/profile#profile-settings',
     label: 'Go to Profile settings',
     title: 'Profile · Profile Settings',
@@ -154,6 +161,8 @@ const ALIASES = {
   '/health?tab=overview': '/insights',
   '/stats': '/insights?view=stats',
   '/weight': '/insights?tab=weight',
+  '/goals': '/insights?view=stats#my-goals',
+  '/my-goals': '/insights?view=stats#my-goals',
   '/nutrition': '/insights?tab=nutrition',
   '/food': '/insights?tab=nutrition',
   '/food-diary': '/insights?tab=nutrition',

@@ -45,6 +45,13 @@ const ALL_GOALS = PROFILE_GOAL_CATEGORIES.flatMap((category) => category.goals);
 const GOAL_BY_ID = new Map(ALL_GOALS.map((goal) => [goal.id, goal]));
 const TIME_GOAL_IDS = new Set(['bedtime', 'wake_time']);
 
+export function goalCurrent(goals, id, fallback) {
+  const entry = goals?.[id];
+  if (entry === undefined || entry === null) return fallback;
+  const value = typeof entry === 'object' ? entry.current : entry;
+  return value === undefined || value === null || value === '' ? fallback : value;
+}
+
 export function defaultProfileGoals() {
   return Object.fromEntries(
     ALL_GOALS.map((goal) => [goal.id, { current: goal.default, history: [] }]),

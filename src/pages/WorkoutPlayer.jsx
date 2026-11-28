@@ -14,6 +14,7 @@ import useFocusTrap from '@/hooks/useFocusTrap';
 import useVoiceCounter from '@/hooks/useVoiceCounter';
 import WorkoutDemo from '@/components/workout/WorkoutDemo';
 import FormCheck from '@/components/workout/FormCheck';
+import PostWorkoutDebrief from '@/components/workout/PostWorkoutDebrief';
 import { toast } from 'sonner';
 import { normalizeExercise, normalizeDurationOverrides } from '@/lib/exerciseTiming';
 import { expectedWorkoutSeconds, isWorkoutTooFast, MIN_WORKOUT_DURATION_RATIO } from '@/lib/workoutValidation';
@@ -893,6 +894,13 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
             <Trophy className="w-10 h-10 text-accent-ink" />
           </div>
           <div><h1 className="text-3xl font-bold">Workout complete</h1></div>
+          <PostWorkoutDebrief
+            workout={workout}
+            totalTime={totalTime}
+            calories={calories}
+            session={session}
+            tooFast={tooFast}
+          />
           <div className="grid grid-cols-3 gap-2">
             <GlassCard className="px-2 py-3 text-center sm:px-4"><div className="text-lg font-bold sm:text-xl">{formatTime(totalTime)}</div><div className="text-[10px] text-muted-foreground">Duration</div></GlassCard>
             <GlassCard className="px-2 py-3 text-center sm:px-4"><div className="text-lg font-bold sm:text-xl">{calories}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>

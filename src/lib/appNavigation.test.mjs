@@ -91,6 +91,10 @@ test('old Health and Stats links resolve into Insights', () => {
     resolveNavActions([{ path: '/food' }]).map((action) => action.path),
     ['/insights?tab=nutrition']
   )
+  assert.deepEqual(
+    resolveNavActions([{ path: '/goals' }]).map((action) => action.path),
+    ['/insights?view=stats#my-goals']
+  )
 })
 
 test('describeLocation names the current screen', () => {

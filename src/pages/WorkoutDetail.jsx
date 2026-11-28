@@ -14,6 +14,7 @@ import { findBuiltinWorkout } from '@/lib/workoutLibrary';
 import { cacheWorkout, findCachedWorkout } from '@/lib/workoutCache';
 import { normalizeExercise, plannedWorkoutSeconds } from '@/lib/exerciseTiming';
 import FormCheck from '@/components/workout/FormCheck';
+import WhyThisWorkout from '@/components/workout/WhyThisWorkout';
 
 const typeColors = {
   hiit:'bg-red-500/20 text-red-400', yoga:'bg-purple-500/20 text-purple-400',
@@ -219,6 +220,8 @@ export default function WorkoutDetail() {
             {workout.description || 'A great workout to challenge yourself.'}
           </p>
         </div>
+
+        <WhyThisWorkout workout={workout} durationMinutes={totalCustomMins} />
 
         {/* Exercises */}
         {workout.exercises?.length > 0 && (

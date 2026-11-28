@@ -65,7 +65,7 @@ export default function GoalsCard() {
   }
 
   return (
-      <GlassCard className="space-y-3">
+      <GlassCard id="my-goals" className="space-y-3 scroll-mt-24">
         <h2 className="font-semibold text-sm flex items-center gap-2"><Target className="w-4 h-4" /> My Goals</h2>
         {PROFILE_GOAL_CATEGORIES.map(cat=>{
           const Icon = CATEGORY_ICONS[cat.key];

@@ -31,6 +31,8 @@ const RELEASES = [
       'Duration sliders and edited duration tags on the pre-workout page now follow the chosen accent.',
       'Workout minutes now come from one shared calculation, so cards, the weekly plan picker, the pre-workout page, the start button and the player agree — including Core Crusher.',
       'Voice cues now use a single natural US English coach voice, and the voice picker has been removed.',
+      'Uttar AI now adds short, data-grounded snippets on Home, workout details, the workout completion screen, and Insights. Each one uses your training counts and goals, falls back to clear text if AI is unavailable, and never reads health data or writes anything by itself.',
+      'Uttar AI chat now has Next actions buttons for starting a workout, updating My Goals, and adjusting your weekly plan. They only take you to the right screen; you still confirm every change.',
     ],
   },
   {

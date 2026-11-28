@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 import { localDateStr, calcStreak } from '@/lib/utils';
 import Badges from '@/components/shared/Badges';
 import GoalsCard from '@/components/stats/GoalsCard';
+import StatsInsight from '@/components/stats/StatsInsight';
 
 // ── RANGE OPTIONS ─────────────────────────────────────────────────────────
 const RANGE_OPTIONS = [
@@ -77,7 +78,7 @@ const CustomTooltip = ({ active, payload }) => {
 
 
 export default function Stats({ embedded = false } = {}) {
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
   const [range, setRange] = useState('1M');
   const [metric, setMetric] = useState('workouts');
 
@@ -98,6 +99,7 @@ export default function Stats({ embedded = false } = {}) {
   const totalMins = Math.round(logs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60);
   const totalCals = logs.reduce((s, l) => s + (l.calories_burned || 0), 0);
   const bestWeek = Math.max(...weeklyData.map(w => w.workouts), 0);
+  const previousWeekWorkouts = weeklyData.length > 1 ? (weeklyData[weeklyData.length - 2]?.workouts || 0) : 0;
 
   const typeCounts = {};
   logs.forEach(l => { const t = l.workout_type || 'other'; typeCounts[t] = (typeCounts[t] || 0) + 1; });
@@ -106,6 +108,14 @@ export default function Stats({ embedded = false } = {}) {
 
   const content = (
     <>
+      <StatsInsight
+        logs={logs}
+        userData={userData}
+        bestWeek={bestWeek}
+        previousWeekWorkouts={previousWeekWorkouts}
+        totalMinutes={totalMins}
+      />
+
       <div className="grid grid-cols-3 gap-3">
         {[
           { label: 'Workouts', value: logs.length,  color: 'text-accent-ink',    icon: Calendar },

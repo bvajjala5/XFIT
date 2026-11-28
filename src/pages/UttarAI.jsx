@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Sparkles, Send, Dumbbell, CalendarDays, MessageCircle, RotateCcw, X,
   Loader2, Check, Play, Clock, Flame, AlertCircle, Utensils, Activity, Compass, ArrowUpRight,
-  ChevronDown, ChevronUp,
+  ChevronDown, ChevronUp, Target,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import GlassCard from '@/components/shared/GlassCard'
@@ -19,6 +19,7 @@ import { useAuth } from '@/lib/AuthContext'
 import { callAI } from '@/lib/ai'
 import { parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
+import { goalCurrent } from '@/lib/profileGoals'
 import {
   APP_GUIDE, NAV_OUTPUT_RULES, describeLocation, extractNavActions, findNavSuggestions,
 } from '@/lib/appNavigation'
@@ -40,6 +41,14 @@ const SUGGESTIONS = [
   { mode: 'chat', icon: Activity, title: 'Ask about recovery', text: 'How should I train when my legs are still sore?' },
   { mode: 'chat', icon: Compass, title: 'Find a feature', text: 'How do I change my app theme?' },
   { mode: 'chat', icon: Activity, title: 'Where is my history?', text: 'Where can I see my workout history?' },
+]
+
+// Shortcut buttons: they only navigate. Nothing is saved or changed until the
+// person makes the edit on the destination screen.
+const QUICK_ACTIONS = [
+  { label: 'Start a workout', icon: Dumbbell, path: '/workouts' },
+  { label: 'Update my goals', icon: Target, path: '/insights?view=stats#my-goals' },
+  { label: 'Adjust my week', icon: CalendarDays, path: '/plan' },
 ]
 
 const CHAT_SYSTEM = `You are Uttar AI, the health and fitness coach inside the Uttar Fitness app.
@@ -89,6 +98,10 @@ function buildContext(userData) {
   if (Array.isArray(userData.preferred_types) && userData.preferred_types.length) {
     parts.push(`Preferred training: ${userData.preferred_types.join(', ')}`)
   }
+  const workouts = goalCurrent(userData.goals, 'workouts_per_week', null)
+  const weeklyMinutes = goalCurrent(userData.goals, 'weekly_minutes', null)
+  if (workouts !== null && workouts !== undefined) parts.push(`Workout goal: ${workouts} sessions per week`)
+  if (weeklyMinutes !== null && weeklyMinutes !== undefined) parts.push(`Weekly time goal: ${weeklyMinutes} minutes`)
   return parts.join('\n')
 }
 
@@ -126,6 +139,27 @@ function MessageText({ message }) {
           <span>{message.warning}</span>
         </div>
       )}
+    </div>
+  )
+}
+
+/** Navigation-only shortcuts to the screens where these changes are made. */
+function QuickActions({ onGo }) {
+  return (
+    <div className="rounded-2xl border border-border/50 bg-secondary/25 p-2.5">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Next actions</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {QUICK_ACTIONS.map(({ label, icon: Icon, path }) => (
+          <button
+            key={path}
+            type="button"
+            onClick={() => onGo(path)}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -646,6 +680,8 @@ export default function UttarAI({ onClose }) {
             </button>
           ))}
         </div>
+
+        {mode === 'chat' && <div className="mt-2.5"><QuickActions onGo={goTo} /></div>}
 
         <div className="mt-2.5 flex items-end gap-2.5">
           <Textarea
