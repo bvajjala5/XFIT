@@ -11,6 +11,7 @@ const RELEASES = [
       'The navigation rail floats away from the screen edges on desktop and mobile, with rounded transparent surfaces instead of a white bar.',
       'The workout player now fits on one phone screen: tap the timer to pause or resume, use plus/minus to adjust time or reps, and one adaptive Complete set / Next exercise button replaces the separate typed-time box, Apply button and next button.',
       'Camera counting and optional weight now sit in a compact row above the main action, with the exercise demo kept below the timer.',
+      'Player spacing, timer size and demo size now scale with the device: compact on short phones and roomier on tall ones, while still fitting one screen.',
       'The run tracker now has a close control on every screen, including an active run. Leaving mid-run asks first and returns to the screen you came from.',
       'Profile now has one Customization card for wallpaper and an accent choice: Neutral ink or any custom colour, with colour kept for CTAs, active states and the centre AI action.',
       'The loading logo now sits directly on the wallpaper without a tile or box, and the U keeps spinning inside the emblem.',

@@ -104,7 +104,7 @@ export default function JumpSquatDemo({ primary = [], secondary = [], compact = 
     <div
       role="img"
       aria-label="Looping line-art jump squat with the worked muscles highlighted"
-      className={`relative mx-auto w-full ${compact ? 'aspect-[10/11] max-h-[190px]' : 'aspect-[10/11] max-w-[240px]'}`}
+      className={`relative mx-auto w-full ${compact ? 'aspect-[10/11]' : 'aspect-[10/11] max-w-[240px]'}`}
     >
       <svg viewBox="0 0 200 220" className="h-full w-full overflow-visible" aria-hidden="true">
         <defs>

@@ -1078,7 +1078,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
   // ── ACTIVE WORKOUT ───────────────────────────────────────────────────────
   return (
-    <div className="h-dvh-screen flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className="player-surface h-dvh-screen flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <AnimatePresence>
         {flash && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.3 }} exit={{ opacity: 0 }}
@@ -1132,7 +1132,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       <Progress value={overallProgress} className="h-1 mx-4 rounded-full" />
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-2">
-        <div className="mx-auto w-full max-w-md">
+        <div className="mx-auto flex h-full w-full max-w-md flex-col">
           <AnimatePresence>
             {motivation && (
               <motion.div initial={{opacity:0,scale:0.9}} animate={{opacity:1,scale:1}} exit={{opacity:0}} className="pb-1 text-center text-xs font-semibold text-accent-ink">
@@ -1178,7 +1178,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
           {/* The camera panel is the live demo while it is open, so the vector loop steps aside. */}
           {showMedia && !poseEnabled && (
-            <div className="mx-auto mt-2 w-full max-w-[210px] sm:max-w-[230px]">
+            <div className="flex min-h-0 flex-1 items-center justify-center py-[var(--player-gap)]">
               <WorkoutDemo compact exerciseName={currentExercise?.name} nextExerciseName={exercises[exIndex + 1]?.name} />
             </div>
           )}

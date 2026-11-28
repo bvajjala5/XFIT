@@ -109,11 +109,11 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
   // Still loading the index (or photos): reserve the space so the layout doesn't jump.
   if (!matches || !current || (!isVector && !ready)) {
-    return <div className={`w-full mx-auto rounded-2xl bg-white/5 animate-pulse ${compact ? 'aspect-[10/11]' : 'max-w-sm aspect-[3/2]'}`} aria-hidden="true" />;
+    return <div className={`mx-auto rounded-2xl bg-white/5 animate-pulse ${compact ? 'w-[var(--player-demo,210px)] max-w-full aspect-[10/11]' : 'w-full max-w-sm aspect-[3/2]'}`} aria-hidden="true" />;
   }
 
   return (
-    <div className={`w-full mx-auto ${compact ? 'space-y-2' : 'max-w-sm space-y-4'}`}>
+    <div className={`mx-auto ${compact ? 'w-[var(--player-demo,210px)] max-w-full space-y-[var(--player-gap,8px)]' : 'w-full max-w-sm space-y-4'}`}>
       <Tabs.Root defaultValue="demo" className="w-full">
         <Tabs.List className={`flex p-1 bg-black/30 rounded-xl ${compact ? 'mb-2' : 'mb-4'}`}>
           <Tabs.Trigger
@@ -132,7 +132,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
         <Tabs.Content value="demo" className="outline-none">
           <div
-            className={`relative rounded-2xl overflow-hidden bg-white/5 ${isVector ? 'aspect-[10/11]' : 'aspect-square'}`}
+            className={`relative w-full rounded-2xl overflow-hidden bg-white/5 ${isVector ? 'aspect-[10/11]' : 'aspect-square'}`}
             {...(reduced && !isVector ? {
               role: 'button',
               tabIndex: 0,

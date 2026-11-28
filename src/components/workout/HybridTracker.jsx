@@ -15,7 +15,7 @@ function SegmentedButton({ active, onClick, icon: Icon, disabled = false, childr
       onClick={onClick}
       aria-pressed={active}
       disabled={disabled}
-      className={`flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[11px] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
+      className={`flex min-h-[var(--player-control)] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[11px] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
     >
       <Icon className="h-3.5 w-3.5" /> {children}
     </button>
@@ -35,9 +35,9 @@ function TimerSurface({ paused, onPauseToggle, tone = 'work', children }) {
       onClick={onPauseToggle}
       aria-label={paused ? 'Resume workout' : 'Pause workout'}
       title={paused ? 'Resume workout' : 'Pause workout'}
-      className={`relative block w-full rounded-3xl border px-3 py-3 text-center transition-transform active:scale-[0.995] ${toneClass}`}
+      className={`relative block w-full rounded-3xl border px-3 py-[var(--player-pad)] text-center transition-transform active:scale-[0.995] ${toneClass}`}
     >
-      <span className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-xl border border-border/50 bg-secondary/60 text-muted-foreground">
+      <span className="absolute right-2 top-2 flex h-[var(--player-chip)] w-[var(--player-chip)] items-center justify-center rounded-xl border border-border/50 bg-secondary/60 text-muted-foreground">
         {paused ? <Play className="h-4 w-4" fill="currentColor" /> : <Pause className="h-4 w-4" />}
       </span>
       {children}
@@ -84,7 +84,7 @@ export default function HybridTracker({
     : isReps ? 'Increase reps' : 'Add five seconds'
 
   return (
-    <div className="mx-auto w-full max-w-sm space-y-2">
+    <div className="mx-auto w-full max-w-sm space-y-[var(--player-gap)]">
       <div className="flex gap-1.5 rounded-2xl bg-secondary/30 p-1">
         <SegmentedButton active={isReps} disabled={!isWork} onClick={() => onModeChange(MODE_REPS)} icon={Dumbbell}>Reps</SegmentedButton>
         <SegmentedButton active={!isReps} disabled={!isWork} onClick={() => onModeChange(MODE_TIME)} icon={Timer}>Time</SegmentedButton>
@@ -94,12 +94,12 @@ export default function HybridTracker({
         <TimerSurface paused={paused} onPauseToggle={onPauseToggle} tone="transition">
           <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-accent-ink">Up next</span>
           <span className="mt-1 block text-base font-bold">{nextExerciseName || 'Next exercise'}</span>
-          <span aria-live="polite" className="mt-1 block text-5xl font-black tabular-nums text-accent-ink">{formatClock(transitionLeft)}</span>
+          <span aria-live="polite" className="mt-1 block text-[length:var(--player-metric-lg)] font-black leading-none tabular-nums text-accent-ink">{formatClock(transitionLeft)}</span>
         </TimerSurface>
       ) : isRest ? (
         <TimerSurface paused={paused} onPauseToggle={onPauseToggle} tone="rest">
           <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-green-500">Rest</span>
-          <span className="mt-1 block text-5xl font-black tabular-nums text-green-500">{formatClock(restLeft)}</span>
+          <span className="mt-1 block text-[length:var(--player-metric-lg)] font-black leading-none tabular-nums text-green-500">{formatClock(restLeft)}</span>
           <span className="mt-1 block text-[10px] text-muted-foreground">Next: {exercise?.name}</span>
         </TimerSurface>
       ) : (
@@ -113,7 +113,7 @@ export default function HybridTracker({
             {isReps ? 'Reps done' : 'Seconds left'}
           </span>
           <span className="mt-1 flex items-baseline justify-center gap-1">
-            <span className="text-4xl font-black leading-none tabular-nums text-foreground">
+            <span className="text-[length:var(--player-metric)] font-black leading-none tabular-nums text-foreground">
               {isReps ? actual : formatClock(remaining)}
             </span>
             <span className="text-xs font-bold text-muted-foreground">/ {isReps ? target : formatClock(target)}</span>
@@ -134,13 +134,13 @@ export default function HybridTracker({
               type="button"
               onClick={onPoseToggle}
               aria-pressed={poseEnabled}
-              className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold transition-colors ${poseEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
+              className={`flex h-[var(--player-chip)] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold transition-colors ${poseEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
             >
               <Camera className="h-3.5 w-3.5" /> {poseEnabled ? 'Camera on' : `Count ${cameraLabel.toLowerCase()}`}
             </button>
           )}
           {isReps && (
-            <label className="flex h-8 items-center gap-1.5 rounded-full border border-border/60 bg-secondary/40 px-2.5">
+            <label className="flex h-[var(--player-chip)] items-center gap-1.5 rounded-full border border-border/60 bg-secondary/40 px-2.5">
               <Dumbbell className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="text-[10px] font-bold text-muted-foreground">Weight</span>
               <input
@@ -163,7 +163,7 @@ export default function HybridTracker({
             onClick={isRest ? () => onRestAdjust(-15) : () => onAdjust(isReps ? -1 : -5)}
             aria-label={minusLabel}
             title={minusLabel}
-            className="icon-button flex h-11 w-12 shrink-0 items-center justify-center rounded-2xl active:scale-95 sm:w-14"
+            className="icon-button flex h-[var(--player-control)] w-[var(--player-button-width)] shrink-0 items-center justify-center rounded-2xl active:scale-95"
           >
             <Minus className="h-5 w-5" />
           </button>
@@ -172,7 +172,7 @@ export default function HybridTracker({
           type="button"
           onClick={handleAction}
           disabled={isWork && paused}
-          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl primary-gradient px-2 text-sm font-black text-primary-foreground active:scale-[0.98] disabled:opacity-50 sm:min-h-[48px]"
+          className="flex min-h-[var(--player-control)] flex-1 items-center justify-center gap-2 rounded-2xl primary-gradient px-2 text-sm font-black text-primary-foreground active:scale-[0.98] disabled:opacity-50"
         >
           <Zap className="h-4 w-4" /> {actionLabel}
         </button>
@@ -182,7 +182,7 @@ export default function HybridTracker({
             onClick={isRest ? () => onRestAdjust(15) : () => onAdjust(isReps ? 1 : 5)}
             aria-label={plusLabel}
             title={plusLabel}
-            className="flex h-11 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary text-primary-foreground shadow-sm transition-all active:scale-95 sm:w-14"
+            className="flex h-[var(--player-control)] w-[var(--player-button-width)] shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary text-primary-foreground shadow-sm transition-all active:scale-95"
           >
             <Plus className="h-5 w-5" />
           </button>

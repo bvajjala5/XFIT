@@ -461,3 +461,24 @@ html.theme-transition *::after {
    causes. Keep the 100vh fallback for older webviews. */
 .min-h-dvh-screen { min-height: 100vh; min-height: 100dvh; }
 .h-dvh-screen { height: 100vh; height: 100dvh; }
+
+/* The active player grows with the device: tight on short phones, roomier on
+   tall ones. Every value has a vh fallback for older webviews. */
+.player-surface {
+  --player-gap: clamp(6px, 1.1vh, 12px);
+  --player-gap: clamp(6px, 1.1dvh, 12px);
+  --player-control: clamp(40px, 5.2vh, 50px);
+  --player-control: clamp(40px, 5.2dvh, 50px);
+  --player-button-width: clamp(44px, 6.2vh, 58px);
+  --player-button-width: clamp(44px, 6.2dvh, 58px);
+  --player-pad: clamp(10px, 2vh, 26px);
+  --player-pad: clamp(10px, 2dvh, 26px);
+  --player-metric: clamp(2.25rem, 7vh, 4rem);
+  --player-metric: clamp(2.25rem, 7dvh, 4rem);
+  --player-metric-lg: clamp(2.75rem, 8vh, 4.75rem);
+  --player-metric-lg: clamp(2.75rem, 8dvh, 4.75rem);
+  --player-chip: clamp(30px, 4vh, 38px);
+  --player-chip: clamp(30px, 4dvh, 38px);
+  --player-demo: clamp(210px, 32vh, 300px);
+  --player-demo: clamp(210px, 32dvh, 300px);
+}
