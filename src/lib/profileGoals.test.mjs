@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  defaultProfileGoals,
+  hydrateProfileGoals,
+  isValidGoalValue,
+  normalizeGoalValue,
+  syncProfileGoalsToLocalStorage,
+} from './profileGoals.js';
+
+function fakeStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem(key) { return data.has(key) ? data.get(key) : null; },
+    setItem(key, value) { data.set(key, String(value)); },
+  };
+}
+
+test('profile goals hydrate from saved userData without losing history', () => {
+  const defaults = defaultProfileGoals();
+  assert.equal(defaults.workouts_per_week.current, 3);
+  assert.equal(defaults.bedtime.current, '10:30');
+
+  const hydrated = hydrateProfileGoals({
+    workouts_per_week: { current: 7, history: [{ value: 5 }] },
+    daily_water: 7,
+  });
+  assert.equal(hydrated.workouts_per_week.current, 7);
+  assert.deepEqual(hydrated.workouts_per_week.history, [{ value: 5 }]);
+  assert.equal(hydrated.daily_water.current, 7);
+  assert.equal(hydrated.daily_protein.current, 150);
+});
+
+test('goal values validate and fall back to defaults', () => {
+  assert.equal(isValidGoalValue('daily_steps', '10000'), true);
+  assert.equal(isValidGoalValue('daily_steps', ''), false);
+  assert.equal(isValidGoalValue('bedtime', '10:30 PM'), true);
+  assert.equal(normalizeGoalValue('daily_calories', '2100'), 2100);
+  assert.equal(normalizeGoalValue('daily_calories', 'abc'), 2200);
+  assert.equal(normalizeGoalValue('bedtime', '11:00 PM'), '11:00 PM');
+  assert.equal(normalizeGoalValue('bedtime', ''), '10:30');
+});
+
+test('syncing goals updates device-local tracker keys', () => {
+  const storage = fakeStorage({
+    xfit_nutrition_goals: JSON.stringify({ calories: 2000, protein: 150, carbs: 250, fat: 65 }),
+  });
+  let dispatched = 0;
+  const goals = hydrateProfileGoals({
+    daily_water: { current: 7 },
+    daily_steps: { current: 12000 },
+    workouts_per_week: { current: 7 },
+    active_calories: { current: 500 },
+    weekly_minutes: { current: 210 },
+    mins_per_session: { current: 30 },
+    sleep_hours: { current: 8 },
+    daily_calories: { current: 2100 },
+    daily_protein: { current: 150 },
+  });
+
+  syncProfileGoalsToLocalStorage(goals, storage, () => { dispatched += 1; });
+
+  assert.equal(storage.getItem('xfit_water_goal'), '7');
+  assert.equal(storage.getItem('xfit_steps_goal'), '12000');
+  assert.equal(storage.getItem('xfit_goals_workouts_per_week'), '7');
+  assert.equal(storage.getItem('xfit_goals_weekly_calories'), '3500');
+  assert.equal(storage.getItem('xfit_calories_goal'), '500');
+  assert.equal(storage.getItem('xfit_goals_weekly_minutes'), '210');
+  assert.equal(storage.getItem('xfit_goals_mins_per_session'), '30');
+  assert.equal(storage.getItem('xfit_sleep_goal'), '8');
+  assert.deepEqual(JSON.parse(storage.getItem('xfit_nutrition_goals')), {
+    calories: 2100, protein: 150, carbs: 250, fat: 65,
+  });
+  assert.equal(dispatched, 1);
+});

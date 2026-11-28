@@ -33,34 +33,29 @@ import {
   DEFAULT_TRANSITION_SECONDS, transitionSeconds,
 } from '@/lib/workoutTracking';
 
-// ── Voice: pick the most natural English voice the device has, and speak with a calm coaching pace ──
-const GOOD_VOICES = [
+// ── Voice: one natural-sounding US English coach, no voice picker ──
+const GOOD_US_VOICES = [
   /Microsoft (Aria|Jenny|Guy|Davis|Sonia|Ryan|Libby).*Online/i, // Edge/Windows neural voices
-  /Google US English/i, /Google UK English (Female|Male)/i,
-  /Ava|Zoe|Allison|Evan|Nicky/i,                                  // Apple premium voices
+  /Google US English/i,
+  /Ava|Zoe|Allison|Evan|Nicky/i,                                // Apple premium voices
   /Samantha|Daniel|Karen|Moira|Tessa|Serena/i,
 ];
 function voiceScore(v) {
-  if (!/^en[-_]/i.test(v.lang)) return -1;
-  let score = /^en[-_]US/i.test(v.lang) ? 20 : /^en[-_](GB|AU|IE|ZA)/i.test(v.lang) ? 10 : 5;
+  if (!/^en[-_]US$/i.test(v.lang)) return -1;
+  let score = 20;
   if (/premium|enhanced|natural|neural|online/i.test(v.name)) score += 60;
-  const i = GOOD_VOICES.findIndex(r => r.test(v.name));
+  const i = GOOD_US_VOICES.findIndex(r => r.test(v.name));
   if (i >= 0) score += 40 - i * 4;
   if (/compact|novelty|whisper|bad|bells|boing|organ|zarvox|trinoids|cellos|albert|fred|junior|ralph|kathy|bubbles|jester|hysterical/i.test(v.name)) score -= 100;
   if (v.localService === false) score += 5;
   return score;
 }
-function englishVoices() {
+function usEnglishVoices() {
   const all = window.speechSynthesis?.getVoices?.() || [];
   return all.map(v => ({ v, s: voiceScore(v) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.v);
 }
 function pickVoice() {
-  const list = englishVoices();
-  const saved = localStorage.getItem('xfit_voice_name');
-  return list.find(v => v.name === saved) || list[0] || null;
-}
-function shortVoiceName(name) {
-  return name?.replace(/^(Microsoft|Google)\s+/i, '').replace(/\s*\(.*\)|\s*Online.*/i, '').trim() || 'Voice';
+  return usEnglishVoices()[0] || null;
 }
 
 function playBeep(freq = 440, duration = 0.1) {
@@ -283,7 +278,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const [motivation, setMotivation] = useState('');
   const [voiceEnabled, setVoiceEnabled] = useState(() => localStorage.getItem('xfit_voice_enabled') !== 'false');
   const announcedRef = useRef({ exIndex:-1, countdown:false });
-  const [voiceName, setVoiceName] = useState(() => pickVoice()?.name || '');
 
   const [showLogModal, setShowLogModal] = useState(false);
   const [rating, setRating] = useState(0);
@@ -331,22 +325,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     window.addEventListener('pointerdown', on);
     return () => { window.removeEventListener('pointerdown', on); window.speechSynthesis?.cancel(); };
   }, []);
-
-  useEffect(() => { whenVoicesReady().then(() => setVoiceName(pickVoice()?.name || '')); }, []);
-  const voiceOptions = (() => {
-    const list = englishVoices();
-    const preferred = list.slice(0, 6);
-    const saved = list.find(v => v.name === voiceName);
-    if (saved && !preferred.some(v => v.name === saved.name)) preferred.unshift(saved);
-    return preferred.map(v => ({ name: v.name, label: shortVoiceName(v.name) }));
-  })();
-  const selectVoice = (name) => {
-    const voice = englishVoices().find(v => v.name === name);
-    if (!voice) return;
-    localStorage.setItem('xfit_voice_name', voice.name);
-    setVoiceName(voice.name);
-    speakText('Let’s get after it.', voiceEnabled);
-  };
 
   const toggleVoice = () => {
     const next = !voiceEnabled;
@@ -1134,9 +1112,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
           onToggleMedia={toggleMedia}
           voiceEnabled={voiceEnabled}
           onToggleVoice={toggleVoice}
-          voiceOptions={voiceOptions}
-          voiceName={voiceName}
-          onVoiceChange={selectVoice}
           tempoEnabled={tempoEnabled}
           onToggleTempo={() => setTempoEnabled((value) => !value)}
           tempoIntervalSeconds={Number(exState?.intervalSeconds) || 0}

@@ -41,9 +41,6 @@ export default function PlayerSettingsMenu({
   onToggleMedia,
   voiceEnabled,
   onToggleVoice,
-  voiceOptions,
-  voiceName,
-  onVoiceChange,
   tempoEnabled,
   onToggleTempo,
   tempoIntervalSeconds = 0,
@@ -51,8 +48,6 @@ export default function PlayerSettingsMenu({
 }) {
   const contentRef = useRef(null);
   useFocusTrap(contentRef, open, onClose);
-
-  const currentVoice = voiceOptions.find((voice) => voice.name === voiceName) || voiceOptions[0];
 
   return (
     <AnimatePresence>
@@ -109,7 +104,7 @@ export default function PlayerSettingsMenu({
             <SettingRow
               icon={voiceEnabled ? Volume2 : VolumeX}
               title="Voice cues"
-              detail={voiceEnabled ? 'Coach is speaking' : 'Coach is muted'}
+              detail={voiceEnabled ? 'US English coach is speaking' : 'Coach is muted'}
               onClick={onToggleVoice}
               pressed={voiceEnabled}
               trailing={<StatePill active={voiceEnabled} />}
@@ -125,24 +120,6 @@ export default function PlayerSettingsMenu({
               disabled={tempoIntervalSeconds <= 0}
               trailing={<StatePill active={tempoEnabled} />}
             />
-
-            {voiceOptions.length > 1 && (
-              <div className="px-2.5 pb-2 pt-2">
-                <label htmlFor="player-assistant-voice" className="text-[11px] font-semibold text-muted-foreground">
-                  Assistant voice
-                </label>
-                <select
-                  id="player-assistant-voice"
-                  value={currentVoice?.name || ''}
-                  onChange={(event) => onVoiceChange(event.target.value)}
-                  className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                >
-                  {voiceOptions.map((voice) => (
-                    <option key={voice.name} value={voice.name}>{voice.label}</option>
-                  ))}
-                </select>
-              </div>
-            )}
 
             <div className="my-1.5 border-t border-border/60" />
             <SettingRow

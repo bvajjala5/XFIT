@@ -4,13 +4,13 @@ import GlassCard from '@/components/shared/GlassCard';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { Dumbbell, Moon, Utensils, Footprints, Target, ChevronDown, ChevronUp, Pencil, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
+import {
+  PROFILE_GOAL_CATEGORIES,
+  hydrateProfileGoals,
+  syncProfileGoalsToLocalStorage,
+} from '@/lib/profileGoals';
 
-const GOAL_CATEGORIES = [
-  {key:'workout',Icon:Dumbbell,label:'Workout Goals',goals:[{id:'workouts_per_week',label:'Workouts per week',unit:'days/week',default:3},{id:'mins_per_session',label:'Minutes per session',unit:'min',default:30},{id:'weekly_minutes',label:'Total weekly minutes',unit:'min/week',default:150}]},
-  {key:'nutrition',Icon:Utensils,label:'Nutrition Goals',goals:[{id:'daily_calories',label:'Daily calories',unit:'cal',default:2200},{id:'daily_protein',label:'Daily protein',unit:'g',default:150},{id:'daily_water',label:'Daily water',unit:'glasses',default:8}]},
-  {key:'sleep',Icon:Moon,label:'Sleep Goals',goals:[{id:'sleep_hours',label:'Sleep duration',unit:'hrs/night',default:8},{id:'bedtime',label:'Target bedtime',unit:'PM',default:'10:30'},{id:'wake_time',label:'Target wake time',unit:'AM',default:'6:30'}]},
-  {key:'activity',Icon:Footprints,label:'Activity Goals',goals:[{id:'daily_steps',label:'Daily steps',unit:'steps',default:10000},{id:'weekly_distance',label:'Weekly distance',unit:'miles',default:15},{id:'active_calories',label:'Active calories/day',unit:'cal',default:500}]},
-];
+const CATEGORY_ICONS = { workout: Dumbbell, nutrition: Utensils, sleep: Moon, activity: Footprints };
 
 export default function GoalsCard() {
   const { userData, updateUserData } = useAuth();
@@ -30,10 +30,7 @@ export default function GoalsCard() {
   if (userData !== prevUserData) {
     setPrevUserData(userData);
     if (userData) {
-      const saved = userData.goals||{};
-      const result = {};
-      GOAL_CATEGORIES.forEach(cat=>cat.goals.forEach(g=>{result[g.id]=saved[g.id]||{current:g.default,history:[]}}));
-      setGoalData(result);
+      setGoalData(hydrateProfileGoals(userData.goals));
     }
   }
 
@@ -53,37 +50,12 @@ export default function GoalsCard() {
       return;
     }
 
-    // Sync to localStorage so WaterTracker, MealTracker, HealthHub pick up changes
-    const v = Number(newVal);
-    const isNumber = Number.isFinite(v);
-    if (!isNumber) return;
-    if (id === 'daily_water') localStorage.setItem('xfit_water_goal', String(v));
-    if (id === 'daily_steps') localStorage.setItem('xfit_steps_goal', String(v));
-    if (id === 'workouts_per_week') localStorage.setItem('xfit_goals_workouts_per_week', String(v));
-    if (id === 'active_calories') {
-      localStorage.setItem('xfit_goals_weekly_calories', String(v * 7));
-      localStorage.setItem('xfit_calories_goal', String(v));
-    }
-    if (id === 'weekly_minutes') localStorage.setItem('xfit_goals_weekly_minutes', String(v));
-    if (id === 'mins_per_session') localStorage.setItem('xfit_goals_mins_per_session', String(v));
-    if (id === 'sleep_hours') localStorage.setItem('xfit_sleep_goal', String(v));
-    if (['daily_calories','daily_protein','daily_carbs','daily_fat'].includes(id)) {
-      let goals = { calories: 2000, protein: 150, carbs: 250, fat: 65 };
-      try {
-        const stored = localStorage.getItem('xfit_nutrition_goals');
-        const parsed = stored ? JSON.parse(stored) : {};
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          goals = { ...goals, ...parsed };
-        }
-      } catch {
-        localStorage.removeItem('xfit_nutrition_goals');
-      }
-      const km = {daily_calories:'calories',daily_protein:'protein',daily_carbs:'carbs',daily_fat:'fat'};
-      goals[km[id]] = v;
-      localStorage.setItem('xfit_nutrition_goals', JSON.stringify(goals));
-      window.dispatchEvent(new Event('storage'));
-    }
-    if (id === 'daily_water') window.dispatchEvent(new Event('storage'));
+    // Sync to localStorage so WaterTracker, MealTracker, HealthHub pick up changes.
+    syncProfileGoalsToLocalStorage(
+      updated,
+      typeof window !== 'undefined' ? window.localStorage : null,
+      typeof window !== 'undefined' ? () => window.dispatchEvent(new Event('storage')) : null,
+    );
   };
 
   function getTrend(current, prev) {
@@ -95,10 +67,12 @@ export default function GoalsCard() {
   return (
       <GlassCard className="space-y-3">
         <h2 className="font-semibold text-sm flex items-center gap-2"><Target className="w-4 h-4" /> My Goals</h2>
-        {GOAL_CATEGORIES.map(cat=>(
+        {PROFILE_GOAL_CATEGORIES.map(cat=>{
+          const Icon = CATEGORY_ICONS[cat.key];
+          return (
           <div key={cat.key}>
             <button className="w-full flex items-center justify-between py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors" onClick={()=>setGoalExpanded(e=>({...e,[cat.key]:!e[cat.key]}))}>
-              <span className="flex items-center gap-2"><cat.Icon className="w-4 h-4" />{cat.label}</span>{goalExpanded[cat.key]?<ChevronUp className="w-4 h-4"/>:<ChevronDown className="w-4 h-4"/>}
+              <span className="flex items-center gap-2"><Icon className="w-4 h-4" />{cat.label}</span>{goalExpanded[cat.key]?<ChevronUp className="w-4 h-4"/>:<ChevronDown className="w-4 h-4"/>}
             </button>
             {goalExpanded[cat.key] && (
               <div className="space-y-2 pb-2">
@@ -135,7 +109,8 @@ export default function GoalsCard() {
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </GlassCard>
   );
 }

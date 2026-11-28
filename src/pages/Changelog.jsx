@@ -18,7 +18,7 @@ const RELEASES = [
       'Profile now has one Customization card for wallpaper and an accent choice: Neutral ink or any custom colour, with colour kept for CTAs, active states and the centre AI action.',
       'The loading logo now sits directly on the wallpaper without a tile or box, and the U keeps spinning inside the emblem.',
       'Sign-in now explains the whole app — AI coaching, plans, nutrition, health and progress — instead of three short labels.',
-      'New accounts get a short tour, a few setup questions, and optional starter goals. Everything can be skipped with “Maybe later”.',
+      'New accounts now set the numbers behind Insights → My Goals during setup, then get a short tour and a few training questions. Those goals can be changed any time on the Insights page.',
       'The mobile navigation is now a floating frosted-glass pill with a detached dark AI action, like a native iOS app, and the greeting sits safely below the status bar.',
       'Accent-coloured labels and icons now share one ink token, so a custom colour reaches every intended label, icon and glyph without tinting ordinary cards or body text.',
       'Every tab and page now opens at the top. Reopening the tab you are already on also returns to the top.',
@@ -30,6 +30,7 @@ const RELEASES = [
       'Jump Squats in Athletic HIIT Cardio now use a bundled vector coaching loop: clean line art, smooth motion trails, accented working muscles and synced form cues. It works offline and follows your chosen accent.',
       'Duration sliders and edited duration tags on the pre-workout page now follow the chosen accent.',
       'Workout minutes now come from one shared calculation, so cards, the weekly plan picker, the pre-workout page, the start button and the player agree — including Core Crusher.',
+      'Voice cues now use a single natural US English coach voice, and the voice picker has been removed.',
     ],
   },
   {
