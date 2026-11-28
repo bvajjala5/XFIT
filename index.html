@@ -85,20 +85,74 @@
     : resolve(migrated);
   // Public pages keep the shared neutral brand preview. Only the signed-in app
   // uses the saved accent, so customisation never changes the public website.
-  var migratedAccent = accentSaved === 'blueprint' ? 'blueprint' : 'neutral';
+  // This mirrors accent.js: `custom:#rrggbb` is stored on-device and expanded
+  // into HSL parts here so the very first paint already has the chosen colour.
+  function normalizeHex(value) {
+    if (typeof value !== 'string') return null;
+    var text = value.trim();
+    var full = /^#?([0-9a-f]{6})$/i.exec(text);
+    if (full) return '#' + full[1].toLowerCase();
+    var short = /^#?([0-9a-f]{3})$/i.exec(text);
+    if (short) return '#' + short[1].toLowerCase().split('').map(function (c) { return c + c; }).join('');
+    return null;
+  }
+  function migrateAccentValue(saved) {
+    if (saved === 'neutral') return 'neutral';
+    if (typeof saved === 'string' && saved.indexOf('custom:') === 0) {
+      var color = normalizeHex(saved.slice(7));
+      if (color) return 'custom:' + color;
+    }
+    if (saved === 'blueprint') return 'custom:#3b82f6';
+    return 'neutral';
+  }
+  function hexToHsl(hex) {
+    var r = parseInt(hex.slice(1, 3), 16) / 255;
+    var g = parseInt(hex.slice(3, 5), 16) / 255;
+    var b = parseInt(hex.slice(5, 7), 16) / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+    var l = (max + min) / 2, h = 0, s = 0;
+    if (delta) {
+      s = delta / (1 - Math.abs(2 * l - 1));
+      if (max === r) h = ((g - b) / delta) % 6;
+      else if (max === g) h = (b - r) / delta + 2;
+      else h = (r - g) / delta + 4;
+      h *= 60;
+      if (h < 0) h += 360;
+    }
+    return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+  }
+  function clamp(min, max, value) { return Math.min(max, Math.max(min, value)); }
+  var migratedAccent = migrateAccentValue(accentSaved);
   try {
     if (accentSaved !== migratedAccent) localStorage.setItem(ACCENT_KEY, migratedAccent);
   } catch (error) {
     /* private mode */
   }
   var accent = path === '/login' || isDemoPage ? 'neutral' : migratedAccent;
+  var accentIsCustom = accent.indexOf('custom:') === 0;
 
   var root = document.documentElement;
   root.classList.remove('theme-cosmic', 'theme-alabaster', 'theme-gradient', 'theme-midnight', 'theme-sunrise');
   root.classList.add('theme-' + mode);
   root.setAttribute('data-theme', mode);
   root.setAttribute('data-theme-mode', migrated);
-  root.setAttribute('data-accent', accent);
+  root.setAttribute('data-accent', accentIsCustom ? 'custom' : accent);
+  if (accentIsCustom) {
+    var color = normalizeHex(accent.slice(7)) || '#3b82f6';
+    var parts = hexToHsl(color), hue = parts[0], sat = parts[1], light = parts[2];
+    var rr = parseInt(color.slice(1, 3), 16);
+    var gg = parseInt(color.slice(3, 5), 16);
+    var bb = parseInt(color.slice(5, 7), 16);
+    var bright = (0.2126 * rr + 0.7152 * gg + 0.0722 * bb) / 255 > 0.58;
+    root.style.setProperty('--custom-h', String(hue));
+    root.style.setProperty('--custom-s', sat + '%');
+    root.style.setProperty('--custom-l', light + '%');
+    root.style.setProperty('--custom-solid-dark', clamp(54, 72, light) + '%');
+    root.style.setProperty('--custom-text-dark', clamp(68, 86, light + 14) + '%');
+    root.style.setProperty('--custom-solid-light', clamp(28, 46, light - 8) + '%');
+    root.style.setProperty('--custom-text-light', clamp(24, 42, light - 12) + '%');
+    root.style.setProperty('--custom-foreground', bright ? '0 0% 9%' : '0 0% 100%');
+  }
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
     meta.setAttribute('content', mode === 'alabaster' ? '#ffffff' : '#141414');
@@ -112,14 +166,12 @@
         --boot-page: #141414;
         --boot-text: #a8a8a8;
         --boot-heading: #fafafa;
-        --boot-tile: #1f1f1f;
         --boot-mark: #fff;
       }
       html.theme-alabaster {
         --boot-page: #fff;
         --boot-text: #666;
         --boot-heading: #000;
-        --boot-tile: #fff;
         --boot-mark: #000;
       }
       html { background: var(--boot-page); }
@@ -145,20 +197,11 @@
         text-align: center;
       }
       #boot .boot-copy { width: 100%; }
-      #boot .boot-tile {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 96px;
-        height: 96px;
-        border-radius: 32px;
-        background: var(--boot-tile);
-        box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(128, 128, 128, 0.25);
-      }
+      /* The mark sits directly on the wallpaper, like the rest of the app. */
       #boot .boot-emblem {
         position: relative;
         display: block;
-        width: 64px;
+        width: min(38vw, 128px);
         aspect-ratio: 384 / 136;
       }
       #boot .boot-frame,
@@ -182,6 +225,7 @@
         height: 71.324%;
         -webkit-mask-image: url('/icons/emblem-u.webp');
         mask-image: url('/icons/emblem-u.webp');
+        transform-origin: 50% 50%;
         animation: boot-u-spin 1.5s linear infinite;
       }
       @keyframes boot-u-spin { to { transform: rotate(360deg); } }
@@ -210,11 +254,9 @@
          hides it once the app has committed. -->
     <div id="boot" role="status" aria-live="polite" aria-label="Loading Uttar Fitness">
       <div class="boot-hero">
-        <span class="boot-tile" aria-hidden="true">
-          <span class="boot-emblem">
-            <span class="boot-frame"></span>
-            <span class="boot-u"></span>
-          </span>
+        <span class="boot-emblem" aria-hidden="true">
+          <span class="boot-frame"></span>
+          <span class="boot-u"></span>
         </span>
         <div class="boot-copy">
           <div class="boot-heading">Uttar Fitness</div>

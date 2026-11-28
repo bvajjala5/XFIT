@@ -120,7 +120,7 @@ function WeightTracker({ userId }) {
             <defs>
               <linearGradient id="weightGrad" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="hsl(var(--primary))" />
-                <stop offset="100%" stopColor="#a855f7" />
+                <stop offset="100%" stopColor="hsl(var(--accent-text))" />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />

@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { clearAppCaches } from '@/lib/cache';
 import { getThemeMode, setThemeMode } from '@/lib/theme';
-import { getAccent, setAccent } from '@/lib/accent';
+import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
 import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
 import { avatarImageUrl } from '@/lib/avatarUrl';
@@ -46,11 +46,11 @@ const THEME_OPTIONS = [
   { key: 'auto',      label: 'Auto mode', desc: 'Dark at night', icon: Clock },
 ];
 
-// Two restrained presets only: neutral ink, or one blueprint blue supported by
-// a quiet slate tone. Cards and body copy stay neutral in both.
+// Neutral ink, or any colour the user picks. Cards and body copy stay neutral
+// so the chosen colour is reserved for what is active or tappable.
 const ACCENT_OPTIONS = [
-  { key: 'neutral',   label: 'Neutral ink', desc: 'Greys + off-whites', swatch: 'neutral' },
-  { key: 'blueprint', label: 'Blueprint',   desc: 'Blue CTA · slate support', swatch: 'blueprint' },
+  { key: 'neutral', label: 'Neutral ink', desc: 'Greys + off-whites', swatch: 'neutral' },
+  { key: 'custom',  label: 'Custom colour', desc: 'Pick any colour', swatch: 'custom' },
 ];
 
 // Tiny static swatches — no animation and no theme-dependent artwork.
@@ -74,14 +74,20 @@ function ThemePreview({ mode }) {
   )
 }
 
-function AccentPreview({ preset }) {
-  const blueprint = preset === 'blueprint';
+function AccentPreview({ preset, color }) {
+  const custom = preset === 'custom';
   return (
     <div className="relative h-11 w-full overflow-hidden rounded-xl border border-border/40 bg-secondary/60">
       <span className="absolute left-2 top-2 h-1.5 w-9 rounded-full bg-muted-foreground/35" />
       <span className="absolute left-2 top-5 h-1 w-6 rounded-full bg-muted-foreground/20" />
-      <span className={`absolute right-2 top-2 h-5 w-8 rounded-lg ${blueprint ? 'bg-[#3b82f6]' : 'bg-foreground/40'}`} />
-      <span className={`absolute bottom-1.5 right-2 h-2 w-5 rounded-full ${blueprint ? 'bg-[#64748b]' : 'bg-muted-foreground/30'}`} />
+      <span
+        className="absolute right-2 top-2 h-5 w-8 rounded-lg"
+        style={{ backgroundColor: custom ? color : 'hsl(var(--foreground) / 0.4)' }}
+      />
+      <span
+        className="absolute bottom-1.5 right-2 h-2 w-5 rounded-full"
+        style={{ backgroundColor: custom ? color : 'hsl(var(--muted-foreground) / 0.3)', opacity: custom ? 0.65 : 1 }}
+      />
     </div>
   );
 }
@@ -99,6 +105,7 @@ export default function Profile() {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [theme, setTheme] = useState(() => getThemeMode());
   const [accent, setAccentPreset] = useState(() => getAccent());
+  const [hexDraft, setHexDraft] = useState(() => customColor(getAccent()));
 
   const handleWallpaper = (key) => {
     setThemeMode(key);
@@ -107,8 +114,16 @@ export default function Profile() {
 
   const handleAccent = (key) => {
     // Preference stays on this device; no account write and no analytics event.
-    setAccent(key);
-    setAccentPreset(key);
+    const next = key === 'custom' ? `custom:${customColor(accent)}` : key;
+    setAccent(next);
+    setAccentPreset(next);
+    setHexDraft(customColor(next));
+  };
+
+  const handleCustomColor = (value) => {
+    setHexDraft(value);
+    const applied = setCustomColor(value);
+    if (applied) setAccentPreset(applied);
   };
 
   // Uttar AI can deep-link to a Profile card, e.g. /profile#profile-settings.
@@ -316,7 +331,7 @@ export default function Profile() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             {ACCENT_OPTIONS.map(({ key, label, desc, swatch }) => {
-              const selected = accent === key
+              const selected = key === 'custom' ? isCustomAccent(accent) : accent === key
               return (
                 <button
                   key={key}
@@ -334,15 +349,38 @@ export default function Profile() {
                       <Check className="h-3 w-3" strokeWidth={3} />
                     </span>
                   )}
-                  <AccentPreview preset={swatch} />
+                  <AccentPreview preset={swatch} color={customColor(accent)} />
                   <div className="mt-2 truncate px-0.5 text-[11px] font-semibold">{label}</div>
-                  <div className="truncate px-0.5 text-[9px] text-muted-foreground">{desc}</div>
+                  <div className="truncate px-0.5 text-[9px] text-muted-foreground">
+                    {key === 'custom' && isCustomAccent(accent) ? customColor(accent) : desc}
+                  </div>
                 </button>
               )
             })}
           </div>
+          {isCustomAccent(accent) && (
+            <div className="flex items-center gap-2 rounded-xl border border-border/40 bg-secondary/40 p-2">
+              <input
+                type="color"
+                aria-label="Choose custom accent colour"
+                value={customColor(accent)}
+                onChange={(event) => handleCustomColor(event.target.value)}
+                className="h-10 w-12 shrink-0 cursor-pointer rounded-xl border-0 bg-transparent p-0"
+              />
+              <input
+                type="text"
+                aria-label="Accent colour hex"
+                value={hexDraft}
+                onChange={(event) => handleCustomColor(event.target.value)}
+                spellCheck={false}
+                maxLength={7}
+                placeholder="#3b82f6"
+                className="h-10 min-w-0 flex-1 rounded-xl border border-border/60 bg-background px-3 font-mono text-xs uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              />
+            </div>
+          )}
           <p className="text-[10px] leading-relaxed text-muted-foreground">
-            Blueprint uses one primary blue for CTAs and active states with a subtle slate support tone. Text, cards and borders stay neutral.
+            Neutral ink stays monochrome. Custom colours tint every active control, icon, progress bar and accent glow — including the centre AI action. Text, cards and borders stay neutral.
           </p>
         </div>
       </GlassCard>

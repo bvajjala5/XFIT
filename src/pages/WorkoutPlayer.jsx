@@ -122,7 +122,29 @@ const exerciseDurationSeconds = (ex) => ex?.duration || (ex?.sets ? ex.sets * (e
 
 const motivations = ["You're crushing it.","Push through the burn.","Almost there, don't give up.","You're stronger than yesterday.","Feel the power.","Every rep counts.","Let's go."];
 
+// Read the live accent token so exported cards match the user's chosen colour.
+function shareCardAccent() {
+  const raw = typeof document === 'undefined'
+    ? ''
+    : getComputedStyle(document.documentElement).getPropertyValue('--accent-solid').trim();
+  const match = /^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/.exec(raw);
+  if (!match) {
+    return { main: '#6366f1', light: '#a855f7', faint: 'rgba(99,102,241,0.07)', glow: 'rgba(99,102,241,0.18)', watermark: 'rgba(99,102,241,0.5)' };
+  }
+  const [, h, s, l] = match;
+  const base = `${h} ${s}% ${l}%`;
+  const alpha = (value) => `hsl(${base} / ${value})`;
+  return {
+    main: `hsl(${base})`,
+    light: `hsl(${h} ${s}% ${Math.min(88, Number(l) + 16)}%)`,
+    faint: alpha(0.07),
+    glow: alpha(0.18),
+    watermark: alpha(0.5),
+  };
+}
+
 function generateShareCard({ workoutTitle, duration, calories, rating, difficulty }) {
+  const accent = shareCardAccent();
   const size = 1080;
   const canvas = document.createElement('canvas');
   canvas.width = size; canvas.height = size;
@@ -134,18 +156,18 @@ function generateShareCard({ workoutTitle, duration, calories, rating, difficult
   ctx.fillStyle = bg; ctx.fillRect(0, 0, size, size);
 
   // Subtle grid pattern
-  ctx.strokeStyle = 'rgba(99,102,241,0.07)'; ctx.lineWidth = 1;
+  ctx.strokeStyle = accent.faint; ctx.lineWidth = 1;
   for (let x = 0; x < size; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke(); }
   for (let y = 0; y < size; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke(); }
 
   // Glow
   const glow = ctx.createRadialGradient(200, 200, 0, 200, 200, 500);
-  glow.addColorStop(0, 'rgba(99,102,241,0.18)'); glow.addColorStop(1, 'transparent');
+  glow.addColorStop(0, accent.glow); glow.addColorStop(1, 'transparent');
   ctx.fillStyle = glow; ctx.fillRect(0, 0, size, size);
 
   // Logo bar
   const accentGrad = ctx.createLinearGradient(80, 0, 500, 0);
-  accentGrad.addColorStop(0, '#6366f1'); accentGrad.addColorStop(1, '#a855f7');
+  accentGrad.addColorStop(0, accent.main); accentGrad.addColorStop(1, accent.light);
   ctx.fillStyle = accentGrad;
   ctx.beginPath(); ctx.roundRect(80, 80, 300, 56, 16); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.font = 'bold 36px system-ui, sans-serif';
@@ -165,7 +187,7 @@ function generateShareCard({ workoutTitle, duration, calories, rating, difficult
     ctx.fillStyle = 'rgba(255,255,255,0.07)';
     ctx.beginPath(); ctx.roundRect(80, y, 420, 86, 20); ctx.fill();
     ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillStyle = '#c7d2fe'; ctx.fillText(val, 110, y + 55);
-    ctx.font = '28px system-ui, sans-serif'; ctx.fillStyle = '#6366f1'; ctx.fillText(label, 110, y + 80);
+    ctx.font = '28px system-ui, sans-serif'; ctx.fillStyle = accent.main; ctx.fillText(label, 110, y + 80);
   };
   drawStat('Duration', duration, 330);
   drawStat('Calories burned', `${calories} cal`, 440);
@@ -190,7 +212,7 @@ function generateShareCard({ workoutTitle, duration, calories, rating, difficult
   ctx.fillText(new Date().toLocaleDateString('en', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }), 80, 740);
 
   // Watermark
-  ctx.fillStyle = 'rgba(99,102,241,0.5)'; ctx.font = '26px system-ui, sans-serif';
+  ctx.fillStyle = accent.watermark; ctx.font = '26px system-ui, sans-serif';
   ctx.fillText('xfit-bpe.pages.dev', 80, size - 60);
 
   return canvas.toDataURL('image/png');

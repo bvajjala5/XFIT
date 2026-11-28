@@ -107,30 +107,33 @@
     --radius: 0.875rem;
   }
 
-  /* ── ACCENT: Blueprint ──
-     One confident blue for active states and CTAs, plus a quiet slate support
-     tone. Backgrounds, cards, borders and body copy remain neutral so colour
-     stays high-value instead of turning every surface into a signal. */
-  html[data-accent='blueprint'] {
-    --primary: 214 76% 52%;
-    --primary-foreground: 0 0% 100%;
-    --accent: 214 22% 42%;
-    --accent-foreground: 0 0% 100%;
-    --accent-text: 213 68% 70%;
-    --accent-solid: 214 72% 46%;
-    --ring: 214 76% 62%;
-    --card-glow: 214 22% 42%;
-    --brand-glow: 214 76% 52%;
+  /* ── ACCENT: Custom ──
+     `applyAccent` writes the user's hex as --custom-* HSL parts. Every colour
+     token that represents something active or tappable follows it, including
+     the centre dock action and the AI launcher glow. Backgrounds, cards,
+     borders and body copy stay neutral. */
+  html[data-accent='custom'] {
+    --primary: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
+    --primary-foreground: var(--custom-foreground);
+    --accent: var(--custom-h) var(--custom-s) var(--custom-l);
+    --accent-foreground: var(--custom-foreground);
+    --accent-text: var(--custom-h) var(--custom-s) var(--custom-text-dark);
+    --accent-solid: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
+    --ring: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
+    --card-glow: var(--custom-h) var(--custom-s) var(--custom-l);
+    --brand-glow: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
+    --nav-action: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
+    --nav-action-foreground: var(--custom-foreground);
   }
-  html[data-accent='blueprint'].theme-alabaster {
-    --primary: 216 72% 42%;
-    --primary-foreground: 0 0% 100%;
-    --accent: 214 22% 46%;
-    --accent-text: 216 68% 38%;
-    --accent-solid: 216 72% 40%;
-    --ring: 216 72% 46%;
-    --card-glow: 214 22% 46%;
-    --brand-glow: 216 72% 42%;
+  html[data-accent='custom'].theme-alabaster {
+    --primary: var(--custom-h) var(--custom-s) var(--custom-solid-light);
+    --accent-text: var(--custom-h) var(--custom-s) var(--custom-text-light);
+    --accent-solid: var(--custom-h) var(--custom-s) var(--custom-solid-light);
+    --ring: var(--custom-h) var(--custom-s) var(--custom-solid-light);
+    --card-glow: var(--custom-h) var(--custom-s) var(--custom-l);
+    --brand-glow: var(--custom-h) var(--custom-s) var(--custom-solid-light);
+    --nav-action: var(--custom-h) var(--custom-s) var(--custom-solid-light);
+    --nav-action-foreground: var(--custom-foreground);
   }
 
   * { @apply border-border; }

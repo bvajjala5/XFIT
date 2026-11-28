@@ -12,7 +12,10 @@ const RELEASES = [
       'Typing a duration in the workout timer now shows that exact time left. “0:45” means 45 seconds on the clock, not 15.',
       'The interactive demo player has the same Time mode and typed-duration behaviour as the full workout player.',
       'The run tracker now has a close control on every screen, including an active run. Leaving mid-run asks first and returns to the screen you came from.',
-      'Profile now has one Customization card for wallpaper and a restrained accent choice: Neutral ink or Blueprint, with colour kept for CTAs and active states.',
+      'Profile now has one Customization card for wallpaper and an accent choice: Neutral ink or any custom colour, with colour kept for CTAs, active states and the centre AI action.',
+      'The loading logo now sits directly on the wallpaper without a tile or box, and the U keeps spinning inside the emblem.',
+      'Sign-in now explains the whole app — AI coaching, plans, nutrition, health and progress — instead of three short labels.',
+      'New accounts get a short tour, a few setup questions, and optional starter goals. Everything can be skipped with “Maybe later”.',
     ],
   },
   {

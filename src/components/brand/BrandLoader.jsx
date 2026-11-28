@@ -1,14 +1,13 @@
-
 const SIZES = {
-  xs: { tile: 'h-7 w-7 rounded-lg', mark: 'w-5' },
-  sm: { tile: 'h-10 w-10 rounded-xl', mark: 'w-7' },
-  md: { tile: 'h-14 w-14 rounded-2xl', mark: 'w-11' },
-  lg: { tile: 'h-24 w-24 rounded-[1.75rem]', mark: 'w-[4.5rem]' },
+  xs: { mark: 'w-7' },
+  sm: { mark: 'w-10' },
+  md: { mark: 'w-16' },
+  lg: { mark: 'w-28' },
 }
 
 /**
- * The app's loading mark: the barbell logo with the U in the middle spinning.
- * The tile inverts with the theme just like the static logo.
+ * The app's loading mark: the barbell logo drawn straight on the wallpaper,
+ * with the U in the middle spinning. No tile or box behind it.
  */
 export default function BrandLoader({ size = 'md', className = '', label }) {
   const s = SIZES[size] ?? SIZES.md
@@ -19,14 +18,9 @@ export default function BrandLoader({ size = 'md', className = '', label }) {
       aria-live={label ? 'polite' : undefined}
       aria-hidden={label ? undefined : 'true'}
     >
-      <span
-        className={`relative flex items-center justify-center overflow-hidden bg-[hsl(var(--brand-tile))] shadow-[0_12px_32px_-12px_rgba(0,0,0,0.55)] ring-1 ring-[hsl(var(--brand-mark)/0.22)] ${s.tile}`}
-      >
-        <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_15%,hsl(var(--brand-mark)/0.16),transparent_65%)]" />
-        <span className={`brand-loader shrink-0 ${s.mark}`}>
-          <span className="brand-loader-frame" />
-          <span className="brand-loader-u" />
-        </span>
+      <span className={`brand-loader shrink-0 ${s.mark}`}>
+        <span className="brand-loader-frame" />
+        <span className="brand-loader-u" />
       </span>
       {label && <p className="text-sm text-muted-foreground">{label}</p>}
     </div>
