@@ -262,7 +262,7 @@ export default function Profile() {
       </div>
       <GlassCard id="profile-settings" className={`scroll-mt-24 transition-shadow ${location.hash === '#profile-settings' ? 'ring-2 ring-primary/60' : ''}`}>
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-semibold flex items-center gap-2"><Settings className="w-4 h-4"/> Profile Settings</h2>
+          <h2 className="font-semibold flex items-center gap-2"><Settings className="w-4 h-4 text-accent-ink"/> Profile Settings</h2>
           {!editing && <Button variant="secondary" size="sm" className="rounded-full text-xs" onClick={()=>setEditing(true)}>Edit</Button>}
         </div>
         {editing ? (
@@ -446,9 +446,9 @@ export default function Profile() {
           </GlassCard>
           <GlassCard className="space-y-2">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">My Fitness</p>
-            <Link to="/history" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Dumbbell className="w-4 h-4 text-muted-foreground" /> Workout History</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
+            <Link to="/history" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Dumbbell className="w-4 h-4 text-accent-ink" /> Workout History</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
-            <Link to="/records" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Trophy className="w-4 h-4 text-muted-foreground" /> Personal Records</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
+            <Link to="/records" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Trophy className="w-4 h-4 text-accent-ink" /> Personal Records</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
           </GlassCard>
           <GlassCard className="space-y-2">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Legal</p>

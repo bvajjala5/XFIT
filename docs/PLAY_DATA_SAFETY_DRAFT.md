@@ -1,0 +1,51 @@
+# Play Data Safety draft — review before submitting
+
+This is a working draft grounded in the current code. It is **not** submitted anywhere. Review it against the live Play Console form before making any change.
+
+## What the app collects
+
+- **Account info:** Google account name, email address, and profile photo used for sign-in and display.
+- **App content the user creates:** workout logs, custom workouts, nutrition logs and food corrections, goals, run imports, check-ins, and community reports.
+- **Age band:** a simple 13+ confirmation stored only in device `localStorage`; it is never sent to Firestore or analytics.
+- **AI text the user sends:** chat prompts and messages are sent to Google Gemini to generate a reply.
+- **Camera stills:** only when the user explicitly taps Capture in Form Check. The chosen still is sent to Google Gemini for tips and is not retained by Uttar Fitness. There is no automatic or periodic camera analysis.
+- **Voice input:** optional browser speech recognition for rep counting. Uttar Fitness does not record, store, or transmit audio or transcripts. The microphone is off until the user taps the voice chip.
+
+## What is not collected automatically
+
+- No silent health reads. Health Connect / Apple Health integration is not shipped.
+- No raw health values, prompts, food names, file contents, dates, or document IDs in analytics.
+- No session replay, keystroke capture, advertising tracking, or marketing email list.
+- No automatic writes from Uttar AI suggestions. Suggestions are read-only until the user reviews and taps Apply/Accept/Add to Log.
+- No payment, subscription, quota, or checkout flow. Uttar AI is free.
+
+## How data is used
+
+- To provide workouts, tracking, progress views, imported runs, nutrition logging, and optional AI coaching.
+- To show the user their own data back to them.
+- To send explicit user requests to Google Gemini.
+
+## Analytics wording
+
+Anonymous daily counts and small categorical buckets are stored for feature use, such as workout starts, AI request modes, check-ins, and form-check captures. They never include raw health values, message content, food names, file contents, or identifiers.
+
+## Third parties
+
+- Google Firebase — authentication and app data storage
+- Google Gemini AI — chat, grounded insights, meal parsing, run-import note, and explicit form-check stills
+- USDA FoodData Central — bundled food database
+- Open Food Facts — only when the user searches packaged foods
+
+## Contact and legal
+
+- Privacy policy: in-app `/privacy` page
+- Support email: `bhanu.charan.vajjala@gmail.com`
+- DMCA notice text is in the privacy policy; agent registration still needs legal/business details and payment.
+
+## Suggested Play answers
+
+- **Data collected:** App activity, App info/performance, Account info, User content, Photos and videos (only explicit form-check stills), Voice or sound audio (only optional browser recognition, not retained).
+- **Data shared:** User content and account info are processed by service providers (Firebase, Gemini) for core features.
+- **Data not collected:** precise location, contacts, SMS, call logs, browsing history, advertising identifiers.
+- **Encryption in transit:** Yes.
+- **Deletion:** User can delete the account and data from Profile.

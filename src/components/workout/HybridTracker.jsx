@@ -69,7 +69,7 @@ export default function HybridTracker({
   const voiceLabel = !voiceSupported ? 'Voice unavailable'
     : voiceStatus === 'blocked' ? 'Mic blocked'
       : voiceStatus === 'error' ? 'Voice error'
-        : voiceEnabled ? 'Listening…' : 'Count by voice'
+        : voiceEnabled ? 'Listening…' : 'Voice · en-US'
   const voiceMessage = voiceStatus === 'listening'
     ? voiceLastHeard
       ? `Heard “${voiceLastHeard}” — waiting for ${actual + 1}.`
@@ -78,7 +78,9 @@ export default function HybridTracker({
       ? 'Microphone blocked. Use + to count.'
       : voiceStatus === 'error'
         ? 'Voice counting unavailable. Use + to count.'
-        : ''
+        : voiceEnabled
+          ? 'Next number only. +/− always works.'
+          : ''
 
   const actionLabel = isTransition
     ? 'Start next now'
@@ -162,8 +164,8 @@ export default function HybridTracker({
                 aria-pressed={voiceEnabled}
                 aria-label={voiceSupported ? 'Count reps by voice' : 'Voice counting is not supported in this browser'}
                 title={voiceSupported
-                  ? 'The app does not record or store audio. The browser handles speech recognition.'
-                  : 'Voice counting is not supported in this browser.'}
+                  ? 'Experimental browser speech recognition. US English only; say just the next rep number. Uttar Fitness does not record or store audio, and +/− always works.'
+                  : 'Voice counting is not supported in this browser. Use +/− to count.'}
                 className={`flex h-[var(--player-chip)] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${voiceEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
               >
                 {voiceSupported ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />} {voiceLabel}

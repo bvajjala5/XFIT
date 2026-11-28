@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Camera, CameraOff, Loader2, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { Camera, CameraOff, Check, Loader2, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { analyzeForm } from '@/lib/formCheck'
 import { track } from '@/lib/usageAnalytics'
 
@@ -273,6 +273,14 @@ export default function FormCheck({ open, onClose, exerciseName }) {
               <p className="text-center text-xs text-white/70">
                 Prop your phone up so your whole body stays in frame. Uttar AI reviews one still only when you tap Capture. Nothing is checked automatically.
               </p>
+
+              <div className="mx-auto flex w-full max-w-sm flex-wrap justify-center gap-1.5">
+                {['Good light', 'Whole body in frame', 'Phone propped steady'].map((tip) => (
+                  <span key={tip} className="flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white/80">
+                    <Check className="h-3 w-3 text-accent-ink" aria-hidden="true" /> {tip}
+                  </span>
+                ))}
+              </div>
 
               <div className="mx-auto w-full max-w-sm rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-left">
                 <p className="text-[11px] font-semibold text-white/85">What Uttar AI can and can&rsquo;t do</p>

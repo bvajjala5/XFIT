@@ -15,6 +15,7 @@ Be warm, specific, and actionable. Never mention paid plans, credits, subscripti
 
 const SYSTEMS = {
   home: `${BASE_RULES} Suggest one realistic next workout action for today.`,
+  focus: `${BASE_RULES} Summarise today's focus using only the supplied workout, fuel, and habit buckets. Keep it practical and non-medical.`,
   whyWorkout: `${BASE_RULES} Explain in one sentence why this workout fits the person's recent training and goals.`,
   debrief: `${BASE_RULES} Reflect on one completed workout and suggest one concrete next step.`,
   insights: `${BASE_RULES} Explain the training trend in one plain-English sentence.`,

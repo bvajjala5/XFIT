@@ -583,11 +583,11 @@ export default function UttarAI({ onClose, prefill = null }) {
       </header>
 
       {confirmClear && (
-        <div role="alert" className="mx-4 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px]">
-          <span className="font-semibold text-amber-200">Clear this conversation?</span>
+        <div role="alertdialog" aria-label="Clear conversation" className="mx-4 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-card/95 px-3 py-2 text-[11px] shadow-lg">
+          <span className="font-semibold text-foreground">Clear this conversation?</span>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setConfirmClear(false)} className="soft-button min-h-[36px] border-transparent bg-background/40 px-2.5 py-1 text-[11px]">Cancel</button>
-            <button type="button" onClick={clearChat} className="pill-button min-h-[36px] border-amber-400/40 bg-amber-400/20 px-2.5 py-1 text-[11px] text-amber-100 hover:bg-amber-400/30 hover:text-amber-50">Clear chat</button>
+            <button type="button" onClick={() => setConfirmClear(false)} className="soft-button min-h-[36px] border-transparent bg-background/40 px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground">Cancel</button>
+            <button type="button" onClick={clearChat} className="pill-button min-h-[36px] border-primary/40 bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground">Clear chat</button>
           </div>
         </div>
       )}

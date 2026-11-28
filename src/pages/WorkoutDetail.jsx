@@ -17,10 +17,12 @@ import FormCheck from '@/components/workout/FormCheck';
 import WhyThisWorkout from '@/components/workout/WhyThisWorkout';
 import ShortOnTimeCard from '@/components/workout/ShortOnTimeCard';
 
+// Workout type is a tappable-looking status chip, so it follows the chosen accent
+// instead of a fixed type colour. This keeps custom accents consistent.
 const typeColors = {
-  hiit:'bg-red-500/20 text-red-400', yoga:'bg-purple-500/20 text-purple-400',
-  strength:'bg-blue-500/20 text-blue-400', cardio:'bg-green-500/20 text-green-400',
-  mobility:'bg-amber-500/20 text-amber-400'
+  hiit:'bg-primary/12 text-accent-ink', yoga:'bg-primary/12 text-accent-ink',
+  strength:'bg-primary/12 text-accent-ink', cardio:'bg-primary/12 text-accent-ink',
+  mobility:'bg-primary/12 text-accent-ink'
 };
 
 // ── DEFAULT DURATIONS FOR LOCKED IN ──────────────────────────────────────

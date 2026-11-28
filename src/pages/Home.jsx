@@ -301,6 +301,7 @@ export default function Home() {
           recommended={recommended}
           scheduled={scheduled}
           todayLogged={todayLogged}
+          userId={user?.uid}
         />
 
         {/* Start */}

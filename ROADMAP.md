@@ -249,6 +249,10 @@ passes and production access is approved, release in this order:
      post-workout debrief, plain-English Insights summary, and Uttar AI next-action
      buttons. These use counts/aggregates, have deterministic fallbacks, and do not
      write data. They are not bundled into a native release until explicit approval.
+   - Today’s Focus is now website-only too: workout, macro target, small habit and
+     AI tip in one dismissible card. It returns when the underlying state changes.
+     Native release prep lives in `docs/NATIVE_RELEASE_CHECKLIST.md`; Data Safety,
+     DMCA agent, and tester-nudge drafts are prepared but not submitted.
    - Second website-only batch: approval-gated weekly-plan adjustment, adaptive
      in-player cues, My Goals suggestions, shorter-workout and similar-session
      comparisons, Uttar AI prefill from page buttons, typed meal amounts and

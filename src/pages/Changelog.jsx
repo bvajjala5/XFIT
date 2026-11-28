@@ -41,6 +41,10 @@ const RELEASES = [
       'Run imports now include a count-only Uttar AI check that flags unusual rows without sending file contents, dates, or row values.',
       'Daily check-in now includes stress and an optional Uttar AI suggestion built from broad readiness buckets. It stays manual only — no Health Connect or Apple Health reading happens automatically.',
       'Form check now reviews one still only when you tap Capture, returns two or three practical tips, and never records or stores frames.',
+      'Home now shows one Today’s Focus card with your next workout, nutrition target, small habit and a grounded Uttar AI tip. The X hides that message until your focus changes, then it returns automatically.',
+      'Form check now shows a quick good-light / whole-body / steady-phone checklist, and voice counting now states that it is experimental, US English only and next-number-only while keeping +/− available.',
+      'Your chosen accent now reaches the Profile settings, Workout History and Personal Records icons, plus the workout type chip on the pre-workout page.',
+      'The Uttar AI clear-chat confirmation now uses the normal card surface and readable foreground text instead of low-contrast orange.',
     ],
   },
   {
