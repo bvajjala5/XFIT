@@ -1,4 +1,4 @@
-import { Camera, Dumbbell, Minus, Pause, Play, Plus, Timer, Zap } from 'lucide-react'
+import { Camera, Dumbbell, Mic, MicOff, Minus, Pause, Play, Plus, Timer, Zap } from 'lucide-react'
 import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking'
 import { MOVEMENTS } from '@/lib/poseCounter'
 import PoseRepCounter from './PoseRepCounter'
@@ -53,6 +53,7 @@ function TimerSurface({ paused, onPauseToggle, tone = 'work', children }) {
 export default function HybridTracker({
   exercise, phase, restLeft, transitionLeft, nextExerciseName, elapsed, actual, weight, paused,
   poseEnabled, movement, setIndex = 0,
+  voiceSupported = false, voiceEnabled = false, voiceStatus = 'idle', onVoiceToggle,
   onPoseToggle, onAdjust, onWeightChange, onModeChange, onCompleteSet, onSkipRest, onSkipBreak,
   onCameraReps, onRestAdjust, onPauseToggle,
 }) {
@@ -65,6 +66,17 @@ export default function HybridTracker({
   const progress = Math.min(100, Math.round((elapsed / target) * 100))
   const cameraLabel = movement ? MOVEMENTS[movement]?.label : null
   const hasAnotherSet = setIndex + 1 < (exercise?.setCount || 1)
+  const voiceLabel = !voiceSupported ? 'Voice unavailable'
+    : voiceStatus === 'blocked' ? 'Mic blocked'
+      : voiceStatus === 'error' ? 'Voice error'
+        : voiceEnabled ? 'Listening…' : 'Count by voice'
+  const voiceMessage = voiceStatus === 'listening'
+    ? 'Say the next rep number. Stops when you pause.'
+    : voiceStatus === 'blocked'
+      ? 'Microphone blocked. Use + to count.'
+      : voiceStatus === 'error'
+        ? 'Voice counting unavailable. Use + to count.'
+        : ''
 
   const actionLabel = isTransition
     ? 'Start next now'
@@ -126,33 +138,53 @@ export default function HybridTracker({
         </TimerSurface>
       )}
 
-      {/* Camera counting and the optional weight sit together, above the one action row. */}
+      {/* Camera counting, voice counting and the optional weight share one compact row. */}
       {isWork && (cameraLabel || isReps) && (
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {cameraLabel && (
-            <button
-              type="button"
-              onClick={onPoseToggle}
-              aria-pressed={poseEnabled}
-              className={`flex h-[var(--player-chip)] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold transition-colors ${poseEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
-            >
-              <Camera className="h-3.5 w-3.5" /> {poseEnabled ? 'Camera on' : `Count ${cameraLabel.toLowerCase()}`}
-            </button>
+        <>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {cameraLabel && (
+              <button
+                type="button"
+                onClick={onPoseToggle}
+                aria-pressed={poseEnabled}
+                className={`flex h-[var(--player-chip)] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold transition-colors ${poseEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
+              >
+                <Camera className="h-3.5 w-3.5" /> {poseEnabled ? 'Camera on' : `Count ${cameraLabel.toLowerCase()}`}
+              </button>
+            )}
+            {isReps && !cameraLabel && (
+              <button
+                type="button"
+                onClick={onVoiceToggle}
+                disabled={!voiceSupported}
+                aria-pressed={voiceEnabled}
+                aria-label={voiceSupported ? 'Count reps by voice' : 'Voice counting is not supported in this browser'}
+                title={voiceSupported
+                  ? 'The app does not record or store audio. The browser handles speech recognition.'
+                  : 'Voice counting is not supported in this browser.'}
+                className={`flex h-[var(--player-chip)] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${voiceEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
+              >
+                {voiceSupported ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />} {voiceLabel}
+              </button>
+            )}
+            {isReps && (
+              <label className="flex h-[var(--player-chip)] items-center gap-1.5 rounded-full border border-border/60 bg-secondary/40 px-2.5">
+                <Dumbbell className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="text-[10px] font-bold text-muted-foreground">Weight</span>
+                <input
+                  value={weight}
+                  onChange={(event) => onWeightChange(event.target.value)}
+                  placeholder="optional"
+                  aria-label="Weight used for this set"
+                  className="w-16 min-w-0 bg-transparent text-right text-[11px] font-bold outline-none placeholder:font-normal placeholder:text-muted-foreground/60"
+                />
+              </label>
+            )}
+          </div>
+          {isReps && !cameraLabel && voiceMessage && (
+            <p aria-live="polite" className="text-center text-[9px] leading-tight text-muted-foreground">{voiceMessage}</p>
           )}
-          {isReps && (
-            <label className="flex h-[var(--player-chip)] items-center gap-1.5 rounded-full border border-border/60 bg-secondary/40 px-2.5">
-              <Dumbbell className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <span className="text-[10px] font-bold text-muted-foreground">Weight</span>
-              <input
-                value={weight}
-                onChange={(event) => onWeightChange(event.target.value)}
-                placeholder="optional"
-                aria-label="Weight used for this set"
-                className="w-16 min-w-0 bg-transparent text-right text-[11px] font-bold outline-none placeholder:font-normal placeholder:text-muted-foreground/60"
-              />
-            </label>
-          )}
-        </div>
+        </>
       )}
 
       {/* One row: minus, the only action that matters right now, plus. */}

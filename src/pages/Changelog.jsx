@@ -12,6 +12,7 @@ const RELEASES = [
       'The workout player now fits on one phone screen: tap the timer to pause or resume, use plus/minus to adjust time or reps, and one adaptive Complete set / Next exercise button replaces the separate typed-time box, Apply button and next button.',
       'Camera counting and optional weight now sit in a compact row above the main action, with the exercise demo kept below the timer.',
       'Player spacing, timer size and demo size now scale with the device: compact on short phones and roomier on tall ones, while still fitting one screen.',
+      'Reps exercises without camera counting can now use opt-in voice counting: tap the mic chip and say the next rep number. The microphone stays off until then, stops when you pause, and plus/minus remain available. The app does not record or store audio.',
       'The run tracker now has a close control on every screen, including an active run. Leaving mid-run asks first and returns to the screen you came from.',
       'Profile now has one Customization card for wallpaper and an accent choice: Neutral ink or any custom colour, with colour kept for CTAs, active states and the centre AI action.',
       'The loading logo now sits directly on the wallpaper without a tile or box, and the U keeps spinning inside the emblem.',

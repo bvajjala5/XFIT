@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import GlassCard from '@/components/shared/GlassCard';
 import NotFound from '@/components/shared/NotFound';
 import useFocusTrap from '@/hooks/useFocusTrap';
+import useVoiceCounter from '@/hooks/useVoiceCounter';
 import WorkoutDemo from '@/components/workout/WorkoutDemo';
 import FormCheck from '@/components/workout/FormCheck';
 import { toast } from 'sonner';
@@ -720,6 +721,13 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     playBeep(720, 0.06);
     navigator.vibrate?.(20);
   };
+  const handleVoiceRep = () => {
+    const ex = sessionRef.current?.exercises[exIndexRef.current];
+    if (!ex || ex.mode !== MODE_REPS || phaseRef.current !== 'work' || isPaused) return;
+    setPrimaryValue(actualRef.current + 1);
+    playBeep(780, 0.05);
+    navigator.vibrate?.(15);
+  };
 
   const applyRestSeconds = (seconds) => {
     if (phaseRef.current !== 'rest') return;
@@ -850,6 +858,16 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     }
   };
 
+  const currentExercise = exercises[exIndex] || exercises[0] || {};
+  const exState = session?.exercises?.[exIndex];
+  const movement = movementFromExercise(exState?.name || currentExercise?.name || '');
+  const voiceCounter = useVoiceCounter({
+    active: phase === 'work' && exState?.mode === MODE_REPS && !movement && !isPaused && !isComplete,
+    exerciseKey: `${sessionKey || 'local'}:${exIndex}`,
+    expectedRep: actual + 1,
+    onCount: handleVoiceRep,
+  });
+
   const closeLogModal = () => setShowLogModal(false);
   const closePRModal = () => setShowPRModal(false);
   useFocusTrap(logModalRef, isComplete && showLogModal, closeLogModal);
@@ -883,15 +901,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     if (window.confirm('Restart this workout from the first set? Your saved progress will be cleared.')) restartWorkout();
   };
 
-  const currentExercise = exercises[exIndex] || exercises[0] || {};
-  const exState = session?.exercises?.[exIndex];
-  const movement = movementFromExercise(exState?.name || currentExercise?.name || '');
   const tooFast = isWorkoutTooFast(totalTime, expectedSeconds);
   const minimumSeconds = Math.round(expectedSeconds * MIN_WORKOUT_DURATION_RATIO);
   const overallProgress = sessionProgress(session).percent;
   const formatTime = s => `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`;
   const calories = caloriesFor(totalTime);
-
 
   if (isComplete) {
     return (
@@ -1160,6 +1174,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               paused={isPaused}
               poseEnabled={poseEnabled}
               movement={movement}
+              voiceSupported={voiceCounter.supported}
+              voiceEnabled={voiceCounter.enabled}
+              voiceStatus={voiceCounter.status}
+              onVoiceToggle={voiceCounter.toggle}
               setIndex={setIndex}
               onPoseToggle={() => setPoseEnabled((value) => !value)}
               onAdjust={handleAdjust}
