@@ -204,7 +204,7 @@ export default function Home() {
     : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
     : 'Your day is ready when you are.'
 
-  const cardCls = 'bg-card/90 border border-border/50 rounded-3xl'
+  const cardCls = 'bg-card border border-border/50 rounded-3xl'
   const fmt = (n) => n.toLocaleString()
   const durationOf = (w) => { try { const v = localStorage.getItem('xfit_total_duration_' + w.id); if (v) return v } catch {} return w.duration }
 
@@ -217,25 +217,24 @@ export default function Home() {
 
       {/* Greeting + quote. The quote sits under the name so the right side of
           the header stays a single, predictable target on every screen width. */}
-      {/* Opacity only: a translated header leaves a composited layer on iOS
-          Safari, which makes the greeting look blurred when it is stationary. */}
-      <motion.header initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}
-        className="pt-3 pb-5 flex items-start justify-between gap-4 md:pt-8">
+      {/* Static on purpose: any transform or motion wrapper on the greeting
+          leaves a composited layer on iOS Safari and softens the top text. */}
+      <header className="pt-3 pb-5 flex items-start justify-between gap-4 md:pt-8">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-sm">{getGreeting()}</p>
           <h1 className="text-3xl font-extrabold tracking-tight truncate">{firstName}</h1>
-          <figure className="mt-1.5 inline-flex max-w-full rounded-full bg-card/70 px-2.5 py-1">
+          <figure className="mt-1.5 inline-flex max-w-full rounded-full bg-card px-2.5 py-1">
             <blockquote className="min-w-0 truncate text-[11px] italic leading-snug text-muted-foreground">“{quote}”</blockquote>
           </figure>
         </div>
         <div className="shrink-0">
           <GoalsTrackerButton logs={logs} />
         </div>
-      </motion.header>
+      </header>
 
       <div className="space-y-4">
         {/* Today */}
-        <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={`${cardCls} px-5 py-4 flex items-center gap-3`}>
+        <section className={`${cardCls} px-5 py-4 flex items-center gap-3`}>
           {todayLogged
             ? <CheckCircle2 className="w-6 h-6 text-green-400 shrink-0" />
             : <Circle className="w-6 h-6 text-muted-foreground shrink-0" />}
@@ -252,7 +251,7 @@ export default function Home() {
           )}
           <div className="relative shrink-0">
             <button onClick={() => { setShowHint(false); setManualCheckin(true) }}
-              className="flex items-center gap-2 rounded-full border border-transparent px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:border-foreground/20 hover:bg-secondary/40 hover:text-foreground min-h-[44px]">
+              className="flex items-center gap-2 rounded-full border border-transparent px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:border-primary/30 hover:bg-secondary/40 hover:text-accent-ink min-h-[44px]">
               <ClipboardCheck className="w-5 h-5" /> <span>Check-in</span>
             </button>
             <AnimatePresence>
@@ -267,10 +266,10 @@ export default function Home() {
               )}
             </AnimatePresence>
           </div>
-        </motion.section>
+        </section>
 
         {/* This week */}
-        <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className={`${cardCls} p-5`}>
+        <section className={`${cardCls} p-5`}>
           <div className="flex items-baseline justify-between mb-5">
             <h2 className="font-semibold">This week</h2>
             <span className="text-sm text-muted-foreground">{streak > 0 ? `${streak} day streak` : 'Last 7 days'}</span>
@@ -291,11 +290,11 @@ export default function Home() {
               </div>
             ))}
           </div>
-        </motion.section>
+        </section>
 
         {/* Start */}
         {(customWorkouts.some((w) => !w.is_split_template) || recommended) && (
-          <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className={`${cardCls} overflow-hidden`}>
+          <section className={`${cardCls} overflow-hidden`}>
             <div className="flex items-center justify-between px-5 pt-4 pb-1">
               <h2 className="font-semibold">Start a workout</h2>
               <Link to="/workouts" className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
@@ -320,35 +319,35 @@ export default function Home() {
                 <li className="px-3 pb-3 pt-1.5">
                   <Link to={`/workouts/${recommended.id}`}
                     className="group flex min-h-[64px] items-center gap-3 rounded-2xl border border-border/60 bg-secondary/40 px-3 py-2.5 transition-colors duration-200 hover:border-foreground/20 hover:bg-secondary/70 active:scale-[0.99]">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-foreground/10">
-                      <Play className="h-4 w-4 fill-current text-foreground" />
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15">
+                      <Play className="h-4 w-4 fill-current text-accent-ink" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{recommended.title}</p>
                       <p className="truncate text-xs capitalize text-muted-foreground">Suggested · {recommended.type?.replace('_', ' ')} · {durationOf(recommended)} min</p>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold text-background shadow-sm transition-transform duration-200 group-hover:scale-[1.04]">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-sm transition-transform duration-200 group-hover:scale-[1.04]">
                       Start <ChevronRight className="h-3.5 w-3.5" />
                     </span>
                   </Link>
                 </li>
               )}
             </ul>
-          </motion.section>
+          </section>
         )}
 
         {/* Quick links */}
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="grid grid-cols-3 gap-3">
-          <Link to="/plan" className={`${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
-            <CalendarDays className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">Plan</span>
+        <div className="grid grid-cols-3 gap-3">
+          <Link to="/plan" className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
+            <CalendarDays className="w-4 h-4" /><span className="text-sm font-medium">Plan</span>
           </Link>
           <button type="button" onClick={openAI} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
             <Sparkles className="w-4 h-4" /><span className="text-sm font-medium">Ask AI</span>
           </button>
-          <Link to="/run" className={`${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
-            <Zap className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">Run</span>
+          <Link to="/run" className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
+            <Zap className="w-4 h-4" /><span className="text-sm font-medium">Run</span>
           </Link>
-        </motion.div>
+        </div>
       </div>
     </div>
   )

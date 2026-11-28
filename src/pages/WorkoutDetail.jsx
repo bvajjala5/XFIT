@@ -179,27 +179,27 @@ export default function WorkoutDetail() {
         <button onClick={() => navigate(-1)} aria-label="Back" className="glass icon-button rounded-full w-11 h-11 flex items-center justify-center text-foreground hover:text-foreground">
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <div className="mt-5">
+        <div className="mt-5 min-w-0">
           <Badge className={`${typeColors[workout.type] || ''} border-0 mb-2 text-[10px] uppercase tracking-wider`}>
             {workout.type}
           </Badge>
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{workout.title || workout.name}</h1>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight break-words">{workout.title || workout.name}</h1>
           <p className="text-muted-foreground mt-1 capitalize">{workout.category?.replace(/_/g, ' ')}</p>
         </div>
       </div>
 
       <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-6 mt-2">
         {/* Stats */}
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
             { icon: Clock,   label: 'Duration',  value: `${totalCustomMins || workout.duration} min` },
             { icon: Flame,   label: 'Calories',  value: `${workout.calories_estimate || '—'}` },
             { icon: Signal,  label: 'Level',     value: workout.difficulty },
             { icon: Dumbbell,label: 'Equipment', value: workout.equipment || 'None' },
           ].map(({ icon: Icon, label, value }) => (
-            <GlassCard key={label} className="text-center py-3 px-2">
+            <GlassCard key={label} className="min-w-0 text-center py-3 px-2 sm:px-3">
               <Icon className="w-4 h-4 text-accent-ink mx-auto mb-1" />
-              <div className="text-sm font-bold capitalize">{value}</div>
+              <div className="text-xs sm:text-sm font-bold capitalize leading-tight break-words" title={String(value)}>{value}</div>
               <div className="text-[10px] text-muted-foreground">{label}</div>
             </GlassCard>
           ))}

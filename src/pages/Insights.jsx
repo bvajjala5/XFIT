@@ -1,6 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
 import { BarChart2, Heart } from 'lucide-react';
-import { motion } from 'framer-motion';
 import HealthHub from '@/pages/HealthHub';
 import Stats from '@/pages/Stats';
 
@@ -62,13 +61,7 @@ export default function Insights() {
                 active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              {active && (
-                <motion.span
-                  layoutId="insightsTab"
-                  className="absolute inset-0 rounded-xl bg-card shadow-sm ring-1 ring-border/60"
-                  transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
-                />
-              )}
+              {active && <span aria-hidden="true" className="absolute inset-0 rounded-xl bg-card shadow-sm ring-1 ring-border/60" />}
               <span className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${active ? 'text-accent-ink bg-primary/15' : 'bg-secondary/70'}`}>
                 <Icon className="h-4 w-4" />
               </span>

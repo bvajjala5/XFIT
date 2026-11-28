@@ -12,7 +12,7 @@ import { DAYS, PRESETS, TEMPLATES, templateById } from '@/data/splits'
 import { applyPreset, ensureTemplate, fetchSchedule, restEntry, saveDay, workoutEntry } from '@/lib/weeklyPlan'
 import useFocusTrap from '@/hooks/useFocusTrap'
 
-const card = 'bg-card/90 border border-border/50 rounded-3xl'
+const card = 'bg-card border border-border/50 rounded-3xl'
 const presetWeek = (p) => p.week.map((k) => (k ? TEMPLATES[k].label : 'Rest')).join(' · ')
 
 function PickerItem({ title, sub, onClick, icon }) {
@@ -139,7 +139,7 @@ export default function WeeklyPlan() {
         </div>
         <AnimatePresence>
           {pending && (
-            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`${card} p-4 space-y-3`}>
+            <div className={`${card} p-4 space-y-3`}>
               <p className="text-sm"><span className="font-semibold">{pending.name} ({pending.sub})</span><br /><span className="text-muted-foreground">{presetWeek(pending)}</span></p>
               <p className="text-sm text-muted-foreground">This replaces your current plan. Your own workouts are not deleted.</p>
               <div className="flex gap-2">
@@ -147,7 +147,7 @@ export default function WeeklyPlan() {
                 <button onClick={() => { const p = pending; setPending(null); run(() => applyPreset(uid, p.id), `${p.name} plan is set`) }}
                   className="flex-1 min-h-[44px] rounded-xl primary-gradient text-primary-foreground text-sm font-semibold">Replace plan</button>
               </div>
-            </motion.div>
+            </div>
           )}
         </AnimatePresence>
       </section>

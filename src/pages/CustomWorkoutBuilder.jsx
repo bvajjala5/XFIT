@@ -160,7 +160,7 @@ Rules:
   return (
     <div className="p-4 md:p-8 max-w-2xl mx-auto space-y-6 pb-2 md:pb-8">
       {/* Header */}
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3">
+      <div className="flex items-center gap-3">
         {step === 2 && (
           <Button variant="ghost" size="icon" className="rounded-xl" onClick={() => setStep(1)}>
             <ChevronLeft className="w-5 h-5" />
@@ -175,7 +175,7 @@ Rules:
             {step === 1 ? 'Describe your workout — AI structures it for you' : isPlan ? 'Your AI-generated weekly split' : 'Tweak exercises before starting'}
           </p>
         </div>
-      </motion.div>
+      </div>
 
       <AnimatePresence mode="wait">
         {step === 1 ? (
@@ -254,7 +254,7 @@ Rules:
             {/* Exercise list */}
             <div className="space-y-2">
               {exercises.map((ex, idx) => (
-                <motion.div key={ex.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+                <div key={ex.id}>
                   <GlassCard className="space-y-3">
                     <div className="flex items-start gap-3">
                       <span className="w-6 h-6 rounded-full bg-primary/20 text-accent-ink text-xs flex items-center justify-center font-bold shrink-0 mt-0.5">
@@ -305,7 +305,7 @@ Rules:
                       </Button>
                     </div>
                   </GlassCard>
-                </motion.div>
+                </div>
               ))}
 
               <button

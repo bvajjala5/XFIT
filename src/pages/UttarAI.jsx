@@ -158,9 +158,9 @@ function WorkoutCard({ message, saving, onSave, onStart }) {
         <div className="min-w-0">
           <h3 className="truncate font-bold">{workout.name}</h3>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><Dumbbell className="h-3 w-3" />{workout.exercises.length} exercises</span>
-            <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{workout.estimated_duration} min</span>
-            <span className="inline-flex items-center gap-1"><Flame className="h-3 w-3" />~{workout.estimated_calories} cal</span>
+            <span className="inline-flex items-center gap-1"><Dumbbell className="h-3 w-3 text-accent-ink" />{workout.exercises.length} exercises</span>
+            <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3 text-accent-ink" />{workout.estimated_duration} min</span>
+            <span className="inline-flex items-center gap-1"><Flame className="h-3 w-3 text-accent-ink" />~{workout.estimated_calories} cal</span>
           </p>
         </div>
         <Badge variant="secondary" className="shrink-0 text-[10px] capitalize">{workout.difficulty}</Badge>
@@ -505,6 +505,10 @@ export default function UttarAI({ onClose }) {
           <div className="min-w-0">
             <h1 id="uttar-ai-title" className="text-xl font-black">Uttar AI</h1>
             <p className="truncate text-xs text-muted-foreground">Your AI coach for training, nutrition, and recovery</p>
+            <span data-ai-route={currentScreen} className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-accent-ink">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+              <span className="truncate">{currentScreen}</span>
+            </span>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -634,10 +638,10 @@ export default function UttarAI({ onClose }) {
               key={id}
               onClick={() => { setMode(id); inputRef.current?.focus() }}
               className={`flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors active:scale-[0.98] ${
-                mode === id ? 'bg-background text-foreground shadow-sm' : 'text-foreground/80 hover:bg-background/50 hover:text-foreground'
+                mode === id ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground/80 hover:bg-background/50 hover:text-foreground'
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 shrink-0 ${mode === id ? 'text-accent-ink' : 'text-foreground/60'}`} />
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${mode === id ? 'text-primary-foreground' : 'text-foreground/60'}`} />
               <span className="truncate">{label}</span>
             </button>
           ))}

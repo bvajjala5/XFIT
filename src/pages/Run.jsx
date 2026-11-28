@@ -54,14 +54,14 @@ export default function Run() {
     <div className="h-dvh-screen w-full bg-background flex flex-col overflow-hidden">
       <AnimatePresence>
         {!runActive && (
-          <motion.div key="run-header" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="absolute top-0 left-0 right-0 z-20 max-w-2xl mx-auto w-full pointer-events-none pt-[calc(1rem+env(safe-area-inset-top))] pb-4 pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(4rem+env(safe-area-inset-right))] md:pt-[calc(2rem+env(safe-area-inset-top))] md:pb-8 md:pl-[calc(2rem+env(safe-area-inset-left))] md:pr-[calc(5rem+env(safe-area-inset-right))]">
+          <div className="absolute top-0 left-0 right-0 z-20 max-w-2xl mx-auto w-full pointer-events-none pt-[calc(1rem+env(safe-area-inset-top))] pb-4 pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(4rem+env(safe-area-inset-right))] md:pt-[calc(2rem+env(safe-area-inset-top))] md:pb-8 md:pl-[calc(2rem+env(safe-area-inset-left))] md:pr-[calc(5rem+env(safe-area-inset-right))]">
             <div className="pointer-events-auto">
               <h1 className="text-2xl font-bold flex items-center gap-2 text-foreground drop-shadow-sm">
                 <Footprints className="w-6 h-6 text-accent-ink" /> Run Tracker
               </h1>
               <p className="text-muted-foreground text-sm mt-0.5">GPS tracking, pace, splits &amp; more</p>
             </div>
-          </motion.div>
+          </div>
         )}
       </AnimatePresence>
 
@@ -71,7 +71,7 @@ export default function Run() {
           onClick={requestExit}
           aria-label="Close run tracker and go back"
           title="Close and go back"
-          className="icon-button h-11 w-11 rounded-2xl border-border/50 bg-card/70 text-foreground shadow-lg backdrop-blur-xl"
+          className="icon-button h-11 w-11 rounded-2xl border-border/50 bg-card text-foreground shadow-lg"
         >
           <X className="h-5 w-5" />
         </button>

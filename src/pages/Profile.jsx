@@ -103,6 +103,8 @@ export default function Profile() {
   const [exportConfirming, setExportConfirming] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [customizationOpen, setCustomizationOpen] = useState(() => location.hash === '#app-theme');
+  const [prevHash, setPrevHash] = useState(location.hash);
   const [theme, setTheme] = useState(() => getThemeMode());
   const [accent, setAccentPreset] = useState(() => getAccent());
   const [hexDraft, setHexDraft] = useState(() => customColor(getAccent()));
@@ -125,6 +127,12 @@ export default function Profile() {
     const applied = setCustomColor(value);
     if (applied) setAccentPreset(applied);
   };
+
+  // A deep link to #app-theme must open the card before the scroll below runs.
+  if (location.hash !== prevHash) {
+    setPrevHash(location.hash);
+    if (location.hash === '#app-theme') setCustomizationOpen(true);
+  }
 
   // Uttar AI can deep-link to a Profile card, e.g. /profile#profile-settings.
   useEffect(() => {
@@ -248,8 +256,8 @@ export default function Profile() {
         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">All-time totals</p>
         <div className="grid grid-cols-3 gap-3">
           <GlassCard className="text-center"><Dumbbell className="text-accent-ink w-4 h-4 mx-auto mb-1"/><div className="text-xl font-bold">{logs.length}</div><div className="text-[10px] text-muted-foreground">Workouts</div></GlassCard>
-          <GlassCard className="text-center"><Clock className="w-4 h-4 text-muted-foreground mx-auto mb-1"/><div className="text-xl font-bold">{totalMins}</div><div className="text-[10px] text-muted-foreground">Minutes</div></GlassCard>
-          <GlassCard className="text-center"><Flame className="w-4 h-4 text-muted-foreground mx-auto mb-1"/><div className="text-xl font-bold">{totalCals}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
+          <GlassCard className="text-center"><Clock className="w-4 h-4 text-accent-ink mx-auto mb-1"/><div className="text-xl font-bold">{totalMins}</div><div className="text-[10px] text-muted-foreground">Minutes</div></GlassCard>
+          <GlassCard className="text-center"><Flame className="w-4 h-4 text-accent-ink mx-auto mb-1"/><div className="text-xl font-bold">{totalCals}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
         </div>
       </div>
       <GlassCard id="profile-settings" className={`scroll-mt-24 transition-shadow ${location.hash === '#profile-settings' ? 'ring-2 ring-primary/60' : ''}`}>
@@ -273,17 +281,28 @@ export default function Profile() {
           </div>
         )}
       </GlassCard>
-      <GlassCard id="app-theme" className={`space-y-4 scroll-mt-24 transition-shadow ${location.hash === '#app-theme' ? 'ring-2 ring-primary/60' : ''}`}>
-        <div className="flex items-center gap-2">
-          <Palette className="w-4 h-4 text-accent-ink" />
-          <div>
-            <div className="text-sm font-semibold">Customization</div>
-            <p className="text-[10px] leading-relaxed text-muted-foreground">
-              Wallpaper and accent stay on this device. Colour is reserved for what you can tap and what is active.
-            </p>
-          </div>
-        </div>
+      <GlassCard id="app-theme" className={`scroll-mt-24 transition-shadow ${location.hash === '#app-theme' ? 'ring-2 ring-primary/60' : ''}`}>
+        <button
+          type="button"
+          onClick={() => setCustomizationOpen((open) => !open)}
+          aria-expanded={customizationOpen}
+          aria-controls="customization-content"
+          className="-mx-2 flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 text-left transition-colors hover:bg-secondary/40 hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <Palette className="h-4 w-4 shrink-0 text-accent-ink" />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">Customization</span>
+              <span className="block text-[10px] leading-relaxed text-muted-foreground">
+                Wallpaper and accent stay on this device. Colour is reserved for what you can tap and what is active.
+              </span>
+            </span>
+          </span>
+          <ChevronRight className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${customizationOpen ? 'rotate-90' : ''}`} />
+        </button>
 
+        {customizationOpen && (
+        <div id="customization-content" className="space-y-4 pt-4">
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
             <Moon className="h-3 w-3 text-muted-foreground" />
@@ -380,9 +399,11 @@ export default function Profile() {
             </div>
           )}
           <p className="text-[10px] leading-relaxed text-muted-foreground">
-            Neutral ink stays monochrome. Custom colours tint every active control, icon, progress bar and accent glow — including the centre AI action. Text, cards and borders stay neutral.
+            Neutral ink stays monochrome. Custom colours tint every active control, icon, progress bar and accent glow — including the centre AI action and the active tab. Ordinary text, cards and borders stay neutral.
           </p>
         </div>
+        </div>
+        )}
       </GlassCard>
           <GlassCard id="advanced-data" className="space-y-2 scroll-mt-24">
             <button

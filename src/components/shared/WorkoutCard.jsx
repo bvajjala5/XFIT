@@ -6,19 +6,19 @@ import { Button } from '@/components/ui/button';
 
 const label = (t = '') => t.replace(/_/g, ' ');
 
-export default function WorkoutCard({ workout, index = 0, isCustom = false, onDelete, onShare, sharing = false }) {
+export default function WorkoutCard({ workout, isCustom = false, onDelete, onShare, sharing = false }) {
   const [showMenu, setShowMenu] = useState(false);
   let minutes = workout.duration;
   try { const saved = localStorage.getItem('xfit_total_duration_' + workout.id); if (saved) minutes = saved; } catch {}
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index, 8) * 0.03, duration: 0.3 }} className="relative">
+    <div className="relative">
       <Link to={`/workouts/${workout.id}`}
-        className="card-hover block h-full bg-card/90 border border-border/50 rounded-2xl p-4 hover:border-primary/40 hover:shadow-lg transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+        className="card-hover block h-full bg-card border border-border/50 rounded-2xl p-4 hover:border-primary/40 hover:shadow-lg transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
         <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label(workout.type)}</p>
         <h3 className="font-semibold leading-snug mt-1 line-clamp-2">{workout.title || workout.name}</h3>
         <div className="flex items-center gap-3 mt-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{minutes}m</span>
-          <span className="flex items-center gap-1"><Flame className="w-3 h-3" />{workout.calories_estimate || workout.estimated_calories || '—'}</span>
+          <span className="flex items-center gap-1"><Clock className="w-3 h-3 text-accent-ink" />{minutes}m</span>
+          <span className="flex items-center gap-1"><Flame className="w-3 h-3 text-accent-ink" />{workout.calories_estimate || workout.estimated_calories || '—'}</span>
           </div>
         {workout.difficulty && <p className="text-xs text-muted-foreground capitalize mt-1">{workout.difficulty}</p>}
       </Link>
@@ -65,6 +65,6 @@ export default function WorkoutCard({ workout, index = 0, isCustom = false, onDe
           </AnimatePresence>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

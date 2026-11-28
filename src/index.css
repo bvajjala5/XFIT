@@ -92,8 +92,8 @@
     --brand-tile: 0 0% 100%;
     --brand-mark: 0 0% 0%;
     --brand-glow: 0 0% 32%;
-    /* Frosted white pill, #111827 active text and #6B7280 inactive text.
-       The detached AI circle is a fixed dark fill in nav-ai-action. */
+    /* Frosted white pill with dark active text and muted inactive text. The
+       detached AI circle follows --primary, including custom colours. */
     --nav-active: 221 39% 11%;
     --nav-inactive: 220 9% 46%;
     --radius: 0.875rem;
@@ -114,6 +114,7 @@
     --ring: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
     --card-glow: var(--custom-h) var(--custom-s) var(--custom-l);
     --brand-glow: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
+    --nav-active: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
   }
   html[data-accent='custom'].theme-alabaster {
     --primary: var(--custom-h) var(--custom-s) var(--custom-solid-light);
@@ -122,6 +123,7 @@
     --ring: var(--custom-h) var(--custom-s) var(--custom-solid-light);
     --card-glow: var(--custom-h) var(--custom-s) var(--custom-l);
     --brand-glow: var(--custom-h) var(--custom-s) var(--custom-solid-light);
+    --nav-active: var(--custom-h) var(--custom-s) var(--custom-solid-light);
   }
 
   * { @apply border-border; }
@@ -141,19 +143,18 @@
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     overscroll-behavior: none;
     -webkit-overflow-scrolling: touch;
-    -webkit-font-smoothing: antialiased;
   }
 }
 
 @layer components {
-  /* In-flow cards no longer use backdrop-filter. iOS Safari composites blurred
-     cards into their own layer, which makes nearby text look soft even at rest.
-     A slightly stronger card fill keeps the same stepped surface hierarchy. */
+  /* In-flow cards are opaque and blur-free. On iOS Safari, alpha cards over the
+     fixed wallpaper and any backdrop layer can leave nearby text soft at rest.
+     The card tokens still provide the stepped dark/light surface hierarchy. */
   .glass {
-    @apply bg-card/90 border border-border/60 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.65)];
+    @apply bg-card border border-border/60 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.65)];
   }
   .glass-strong {
-    @apply bg-card/95 border border-border shadow-[0_16px_48px_-28px_rgba(0,0,0,0.7)];
+    @apply bg-card border border-border shadow-[0_16px_48px_-28px_rgba(0,0,0,0.7)];
   }
   .card-hover {
     @apply transition-all duration-200 hover:scale-[1.01] active:scale-[0.99];
@@ -219,15 +220,18 @@
     @apply flex shrink-0 items-center justify-center rounded-full outline-none;
     width: 56px;
     height: 56px;
-    background: #111827;
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 14px 30px -10px rgba(17, 24, 39, 0.7), 0 2px 8px rgba(0, 0, 0, 0.3);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: 1px solid hsl(var(--primary-foreground) / 0.18);
+    box-shadow: 0 14px 30px -10px hsl(var(--primary) / 0.65), 0 2px 8px rgba(0, 0, 0, 0.3);
+    transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
   }
   .nav-ai-action:active { transform: scale(0.95); }
-  .nav-ai-action:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-  .nav-ai-action .nav-ai-emblem { --brand-mark: 0 0% 100%; }
+  .nav-ai-action[data-active='true'] {
+    box-shadow: 0 0 0 4px hsl(var(--primary) / 0.25), 0 14px 30px -10px hsl(var(--primary) / 0.7);
+  }
+  .nav-ai-action:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 3px; }
+  .nav-ai-action .nav-ai-emblem { --brand-mark: var(--primary-foreground); }
 }
 
 /* Auto mode (and any manual switch) fades the two static wallpapers into each
@@ -308,9 +312,9 @@ html.theme-transition *::after {
 }
 
 /* ── AI entry point ───────────────────────────────────────────────────────
-   The sidebar logo (desktop) and the centre tab (mobile) double as the Uttar
-   AI launcher. Its glow is pulled from the active wallpaper accent so it feels
-   like part of the current theme instead of a floating button. */
+   The sidebar logo (desktop) and the detached circle (mobile) double as the
+   Uttar AI launcher. Both the fill and the glow follow the chosen accent, so
+   the coach stays visually part of the current theme. */
 .ai-logo::before {
   content: '';
   position: absolute;

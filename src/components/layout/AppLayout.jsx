@@ -31,6 +31,9 @@ export default function AppLayout() {
   const [aiOpen, setAiOpen] = useState(false);
   const openAI = useCallback(() => setAiOpen(true), []);
 
+  const isPathActive = (path) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
+  const activeTab = navItems.find((item) => isPathActive(item.path))?.label ?? 'Home';
+
   // Auto mode only schedules work when it is the saved preference.
   useAutoTheme();
 
@@ -98,10 +101,9 @@ export default function AppLayout() {
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.state, location.pathname, location.search, navigate]);
 
-  // No chip, fill or border per tab: active is a filled icon plus bold dark
-  // label, inactive is a clean outline icon plus muted grey label.
+  // The pill stays monochrome; only the active tab picks up the chosen accent.
   const renderMobileNav = ({ path, icon: Icon, label }) => {
-    const isActive = location.pathname === path || (path !== '/' && location.pathname.startsWith(path));
+    const isActive = isPathActive(path);
     return (
       <Link key={path} to={path}
         aria-current={isActive ? 'page' : undefined}
@@ -114,7 +116,7 @@ export default function AppLayout() {
   };
 
   // The coach lives in the app chrome on every tab: the sidebar logo on desktop
-  // and the centre slot of the mobile dock. Full-screen sessions such as
+  // and the detached accent circle on mobile. Full-screen sessions such as
   // /player/* and /run render outside this layout.
   // No opaque background on the root: the fixed wallpaper paints at -z-10,
   // behind all page content, with the html element supplying the fallback colour.
@@ -122,7 +124,7 @@ export default function AppLayout() {
     <div className="min-h-dvh-screen">
       <Wallpaper />
       <InstallBanner />
-      <UttarAILauncher open={aiOpen} onOpenChange={setAiOpen} />
+      <UttarAILauncher open={aiOpen} onOpenChange={setAiOpen} activeTab={activeTab} aiActive={aiOpen} />
       {/* Desktop sidebar */}
       <nav aria-label="Main navigation" className="hidden md:flex fixed left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,env(safe-area-inset-top))] bottom-[max(1rem,env(safe-area-inset-bottom))] w-[76px] flex-col items-center gap-2 overflow-y-auto scrollbar-none rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
         <button
@@ -132,6 +134,8 @@ export default function AppLayout() {
           onFocus={preloadUttarAI}
           aria-label="Open Uttar AI coach"
           aria-haspopup="dialog"
+          data-active={aiOpen ? 'true' : undefined}
+          data-active-tab={activeTab}
           title="Ask Uttar AI"
           className="ai-logo group relative mb-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 outline-none transition-all hover:bg-primary/20 active:scale-95 focus-visible:ring-2 focus-visible:ring-primary/50"
         >
@@ -141,7 +145,7 @@ export default function AppLayout() {
           </span>
         </button>
         {navItems.map(({ path, icon: Icon, label }) => {
-          const isActive = location.pathname === path || (path !== '/' && location.pathname.startsWith(path));
+          const isActive = isPathActive(path);
           return (
             <Link key={path} to={path}
               aria-current={isActive ? 'page' : undefined}
@@ -162,7 +166,7 @@ export default function AppLayout() {
       </main>
 
       {/* Floating split navigation: a frosted capsule for the four main tabs
-          and a detached dark circle for Uttar AI, lifted above the home bar. */}
+          and a detached accent circle for Uttar AI, above the home bar. */}
       <nav aria-label="Main navigation" className="fixed bottom-[calc(env(safe-area-inset-bottom)+8px)] left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] z-50 flex items-center gap-[11px] md:hidden">
         <div className="nav-pill">
           {navItems.map(renderMobileNav)}
@@ -174,6 +178,8 @@ export default function AppLayout() {
           onFocus={preloadUttarAI}
           aria-label="Open Uttar AI coach"
           aria-haspopup="dialog"
+          data-active={aiOpen ? 'true' : undefined}
+          data-active-tab={activeTab}
           className="nav-ai-action"
         >
           <BrandEmblem className="nav-ai-emblem w-8" />

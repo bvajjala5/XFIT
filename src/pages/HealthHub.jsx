@@ -11,7 +11,6 @@ import { Footprints, Heart, Moon, Flame, Wind, Plus, Activity, Scale, TrendingDo
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { motion } from 'framer-motion';
 import { Slider } from '@/components/ui/slider';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
@@ -384,10 +383,10 @@ export default function HealthHub({ embedded = false } = {}) {
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {isLoading
           ? Array(5).fill(0).map((_,i) => <Skeleton key={i} className="h-36 rounded-2xl"/>)
-          : metrics.map((m,i) => (
-            <motion.div key={m.key} initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{delay:i*0.06}}>
+          : metrics.map((m) => (
+            <div key={m.key}>
               <HealthMetricCard metric={m} onClick={() => setLogModalOpen(true)} />
-            </motion.div>
+            </div>
           ))
         }
       </div>

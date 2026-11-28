@@ -4,7 +4,6 @@ import { useAuth } from '@/lib/AuthContext';
 import { db } from '@/lib/firestore';
 import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
 import { Users, Dumbbell, Download, Clock, CheckCircle2, Flag } from 'lucide-react';
 import { importWorkout } from '@/lib/shareWorkout';
 import { decodeSharedWorkout } from '@/lib/workoutShareLink';
@@ -92,11 +91,7 @@ export default function Community() {
       )}
 
       {sharedLinkWorkout?.workout && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-card border border-primary/40 rounded-2xl p-4 flex items-start gap-3"
-        >
+        <div className="bg-card border border-primary/40 rounded-2xl p-4 flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
             <Dumbbell className="w-5 h-5 text-accent-ink" />
           </div>
@@ -120,7 +115,7 @@ export default function Community() {
               {importing === sharedLinkWorkout.workout.id ? '…' : 'Add to my workouts'}
             </button>
           </div>
-        </motion.div>
+        </div>
       )}
 
       {isLoading && (
@@ -140,16 +135,10 @@ export default function Community() {
       )}
 
       <div className="space-y-3">
-        {sharedWorkouts.map((w, i) => {
+        {sharedWorkouts.map((w) => {
           const alreadyImported = importedIds.has(w.id) || w.sharedBy === user?.uid;
           return (
-            <motion.div
-              key={w.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.04 }}
-              className="bg-card border border-border/60 rounded-2xl p-4 flex items-start gap-3"
-            >
+            <div key={w.id} className="bg-card border border-border/60 rounded-2xl p-4 flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
                 <Dumbbell className="w-5 h-5 text-accent-ink" />
               </div>
@@ -210,7 +199,7 @@ export default function Community() {
                   <Flag className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </motion.div>
+            </div>
           );
         })}
       </div>

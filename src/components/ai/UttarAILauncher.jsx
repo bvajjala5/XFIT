@@ -22,7 +22,7 @@ function AILoading() {
  * logo on desktop, the centre of the mobile tab bar), so the coach is reachable
  * from every tab without a floating button covering the page.
  */
-export default function UttarAILauncher({ open, onOpenChange }) {
+export default function UttarAILauncher({ open, onOpenChange, activeTab = 'Home', aiActive = false }) {
   const panelRef = useRef(null)
   const reduceMotion = useReducedMotion()
   const close = () => onOpenChange(false)
@@ -59,13 +59,15 @@ export default function UttarAILauncher({ open, onOpenChange }) {
             aria-modal="true"
             aria-labelledby="uttar-ai-title"
             tabIndex={-1}
+            data-active-tab={activeTab}
+            data-ai-active={aiActive ? 'true' : undefined}
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 48, scale: 0.985 }}
             animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 32, scale: 0.99 }}
             transition={{ type: 'spring', bounce: 0, duration: 0.34 }}
             className="relative flex h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[1.75rem] border border-border/60 bg-background shadow-[0_-20px_80px_-20px_rgba(0,0,0,0.8)] outline-none md:h-[min(86dvh,54rem)] md:rounded-[1.75rem]"
           >
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-white/[0.06] via-white/[0.02] to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-primary/15 via-primary/5 to-transparent" />
             <div className="relative mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border md:hidden" aria-hidden="true" />
 
             <Suspense fallback={<AILoading />}>

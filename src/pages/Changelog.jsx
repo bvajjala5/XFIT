@@ -20,6 +20,10 @@ const RELEASES = [
       'Accent-coloured labels and icons now share one ink token, so a custom colour reaches every intended label, icon and glyph without tinting ordinary cards or body text.',
       'Every tab and page now opens at the top. Reopening the tab you are already on also returns to the top.',
       'In-flow cards no longer use backdrop blur, so headings such as “Good afternoon” stay crisp in Safari on iPhone.',
+      'The pre-workout stats now wrap into two rows on phones, so “Intermediate” and long equipment names stay inside their own tiles.',
+      'The top of the app is crisper: in-flow cards are opaque and their entrance animations no longer leave composited layers on iOS.',
+      'Minutes and calories icons, the Plan and Run quick links, Uttar AI, the active tab and the AI mode chips now follow your chosen accent.',
+      'The Customization card on Profile is collapsed by default; tap its header to open wallpaper and accent choices.',
     ],
   },
   {
