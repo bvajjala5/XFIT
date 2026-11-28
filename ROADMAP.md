@@ -1,6 +1,6 @@
 # Uttar Fitness Roadmap
 
-_Last updated: 2026-11-28 (closed test live; global availability live; second website-only polish pass landed locally)._
+_Last updated: 2026-11-28 (closed test live; global availability live; website polish and voice counting pushed; post-test release order confirmed; Xcode downloaded for iOS test setup)._
 
 ## Current gate: closed testing
 
@@ -225,7 +225,55 @@ Uttar's wedge:
 - Form Check, demo/body-map visibility, tempo cues
 - Grounded in the user's own logged data
 
-## Queued fixes and additions — first release after closed testing
+## Post-closed-test release sequence — confirmed 2026-11-28
+
+Do not change the live v3 build while the 14-day clock is running. After the test
+passes and production access is approved, release in this order:
+
+1. **v4 — bundle the current `main` fixes**
+   - Tester-reported contrast and AI prompt density fixes.
+   - Whole-app accent/navigation/safe-area/scroll polish and COPPA age gate.
+   - One-screen adaptive workout player, compact controls, transition break,
+     vector Jump Squats demo, and duration source-of-truth fixes.
+   - Opt-in voice rep counting and the centred pre-workout header.
+   - Refresh store screenshots from clean test data and update release notes.
+   - Review Play Data Safety for the browser speech recognizer: the app does not
+     record, store, or transmit audio/transcripts, but the microphone use should
+     be described honestly if Play asks.
+
+2. **Next native release — Today’s Focus + data-grounded Uttar AI**
+   - One home card with suggested workout, macro target, small habit, and AI tip.
+   - Uttar AI references actual logged sets, reps, calories, streaks, and runs.
+   - No paywall, quota, subscription, or upgrade UI.
+
+3. **Then — Google Health Connect**
+   - Android-only; do not claim Apple Health support.
+   - Explicit opt-in, read-only, on-device first.
+   - Show the user’s own steps/workouts/sleep trends in Health/Insights.
+   - No raw health values in Firestore or admin analytics.
+   - Update Data Safety before shipping, and replace the current planned-support
+     note under **Connect a Fitness Device** only when the feature is real.
+
+4. **Then — Focus Mode V1**
+   - Entry point: `Profile → Focus Mode`.
+   - Manual in-app check-in gate; honest copy that other apps are not yet
+     system-locked.
+   - Manual check-in remains available; no camera requirement.
+
+5. **Later — Focus Mode V2 / camera verification**
+   - Android OS-level app lock only after Play policy/permission review for
+     usage access, overlay, and foreground service. Emergency calling stays
+     reachable.
+   - iOS Screen Time/Shield only after Family Controls entitlement approval;
+     shield extension cannot run the camera, so it deep-links back to Uttar.
+   - Camera reps are explicit opt-in, on-device only: no uploaded or stored
+     frames. Only derived unlock events and rep counts may be stored.
+   - Keep a cooldown/emergency escape hatch so injury or urgency never traps the
+     user.
+
+Google Health Connect and OS-level Focus Mode are deliberately **not** in v4.
+
+## Queued fixes and additions — v4 / first release after closed testing
 
 Do not add these to the live closed-test build; any native change needs a new
 version code, upload, and review. Land these with the first post-test release:
@@ -236,25 +284,24 @@ version code, upload, and review. Land these with the first post-test release:
    - Stop subtracting entered or elapsed seconds from a 60-second or elapsed
      baseline. No leftover offsets.
 
-2. **Voice Count toggle on the Reps screen**
-   - Put **Voice Count** directly above the Weight input field.
-   - Default to **Off** every time the screen loads; it is explicit opt-in.
+2. **Opt-in voice rep counting**
+   - Mic chip appears in the camera-count slot for reps exercises without camera
+     counting; default Off and explicit opt-in.
+   - Shows what it heard, stops on pause/exercise change/set completion/leave,
+     and keeps plus/minus as fallback.
 
-3. **Hands-free voice rep counting**
-   - When Voice Count is On, listen for spoken numbers and increment **REPS DONE**
-     automatically instead of requiring a tap for every rep.
-   - Keep speech audio and transcripts on-device; do not upload or store them.
-   - Needs debouncing, clear start/stop feedback, and graceful handling of
-     denied mic permission, silence, and no-network speech recognition.
+3. **Strict spoken reps**
+   - Only the exact next number advances **REPS DONE**; wrong or skipped numbers
+     are ignored.
+   - Browser Web Speech API only, set to English numbers; no native plugin.
+   - The app does not record, store, or upload audio/transcripts. Unsupported
+     browsers show a disabled chip.
 
 4. **Fix workout duration mismatch**
-   - Workouts tab cards show a different minute count from the workout detail,
-     player, and exercise list.
-   - Known example: `Core Crusher` is seeded with `duration: 25`, but its five
-     60-second exercises derive to 5 minutes in `WorkoutDetail.jsx` / the player.
-   - Decide the source of truth before changing catalog data; do not silently
-     rewrite real account data. Cards, detail, player, and logged minutes must all
-     agree.
+   - Source of truth is the exercise list plus device-local overrides; shared
+     helpers keep cards, detail, player, and logged minutes aligned.
+   - `Core Crusher` is 5 minutes, not 25; device-local
+     `xfit_durations_*` / `xfit_total_duration_*` overrides remain honored.
 
 Google Health Connect and the OS-level app-lock version of Activity Unlock remain
 later-stage work. Health Connect follows the first post-test release; Focus Mode
@@ -317,8 +364,10 @@ Ranked by impact, effort, and risk.
 ## Activity Unlock / Focus Mode — future research notes
 
 Parked for the later OS-level version of Focus Mode. Not in v3 scope. There is
-currently no `ios/` platform target in this repo, so iOS work cannot start until
-an iOS/Capacitor target exists.
+still no `ios/` platform target in this repo, so iOS work cannot start until an
+iOS/Capacitor target exists. Xcode was downloaded on 2026-11-28, but the active
+developer directory is still Command Line Tools; finish Xcode’s first launch and
+component install before adding the target.
 
 ### Desired end state
 
@@ -407,4 +456,4 @@ Uttar guardrails when this is eventually built:
 
 ## Next action
 
-The closed-test release and Google Group tester change are both live. Recruit enough new testers to reach at least 12 opted in (15–16 is safer). Each tester must join the group, opt in through the closed-test link, install/update to version code 3, actually use the app, and stay opted in for 14 continuous days. Internal testers must opt out of internal testing first. Website polish is committed to `main` and deploys automatically; do not bundle it into a native v4 or submit to Play without explicit approval. If testing passes, do the queued fixes first, then priorities **1 and 2**: Today's Focus plus data-grounded Uttar AI. Health Connect and Activity Unlock come after that.
+The closed-test release and Google Group tester change are both live. Recruit enough new testers to reach at least 12 opted in (15–16 is safer). Each tester must join the group, opt in through the closed-test link, install/update to version code 3, actually use the app, and stay opted in for 14 continuous days. Internal testers must opt out of internal testing first. Website polish and voice counting are committed to `main` and deploy automatically; do not bundle them into a native v4 or submit to Play without explicit approval. The confirmed post-test order is in the release sequence section above: v4 first, then Today’s Focus plus data-grounded Uttar AI, then Health Connect, then manual Focus Mode, then OS-level/camera Focus Mode. Xcode is downloaded locally, but no `ios/` target has been created and no native build or Play action has been started.
