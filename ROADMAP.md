@@ -1,6 +1,6 @@
 # Uttar Fitness Roadmap
 
-_Last updated: 2026-11-28 (closed test live; global availability live; website polish and voice counting pushed; post-test release order confirmed; Xcode downloaded for iOS test setup)._
+_Last updated: 2026-11-28 (closed test live; global availability live; website polish and voice counting pushed; post-test release order confirmed; local iOS target created and simulator build passing)._
 
 ## Current gate: closed testing
 
@@ -363,11 +363,13 @@ Ranked by impact, effort, and risk.
 
 ## Activity Unlock / Focus Mode — future research notes
 
-Parked for the later OS-level version of Focus Mode. Not in v3 scope. There is
-still no `ios/` platform target in this repo, so iOS work cannot start until an
-iOS/Capacitor target exists. Xcode was downloaded on 2026-11-28, but the active
-developer directory is still Command Line Tools; finish Xcode’s first launch and
-component install before adding the target.
+Parked for the later OS-level version of Focus Mode. Not in v3 scope. A local
+`ios/` Capacitor target now exists for iPhone testing only; it is not submitted
+to TestFlight or the App Store. Xcode 27.2 is active, CocoaPods is installed, the
+deployment target is iOS 15, and the Debug simulator build passes. Device install
+still needs an Apple signing team and a trusted connected iPhone. Native Google
+sign-in also needs the Firebase iOS app's `GoogleService-Info.plist` and reversed
+client ID URL scheme; until then, use demo mode/local testing. See `IOS.md`.
 
 ### Desired end state
 
@@ -456,4 +458,4 @@ Uttar guardrails when this is eventually built:
 
 ## Next action
 
-The closed-test release and Google Group tester change are both live. Recruit enough new testers to reach at least 12 opted in (15–16 is safer). Each tester must join the group, opt in through the closed-test link, install/update to version code 3, actually use the app, and stay opted in for 14 continuous days. Internal testers must opt out of internal testing first. Website polish and voice counting are committed to `main` and deploy automatically; do not bundle them into a native v4 or submit to Play without explicit approval. The confirmed post-test order is in the release sequence section above: v4 first, then Today’s Focus plus data-grounded Uttar AI, then Health Connect, then manual Focus Mode, then OS-level/camera Focus Mode. Xcode is downloaded locally, but no `ios/` target has been created and no native build or Play action has been started.
+The closed-test release and Google Group tester change are both live. Recruit enough new testers to reach at least 12 opted in (15–16 is safer). Each tester must join the group, opt in through the closed-test link, install/update to version code 3, actually use the app, and stay opted in for 14 continuous days. Internal testers must opt out of internal testing first. Website polish and voice counting are committed to `main` and deploy automatically; do not bundle them into a native v4 or submit to Play without explicit approval. The confirmed post-test order is in the release sequence section above: v4 first, then Today’s Focus plus data-grounded Uttar AI, then Health Connect, then manual Focus Mode, then OS-level/camera Focus Mode. A local `ios/` target now exists and opens in Xcode, but nothing has been submitted to TestFlight/App Store and no Android/Play action has been started.
