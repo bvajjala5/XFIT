@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+
 export default function Terms() {
   const navigate = useNavigate();
   return (
@@ -9,12 +10,13 @@ export default function Terms() {
         <h1 className="font-bold text-lg">Terms of Service</h1>
       </div>
       <main className="max-w-2xl mx-auto px-6 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] space-y-6 text-sm text-muted-foreground leading-relaxed">
-        <p className="text-xs">Last updated: June 2026</p>
+        <p className="text-xs">Last updated: November 2026</p>
         <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">1. Acceptance of Terms</h2><p>By using Uttar Fitness, you agree to these Terms of Service.</p></section>
-        <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">2. Use of Service</h2><ul className="list-disc pl-5 space-y-1"><li>Uttar Fitness is a fitness tracking application for personal use</li><li>You must provide accurate information when creating your account</li><li>You must not use Uttar Fitness for any unlawful purpose</li></ul></section>
+        <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">2. Use of Service</h2><ul className="list-disc pl-5 space-y-1"><li>Uttar Fitness is a fitness tracking application for personal use</li><li>You must be at least 13 years old to create an account and use Uttar Fitness</li><li>You must provide accurate information when creating your account</li><li>You must not use Uttar Fitness for any unlawful purpose</li></ul><p>Uttar Fitness is free to use. There are no paid plans, subscriptions, automatic renewals, or checkout flows.</p></section>
         <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">3. Health Disclaimer</h2><p>Uttar Fitness is not a medical application. Always consult a qualified healthcare professional before starting any fitness program.</p></section>
         <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">4. AI Features</h2><p>The custom workout builder uses Google Gemini AI to turn text you submit into a structured workout. Responses are AI-generated and should not replace professional medical or fitness advice.</p></section>
-        <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">5. Contact</h2><p>Questions? Email us at bhanu.charan.vajjala@gmail.com</p></section>
+        <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">5. Copyright</h2><p>We respect intellectual property rights. To report content you believe infringes your copyright, follow the notice steps in our Privacy Policy and email bhanu.charan.vajjala@gmail.com.</p></section>
+        <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">6. Contact</h2><p>Questions? Email us at bhanu.charan.vajjala@gmail.com</p></section>
       </main>
     </div>
   );

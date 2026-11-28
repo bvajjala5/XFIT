@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useAuth } from '@/lib/AuthContext'
 import { cn } from '@/lib/utils'
 import GoogleIcon from './GoogleIcon'
+import AgeGateDialog from './AgeGateDialog'
+import { hasAgeConfirmation, saveAgeBracket } from '@/lib/ageGate'
 
 const VARIANTS = {
   primary: 'bg-[hsl(var(--accent-solid))] text-primary-foreground hover:brightness-95 shadow-lg shadow-primary/20',
@@ -13,6 +15,8 @@ const VARIANTS = {
  * Google sign-in CTA shared by the landing page, the demo, and the login sheet.
  * A successful sign-in updates AuthContext, so the current public route can
  * redirect itself to the authenticated dashboard.
+ *
+ * Every entry point passes through the 13+ gate before the account is created.
  */
 export default function GoogleSignInButton({
   className = '',
@@ -23,8 +27,9 @@ export default function GoogleSignInButton({
   const { signInWithGoogle } = useAuth()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [ageGateOpen, setAgeGateOpen] = useState(false)
 
-  const handleClick = async () => {
+  const doSignIn = async () => {
     if (loading) return
     setLoading(true)
     setError('')
@@ -47,6 +52,22 @@ export default function GoogleSignInButton({
     }
   }
 
+  const handleClick = () => {
+    if (loading || ageGateOpen) return
+    if (!hasAgeConfirmation()) {
+      setAgeGateOpen(true)
+      return
+    }
+    void doSignIn()
+  }
+
+  // Called straight from the confirm button so the popup still has a user gesture.
+  const handleAgeConfirm = (bracket) => {
+    saveAgeBracket(bracket)
+    setAgeGateOpen(false)
+    void doSignIn()
+  }
+
   return (
     <div className={cn('w-full', className)}>
       <button
@@ -66,6 +87,7 @@ export default function GoogleSignInButton({
       {error && (
         <p role="alert" className="mt-2 text-center text-xs text-destructive">{error}</p>
       )}
+      {ageGateOpen && <AgeGateDialog onConfirm={handleAgeConfirm} onClose={() => setAgeGateOpen(false)} />}
     </div>
   )
 }

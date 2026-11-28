@@ -56,6 +56,13 @@
     --brand-tile: 0 0% 12%;
     --brand-mark: 0 0% 100%;
     --brand-glow: 0 0% 46%;
+    /* Bottom dock: solid surface, bright active label, light AI action. */
+    --nav-surface: 0 0% 12%;
+    --nav-border: 0 0% 24%;
+    --nav-active: 0 0% 98%;
+    --nav-inactive: 0 0% 66%;
+    --nav-action: 0 0% 92%;
+    --nav-action-foreground: 0 0% 9%;
     --radius: 0.875rem;
   }
 
@@ -89,6 +96,14 @@
     --brand-tile: 0 0% 100%;
     --brand-mark: 0 0% 0%;
     --brand-glow: 0 0% 32%;
+    /* White dock, hairline #E5E7EB-style border, #111827 active text,
+       #6B7280 inactive text, and a dark circular AI action. */
+    --nav-surface: 0 0% 100%;
+    --nav-border: 220 14% 91%;
+    --nav-active: 221 39% 11%;
+    --nav-inactive: 220 9% 46%;
+    --nav-action: 221 39% 11%;
+    --nav-action-foreground: 0 0% 100%;
     --radius: 0.875rem;
   }
 
@@ -165,6 +180,10 @@
   .pill-button {
     @apply inline-flex items-center justify-center gap-1.5 rounded-full border border-border/60 bg-secondary/50 px-3 py-1.5 text-[11px] font-bold text-muted-foreground transition-all duration-200 hover:border-primary/40 hover:bg-secondary hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50;
   }
+
+  /* The centre dock action is a filled circle, so the brand mask must follow
+     the action's foreground rather than the wallpaper's usual emblem colour. */
+  .nav-ai-emblem { --brand-mark: var(--nav-action-foreground); }
 }
 
 /* Auto mode (and any manual switch) fades the two static wallpapers into each
