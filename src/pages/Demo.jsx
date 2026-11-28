@@ -207,11 +207,11 @@ export default function Demo() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative min-h-dvh-screen overflow-hidden">
       <Wallpaper />
 
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-border/40 bg-background/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+      <header className="safe-top fixed inset-x-0 top-0 z-40 border-b border-border/40 bg-background/70 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
           <Link to="/" className="flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50" aria-label="Back to the Uttar Fitness overview">
             <BrandMark className="h-9 w-9 rounded-xl" emblemClassName="w-6" />
             <span className="text-sm font-black tracking-tight">Uttar Fitness</span>
@@ -227,7 +227,7 @@ export default function Demo() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-5xl px-4 pb-16 pt-28 sm:px-6 sm:pt-32">
+      <main className="relative z-10 mx-auto max-w-5xl px-4 pb-16 pt-[calc(7rem+env(safe-area-inset-top))] sm:px-6 sm:pt-[calc(8rem+env(safe-area-inset-top))]">
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground backdrop-blur-md">
             <Sparkles className="h-3 w-3 text-primary" /> Live demo · nothing is saved
@@ -364,7 +364,7 @@ export default function Demo() {
                 aria-label="Demo screens"
                 tabIndex={-1}
                 onKeyDown={handleTabKeyDown}
-                className="mb-3 flex gap-1 rounded-2xl border border-border/50 bg-card/60 p-1 backdrop-blur-md"
+                className="mb-3 grid grid-cols-2 gap-1 rounded-2xl border border-border/50 bg-card/60 p-1 backdrop-blur-md sm:flex"
               >
                 {TABS.map(({ key, label, icon: Icon }) => {
                   const selected = key === tab

@@ -198,7 +198,7 @@ function MobileCta() {
   return (
     <nav
       aria-label="Quick start"
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-border/50 bg-background/90 px-3 pt-3 backdrop-blur-xl transition-[transform,visibility] duration-300 sm:hidden ${visible ? 'visible translate-y-0' : 'invisible translate-y-full'}`}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-border/50 bg-background/90 pt-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur-xl transition-[transform,visibility] duration-300 sm:hidden ${visible ? 'visible translate-y-0' : 'invisible translate-y-full'}`}
       style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
       <div className="mx-auto flex max-w-md gap-2">
@@ -230,15 +230,15 @@ export default function Landing() {
   })
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative min-h-dvh-screen overflow-hidden">
       <Wallpaper />
 
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-[hsl(var(--accent-solid))] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-[max(1rem,env(safe-area-inset-left))] focus:top-[max(1rem,env(safe-area-inset-top))] focus:z-[60] focus:rounded-xl focus:bg-[hsl(var(--accent-solid))] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground">
         Skip to content
       </a>
 
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-border/40 bg-background/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <header className="safe-top fixed inset-x-0 top-0 z-40 border-b border-border/40 bg-background/70 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
           <Link to="/" className="flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50" aria-label="Uttar Fitness home">
             <BrandMark className="h-9 w-9 rounded-xl" emblemClassName="w-6" />
             <span className="text-sm font-black tracking-tight">Uttar Fitness</span>
@@ -266,7 +266,7 @@ export default function Landing() {
 
       <main id="main" className="relative z-10">
         {/* ── Hero ─────────────────────────────────────────────── */}
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-28 sm:px-6 sm:pb-20 sm:pt-36 lg:pb-28">
+        <section className="mx-auto max-w-6xl px-4 pb-16 pt-[calc(7rem+env(safe-area-inset-top))] sm:px-6 sm:pb-20 sm:pt-[calc(9rem+env(safe-area-inset-top))] lg:pb-28">
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground backdrop-blur-md">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
@@ -603,7 +603,7 @@ export default function Landing() {
       <MobileCta />
 
       <footer className="relative z-10 border-t border-border/40 bg-background/50 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 sm:pb-10 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
             <BrandMark className="h-9 w-9 rounded-xl" emblemClassName="w-6" />
             <div>

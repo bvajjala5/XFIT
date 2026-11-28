@@ -41,7 +41,7 @@ async function readUserDataCollection(uid, name) {
 }
 
 const THEME_OPTIONS = [
-  { key: 'cosmic',    label: 'Dark mode', desc: 'Pure black', icon: Moon },
+  { key: 'cosmic',    label: 'Dark mode', desc: 'Soft near-black', icon: Moon },
   { key: 'alabaster', label: 'Light mode', desc: 'Pure white', icon: Sun },
   { key: 'auto',      label: 'Auto mode', desc: 'Dark at night', icon: Clock },
 ];
@@ -58,7 +58,7 @@ function ThemePreview({ mode }) {
   if (mode === 'auto') {
     return (
       <div className="relative h-11 w-full overflow-hidden rounded-xl border border-border/40 bg-white">
-        <div className="absolute inset-y-0 left-0 w-1/2 bg-black" />
+        <div className="absolute inset-y-0 left-0 w-1/2 bg-[#141414]" />
         <span className="absolute left-2 top-2 h-1 w-6 rounded-full bg-white/30" />
         <span className="absolute right-2 top-2 h-1 w-6 rounded-full bg-black/20" />
         <span className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-secondary px-1.5 py-px text-[8px] font-bold tracking-wide text-foreground">AUTO</span>
@@ -67,7 +67,7 @@ function ThemePreview({ mode }) {
   }
   const dark = mode === 'cosmic';
   return (
-    <div className={`relative h-11 w-full overflow-hidden rounded-xl border ${dark ? 'border-white/10 bg-black' : 'border-black/10 bg-white'}`}>
+    <div className={`relative h-11 w-full overflow-hidden rounded-xl border ${dark ? 'border-white/10 bg-[#141414]' : 'border-black/10 bg-white'}`}>
       <span className={`absolute left-2 top-2 h-1 w-9 rounded-full ${dark ? 'bg-white/30' : 'bg-black/20'}`} />
       <span className={`absolute left-2 top-4 h-1 w-6 rounded-full ${dark ? 'bg-white/15' : 'bg-black/10'}`} />
     </div>
@@ -274,7 +274,7 @@ export default function Profile() {
             <Moon className="h-3 w-3 text-muted-foreground" />
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Wallpaper</p>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {THEME_OPTIONS.map(({ key, label, desc, icon: Icon }) => {
               const selected = theme === key
               return (
@@ -283,7 +283,7 @@ export default function Profile() {
                   type="button"
                   onClick={() => handleWallpaper(key)}
                   aria-pressed={selected}
-                  className={`relative min-h-[104px] rounded-2xl border p-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                  className={`relative min-h-[96px] rounded-2xl border p-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:min-h-[104px] ${
                     selected
                       ? 'border-primary/70 bg-primary/10 ring-2 ring-primary/25'
                       : 'border-border/40 bg-secondary/40 hover:border-primary/30 hover:bg-secondary/70'
@@ -297,9 +297,9 @@ export default function Profile() {
                   <ThemePreview mode={key} />
                   <div className="mt-2 flex items-center gap-1 px-0.5">
                     <Icon className={`h-3 w-3 shrink-0 ${selected ? 'text-primary' : 'text-muted-foreground'}`} />
-                    <span className="truncate text-[11px] font-semibold">{label}</span>
+                    <span className="line-clamp-2 text-[11px] font-semibold">{label}</span>
                   </div>
-                  <div className="truncate px-0.5 text-[9px] text-muted-foreground">{desc}</div>
+                  <div className="line-clamp-2 px-0.5 text-[9px] text-muted-foreground">{desc}</div>
                 </button>
               )
             })}
@@ -323,7 +323,7 @@ export default function Profile() {
                   type="button"
                   onClick={() => handleAccent(key)}
                   aria-pressed={selected}
-                  className={`relative min-h-[104px] rounded-2xl border p-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                  className={`relative min-h-[96px] rounded-2xl border p-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:min-h-[104px] ${
                     selected
                       ? 'border-primary/70 bg-primary/10 ring-2 ring-primary/25'
                       : 'border-border/40 bg-secondary/40 hover:border-primary/30 hover:bg-secondary/70'
@@ -366,7 +366,7 @@ export default function Profile() {
                   disabled={exporting}
                   className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary disabled:opacity-60"
                 >
-                  <span className="flex items-center gap-3"><Download className="h-4 w-4 text-muted-foreground" /> {exporting && exportProgress ? exportProgress : 'Export Data'}</span>
+                  <span className="flex min-w-0 items-center gap-3"><Download className="h-4 w-4 shrink-0 text-muted-foreground" /> <span className="min-w-0 truncate">{exporting && exportProgress ? exportProgress : 'Export Data'}</span></span>
                   <ChevronRight className="h-4 w-4 text-muted-foreground" />
                 </button>
                 <p className="text-[10px] leading-relaxed text-muted-foreground">Downloads a JSON copy of your workouts, nutrition, runs, health logs and preferences. It stays on your device.</p>

@@ -57,7 +57,7 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 40 }}
-          className="fixed bottom-24 left-4 right-4 z-[70] max-w-sm mx-auto"
+          className="fixed z-[70] mx-auto max-w-sm left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))]"
           style={{ bottom: 'calc(6rem + env(safe-area-inset-bottom))' }}
         >
           <div className="bg-card border border-border/60 rounded-2xl p-4 shadow-2xl flex items-start gap-3">

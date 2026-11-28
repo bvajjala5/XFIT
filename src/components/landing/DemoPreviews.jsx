@@ -39,7 +39,7 @@ function PreviewPhone({ children, label }) {
   return (
     <div className="relative mx-auto w-full max-w-[280px]" role="img" aria-label={label}>
       <div className="relative overflow-hidden rounded-[2.4rem] border border-border/70 bg-card/80 p-1.5 shadow-[0_35px_90px_-35px_rgba(0,0,0,0.75)] backdrop-blur-xl">
-        <div className="h-[470px] overflow-hidden rounded-[2rem] border border-border/50 bg-black">
+        <div className="h-[min(470px,68dvh)] min-h-[380px] overflow-hidden rounded-[2rem] border border-border/50 bg-black">
           {children}
         </div>
       </div>

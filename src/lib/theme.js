@@ -108,7 +108,7 @@ export function applyResolvedTheme(resolved, date = new Date()) {
 
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) {
-    meta.setAttribute('content', wallpaper === 'alabaster' ? '#ffffff' : '#000000')
+    meta.setAttribute('content', wallpaper === 'alabaster' ? '#ffffff' : '#141414')
   }
   if (changed) requestTransition(root)
   return wallpaper

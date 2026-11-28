@@ -237,11 +237,11 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
 
   if (status === 'idle') {
     return (
-      <div className="h-full w-full flex flex-col items-center justify-center gap-8 p-6 text-center">
+      <div className="h-full w-full flex flex-col items-center justify-center gap-4 overflow-y-auto overscroll-contain p-4 text-center sm:gap-8 sm:p-6">
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          className="w-24 h-24 rounded-full bg-primary/20 flex items-center justify-center shadow-xl shadow-primary/10"
+          className="h-16 w-16 shrink-0 rounded-full bg-primary/20 flex items-center justify-center shadow-xl shadow-primary/10 sm:h-24 sm:w-24"
         >
           <Navigation className="w-12 h-12 text-primary" />
         </motion.div>
@@ -251,7 +251,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
             GPS tracking • Pace coloring • Auto splits
           </p>
         </div>
-        <Button onClick={startRun} size="lg" className="rounded-full w-44 h-16 text-xl font-bold gap-3 shadow-lg shadow-primary/20 active:scale-95 transition-transform">
+        <Button onClick={startRun} size="lg" className="h-14 w-40 shrink-0 gap-3 rounded-full text-lg font-bold shadow-lg shadow-primary/20 transition-transform active:scale-95 sm:h-16 sm:w-44 sm:text-xl">
           <Play className="w-6 h-6 fill-current" /> Go
         </Button>
       </div>
@@ -261,7 +261,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   return (
     <div className={`relative flex flex-col ${fullScreen ? 'h-full w-full' : 'h-auto'}`}>
       {gpsError && (
-        <div className="absolute top-3 left-3 right-3 z-20 rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-2 text-xs text-red-200">
+        <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[calc(0.75rem+env(safe-area-inset-top))] z-20 rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-2 text-xs text-red-200">
           {gpsError}
         </div>
       )}
@@ -290,7 +290,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
       </div>
 
       {/* Stats overlay */}
-      <div className={`${fullScreen ? 'absolute bottom-0 left-0 right-0 p-4 z-10' : 'p-4 space-y-4 relative z-10'} space-y-4 bg-gradient-to-t from-background via-background/80 to-transparent`}>
+      <div className={`${fullScreen ? 'absolute bottom-0 left-0 right-0 z-10 max-h-[72dvh] overflow-y-auto overscroll-contain pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:max-h-[80dvh]' : 'relative z-10 space-y-4 p-4'} space-y-4 bg-gradient-to-t from-background via-background/80 to-transparent`}>
         {/* Primary stats */}
         <div className="grid grid-cols-3 gap-3">
           <div className="glass rounded-2xl p-3 text-center">

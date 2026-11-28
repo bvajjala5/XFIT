@@ -84,12 +84,12 @@ export default function HybridTracker({
         <div className="rounded-3xl border border-green-500/30 bg-green-500/5 px-4 py-6 text-center">
           <p className="text-[11px] font-black uppercase tracking-[0.2em] text-green-500">Rest</p>
           <p className="mt-1 text-6xl font-black tabular-nums text-green-500 sm:text-7xl">{formatClock(restLeft)}</p>
-          <div className="mx-auto mt-3 flex max-w-xs items-center justify-center gap-2.5">
+          <div className="mx-auto mt-3 flex max-w-xs items-center justify-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={() => onRestAdjust(-15)}
               aria-label="Subtract fifteen seconds of rest"
-              className="flex h-12 w-12 items-center justify-center rounded-2xl border border-green-500/30 bg-green-500/15 text-green-500 transition-all active:scale-95"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-green-500/30 bg-green-500/15 text-green-500 transition-all active:scale-95 sm:h-12 sm:w-12"
             >
               <Minus className="h-5 w-5" />
             </button>
@@ -100,15 +100,15 @@ export default function HybridTracker({
                 inputMode="numeric"
                 aria-label="Rest seconds"
                 placeholder={formatClock(restLeft)}
-                className="h-12 w-full min-w-0 rounded-2xl border border-green-500/30 bg-background/70 px-2 text-center text-base font-bold tabular-nums outline-none transition-colors focus:border-green-500"
+                className="h-11 w-full min-w-0 rounded-2xl border border-green-500/30 bg-background/70 px-2 text-center text-base font-bold tabular-nums outline-none transition-colors focus:border-green-500 sm:h-12"
               />
-              <button type="submit" aria-label="Apply rest time" className="h-12 shrink-0 rounded-2xl border border-green-500/30 bg-green-500/15 px-3 text-xs font-bold text-green-500 transition-all active:scale-95">Apply</button>
+              <button type="submit" aria-label="Apply rest time" className="h-11 shrink-0 rounded-2xl border border-green-500/30 bg-green-500/15 px-2 text-xs font-bold text-green-500 transition-all active:scale-95 sm:h-12 sm:px-3">Apply</button>
             </form>
             <button
               type="button"
               onClick={() => onRestAdjust(15)}
               aria-label="Add fifteen seconds of rest"
-              className="flex h-12 w-12 items-center justify-center rounded-2xl border border-green-500/40 bg-green-500 text-green-950 transition-all active:scale-95"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-green-500/40 bg-green-500 text-green-950 transition-all active:scale-95 sm:h-12 sm:w-12"
             >
               <Plus className="h-5 w-5" />
             </button>
@@ -118,7 +118,7 @@ export default function HybridTracker({
         </div>
       ) : (
         <>
-          <div className="relative overflow-hidden rounded-3xl border border-border/50 bg-card/60 px-4 py-5 text-center backdrop-blur-md sm:py-7">
+          <div className="relative overflow-hidden rounded-3xl border border-border/50 bg-card/60 px-3 py-5 text-center backdrop-blur-md sm:px-4 sm:py-7">
             {!isReps && (
               <div className="absolute inset-x-0 bottom-0 h-1 bg-muted">
                 <div className="h-full bg-primary transition-all duration-500" style={{ width: `${progress}%` }} />
@@ -127,11 +127,11 @@ export default function HybridTracker({
             <p className="text-[11px] font-black uppercase tracking-[0.25em] text-muted-foreground">
               {isReps ? 'Reps done' : 'Seconds left'}
             </p>
-            <div aria-live="polite" className="mt-1 flex items-baseline justify-center gap-2">
-              <span className="text-7xl font-black leading-none tabular-nums text-foreground sm:text-8xl">
+            <div aria-live="polite" className="mt-1 flex items-baseline justify-center gap-1 sm:gap-2">
+              <span className="text-5xl font-black leading-none tabular-nums text-foreground sm:text-7xl">
                 {isReps ? actual : formatClock(remaining)}
               </span>
-              <span className="text-lg font-bold text-muted-foreground">/ {isReps ? target : formatClock(target)}</span>
+              <span className="text-sm font-bold text-muted-foreground sm:text-lg">/ {isReps ? target : formatClock(target)}</span>
             </div>
             <p className="mt-2 text-xs font-medium text-muted-foreground">{exercise?.name}</p>
             {!isReps && exercise?.holdSeconds > 0 && (
@@ -141,12 +141,12 @@ export default function HybridTracker({
             )}
           </div>
 
-          <div className="flex items-center justify-center gap-2.5">
+          <div className="flex items-center justify-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={() => onAdjust(isReps ? -1 : -5)}
               aria-label={isReps ? 'Decrease reps' : 'Subtract five seconds'}
-              className="icon-button h-14 w-16 rounded-2xl active:scale-95"
+              className="icon-button h-12 w-12 rounded-2xl active:scale-95 sm:h-14 sm:w-16"
             >
               <Minus className="h-6 w-6" />
             </button>
@@ -157,15 +157,15 @@ export default function HybridTracker({
                 inputMode="numeric"
                 aria-label={isReps ? 'Enter reps' : 'Enter time left'}
                 placeholder={isReps ? 'Reps' : '0:45'}
-                className="h-14 w-full min-w-0 rounded-2xl border border-border/60 bg-background/70 px-3 text-center text-lg font-bold tabular-nums outline-none transition-colors focus:border-primary"
+                className="h-12 w-full min-w-0 rounded-2xl border border-border/60 bg-background/70 px-2 text-center text-base font-bold tabular-nums outline-none transition-colors focus:border-primary sm:h-14 sm:px-3 sm:text-lg"
               />
-              <button type="submit" aria-label={isReps ? 'Apply reps' : 'Apply time left'} className="soft-button h-14 shrink-0 rounded-2xl px-4 text-xs font-bold active:scale-95">Apply</button>
+              <button type="submit" aria-label={isReps ? 'Apply reps' : 'Apply time left'} className="soft-button h-12 shrink-0 rounded-2xl px-2 text-xs font-bold active:scale-95 sm:h-14 sm:px-4">Apply</button>
             </form>
             <button
               type="button"
               onClick={() => onAdjust(isReps ? 1 : 5)}
               aria-label={isReps ? 'Increase reps' : 'Add five seconds'}
-              className="flex h-14 w-16 items-center justify-center rounded-2xl border border-primary/30 bg-primary text-primary-foreground shadow-sm transition-all active:scale-95"
+              className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/30 bg-primary text-primary-foreground shadow-sm transition-all active:scale-95 sm:h-14 sm:w-16"
             >
               <Plus className="h-6 w-6" />
             </button>

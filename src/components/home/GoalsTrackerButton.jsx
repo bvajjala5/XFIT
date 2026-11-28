@@ -178,7 +178,7 @@ export default function GoalsTrackerButton({ logs }) {
                 onClick={(e) => e.stopPropagation()}
                 role="dialog" aria-modal="true" aria-labelledby="goals-tracker-title"
                 tabIndex={-1}
-                className="w-full sm:max-w-sm bg-card border border-border/60 rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto focus:outline-none"
+                className="w-full sm:max-w-sm bg-card border border-border/60 rounded-t-3xl sm:rounded-3xl p-5 max-h-[85dvh] overflow-y-auto overscroll-contain focus:outline-none"
                 style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
 
                 <div className="flex items-center justify-between mb-4">

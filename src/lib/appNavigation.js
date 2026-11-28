@@ -77,7 +77,7 @@ export const APP_DESTINATIONS = [
     path: '/profile#app-theme',
     label: 'Change wallpaper',
     title: 'Profile · Wallpaper',
-    description: 'Switch between Dark mode (pure black), Light mode (pure white), and Auto mode (Light by day, Dark at night).',
+    description: 'Switch between Dark mode (soft near-black), Light mode (pure white), and Auto mode (Light by day, Dark at night).',
     keywords: ['theme', 'wallpaper', 'dark mode', 'light mode', 'auto mode', 'appearance', 'cosmic', 'alabaster'],
   },
   {

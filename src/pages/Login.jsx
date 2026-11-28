@@ -26,13 +26,13 @@ export default function Login() {
 
 
   return (
-    <main className={`min-h-screen flex flex-col relative overflow-hidden theme-${activeTheme}`}>
+    <main className={`min-h-dvh-screen flex flex-col relative overflow-x-hidden overflow-y-auto theme-${activeTheme}`}>
 
       {/* Static, fixed-position wallpaper */}
       <Wallpaper />
 
       {!native && (
-        <Link to="/" className="absolute left-4 top-4 z-20 inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        <Link to="/" className="absolute left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,env(safe-area-inset-top))] z-20 inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
           style={{ color: isDark ? '#94a3b8' : '#78716c' }}>
           <ArrowLeft className="h-4 w-4" /> Back
         </Link>
@@ -41,16 +41,16 @@ export default function Login() {
 
 
       {/* Top section */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 pt-16 pb-8 relative z-10">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 pb-8 pt-[calc(2rem+env(safe-area-inset-top))] relative z-10 sm:px-6 sm:pt-[calc(4rem+env(safe-area-inset-top))]">
         <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.5 }}
           className="relative text-center space-y-6 max-w-xs w-full">
 
           <div className="flex justify-center">
-            <BrandMark className="h-24 w-24 rounded-[2rem] shadow-2xl" emblemClassName="w-16" />
+            <BrandMark className="h-16 w-16 rounded-[1.5rem] shadow-2xl sm:h-24 sm:w-24 sm:rounded-[2rem]" emblemClassName="w-11 sm:w-16" />
           </div>
 
           <div className="space-y-2">
-            <h1 className="text-4xl font-black tracking-tight whitespace-nowrap" style={{ color: isDark ? '#f8fafc' : '#1c1917' }}>Uttar Fitness</h1>
+            <h1 className="text-3xl font-black tracking-tight text-balance sm:text-4xl" style={{ color: isDark ? '#f8fafc' : '#1c1917' }}>Uttar Fitness</h1>
             <p style={{ color: isDark ? '#94a3b8' : '#78716c' }}>Direct Your Greatness, Live Uttar</p>
           </div>
 
@@ -74,10 +74,12 @@ export default function Login() {
 
       {/* Bottom sheet */}
       <motion.div initial={{ opacity:0, y:40 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.45, delay:0.1 }}
-        className="rounded-t-3xl px-6 pt-7 pb-10 space-y-5 relative z-10"
+        className="rounded-t-3xl pt-7 space-y-5 relative z-10"
         style={{
           background: isDark ? 'rgba(10,10,25,0.92)' : 'rgba(255,255,255,0.88)',
           borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
+          paddingLeft: 'max(1.5rem, env(safe-area-inset-left))',
+          paddingRight: 'max(1.5rem, env(safe-area-inset-right))',
           paddingBottom: 'max(2.5rem, env(safe-area-inset-bottom))',
           backdropFilter: 'blur(24px)',
         }}>

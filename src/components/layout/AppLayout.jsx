@@ -108,7 +108,7 @@ export default function AppLayout() {
             transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />
         )}
         <Icon className={`w-[19px] h-[19px] transition-colors relative z-10 ${isActive ? 'text-primary' : 'text-muted-foreground'}`} />
-        <span className={`truncate max-w-full text-[9px] min-[380px]:text-[10px] font-semibold transition-colors relative z-10 ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>{label}</span>
+        <span className={`truncate max-w-full text-[8px] leading-none min-[340px]:text-[9px] min-[380px]:text-[10px] font-semibold transition-colors relative z-10 ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>{label}</span>
       </Link>
     );
   };
@@ -121,12 +121,12 @@ export default function AppLayout() {
   // No opaque background on the root: the fixed wallpaper paints at -z-10,
   // behind all page content, with the html element supplying the fallback colour.
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh-screen">
       <Wallpaper />
       <InstallBanner />
       <UttarAILauncher open={aiOpen} onOpenChange={setAiOpen} />
       {/* Desktop sidebar */}
-      <nav aria-label="Main navigation" className="hidden md:flex fixed left-4 top-4 bottom-4 w-[76px] flex-col items-center gap-2 rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
+      <nav aria-label="Main navigation" className="hidden md:flex fixed left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,env(safe-area-inset-top))] bottom-[max(1rem,env(safe-area-inset-bottom))] w-[76px] flex-col items-center gap-2 overflow-y-auto scrollbar-none rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
         <button
           type="button"
           onClick={() => setAiOpen(true)}
@@ -157,14 +157,14 @@ export default function AppLayout() {
       </nav>
 
       {/* Main content */}
-      <main className="pb-28 md:pb-0 md:pl-28">
+      <main className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-[calc(7rem+env(safe-area-inset-left))]">
         <UttarAIProvider onOpen={openAI}>
           <Outlet />
         </UttarAIProvider>
       </main>
 
       {/* Mobile bottom nav */}
-      <nav aria-label="Main navigation" className="fixed left-3 right-3 z-50 mx-auto max-w-md rounded-[28px] border border-border/50 bg-card/60 px-1.5 py-1.5 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl md:hidden"
+      <nav aria-label="Main navigation" className="fixed left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] z-50 mx-auto max-w-md rounded-[28px] border border-border/50 bg-card/60 px-1.5 py-1.5 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl md:hidden"
         style={bottomNavStyle}>
         <div className="flex items-center gap-1">
           {/* AI is the leftmost item on mobile, before Home. */}
@@ -181,7 +181,7 @@ export default function AppLayout() {
               <BrandEmblem className="w-5" />
               <Sparkles className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 text-primary" />
             </span>
-            <span className="relative z-10 text-[9px] min-[380px]:text-[10px] font-semibold text-primary">AI</span>
+            <span className="relative z-10 text-[8px] leading-none min-[340px]:text-[9px] min-[380px]:text-[10px] font-semibold text-primary">AI</span>
           </button>
           {navItems.map(renderMobileNav)}
         </div>

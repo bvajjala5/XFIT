@@ -26,12 +26,12 @@ export default function Status() {
   });
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/40 bg-background/80 px-4 py-3 backdrop-blur">
+    <div className="min-h-dvh-screen bg-background">
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/40 bg-background/80 pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
         <button onClick={() => navigate(-1)} aria-label="Go back" className="rounded-xl p-2 hover:bg-secondary/50 transition-colors"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
         <h1 className="text-lg font-bold">Status & reliability</h1>
       </div>
-      <main className="mx-auto max-w-2xl space-y-6 px-6 py-8 text-sm leading-relaxed text-muted-foreground">
+      <main className="mx-auto max-w-2xl space-y-6 px-6 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-sm leading-relaxed text-muted-foreground">
         <section className="space-y-2">
           <h2 className="text-base font-semibold text-foreground">A note on this page</h2>
           <p>Uttar Fitness is newer, so we would rather be honest than show a decorative green “all systems go” light. This page lists the services we depend on and links to their live status pages. We will post known incidents here when they affect the app.</p>

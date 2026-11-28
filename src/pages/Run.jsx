@@ -51,11 +51,11 @@ export default function Run() {
   }
 
   return (
-    <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
+    <div className="h-dvh-screen w-full bg-background flex flex-col overflow-hidden">
       <AnimatePresence>
         {!runActive && (
-          <motion.div key="run-header" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="absolute top-0 left-0 right-0 z-20 p-4 md:p-8 max-w-2xl mx-auto w-full pointer-events-none">
-            <div className="pointer-events-auto pr-14">
+          <motion.div key="run-header" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="absolute top-0 left-0 right-0 z-20 max-w-2xl mx-auto w-full pointer-events-none pt-[calc(1rem+env(safe-area-inset-top))] pb-4 pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(4rem+env(safe-area-inset-right))] md:pt-[calc(2rem+env(safe-area-inset-top))] md:pb-8 md:pl-[calc(2rem+env(safe-area-inset-left))] md:pr-[calc(5rem+env(safe-area-inset-right))]">
+            <div className="pointer-events-auto">
               <h1 className="text-2xl font-bold flex items-center gap-2 text-foreground drop-shadow-sm">
                 <Footprints className="w-6 h-6 text-primary" /> Run Tracker
               </h1>
@@ -65,7 +65,7 @@ export default function Run() {
         )}
       </AnimatePresence>
 
-      <div className="absolute right-4 top-4 z-40 md:right-8 md:top-8">
+      <div className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] z-40 md:right-[max(2rem,env(safe-area-inset-right))] md:top-[max(2rem,env(safe-area-inset-top))]">
         <button
           type="button"
           onClick={requestExit}
@@ -79,8 +79,8 @@ export default function Run() {
 
       <AnimatePresence mode="wait">
         {summary ? (
-          <motion.div key="summary" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute inset-0 z-30 flex items-center justify-center p-4 md:p-8 bg-background/90 backdrop-blur-md">
-            <div className="w-full max-w-md">
+          <motion.div key="summary" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto overscroll-contain pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] bg-background/90 backdrop-blur-md md:pt-[calc(2rem+env(safe-area-inset-top))] md:pb-[calc(2rem+env(safe-area-inset-bottom))] md:pl-[calc(2rem+env(safe-area-inset-left))] md:pr-[calc(2rem+env(safe-area-inset-right))]">
+            <div className="my-auto w-full max-w-md">
               <RunSummary summary={summary} userId={user?.uid} unit={distanceUnit} onClose={handleClose} />
             </div>
           </motion.div>

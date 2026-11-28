@@ -14,7 +14,7 @@ import useFocusTrap from '@/hooks/useFocusTrap';
 import WorkoutDemo from '@/components/workout/WorkoutDemo';
 import FormCheck from '@/components/workout/FormCheck';
 import { toast } from 'sonner';
-import { normalizeExercise, secondsLeftFromInput } from '@/lib/exerciseTiming';
+import { normalizeExercise, elapsedFromTimeLeftInput } from '@/lib/exerciseTiming';
 import { expectedWorkoutSeconds, isWorkoutTooFast, MIN_WORKOUT_DURATION_RATIO } from '@/lib/workoutValidation';
 import { savePR } from '@/lib/personalRecords';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
@@ -673,10 +673,12 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       setActual(next);
       return;
     }
-    const left = secondsLeftFromInput(raw, ex.target, ex.target - elapsedRef.current);
-    const next = adjust(ex.target - left, 0, ex.target, ex.target);
+    const next = elapsedFromTimeLeftInput(raw, ex.target, elapsedRef.current);
     elapsedRef.current = next;
     setElapsed(next);
+    // A deliberate "0" means the clock is finished; clear any stale countdown
+    // announcement so the next exercise starts with a fresh cue.
+    if (next < ex.target) announcedRef.current.countdown = false;
   };
 
   const handleAdjust = (delta) => {
@@ -861,7 +863,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   useFocusTrap(logModalRef, isComplete && showLogModal, closeLogModal);
   useFocusTrap(prModalRef, isComplete && showPRModal, closePRModal);
 
-  if (isLoading) return <div className="flex items-center justify-center min-h-screen"><div className="w-8 h-8 border-4 border-primary/20 border-t-primary rounded-full animate-spin" /></div>;
+  if (isLoading) return <div className="flex items-center justify-center min-h-dvh-screen"><div className="w-8 h-8 border-4 border-primary/20 border-t-primary rounded-full animate-spin" /></div>;
   if (error || !workout) return <NotFound
     title="Workout not found"
     message="This workout doesn’t exist, was removed, or you don’t have access to it."
@@ -901,16 +903,16 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
   if (isComplete) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6">
+      <div className="min-h-dvh-screen safe-p-lg flex items-center justify-center">
         <motion.div initial={{scale:0.8,opacity:0}} animate={{scale:1,opacity:1}} className="w-full max-w-md text-center space-y-6">
           <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center mx-auto">
             <Trophy className="w-10 h-10 text-primary" />
           </div>
           <div><h1 className="text-3xl font-bold">Workout complete</h1></div>
-          <div className="grid grid-cols-3 gap-3">
-            <GlassCard className="text-center"><div className="text-xl font-bold">{formatTime(totalTime)}</div><div className="text-[10px] text-muted-foreground">Duration</div></GlassCard>
-            <GlassCard className="text-center"><div className="text-xl font-bold">{calories}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
-            <GlassCard className="text-center"><div className="text-xl font-bold">{exercises.length}</div><div className="text-[10px] text-muted-foreground">Exercises</div></GlassCard>
+          <div className="grid grid-cols-3 gap-2">
+            <GlassCard className="px-2 py-3 text-center sm:px-4"><div className="text-lg font-bold sm:text-xl">{formatTime(totalTime)}</div><div className="text-[10px] text-muted-foreground">Duration</div></GlassCard>
+            <GlassCard className="px-2 py-3 text-center sm:px-4"><div className="text-lg font-bold sm:text-xl">{calories}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
+            <GlassCard className="px-2 py-3 text-center sm:px-4"><div className="text-lg font-bold sm:text-xl">{exercises.length}</div><div className="text-[10px] text-muted-foreground">Exercises</div></GlassCard>
           </div>
           {tooFast && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-left">
@@ -923,15 +925,15 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               </p>
             </div>
           )}
-          <div className="flex gap-3">
-            <Button className="flex-1 h-14 rounded-2xl text-base font-bold disabled:opacity-50" onClick={() => setShowLogModal(true)} disabled={tooFast}>
-              {tooFast ? 'Too short to log' : <>Log Workout <ArrowRight className="w-5 h-5 ml-2" /></>}
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
+            <Button className="h-12 min-w-0 rounded-2xl px-2 text-xs font-bold disabled:opacity-50 sm:h-14 sm:px-4 sm:text-base" onClick={() => setShowLogModal(true)} disabled={tooFast}>
+              {tooFast ? <>Too short<span className="hidden sm:inline"> to log</span></> : <>Log<span className="hidden sm:inline"> Workout</span> <ArrowRight className="ml-1 h-4 w-4 sm:ml-2 sm:h-5 sm:w-5" /></>}
             </Button>
-            <Button variant="secondary" className="flex-1 h-14 rounded-2xl text-base font-bold" onClick={() => setShowPRModal(true)}>
-              <Trophy className="w-5 h-5 mr-2" /> New PR
+            <Button variant="secondary" className="h-12 min-w-0 rounded-2xl px-2 text-xs font-bold sm:h-14 sm:px-4 sm:text-base" onClick={() => setShowPRModal(true)}>
+              <Trophy className="mr-1 h-4 w-4 sm:mr-2 sm:h-5 sm:w-5" /> New PR
             </Button>
-            <Button variant="secondary" size="icon" className="h-14 w-14 rounded-2xl shrink-0" onClick={handleShare} disabled={sharing}>
-              {sharing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Share2 className="w-5 h-5" />}
+            <Button variant="secondary" size="icon" className="h-12 w-12 shrink-0 rounded-2xl sm:h-14 sm:w-14" onClick={handleShare} disabled={sharing}>
+              {sharing ? <Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" /> : <Share2 className="h-4 w-4 sm:h-5 sm:w-5" />}
             </Button>
           </div>
           <Button variant="ghost" className="w-full" onClick={() => { trackDropOff('skip'); persistSession(null); navigate('/home') }}>Skip</Button>
@@ -941,12 +943,12 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         <AnimatePresence>
           {showLogModal && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+              className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-y-auto overscroll-contain bg-black/80 backdrop-blur-sm p-4"
               onClick={closeLogModal}>
               <motion.div ref={logModalRef} role="dialog" aria-modal="true" aria-labelledby="log-workout-title"
                 initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 50, opacity: 0 }}
                 transition={{ type: 'spring', damping: 24, stiffness: 280 }}
-                className="w-full max-w-sm bg-card border border-border/50 rounded-3xl p-6 shadow-2xl space-y-6 focus:outline-none"
+                className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl border border-border/50 bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl space-y-4 focus:outline-none sm:p-6 sm:pb-6 sm:space-y-6"
                 tabIndex={-1}
                 onClick={event => event.stopPropagation()}>
                 <div className="text-center">
@@ -1017,12 +1019,12 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         <AnimatePresence>
           {showPRModal && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+              className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-y-auto overscroll-contain bg-black/80 backdrop-blur-sm p-4"
               onClick={closePRModal}>
               <motion.div ref={prModalRef} role="dialog" aria-modal="true" aria-labelledby="pr-workout-title"
                 initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 50, opacity: 0 }}
                 transition={{ type: 'spring', damping: 24, stiffness: 280 }}
-                className="w-full max-w-sm bg-card border border-border/50 rounded-3xl p-6 shadow-2xl space-y-6 focus:outline-none"
+                className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl border border-border/50 bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl space-y-4 focus:outline-none sm:p-6 sm:pb-6 sm:space-y-6"
                 tabIndex={-1}
                 onClick={event => event.stopPropagation()}>
                 <div className="text-center">
@@ -1084,7 +1086,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
   // ── ACTIVE WORKOUT ───────────────────────────────────────────────────────
   return (
-    <div className="h-dvh flex flex-col overflow-hidden bg-background">
+    <div className="h-dvh-screen flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <AnimatePresence>
         {flash && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.3 }} exit={{ opacity: 0 }}
@@ -1094,7 +1096,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       <div className="relative z-30 flex items-center justify-center px-4 py-2">
         <button
           onClick={() => { if (sessionRef.current) trackDropOff('back'); navigate(-1); }}
-          className="glass absolute left-4 flex h-11 w-11 items-center justify-center rounded-full"
+          className="glass absolute left-[max(1rem,env(safe-area-inset-left))] flex h-11 w-11 items-center justify-center rounded-full"
           aria-label="Back"
         >
           <X className="h-5 w-5" />
@@ -1110,7 +1112,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         <button
           type="button"
           onClick={() => setSettingsOpen((open) => !open)}
-          className="glass absolute right-4 flex h-11 w-11 items-center justify-center rounded-full"
+          className="glass absolute right-[max(1rem,env(safe-area-inset-right))] flex h-11 w-11 items-center justify-center rounded-full"
           aria-label="Workout settings"
           title="Workout settings"
           aria-haspopup="dialog"

@@ -36,7 +36,7 @@ export default function Insights() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 pb-24 md:p-8">
+    <div className="mx-auto max-w-4xl space-y-6 p-4 pb-2 md:p-8">
       <header className="space-y-1">
         <h1 className="text-2xl font-bold md:text-3xl">Insights</h1>
         <p className="text-sm text-muted-foreground">Your health and training, in one place.</p>

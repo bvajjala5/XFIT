@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
     <title>Uttar Fitness</title>
     <meta name="description" content="Uttar Fitness is an AI-powered fitness tracker for workouts, weekly training plans, nutrition, health metrics, and progress. Build your best self." />
@@ -30,7 +30,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#141414" />
 
     <!-- Resolve the saved wallpaper before the first paint. Kept inline so the
          page never flashes and the browser does not wait on an extra script
@@ -101,7 +101,7 @@
   root.setAttribute('data-accent', accent);
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', mode === 'alabaster' ? '#ffffff' : '#000000');
+    meta.setAttribute('content', mode === 'alabaster' ? '#ffffff' : '#141414');
   }
 })();
     </script>
@@ -109,10 +109,10 @@
     <!-- Critical boot styles: keep the first paint branded even before the CSS bundle loads. -->
     <style>
       :root {
-        --boot-page: #000;
-        --boot-text: #9e9e9e;
-        --boot-heading: #fff;
-        --boot-tile: #000;
+        --boot-page: #141414;
+        --boot-text: #a8a8a8;
+        --boot-heading: #fafafa;
+        --boot-tile: #1f1f1f;
         --boot-mark: #fff;
       }
       html.theme-alabaster {

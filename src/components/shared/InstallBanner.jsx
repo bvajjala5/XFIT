@@ -59,7 +59,7 @@ export default function InstallBanner() {
           initial={{ y: 100, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}
-          className="fixed bottom-20 left-4 right-4 z-40 max-w-md mx-auto">
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] z-40 max-w-md mx-auto">
           <div className="bg-card border border-border/50 rounded-2xl p-4 shadow-2xl flex items-center gap-3">
             <BrandMark className="h-10 w-10 rounded-xl" emblemClassName="w-7" />
             <div className="flex-1 min-w-0">

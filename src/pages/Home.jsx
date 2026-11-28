@@ -209,7 +209,7 @@ export default function Home() {
   const durationOf = (w) => { try { const v = localStorage.getItem('xfit_total_duration_' + w.id); if (v) return v } catch {} return w.duration }
 
   return (
-    <div className="relative z-10 max-w-2xl mx-auto pb-28 px-4">
+    <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
       <DailyCheckIn userId={user?.uid} open={manualCheckin} onDismiss={() => setManualCheckin(false)} />
       <WeeklyRecap logs={logs} />

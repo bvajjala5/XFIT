@@ -109,7 +109,7 @@ export default function WorkoutsAndRun() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 pt-5 pb-24 space-y-4">
+    <div className="max-w-2xl mx-auto px-4 pt-5 pb-2 space-y-4 md:pb-8">
 
       {/* ── Header ───────────────────────────────────────────── */}
       <div className="flex items-center justify-between gap-3">

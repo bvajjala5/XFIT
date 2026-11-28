@@ -41,7 +41,7 @@ export default function UttarAILauncher({ open, onOpenChange }) {
       {open && (
         <motion.div
           key="uttar-ai-overlay"
-          className="fixed inset-0 z-[100] flex items-end justify-center md:items-center md:p-6"
+          className="fixed inset-0 z-[100] flex items-end justify-center pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:items-center md:pt-[max(1.5rem,env(safe-area-inset-top))] md:pb-[max(1.5rem,env(safe-area-inset-bottom))]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

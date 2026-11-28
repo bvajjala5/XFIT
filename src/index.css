@@ -22,40 +22,40 @@
 @tailwind utilities;
 
 @layer base {
-  /* ── THEME: Dark mode (pure black, neutral grays, no colour cast) ──
+  /* ── THEME: Dark mode (soft near-black, neutral grays, no colour cast) ──
      The stored key stays `cosmic` for backwards compatibility; only the
-     wallpaper name shown to people changes. Mid-gray accents keep white
-     button labels readable while `text-primary` stays legible on black. */
+     wallpaper name shown to people changes. A near-black background keeps the
+     app calm without the harsh pure-black contrast of earlier builds. */
   :root, .theme-cosmic {
-    --background: 0 0% 0%;
-    --foreground: 0 0% 100%;
-    --card: 0 0% 5%;
-    --card-foreground: 0 0% 100%;
-    --popover: 0 0% 5%;
-    --popover-foreground: 0 0% 100%;
-    --primary: 0 0% 45%;
+    --background: 0 0% 8%;
+    --foreground: 0 0% 98%;
+    --card: 0 0% 12%;
+    --card-foreground: 0 0% 98%;
+    --popover: 0 0% 12%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 46%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 10%;
-    --secondary-foreground: 0 0% 82%;
-    --muted: 0 0% 10%;
-    --muted-foreground: 0 0% 62%;
-    --accent: 0 0% 45%;
+    --secondary: 0 0% 16%;
+    --secondary-foreground: 0 0% 88%;
+    --muted: 0 0% 16%;
+    --muted-foreground: 0 0% 66%;
+    --accent: 0 0% 46%;
     --accent-foreground: 0 0% 100%;
     /* Destructive stays red: it is a state, not a decorative accent. */
     --destructive: 0 72% 58%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 20%;
-    --input: 0 0% 20%;
-    --ring: 0 0% 60%;
-    --card-glow: 0 0% 45%;
-    --accent-text: 0 0% 82%;
-    --accent-solid: 0 0% 45%;
-    --warn-text: 0 0% 82%;
-    --success-text: 0 0% 82%;
-    /* Brand mark: white barbell on a black tile. */
-    --brand-tile: 0 0% 0%;
+    --border: 0 0% 24%;
+    --input: 0 0% 24%;
+    --ring: 0 0% 62%;
+    --card-glow: 0 0% 46%;
+    --accent-text: 0 0% 88%;
+    --accent-solid: 0 0% 46%;
+    --warn-text: 0 0% 88%;
+    --success-text: 0 0% 88%;
+    /* Brand mark: white barbell on a matching dark tile. */
+    --brand-tile: 0 0% 12%;
     --brand-mark: 0 0% 100%;
-    --brand-glow: 0 0% 45%;
+    --brand-glow: 0 0% 46%;
     --radius: 0.875rem;
   }
 
@@ -191,8 +191,8 @@ html.theme-transition *::after {
 
 /* ── Brand mark ───────────────────────────────────────────────────────────
    The emblem is a white-on-transparent PNG used as a mask, so its colour can
-   follow the active wallpaper. Dark mode renders white-on-black, Alabaster
-   inverts it to black-on-white. */
+   follow the active wallpaper. Dark mode renders white-on-near-black,
+   Alabaster inverts it to black-on-white. */
 .brand-emblem {
   display: block;
   aspect-ratio: 384 / 136;
@@ -292,9 +292,10 @@ html.theme-transition *::after {
 .wallpaper-layer { position: absolute; pointer-events: none; }
 .wallpaper-layer-base { inset: 0; }
 
-/* Dark mode: exactly black. No gradients, glows, or colored ambience. */
+/* Dark mode: soft near-black, driven by the same token as the app background.
+   No gradients, glows, or colored ambience. */
 .wallpaper-cosmic .wallpaper-layer-base {
-  background: #000;
+  background: hsl(var(--background));
 }
 .wallpaper-cosmic .wallpaper-layer-shape,
 .wallpaper-cosmic .wallpaper-layer-glow {
@@ -319,5 +320,49 @@ html.theme-transition *::after {
 .scrollbar-none { scrollbar-width: none; -ms-overflow-style: none; }
 .scrollbar-none::-webkit-scrollbar { display: none; }
 
-/* iOS safe area */
-.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+/* ── Safe areas ───────────────────────────────────────────────────────────
+   `viewport-fit=cover` lets the webview paint under notches, status bars and
+   gesture bars. Every fixed control below needs one of these helpers so text
+   and tap targets stay inside the visible, unobstructed area. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+.safe-top { padding-top: var(--safe-top); }
+.safe-bottom { padding-bottom: var(--safe-bottom); }
+.safe-x { padding-left: var(--safe-left); padding-right: var(--safe-right); }
+.safe-inset {
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+/* Full-screen sheets and overlays: keep a comfortable gutter even when the
+   device inset is zero. */
+.safe-p-sm {
+  padding:
+    max(0.75rem, var(--safe-top))
+    max(0.75rem, var(--safe-right))
+    max(0.75rem, var(--safe-bottom))
+    max(0.75rem, var(--safe-left));
+}
+.safe-p {
+  padding:
+    max(1rem, var(--safe-top))
+    max(1rem, var(--safe-right))
+    max(1rem, var(--safe-bottom))
+    max(1rem, var(--safe-left));
+}
+.safe-p-lg {
+  padding:
+    max(1.5rem, var(--safe-top))
+    max(1.5rem, var(--safe-right))
+    max(1.5rem, var(--safe-bottom))
+    max(1.5rem, var(--safe-left));
+}
+
+/* Dynamic viewport height avoids the mobile browser chrome jump that 100vh
+   causes. Keep the 100vh fallback for older webviews. */
+.min-h-dvh-screen { min-height: 100vh; min-height: 100dvh; }
+.h-dvh-screen { height: 100vh; height: 100dvh; }

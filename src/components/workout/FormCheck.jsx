@@ -217,7 +217,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/90" />
 
-        <div className="relative z-10 flex items-center justify-between gap-3 p-4">
+        <div className="safe-p-sm relative z-10 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">Form check</p>
             <h2 id="form-check-title" className="truncate font-bold">{exerciseName || 'Your exercise'}</h2>
@@ -235,7 +235,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
             type="button"
             onClick={close}
             aria-label="Back to workout"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 backdrop-blur-md transition-colors hover:bg-white/20"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 backdrop-blur-md transition-colors hover:bg-white/20"
           >
             <X className="h-5 w-5" />
           </button>
@@ -265,7 +265,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
 
           {showFrame && (
             <div className="flex w-full max-w-sm flex-col items-center gap-3.5">
-              <div className="pointer-events-none relative h-[34vh] min-h-[180px] max-h-[320px] w-full rounded-[2rem] border border-white/25">
+              <div className="pointer-events-none relative h-[min(34dvh,320px)] min-h-[160px] w-full rounded-[2rem] border border-white/25">
                 <span className="absolute left-4 top-4 h-8 w-8 rounded-tl-2xl border-l-4 border-t-4 border-primary" />
                 <span className="absolute right-4 top-4 h-8 w-8 rounded-tr-2xl border-r-4 border-t-4 border-primary" />
                 <span className="absolute bottom-4 left-4 h-8 w-8 rounded-bl-2xl border-b-4 border-l-4 border-primary" />

@@ -77,7 +77,7 @@ export default function PlayerSettingsMenu({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: 0.16 }}
-            className="glass-strong absolute right-4 top-[calc(100%+6px)] z-50 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl p-2 shadow-2xl focus:outline-none"
+            className="glass-strong absolute right-[max(1rem,env(safe-area-inset-right))] top-[calc(100%+6px)] z-50 max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl p-2 shadow-2xl focus:outline-none"
           >
             <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1">
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Workout settings</p>

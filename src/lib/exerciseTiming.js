@@ -40,3 +40,15 @@ export function secondsLeftFromInput(raw, targetSeconds, fallbackSeconds = 0) {
   if (!Number.isFinite(typed)) return fallback
   return Math.min(target, Math.max(0, Math.round(typed)))
 }
+
+/**
+ * Map a typed "time left" value to elapsed seconds for the player. The elapsed
+ * value must be clamped between zero and the exercise target — clamping it to
+ * `[target, target]` would make every input look finished and auto-advance.
+ */
+export function elapsedFromTimeLeftInput(raw, targetSeconds, currentElapsedSeconds = 0) {
+  const target = Math.max(0, Math.round(Number(targetSeconds) || 0))
+  const current = Math.min(target, Math.max(0, Math.round(Number(currentElapsedSeconds) || 0)))
+  const left = secondsLeftFromInput(raw, target, target - current)
+  return Math.min(target, Math.max(0, target - left))
+}

@@ -122,7 +122,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
             onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-labelledby="daily-checkin-title"
             tabIndex={-1}
-            className="w-full sm:max-w-md bg-card border border-border/60 rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto focus:outline-none"
+            className="w-full sm:max-w-md bg-card border border-border/60 rounded-t-3xl sm:rounded-3xl p-5 max-h-[min(92dvh,44rem)] overflow-y-auto overscroll-contain focus:outline-none"
             style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
 
             <div className="flex items-center justify-between mb-4">

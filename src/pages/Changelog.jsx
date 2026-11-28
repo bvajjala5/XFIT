@@ -66,12 +66,12 @@ export default function Changelog() {
   });
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/40 bg-background/80 px-4 py-3 backdrop-blur">
+    <div className="min-h-dvh-screen bg-background">
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/40 bg-background/80 pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
         <button onClick={() => navigate(-1)} aria-label="Go back" className="rounded-xl p-2 hover:bg-secondary/50 transition-colors"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
         <h1 className="text-lg font-bold">Changelog</h1>
       </div>
-      <main className="mx-auto max-w-2xl space-y-6 px-6 py-8 text-sm leading-relaxed text-muted-foreground">
+      <main className="mx-auto max-w-2xl space-y-6 px-6 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-sm leading-relaxed text-muted-foreground">
         <p className="text-xs">Uttar Fitness is a newer app. This page is our honest record of what shipped, not a marketing claim.</p>
         {RELEASES.map((release) => (
           <section key={release.date} className="space-y-2 rounded-2xl border border-border/60 bg-card/50 p-4">

@@ -211,7 +211,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
 
   // Portal to <body> so this sheet sits above the app nav instead of inside the page's stacking context.
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:items-center sm:pt-[max(1rem,env(safe-area-inset-top))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div ref={contentRef} role="dialog" aria-modal="true" aria-labelledby="health-log-title"
         className="w-full bg-card rounded-t-3xl border border-border focus:outline-none sm:max-w-md sm:rounded-2xl"
         style={{ maxHeight: '90dvh', overflowY: 'auto', paddingBottom: 'env(safe-area-inset-bottom)' }}

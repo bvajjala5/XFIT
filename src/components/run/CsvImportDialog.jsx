@@ -180,7 +180,7 @@ export default function CsvImportDialog({ open, onClose, userId, unit = 'miles' 
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}
-          className="fixed left-1/2 top-1/2 z-50 w-[min(94vw,30rem)] -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-border/60 bg-card p-5 shadow-2xl"
+          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(94vw,30rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-3xl border border-border/60 bg-card p-4 shadow-2xl sm:p-5"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -195,7 +195,7 @@ export default function CsvImportDialog({ open, onClose, userId, unit = 'miles' 
               type="button"
               onClick={close}
               aria-label="Close import dialog"
-              className="icon-button h-9 w-9 rounded-full"
+              className="icon-button h-11 w-11 rounded-full"
             >
               <X className="w-4 h-4" />
             </button>

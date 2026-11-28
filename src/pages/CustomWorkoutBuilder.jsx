@@ -158,7 +158,7 @@ Rules:
   }
 
   return (
-    <div className="p-4 md:p-8 max-w-2xl mx-auto space-y-6 pb-24">
+    <div className="p-4 md:p-8 max-w-2xl mx-auto space-y-6 pb-2 md:pb-8">
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3">
         {step === 2 && (

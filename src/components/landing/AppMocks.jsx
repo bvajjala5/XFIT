@@ -140,7 +140,7 @@ export function PhoneFrame({ children, className = '', label, active = 'home', o
       aria-label={label}
     >
       <div className="relative overflow-hidden rounded-[2.4rem] border border-border/70 bg-card/80 p-1.5 shadow-[0_35px_90px_-35px_rgba(0,0,0,0.75)] backdrop-blur-xl">
-        <div className="h-[500px] overflow-hidden rounded-[2rem] border border-border/50 bg-background/90">
+        <div className="h-[min(500px,70dvh)] min-h-[420px] overflow-hidden rounded-[2rem] border border-border/50 bg-background/90">
           <AppScreen active={active} onNavigate={onNavigate}>{children}</AppScreen>
         </div>
       </div>
@@ -158,7 +158,7 @@ export function DemoFrame({ children, className = '', active = 'home', onNavigat
   // text color, so changing only the CSS variables on this nested element would
   // leave dark-preview text black-on-black.
   const screenStyle = screenTheme === 'cosmic'
-    ? { background: '#000', color: 'hsl(var(--foreground))' }
+    ? { background: '#141414', color: 'hsl(var(--foreground))' }
     : { background: '#fff', color: 'hsl(var(--foreground))' }
   return (
     <div className={`mx-auto w-full max-w-2xl ${className}`}>
@@ -170,7 +170,7 @@ export function DemoFrame({ children, className = '', active = 'home', onNavigat
             <span className="h-2 w-2 rounded-full bg-emerald-400/70" />
             <span className="mx-auto rounded-md bg-secondary/70 px-3 py-0.5 text-[9px] text-muted-foreground">xfit-bpe.pages.dev</span>
           </div>
-          <div className="mx-auto h-[560px] w-full max-w-[400px]">
+          <div className="mx-auto h-[min(560px,70dvh)] min-h-[420px] w-full max-w-[400px]">
             <AppScreen active={active} onNavigate={onNavigate}>{children}</AppScreen>
           </div>
         </div>
@@ -955,7 +955,7 @@ export function WorkoutsMock({
 
 // ── Profile ───────────────────────────────────────────────────────────────
 const THEME_OPTIONS = [
-  { key: 'cosmic', label: 'Dark mode', desc: 'Pure black', icon: Moon },
+  { key: 'cosmic', label: 'Dark mode', desc: 'Soft near-black', icon: Moon },
   { key: 'alabaster', label: 'Light mode', desc: 'Pure white', icon: Sun },
   { key: 'auto', label: 'Auto mode', desc: 'Dark at night', icon: Clock },
 ]
@@ -964,14 +964,14 @@ function ThemeSwatch({ mode }) {
   if (mode === 'auto') {
     return (
       <div className="relative h-8 w-full overflow-hidden rounded-lg border border-border/40 bg-white">
-        <div className="absolute inset-y-0 left-0 w-1/2 bg-black" />
+        <div className="absolute inset-y-0 left-0 w-1/2 bg-[#141414]" />
         <span className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-secondary px-1.5 py-px text-[7px] font-bold tracking-wide text-foreground">AUTO</span>
       </div>
     )
   }
   const dark = mode === 'cosmic'
   return (
-    <div className={`relative h-8 w-full overflow-hidden rounded-lg border ${dark ? 'border-white/10 bg-black' : 'border-black/10 bg-white'}`}>
+    <div className={`relative h-8 w-full overflow-hidden rounded-lg border ${dark ? 'border-white/10 bg-[#141414]' : 'border-black/10 bg-white'}`}>
       <span className={`absolute left-1.5 top-1.5 h-0.5 w-6 rounded-full ${dark ? 'bg-white/30' : 'bg-black/15'}`} />
       <span className={`absolute left-1.5 top-3 h-0.5 w-4 rounded-full ${dark ? 'bg-white/15' : 'bg-black/10'}`} />
     </div>

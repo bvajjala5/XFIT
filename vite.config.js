@@ -16,9 +16,10 @@ export default defineConfig({
         name: 'Uttar Fitness',
         short_name: 'Uttar Fitness',
         description: 'AI-powered fitness tracker for workouts, weekly plans, nutrition, health metrics, and progress.',
-        // Match index.html and the app's black-and-white wallpapers: no colour cast.
-        theme_color: '#000000',
-        background_color: '#000000',
+        // Match index.html and the app's neutral wallpapers: near-black in
+        // Dark mode, pure white in Light mode, with no colour cast.
+        theme_color: '#141414',
+        background_color: '#141414',
         display: 'standalone',
         start_url: '/',
         orientation: 'portrait',

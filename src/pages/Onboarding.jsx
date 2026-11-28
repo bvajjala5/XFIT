@@ -99,7 +99,7 @@ export default function Onboarding({ onComplete }) {
   ];
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
+    <div className="min-h-dvh-screen safe-p-lg bg-background flex items-center justify-center">
       <div className="w-full max-w-md">
         <div className="flex items-center justify-center gap-2 mb-8">
           {[0,1,2].map(i => (

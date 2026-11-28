@@ -181,7 +181,7 @@ export default function BarcodeScanner({ open, onClose, onFood, onSearchByName }
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/80" />
 
-        <div className="relative z-10 flex items-center justify-between p-4">
+        <div className="safe-p-sm relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ScanBarcode className="h-5 w-5" />
             <span className="font-semibold">Scan barcode</span>

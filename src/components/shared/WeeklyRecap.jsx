@@ -58,10 +58,10 @@ export default function WeeklyRecap({ logs = [], open, onDismiss }) {
     <AnimatePresence>
       {show && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          className="safe-p fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 backdrop-blur-sm"
           onClick={dismiss}>
           <motion.div ref={contentRef} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
-            className="relative bg-card border border-border/50 rounded-3xl p-7 w-full max-w-sm max-h-[90dvh] overflow-y-auto shadow-2xl text-center space-y-5 focus:outline-none"
+            className="relative my-auto max-h-full w-full max-w-sm space-y-5 overflow-y-auto overscroll-contain rounded-3xl border border-border/50 bg-card p-5 text-center shadow-2xl focus:outline-none sm:p-7"
             role="dialog" aria-modal="true" aria-labelledby="weekly-recap-title"
             tabIndex={-1}
             onClick={event => event.stopPropagation()}>

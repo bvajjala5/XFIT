@@ -73,6 +73,8 @@ export default function TermsModal({ userId, onDismiss }) {
             style={{
               paddingTop: 'calc(2.5rem + env(safe-area-inset-top))',
               paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom))',
+              paddingLeft: 'max(1.5rem, env(safe-area-inset-left))',
+              paddingRight: 'max(1.5rem, env(safe-area-inset-right))',
             }}
             tabIndex={-1}>
 
