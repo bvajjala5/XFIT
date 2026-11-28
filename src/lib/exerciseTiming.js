@@ -15,6 +15,68 @@ export function normalizeExercise(ex = {}) {
 export const totalSeconds = (exercises = []) => exercises.reduce((s, e) => s + normalizeExercise(e).duration, 0)
 export const totalMinutes = (exercises = []) => Math.max(1, Math.round(totalSeconds(exercises) / 60))
 
+const positiveNumber = (value) => {
+  const n = Number(value)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/**
+ * Slider overrides arrive as an array from a share/deep link, but the detail
+ * page stores them as { exerciseIndex: seconds }. Preserve indices so editing
+ * one exercise never shifts every later timer onto the wrong movement.
+ */
+export function normalizeDurationOverrides(value) {
+  const positive = (v) => positiveNumber(v) ?? undefined
+  let entries
+  if (Array.isArray(value)) {
+    entries = value.map((v, i) => [i, positive(v)])
+  } else if (value && typeof value === 'object') {
+    entries = Object.entries(value)
+      .map(([key, v]) => [Number(key), positive(v)])
+      .filter(([key]) => Number.isInteger(key) && key >= 0)
+  } else {
+    return null
+  }
+  const valid = entries.filter(([, v]) => v !== undefined)
+  if (!valid.length) return null
+  const result = Array(Math.max(...valid.map(([key]) => key)) + 1)
+  valid.forEach(([key, v]) => { result[key] = v })
+  return result
+}
+
+/**
+ * One source of truth for the minutes a workout will actually take.
+ *
+ * The player runs the exercise list, so cards, the detail page and the start
+ * button must use that same list rather than a stale workout-level `duration`
+ * field. Explicit per-exercise slider values win; a saved total is next; then
+ * the exercise sum; the catalog value is only a last resort.
+ */
+export function plannedWorkoutSeconds(workout = {}, { durationOverrides = null, totalOverride = null } = {}) {
+  const exercises = Array.isArray(workout.exercises) ? workout.exercises : []
+  const hasOverrides = Array.isArray(durationOverrides) && durationOverrides.some((value) => positiveNumber(value))
+
+  if (exercises.length && hasOverrides) {
+    return exercises.reduce((sum, ex, i) => {
+      const override = positiveNumber(durationOverrides[i])
+      return sum + (override ?? normalizeExercise(ex).duration)
+    }, 0)
+  }
+
+  const savedTotal = positiveNumber(totalOverride)
+  if (savedTotal) return savedTotal * 60
+
+  if (exercises.length) {
+    const summed = totalSeconds(exercises)
+    if (summed > 0) return summed
+  }
+
+  return positiveNumber(workout.duration ?? workout.estimated_duration) || 0
+}
+
+export const plannedWorkoutMinutes = (workout = {}, options = {}) =>
+  Math.round(plannedWorkoutSeconds(workout, options) / 60)
+
 /** "3 sets of 10 reps", "12 reps", "45 seconds" */
 export function amountLabel(ex = {}, { short = false } = {}) {
   const sets = Number(ex.sets) || 1

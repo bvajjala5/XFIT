@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import MuscleMapModel from '@/components/workout/MuscleMapModel';
+import JumpSquatDemo from '@/components/workout/JumpSquatDemo';
 import { createMatcher } from '@/lib/exerciseLookup';
+
+// Exercises with a bundled procedural vector loop. These need no image download,
+// so they work offline and follow the chosen accent immediately.
+const VECTOR_DEMOS = new Set(['Freehand_Jump_Squat']);
 
 // The exercise index (~60 KB) is loaded lazily the first time a workout starts, not with the main bundle.
 let matcherPromise = null;
@@ -49,6 +54,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
   const matches = useMemo(() => (matcher ? matcher.findAll(exerciseName) : null), [matcher, exerciseName]);
   const current = matches?.[Math.min(alt, (matches?.length || 1) - 1)] || null;
+  const isVector = !!current && VECTOR_DEMOS.has(current.id);
 
   // New exercise → start from its first alternative and the demo tab.
   const [prevName, setPrevName] = useState(exerciseName);
@@ -62,11 +68,12 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const [prevCurrentId, setPrevCurrentId] = useState(current?.id);
   if (current?.id !== prevCurrentId) {
     setPrevCurrentId(current?.id);
-    setReady(false);
+    setReady(isVector);
     setFrame(0);
+    if (isVector) setImgFailed(false);
   }
   useEffect(() => {
-    if (!current) return;
+    if (!current || isVector) return;
     let cancelled = false;
     let loaded = 0;
     const done = () => { loaded += 1; if (loaded === 2 && !cancelled) setReady(true); };
@@ -76,33 +83,33 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
       img.onload = done; img.onerror = fail; img.src = url;
     });
     return () => { cancelled = true; };
-  }, [current]);
+  }, [current, isVector]);
 
-  // Flip between the two poses.
+  // Flip between the two poses. Vector demos animate themselves.
   useEffect(() => {
     clearInterval(timer.current);
-    if (!ready || reduced) return;
+    if (!ready || reduced || isVector) return;
     timer.current = setInterval(() => setFrame((f) => 1 - f), FRAME_MS);
     return () => clearInterval(timer.current);
-  }, [ready, reduced, current?.id]);
+  }, [ready, reduced, isVector, current?.id]);
 
   // Warm the browser cache for the next exercise so its demo appears instantly.
   useEffect(() => {
     if (!matcher || !nextExerciseName) return;
     const next = matcher.find(nextExerciseName);
-    next?.frames.forEach((url) => { const img = new Image(); img.src = url; });
+    if (next && !VECTOR_DEMOS.has(next.id)) next.frames.forEach((url) => { const img = new Image(); img.src = url; });
   }, [matcher, nextExerciseName]);
 
   if (!exerciseName) return null;
 
   // No demo available (or it failed to load) → the original muscle diagram, exactly as before.
-  if (indexFailed || imgFailed || (matches && matches.length === 0)) {
+  if (indexFailed || (!isVector && imgFailed) || (matches && matches.length === 0)) {
     return <MuscleMapModel exerciseName={exerciseName} scale={compact ? 0.72 : 1} />;
   }
 
-  // Still loading the index: reserve the space so the layout doesn't jump.
-  if (!matches || !current) {
-    return <div className={`w-full mx-auto rounded-2xl bg-white/5 animate-pulse ${compact ? 'aspect-square' : 'max-w-sm aspect-[3/2]'}`} aria-hidden="true" />;
+  // Still loading the index (or photos): reserve the space so the layout doesn't jump.
+  if (!matches || !current || (!isVector && !ready)) {
+    return <div className={`w-full mx-auto rounded-2xl bg-white/5 animate-pulse ${compact ? 'aspect-[10/11]' : 'max-w-sm aspect-[3/2]'}`} aria-hidden="true" />;
   }
 
   return (
@@ -125,8 +132,8 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
         <Tabs.Content value="demo" className="outline-none">
           <div
-            className="relative aspect-square rounded-2xl overflow-hidden bg-white/5"
-            {...(reduced ? {
+            className={`relative rounded-2xl overflow-hidden bg-white/5 ${isVector ? 'aspect-[10/11]' : 'aspect-square'}`}
+            {...(reduced && !isVector ? {
               role: 'button',
               tabIndex: 0,
               'aria-label': 'Show next pose',
@@ -139,15 +146,26 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
               },
             } : {})}
           >
-            {!ready && <div className="absolute inset-0 animate-pulse bg-white/5" />}
-            {current.frames.map((url, i) => (
-              <img
-                key={url} src={url} alt={`${current.name} - ${i === 0 ? 'start' : 'end'} position`}
-                draggable={false}
-                className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ease-in-out"
-                style={{ opacity: ready && frame === i ? 1 : 0 }}
+            {isVector ? (
+              <JumpSquatDemo
+                compact={compact}
+                reduced={reduced}
+                primary={current.primary}
+                secondary={current.secondary}
               />
-            ))}
+            ) : (
+              <>
+                {!ready && <div className="absolute inset-0 animate-pulse bg-white/5" />}
+                {current.frames.map((url, i) => (
+                  <img
+                    key={url} src={url} alt={`${current.name} - ${i === 0 ? 'start' : 'end'} position`}
+                    draggable={false}
+                    className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ease-in-out"
+                    style={{ opacity: ready && frame === i ? 1 : 0 }}
+                  />
+                ))}
+              </>
+            )}
           </div>
         </Tabs.Content>
 
@@ -161,7 +179,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
         </Tabs.Content>
       </Tabs.Root>
 
-      {reduced && ready && <p className="text-[10px] text-center text-muted-foreground">Tap the photo to switch between start and end position</p>}
+      {reduced && ready && !isVector && <p className="text-[10px] text-center text-muted-foreground">Tap the photo to switch between start and end position</p>}
 
       {matches.length > 1 && (
         <div className="flex flex-wrap justify-center gap-1.5">
@@ -188,7 +206,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
       {!compact && (
         <p className="text-[10px] text-center text-muted-foreground">
-          Showing: {current.name} · Photos:{' '}
+          Showing: {current.name} · {isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
           <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline">Free Exercise DB</a>
         </p>
       )}

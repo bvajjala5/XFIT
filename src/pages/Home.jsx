@@ -19,6 +19,7 @@ import { track } from '@/lib/usageAnalytics'
 import DailyCheckIn from '@/components/home/DailyCheckIn'
 import GoalsTrackerButton from '@/components/home/GoalsTrackerButton'
 import { getDailyQuote } from '@/components/home/DailyQuote'
+import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
 
@@ -206,7 +207,8 @@ export default function Home() {
 
   const cardCls = 'bg-card border border-border/50 rounded-3xl'
   const fmt = (n) => n.toLocaleString()
-  const durationOf = (w) => { try { const v = localStorage.getItem('xfit_total_duration_' + w.id); if (v) return v } catch {} return w.duration }
+  const savedTotal = (w) => { try { return localStorage.getItem('xfit_total_duration_' + w.id) } catch { return null } }
+  const durationOf = (w) => Math.max(1, plannedWorkoutMinutes(w, { totalOverride: savedTotal(w) })) || '—'
 
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
@@ -305,7 +307,7 @@ export default function Home() {
                   <Link to={`/player/custom/${w.id}`} className="flex-1 min-w-0 flex items-center gap-3 pl-5 py-3 min-h-[56px]">
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{w.name}</p>
-                      <p className="text-xs text-muted-foreground">Mine · {(() => { try { const v = localStorage.getItem('xfit_total_duration_' + w.id); if (v) return v } catch {} return w.duration || w.estimated_duration || '—' })()} min · {w.exercises?.length || 0} exercises</p>
+                      <p className="text-xs text-muted-foreground">Mine · {durationOf(w)} min · {w.exercises?.length || 0} exercises</p>
                     </div>
                     <Play className="w-4 h-4 text-muted-foreground" />
                   </Link>

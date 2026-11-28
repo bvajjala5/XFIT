@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { elapsedFromTimeLeftInput, secondsLeftFromInput } from './exerciseTiming.js'
+import {
+  elapsedFromTimeLeftInput,
+  secondsLeftFromInput,
+  normalizeDurationOverrides,
+  plannedWorkoutMinutes,
+  plannedWorkoutSeconds,
+} from './exerciseTiming.js'
 
 test('typed duration becomes the value shown on the timer', () => {
   assert.equal(secondsLeftFromInput('0:45', 60), 45)
@@ -40,4 +46,29 @@ test('elapsed time from input stays inside the exercise duration', () => {
   assert.equal(elapsedFromTimeLeftInput('-5', 60, 0), 60)
   assert.equal(elapsedFromTimeLeftInput('', 60, 22), 22)
   assert.equal(elapsedFromTimeLeftInput('later', 60, 22), 22)
+})
+
+test('planned minutes come from the exercises, not a stale workout duration', () => {
+  const coreCrusher = {
+    duration: 25,
+    exercises: Array.from({ length: 5 }, () => ({ name: 'Core', duration: 60 })),
+  }
+  assert.equal(plannedWorkoutSeconds(coreCrusher), 300)
+  assert.equal(plannedWorkoutMinutes(coreCrusher), 5)
+})
+
+test('explicit slider overrides win, then a saved total, then the exercise sum', () => {
+  const workout = { duration: 99, exercises: [{ duration: 60 }, { duration: 60 }] }
+  assert.equal(plannedWorkoutSeconds(workout, { durationOverrides: [120] }), 180)
+  assert.equal(plannedWorkoutSeconds(workout, { totalOverride: '8' }), 480)
+  assert.equal(plannedWorkoutSeconds(workout, { durationOverrides: [120], totalOverride: '8' }), 180)
+  assert.equal(plannedWorkoutSeconds({ duration: 12 }, {}), 12)
+})
+
+test('duration overrides keep their exercise index', () => {
+  const fromObject = normalizeDurationOverrides({ 1: 90, 4: 45 })
+  assert.deepEqual([...fromObject], [undefined, 90, undefined, undefined, 45])
+  const fromArray = normalizeDurationOverrides([60, 0, 120])
+  assert.deepEqual([...fromArray], [60, undefined, 120])
+  assert.equal(normalizeDurationOverrides(null), null)
 })

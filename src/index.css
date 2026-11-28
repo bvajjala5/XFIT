@@ -102,8 +102,8 @@
   /* ── ACCENT: Custom ──
      `applyAccent` writes the user's hex as --custom-* HSL parts. Every colour
      token that represents something active or tappable follows it, including
-     CTAs, active states and the AI launcher glow. The floating navigation stays
-     monochrome so it reads like a native iOS control. */
+     CTAs, active states, the floating navigation and AI launcher glow. Inactive
+     controls and body copy stay neutral. */
   html[data-accent='custom'] {
     --primary: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
     --primary-foreground: var(--custom-foreground);
@@ -156,6 +156,34 @@
   .glass-strong {
     @apply bg-card border border-border shadow-[0_16px_48px_-28px_rgba(0,0,0,0.7)];
   }
+  .accent-range {
+    -webkit-appearance: none;
+    appearance: none;
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      hsl(var(--primary)) var(--range-progress, 0%),
+      hsl(var(--muted)) var(--range-progress, 0%)
+    );
+  }
+  .accent-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: hsl(var(--primary));
+    border: 3px solid hsl(var(--background));
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+  .accent-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: hsl(var(--primary));
+    border: 3px solid hsl(var(--background));
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+  .accent-range:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 3px; }
   .card-hover {
     @apply transition-all duration-200 hover:scale-[1.01] active:scale-[0.99];
   }

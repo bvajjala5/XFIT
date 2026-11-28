@@ -12,7 +12,7 @@ import GlassCard from '@/components/shared/GlassCard';
 import NotFound from '@/components/shared/NotFound';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
 import { cacheWorkout, findCachedWorkout } from '@/lib/workoutCache';
-import { normalizeExercise } from '@/lib/exerciseTiming';
+import { normalizeExercise, plannedWorkoutSeconds } from '@/lib/exerciseTiming';
 import FormCheck from '@/components/workout/FormCheck';
 
 const typeColors = {
@@ -146,9 +146,13 @@ export default function WorkoutDetail() {
     localStorage.removeItem('xfit_total_duration_' + id);
   };
 
-  const totalCustomMins = workout
-    ? Math.round(workout.exercises?.reduce((s, ex, i) => s + getDuration(ex, i), 0) / 60)
+  let savedTotalOverride = null;
+  try { savedTotalOverride = localStorage.getItem('xfit_total_duration_' + id); } catch {}
+  const customDurationList = workout?.exercises?.map((_, i) => customDurations[i]) ?? null;
+  const plannedSeconds = workout
+    ? plannedWorkoutSeconds(workout, { durationOverrides: customDurationList, totalOverride: savedTotalOverride })
     : 0;
+  const totalCustomMins = Math.max(1, Math.round(plannedSeconds / 60));
 
   const buildPlayerUrl = () => {
     if (!workout) return '#';
@@ -192,7 +196,7 @@ export default function WorkoutDetail() {
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
-            { icon: Clock,   label: 'Duration',  value: `${totalCustomMins || workout.duration} min` },
+            { icon: Clock,   label: 'Duration',  value: `${totalCustomMins} min` },
             { icon: Flame,   label: 'Calories',  value: `${workout.calories_estimate || '—'}` },
             { icon: Signal,  label: 'Level',     value: workout.difficulty },
             { icon: Dumbbell,label: 'Equipment', value: workout.equipment || 'None' },
@@ -267,7 +271,7 @@ export default function WorkoutDetail() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-sm font-bold ${isCustomized ? 'text-orange-400' : 'text-accent-ink'}`}>
+                        <span className={`text-sm font-bold text-accent-ink ${isCustomized ? 'underline decoration-primary/50 underline-offset-4' : ''}`} title={isCustomized ? 'Edited duration' : undefined}>
                           {displayTime}
                         </span>
                         {/* Per-exercise reset button */}
@@ -284,7 +288,8 @@ export default function WorkoutDetail() {
                       <span className="text-[10px] text-muted-foreground w-6">15s</span>
                       <input type="range" min={15} max={600} step={15} value={dur}
                         onChange={e => setCustomDurations(prev => ({ ...prev, [i]: Number(e.target.value) }))}
-                        className="flex-1 h-1.5 rounded-full cursor-pointer accent-blue-500" />
+                        style={{ '--range-progress': `${Math.min(100, Math.max(0, ((dur - 15) / 585) * 100))}%` }}
+                        className="accent-range flex-1 h-1.5 cursor-pointer" />
                       <span className="text-[10px] text-muted-foreground w-8 text-right">10m</span>
                     </div>
                   </motion.div>
@@ -297,7 +302,7 @@ export default function WorkoutDetail() {
         <Button className="w-full h-14 rounded-2xl text-lg font-bold gap-2"
           onClick={() => navigate(buildPlayerUrl())}>
           <Play className="w-5 h-5" fill="currentColor" />
-          Start Workout · {totalCustomMins || workout.duration} min
+          Start Workout · {totalCustomMins} min
         </Button>
       </div>
 

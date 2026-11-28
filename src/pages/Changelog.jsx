@@ -9,8 +9,8 @@ const RELEASES = [
     items: [
       'Buttons and navigation tiles now have visible surfaces, stronger spacing, and clearer active states so you can tell a control from a label at a glance.',
       'The navigation rail floats away from the screen edges on desktop and mobile, with rounded transparent surfaces instead of a white bar.',
-      'Typing a duration in the workout timer now shows that exact time left. “0:45” means 45 seconds on the clock, not 15.',
-      'The interactive demo player has the same Time mode and typed-duration behaviour as the full workout player.',
+      'The workout player now fits on one phone screen: tap the timer to pause or resume, use plus/minus to adjust time or reps, and one adaptive Complete set / Next exercise button replaces the separate typed-time box, Apply button and next button.',
+      'Camera counting and optional weight now sit in a compact row above the main action, with the exercise demo kept below the timer.',
       'The run tracker now has a close control on every screen, including an active run. Leaving mid-run asks first and returns to the screen you came from.',
       'Profile now has one Customization card for wallpaper and an accent choice: Neutral ink or any custom colour, with colour kept for CTAs, active states and the centre AI action.',
       'The loading logo now sits directly on the wallpaper without a tile or box, and the U keeps spinning inside the emblem.',
@@ -24,6 +24,9 @@ const RELEASES = [
       'The top of the app is crisper: in-flow cards are opaque and their entrance animations no longer leave composited layers on iOS.',
       'Minutes and calories icons, the Plan and Run quick links, Uttar AI, the active tab and the AI mode chips now follow your chosen accent.',
       'The Customization card on Profile is collapsed by default; tap its header to open wallpaper and accent choices.',
+      'Jump Squats in Athletic HIIT Cardio now use a bundled vector coaching loop: clean line art, smooth motion trails, accented working muscles and synced form cues. It works offline and follows your chosen accent.',
+      'Duration sliders and edited duration tags on the pre-workout page now follow the chosen accent.',
+      'Workout minutes now come from one shared calculation, so cards, the weekly plan picker, the pre-workout page, the start button and the player agree — including Core Crusher.',
     ],
   },
   {

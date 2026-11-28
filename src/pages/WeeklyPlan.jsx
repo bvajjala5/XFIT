@@ -9,11 +9,17 @@ import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import { useAuth } from '@/lib/AuthContext'
 import { getLocalWeekday } from '@/lib/utils'
 import { DAYS, PRESETS, TEMPLATES, templateById } from '@/data/splits'
+import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { applyPreset, ensureTemplate, fetchSchedule, restEntry, saveDay, workoutEntry } from '@/lib/weeklyPlan'
 import useFocusTrap from '@/hooks/useFocusTrap'
 
 const card = 'bg-card border border-border/50 rounded-3xl'
 const presetWeek = (p) => p.week.map((k) => (k ? TEMPLATES[k].label : 'Rest')).join(' · ')
+const workoutMinutes = (w = {}) => {
+  let saved = null
+  try { saved = localStorage.getItem(`xfit_total_duration_${w.id}`) } catch {}
+  return Math.max(1, plannedWorkoutMinutes(w, { totalOverride: saved })) || '—'
+}
 
 function PickerItem({ title, sub, onClick, icon }) {
   return (
@@ -57,9 +63,9 @@ function PickerSheet({ day, custom, library, onPick, onClose }) {
           <Item key={key} title={t.title} sub={t.description} onClick={() => onPick({ type: 'template', key })} />
         ))}
         {mine.length > 0 && <Head>My workouts</Head>}
-        {mine.map((w) => <Item key={w.id} title={w.name || w.title} sub={`${w.duration || w.estimated_duration || '—'} min`} onClick={() => onPick({ type: 'custom', w })} />)}
+        {mine.map((w) => <Item key={w.id} title={w.name || w.title} sub={`${workoutMinutes(w)} min`} onClick={() => onPick({ type: 'custom', w })} />)}
         {library.length > 0 && <Head>Library</Head>}
-        {library.map((w) => <Item key={w.id} title={w.title} sub={`${w.duration} min · ${w.type}`} onClick={() => onPick({ type: 'library', w })} />)}
+        {library.map((w) => <Item key={w.id} title={w.title} sub={`${workoutMinutes(w)} min · ${w.type}`} onClick={() => onPick({ type: 'library', w })} />)}
       </motion.div>
     </motion.div>,
     document.body
@@ -107,10 +113,10 @@ export default function WeeklyPlan() {
       }
       if (choice.type === 'custom') {
         const w = choice.w
-        return saveDay(uid, workoutEntry(dayKey, w.name || w.title, { id: w.id, title: w.name || w.title, minutes: w.duration || w.estimated_duration || 30, difficulty: w.difficulty, custom: true }))
+        return saveDay(uid, workoutEntry(dayKey, w.name || w.title, { id: w.id, title: w.name || w.title, minutes: workoutMinutes(w), difficulty: w.difficulty, custom: true }))
       }
       const w = choice.w
-      return saveDay(uid, workoutEntry(dayKey, w.title, { id: w.id, title: w.title, minutes: w.duration, difficulty: w.difficulty, custom: false }))
+      return saveDay(uid, workoutEntry(dayKey, w.title, { id: w.id, title: w.title, minutes: workoutMinutes(w), difficulty: w.difficulty, custom: false }))
     }, 'Day updated')
   }
 

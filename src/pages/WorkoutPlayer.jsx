@@ -14,7 +14,7 @@ import useFocusTrap from '@/hooks/useFocusTrap';
 import WorkoutDemo from '@/components/workout/WorkoutDemo';
 import FormCheck from '@/components/workout/FormCheck';
 import { toast } from 'sonner';
-import { normalizeExercise, elapsedFromTimeLeftInput } from '@/lib/exerciseTiming';
+import { normalizeExercise, normalizeDurationOverrides } from '@/lib/exerciseTiming';
 import { expectedWorkoutSeconds, isWorkoutTooFast, MIN_WORKOUT_DURATION_RATIO } from '@/lib/workoutValidation';
 import { savePR } from '@/lib/personalRecords';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
@@ -27,7 +27,7 @@ import { shareContent, dataUrlToFile } from '@/lib/shareContent';
 import { track, flushAnalytics } from '@/lib/usageAnalytics';
 import {
   MODE_REPS, MODE_TIME, createSession, restoreSession, persistSession,
-  recordSet, nextPosition, setExerciseMode, adjust, parseQuantity, sessionProgress, flattenSets,
+  recordSet, nextPosition, setExerciseMode, adjust, sessionProgress, flattenSets,
   detectMode, signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
   DEFAULT_TRANSITION_SECONDS, transitionSeconds,
 } from '@/lib/workoutTracking';
@@ -231,14 +231,20 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const queryClient = useQueryClient();
   const customDurationsParam = searchParams.get('durations');
   const customDurations = useMemo(() => {
-    if (!customDurationsParam) return null;
-    try {
-      const value = JSON.parse(decodeURIComponent(customDurationsParam));
-      return Array.isArray(value) ? value : null;
-    } catch {
-      return null;
+    if (customDurationsParam) {
+      try {
+        const fromUrl = normalizeDurationOverrides(JSON.parse(decodeURIComponent(customDurationsParam)))
+        if (fromUrl) return fromUrl
+      } catch { /* fall through to the locally saved values */ }
     }
-  }, [customDurationsParam]);
+    // Detail saves slider values locally. Home starts the player directly, so
+    // honor those same values when a deep link has no explicit durations.
+    try {
+      return normalizeDurationOverrides(JSON.parse(localStorage.getItem(`xfit_durations_${workoutId}`) || 'null'))
+    } catch {
+      return null
+    }
+  }, [customDurationsParam, workoutId]);
 
   // Hybrid tracking state. `session` holds one record per completed set; the
   // remaining values describe the set currently on screen.
@@ -671,9 +677,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     return () => clearInterval(timerRef.current);
   }, [isPaused, isComplete, session, tempoEnabled, voiceEnabled, finishSet, skipRest, skipBreak]);
 
-  // +/- controls still nudge the underlying elapsed time or rep count. Typed
-  // values go through setQuickValue instead, because "0:45" means 45 seconds
-  // left on the clock rather than 45 seconds already completed.
+  // +/- controls nudge the underlying elapsed time or rep count. There is no
+  // typed time box on the active screen: one fewer row keeps every control in
+  // reach without scrolling.
   const setPrimaryValue = (value) => {
     const ex = session?.exercises[exIndex];
     if (!ex) return;
@@ -686,23 +692,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       elapsedRef.current = next;
       setElapsed(next);
     }
-  };
-
-  const setQuickValue = (raw) => {
-    const ex = session?.exercises[exIndex];
-    if (!ex) return;
-    if (ex.mode === MODE_REPS) {
-      const next = adjust(parseQuantity(raw, actualRef.current), 0, 0, 999);
-      actualRef.current = next;
-      setActual(next);
-      return;
-    }
-    const next = elapsedFromTimeLeftInput(raw, ex.target, elapsedRef.current);
-    elapsedRef.current = next;
-    setElapsed(next);
-    // A deliberate "0" means the clock is finished; clear any stale countdown
-    // announcement so the next exercise starts with a fresh cue.
-    if (next < ex.target) announcedRef.current.countdown = false;
   };
 
   const handleAdjust = (delta) => {
@@ -743,27 +732,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     persistSession(updated);
   };
   const handleRestAdjust = (delta) => applyRestSeconds(restLeftRef.current + delta);
-  const handleRestInput = (value) => applyRestSeconds(value);
-
-  const skipExercise = useCallback(() => {
-    if (!sessionRef.current) return;
-    pendingNextRef.current = null;
-    setTransitionLeft(0); transitionLeftRef.current = 0;
-    if (exIndexRef.current < sessionRef.current.exercises.length - 1) {
-      setExIndex(exIndexRef.current + 1);
-      setSetIndex(0);
-      setPhase('work'); phaseRef.current = 'work';
-      setElapsed(0); elapsedRef.current = 0;
-      setRestLeft(0); restLeftRef.current = 0;
-      setActual(0); actualRef.current = 0;
-      setPoseEnabled(false);
-      cameraRepsRef.current = 0;
-    } else {
-      trackCompleted();
-      setIsComplete(true);
-      setPoseEnabled(false);
-    }
-  }, [trackCompleted]);
 
   // Re-entering a workout resumes its saved session. This is the explicit way
   // back to set one: clear the saved progress and rebuild every timer/ref so a
@@ -1117,7 +1085,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
             className="fixed inset-0 z-50 bg-primary pointer-events-none" />
         )}
       </AnimatePresence>
-      <div className="relative z-30 flex items-center justify-center px-4 py-2">
+      <div className="relative z-30 flex items-center justify-center px-4 py-1">
         <button
           onClick={() => { if (sessionRef.current) trackDropOff('back'); navigate(-1); }}
           className="glass absolute left-[max(1rem,env(safe-area-inset-left))] flex h-11 w-11 items-center justify-center rounded-full"
@@ -1126,7 +1094,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
           <X className="h-5 w-5" />
         </button>
         <div className="flex min-w-0 flex-col items-center px-12 text-center">
-          <div className="w-full truncate text-sm font-semibold text-foreground">
+          <div className="w-full truncate text-[13px] font-semibold text-foreground">
             {exState ? `Set ${setIndex + 1} of ${exState.setCount}` : 'Preparing workout'}
           </div>
           <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -1163,19 +1131,19 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       </div>
       <Progress value={overallProgress} className="h-1 mx-4 rounded-full" />
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-2">
         <div className="mx-auto w-full max-w-md">
           <AnimatePresence>
             {motivation && (
-              <motion.div initial={{opacity:0,scale:0.9}} animate={{opacity:1,scale:1}} exit={{opacity:0}} className="pb-1 text-center text-sm font-semibold text-accent-ink">
+              <motion.div initial={{opacity:0,scale:0.9}} animate={{opacity:1,scale:1}} exit={{opacity:0}} className="pb-1 text-center text-xs font-semibold text-accent-ink">
                 {motivation}
               </motion.div>
             )}
           </AnimatePresence>
           <AnimatePresence mode="wait">
-            <motion.div key={exIndex} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}} className="mb-3 text-center">
-              <h2 className="text-xl font-black leading-tight sm:text-2xl">{currentExercise?.name}</h2>
-              {currentExercise?.instructions && <p className="mx-auto mt-1 max-w-md text-[11px] leading-relaxed text-muted-foreground line-clamp-2">{currentExercise.instructions}</p>}
+            <motion.div key={exIndex} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} className="mb-2 text-center">
+              <h2 className="text-lg font-black leading-tight sm:text-2xl">{currentExercise?.name}</h2>
+              {currentExercise?.instructions && <p className="mx-auto mt-0.5 max-w-md text-[10px] leading-snug text-muted-foreground line-clamp-1">{currentExercise.instructions}</p>}
             </motion.div>
           </AnimatePresence>
 
@@ -1192,30 +1160,25 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               paused={isPaused}
               poseEnabled={poseEnabled}
               movement={movement}
+              setIndex={setIndex}
               onPoseToggle={() => setPoseEnabled((value) => !value)}
               onAdjust={handleAdjust}
-              onQuickInput={setQuickValue}
               onWeightChange={handleWeight}
               onModeChange={handleModeChange}
-              onCompleteSet={() => {
-                if (phase === 'transition') skipBreak();
-                else if (phase === 'rest') skipRest();
-                else finishSet('manual');
-              }}
+              onCompleteSet={() => finishSet('manual')}
               onSkipRest={skipRest}
               onSkipBreak={skipBreak}
               onCameraReps={handleCameraReps}
               onRestAdjust={handleRestAdjust}
-              onRestInput={handleRestInput}
               onPauseToggle={() => setIsPaused((value) => !value)}
-              onSkip={phase === 'transition' ? skipBreak : skipExercise}
             />
           ) : (
             <div className="flex justify-center py-12"><div className="w-8 h-8 border-4 border-primary/20 border-t-primary rounded-full animate-spin" /></div>
           )}
 
-          {showMedia && (
-            <div className="mx-auto mt-3 w-full max-w-[260px] sm:max-w-[300px]">
+          {/* The camera panel is the live demo while it is open, so the vector loop steps aside. */}
+          {showMedia && !poseEnabled && (
+            <div className="mx-auto mt-2 w-full max-w-[210px] sm:max-w-[230px]">
               <WorkoutDemo compact exerciseName={currentExercise?.name} nextExerciseName={exercises[exIndex + 1]?.name} />
             </div>
           )}

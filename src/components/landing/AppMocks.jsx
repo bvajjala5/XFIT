@@ -24,7 +24,6 @@ import {
   Scale,
   Search,
   Settings,
-  SkipForward,
   Sparkles,
   Sun,
   Timer,
@@ -36,7 +35,6 @@ import {
   Zap,
 } from 'lucide-react'
 import BrandMark, { BrandEmblem } from '@/components/brand/BrandMark'
-import { secondsLeftFromInput } from '@/lib/exerciseTiming'
 
 const CARD = 'rounded-2xl border border-border/50 bg-card/80'
 
@@ -354,7 +352,6 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
   const [mode, setMode] = useState('reps')
   const [reps, setReps] = useState(0)
   const [secondsLeft, setSecondsLeft] = useState(DEMO_TARGET_SECONDS)
-  const [timeDraft, setTimeDraft] = useState('')
   const [restTotal, setRestTotal] = useState(0)
   const [restLeft, setRestLeft] = useState(0)
   const [finished, setFinished] = useState(false)
@@ -367,7 +364,6 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
     setRestLeft(0)
     setReps(0)
     setSecondsLeft(DEMO_TARGET_SECONDS)
-    setTimeDraft('')
     if (setIndex + 1 >= totalSets) setFinished(true)
     else setSetIndex((i) => i + 1)
   }
@@ -409,16 +405,9 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
     return () => window.clearInterval(id)
   }, [isTime, resting, finished])
 
-  const applyTime = (event) => {
-    event.preventDefault()
-    setSecondsLeft(secondsLeftFromInput(timeDraft, DEMO_TARGET_SECONDS, secondsLeft))
-    setTimeDraft('')
-  }
-
   const selectMode = (next) => {
     setMode(next)
     setSecondsLeft(DEMO_TARGET_SECONDS)
-    setTimeDraft('')
   }
 
   const exerciseIdx = Math.floor(setIndex / DEMO_SETS_PER_EXERCISE)
@@ -487,44 +476,25 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
           </div>
 
           {resting ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={advance}
-                className="flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-border bg-secondary/60 px-2 text-[10px] font-bold">
-                <SkipForward className="h-3 w-3" /> Skip Rest
-              </button>
-              <button type="button" onClick={advance} disabled={restLeft > 0}
-                className="min-h-[40px] rounded-xl primary-gradient px-2 text-[10px] font-bold text-primary-foreground disabled:opacity-40">
-                {restLeft > 0 ? 'Resting…' : 'Next set'}
-              </button>
-            </div>
+            <button type="button" onClick={advance}
+              className="min-h-[42px] w-full rounded-xl primary-gradient px-2 text-[10px] font-bold text-primary-foreground">
+              {setIndex + 1 >= totalSets ? 'Next exercise' : 'Next set'}
+            </button>
           ) : isTime ? (
-            <div className="space-y-2">
-              <div className="grid grid-cols-[36px_minmax(0,1fr)_36px] gap-2">
-                <button type="button" aria-label="Subtract five seconds"
-                  onClick={() => setSecondsLeft((n) => clampDemoSeconds(n - 5))}
-                  className="flex min-h-[42px] items-center justify-center rounded-xl border border-border bg-secondary/60">
-                  <Minus className="h-4 w-4" />
-                </button>
-                <form onSubmit={applyTime} className="flex min-w-0 items-center gap-1">
-                  <input
-                    value={timeDraft}
-                    onChange={(event) => setTimeDraft(event.target.value)}
-                    inputMode="numeric"
-                    aria-label="Demo time left"
-                    placeholder={demoClock(secondsLeft)}
-                    className="h-[42px] w-full min-w-0 rounded-xl border border-border bg-background/70 px-2 text-center text-xs font-bold tabular-nums outline-none focus:border-primary"
-                  />
-                  <button type="submit" className="h-[42px] shrink-0 rounded-xl border border-border bg-secondary/60 px-2 text-[9px] font-bold">Apply</button>
-                </form>
-                <button type="button" aria-label="Add five seconds"
-                  onClick={() => setSecondsLeft((n) => clampDemoSeconds(n + 5))}
-                  className="flex min-h-[42px] items-center justify-center rounded-xl border border-primary/30 bg-primary text-primary-foreground">
-                  <Plus className="h-4 w-4" />
-                </button>
-              </div>
+            <div className="grid grid-cols-[36px_minmax(0,1fr)_36px] gap-2">
+              <button type="button" aria-label="Subtract five seconds"
+                onClick={() => setSecondsLeft((n) => clampDemoSeconds(n - 5))}
+                className="flex min-h-[42px] items-center justify-center rounded-xl border border-border bg-secondary/60">
+                <Minus className="h-4 w-4" />
+              </button>
               <button type="button" onClick={completeSet}
-                className="min-h-[42px] w-full rounded-xl primary-gradient px-2 text-[10px] font-bold text-primary-foreground">
-                {setIndex + 1 >= totalSets ? 'Finish set' : 'Complete set'}
+                className="min-h-[42px] rounded-xl primary-gradient px-2 text-[10px] font-bold text-primary-foreground">
+                {setIndex + 1 >= totalSets ? 'Next exercise' : 'Complete set'}
+              </button>
+              <button type="button" aria-label="Add five seconds"
+                onClick={() => setSecondsLeft((n) => clampDemoSeconds(n + 5))}
+                className="flex min-h-[42px] items-center justify-center rounded-xl border border-primary/30 bg-primary text-primary-foreground">
+                <Plus className="h-4 w-4" />
               </button>
             </div>
           ) : (
@@ -535,7 +505,7 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
               </button>
               <button type="button" onClick={completeSet}
                 className="min-h-[44px] rounded-xl primary-gradient px-2 text-[10px] font-bold text-primary-foreground">
-                {setIndex + 1 >= totalSets ? 'Finish set' : 'Complete set'}
+                {setIndex + 1 >= totalSets ? 'Next exercise' : 'Complete set'}
               </button>
               <button type="button" aria-label="Increase reps" onClick={() => setReps((n) => Math.min(DEMO_TARGET_REPS, n + 1))}
                 className="flex min-h-[44px] items-center justify-center rounded-xl border border-border bg-secondary/60">
@@ -544,7 +514,7 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
             </div>
           )}
           <p className="text-center text-[8px] text-muted-foreground">
-            Demo player · typing 0:45 shows 45 seconds left. Camera counting and voice cues live in the full app.
+            Demo player · plus and minus adjust the timer. Camera counting and voice cues live in the full app.
           </p>
         </>
       )}

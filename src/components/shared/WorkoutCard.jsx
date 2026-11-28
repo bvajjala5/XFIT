@@ -3,13 +3,15 @@ import { Link } from 'react-router-dom';
 import { Clock, Flame, MoreVertical, Share2, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
+import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
 
 const label = (t = '') => t.replace(/_/g, ' ');
 
 export default function WorkoutCard({ workout, isCustom = false, onDelete, onShare, sharing = false }) {
   const [showMenu, setShowMenu] = useState(false);
-  let minutes = workout.duration;
-  try { const saved = localStorage.getItem('xfit_total_duration_' + workout.id); if (saved) minutes = saved; } catch {}
+  let savedTotal = null;
+  try { savedTotal = localStorage.getItem('xfit_total_duration_' + workout.id); } catch {}
+  const minutes = Math.max(1, plannedWorkoutMinutes(workout, { totalOverride: savedTotal })) || '—';
   return (
     <div className="relative">
       <Link to={`/workouts/${workout.id}`}
