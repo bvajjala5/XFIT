@@ -12,7 +12,8 @@ a local Capacitor iOS target so the current app can be tested on an iPhone. It i
 - Bundle ID: `com.uttar.fitness` (same app ID as Android).
 - Minimum deployment target: iOS 15 (Xcode 27.2 no longer supports iOS 14 pods).
 - Web assets are bundled locally from `dist`; no `server.url` is used.
-- Debug simulator build passes.
+- Uses the UIKit scene lifecycle for Xcode 27 / iOS 27 runtime compatibility.
+- Debug simulator build passes and launches in an iPhone 17 simulator.
 
 ## Commands
 
