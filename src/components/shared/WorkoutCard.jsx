@@ -13,7 +13,7 @@ export default function WorkoutCard({ workout, index = 0, isCustom = false, onDe
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index, 8) * 0.03, duration: 0.3 }} className="relative">
       <Link to={`/workouts/${workout.id}`}
-        className="card-hover block h-full bg-card/75 backdrop-blur-md border border-border/50 rounded-2xl p-4 hover:border-primary/40 hover:shadow-lg transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+        className="card-hover block h-full bg-card/90 border border-border/50 rounded-2xl p-4 hover:border-primary/40 hover:shadow-lg transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
         <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label(workout.type)}</p>
         <h3 className="font-semibold leading-snug mt-1 line-clamp-2">{workout.title || workout.name}</h3>
         <div className="flex items-center gap-3 mt-3 text-xs text-muted-foreground">

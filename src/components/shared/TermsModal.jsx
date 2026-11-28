@@ -114,11 +114,11 @@ export default function TermsModal({ userId, onDismiss }) {
                 aria-pressed={checkedTerms}
                 className="flex w-full items-start gap-3 text-left group cursor-pointer">
                 <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-all ${checkedTerms ? "bg-primary border-primary" : "border-border group-hover:border-primary/60"}`}>
-                  {checkedTerms && <Check className="w-4 h-4 text-white" strokeWidth={3} />}
+                  {checkedTerms && <Check className="w-4 h-4 text-primary-foreground" strokeWidth={3} />}
                 </span>
                 <span className="text-sm leading-relaxed text-muted-foreground">
                   I have read and agree to the{" "}
-                  <Link to="/terms" target="_blank" rel="noreferrer" className="font-medium text-primary underline" onClick={(e) => e.stopPropagation()}>
+                  <Link to="/terms" target="_blank" rel="noreferrer" className="accent-ink font-medium underline" onClick={(e) => e.stopPropagation()}>
                     Terms of Service
                   </Link>
                 </span>
@@ -128,11 +128,11 @@ export default function TermsModal({ userId, onDismiss }) {
                 aria-pressed={checkedPrivacy}
                 className="flex w-full items-start gap-3 text-left group cursor-pointer">
                 <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-all ${checkedPrivacy ? "bg-primary border-primary" : "border-border group-hover:border-primary/60"}`}>
-                  {checkedPrivacy && <Check className="w-4 h-4 text-white" strokeWidth={3} />}
+                  {checkedPrivacy && <Check className="w-4 h-4 text-primary-foreground" strokeWidth={3} />}
                 </span>
                 <span className="text-sm leading-relaxed text-muted-foreground">
                   I have read and agree to the{" "}
-                  <Link to="/privacy" target="_blank" rel="noreferrer" className="font-medium text-primary underline" onClick={(e) => e.stopPropagation()}>
+                  <Link to="/privacy" target="_blank" rel="noreferrer" className="accent-ink font-medium underline" onClick={(e) => e.stopPropagation()}>
                     Privacy Policy
                   </Link>
                 </span>

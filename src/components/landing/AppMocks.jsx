@@ -84,7 +84,7 @@ function BottomNav({ active = 'home', onNavigate }) {
     <div className="m-2 flex shrink-0 items-center gap-1 rounded-2xl border border-border/50 bg-card/70 px-1.5 py-1.5 shadow-[0_12px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl">
       {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
         const isActive = key === active
-        const tone = isActive ? 'text-[hsl(var(--accent-text))]' : 'text-muted-foreground'
+        const tone = isActive ? 'accent-ink' : 'text-muted-foreground'
         const inner = (
           <>
             {key === 'ai' ? (
@@ -231,11 +231,11 @@ export function HomeMock({ done = false, onToggleDone, onNavigate }) {
               aria-label="Complete the sample workout"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full primary-gradient transition-transform hover:scale-105 active:scale-95"
             >
-              <Play className="h-3 w-3 fill-white text-white" />
+              <Play className="h-3 w-3 fill-current text-primary-foreground" />
             </button>
           ) : (
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full primary-gradient" aria-hidden="true">
-              <Play className="h-3 w-3 fill-white text-white" />
+              <Play className="h-3 w-3 fill-current text-primary-foreground" />
             </span>
           ))}
           <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[9px] leading-tight text-muted-foreground">
@@ -273,12 +273,12 @@ export function HomeMock({ done = false, onToggleDone, onNavigate }) {
             <button
               type="button"
               onClick={() => go('workouts')}
-              className="flex items-center text-[9px] text-[hsl(var(--accent-text))]"
+              className="flex items-center text-[9px] accent-ink"
             >
               All <ChevronRight className="h-2.5 w-2.5" />
             </button>
           ) : (
-            <span className="flex items-center text-[9px] text-[hsl(var(--accent-text))]">
+            <span className="flex items-center text-[9px] accent-ink">
               All <ChevronRight className="h-2.5 w-2.5" />
             </span>
           )}
@@ -457,7 +457,7 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
           <p className="text-[9px] text-muted-foreground">{totalSets} sets logged in the demo. Nothing was saved.</p>
           {onExit && (
             <button type="button" onClick={onExit}
-              className="mt-1 min-h-[36px] w-full rounded-xl primary-gradient px-3 text-[10px] font-bold text-white">
+              className="mt-1 min-h-[36px] w-full rounded-xl primary-gradient px-3 text-[10px] font-bold text-primary-foreground">
               Back to Home
             </button>
           )}
@@ -493,7 +493,7 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
                 <SkipForward className="h-3 w-3" /> Skip Rest
               </button>
               <button type="button" onClick={advance} disabled={restLeft > 0}
-                className="min-h-[40px] rounded-xl primary-gradient px-2 text-[10px] font-bold text-white disabled:opacity-40">
+                className="min-h-[40px] rounded-xl primary-gradient px-2 text-[10px] font-bold text-primary-foreground disabled:opacity-40">
                 {restLeft > 0 ? 'Resting…' : 'Next set'}
               </button>
             </div>
@@ -523,7 +523,7 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
                 </button>
               </div>
               <button type="button" onClick={completeSet}
-                className="min-h-[42px] w-full rounded-xl primary-gradient px-2 text-[10px] font-bold text-white">
+                className="min-h-[42px] w-full rounded-xl primary-gradient px-2 text-[10px] font-bold text-primary-foreground">
                 {setIndex + 1 >= totalSets ? 'Finish set' : 'Complete set'}
               </button>
             </div>
@@ -534,7 +534,7 @@ export function WorkoutPlayerMock({ title = 'Core Crusher', onExit }) {
                 <Minus className="h-4 w-4" />
               </button>
               <button type="button" onClick={completeSet}
-                className="min-h-[44px] rounded-xl primary-gradient px-2 text-[10px] font-bold text-white">
+                className="min-h-[44px] rounded-xl primary-gradient px-2 text-[10px] font-bold text-primary-foreground">
                 {setIndex + 1 >= totalSets ? 'Finish set' : 'Complete set'}
               </button>
               <button type="button" aria-label="Increase reps" onClick={() => setReps((n) => Math.min(DEMO_TARGET_REPS, n + 1))}
@@ -694,7 +694,7 @@ export function InsightsHealthMock({
           <div className={`${CARD} p-3`}>
             <div className="flex items-baseline justify-between gap-2">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight">
-                <Utensils className="h-3 w-3 shrink-0 text-[hsl(var(--accent-text))]" /> Nutrition
+                <Utensils className="h-3 w-3 shrink-0 accent-ink" /> Nutrition
               </p>
               <p className="whitespace-nowrap text-[9px] leading-tight text-muted-foreground">
                 <span className="font-semibold text-foreground">1,840</span> / 2,300 kcal
@@ -775,7 +775,7 @@ export function InsightsStatsMock({ view = 'stats', onView, range = '1M', onRang
             <div className="flex shrink-0 gap-0.5 rounded-xl bg-secondary/50 p-0.5">
               {Object.keys(STATS_RANGES).map((key) => {
                 const active = range === key
-                const cls = `whitespace-nowrap rounded-lg px-1.5 py-1 text-[9px] font-semibold leading-tight transition-all ${active ? 'bg-primary text-white' : 'text-muted-foreground'}`
+                const cls = `whitespace-nowrap rounded-lg px-1.5 py-1 text-[9px] font-semibold leading-tight transition-all ${active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`
                 return onRange ? (
                   <button key={key} type="button" aria-pressed={active} onClick={() => onRange(key)} className={cls}>{key}</button>
                 ) : (
@@ -869,7 +869,7 @@ export function WorkoutsMock({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="whitespace-nowrap rounded-lg bg-secondary/60 px-2 py-1 text-[9px] font-semibold leading-tight">Plan</span>
-          <span className="whitespace-nowrap rounded-lg bg-primary/10 px-2 py-1 text-[9px] font-semibold leading-tight text-[hsl(var(--accent-text))]">+ Build</span>
+          <span className="whitespace-nowrap rounded-lg bg-primary/10 px-2 py-1 text-[9px] font-semibold leading-tight accent-ink">+ Build</span>
         </div>
       </div>
 
@@ -881,7 +881,7 @@ export function WorkoutsMock({
               type="button"
               onClick={f.clear}
               aria-label={`Remove filter ${f.label}`}
-              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold capitalize text-[hsl(var(--accent-text))] transition-colors hover:bg-primary/20"
+              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold capitalize accent-ink transition-colors hover:bg-primary/20"
             >
               {f.label}
               <X className="h-2.5 w-2.5" />
@@ -990,7 +990,7 @@ export function ProfileMock({ theme = 'cosmic', onTheme }) {
           <p className="text-[9px] text-muted-foreground">demo@example.com</p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-1.5">
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold text-[hsl(var(--accent-text))]">Build Muscle</span>
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold accent-ink">Build Muscle</span>
           <span className="rounded-full bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground">Advanced</span>
         </div>
       </div>

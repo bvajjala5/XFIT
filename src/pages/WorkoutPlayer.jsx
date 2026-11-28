@@ -195,7 +195,9 @@ function generateShareCard({ workoutTitle, duration, calories, rating, difficult
   // Stars
   if (rating > 0) {
     ctx.font = '52px system-ui, sans-serif';
-    ctx.fillText('★'.repeat(rating) + '☆'.repeat(5 - rating), 80, 600);
+    // U+FE0E keeps these as text glyphs, so the accent fillStyle is used
+    // instead of a platform colour emoji.
+    ctx.fillText('★\uFE0E'.repeat(rating) + '☆\uFE0E'.repeat(5 - rating), 80, 600);
   }
 
   // Difficulty badge
@@ -1028,7 +1030,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
                     Back
                   </button>
                   <button onClick={handleLogWorkout}
-                    className="flex-1 h-11 rounded-2xl primary-gradient text-white text-sm font-bold active:scale-[0.98] transition-transform">
+                    className="flex-1 h-11 rounded-2xl primary-gradient text-primary-foreground text-sm font-bold active:scale-[0.98] transition-transform">
                     Save and log
                   </button>
                 </div>
@@ -1091,7 +1093,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
                         Back
                       </button>
                       <button onClick={handleSavePR} disabled={savingPR}
-                        className="flex-1 h-11 rounded-2xl primary-gradient text-white text-sm font-bold active:scale-[0.98] transition-transform disabled:opacity-50">
+                        className="flex-1 h-11 rounded-2xl primary-gradient text-primary-foreground text-sm font-bold active:scale-[0.98] transition-transform disabled:opacity-50">
                         {savingPR ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Save Record'}
                       </button>
                     </div>

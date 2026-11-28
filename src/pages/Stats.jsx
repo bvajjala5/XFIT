@@ -142,7 +142,7 @@ export default function Stats({ embedded = false } = {}) {
           <div className="flex gap-1 bg-secondary/50 rounded-xl p-1">
             {RANGE_OPTIONS.map(r => (
               <button key={r.key} onClick={() => setRange(r.key)}
-                className={`text-[11px] px-3 py-1.5 rounded-lg font-semibold transition-all ${range===r.key?'bg-primary text-white':'text-muted-foreground hover:text-foreground'}`}>
+                className={`text-[11px] px-3 py-1.5 rounded-lg font-semibold transition-all ${range===r.key?'bg-primary text-primary-foreground':'text-muted-foreground hover:text-foreground'}`}>
                 {r.key}
               </button>
             ))}
@@ -179,7 +179,7 @@ export default function Stats({ embedded = false } = {}) {
           <div className="flex gap-1 bg-secondary/50 rounded-xl p-1">
             {['workouts','calories','minutes'].map(m => (
               <button key={m} onClick={() => setMetric(m)}
-                className={`text-[10px] px-2.5 py-1.5 rounded-lg font-semibold capitalize transition-all ${metric===m?'bg-primary text-white':'text-muted-foreground hover:text-foreground'}`}>
+                className={`text-[10px] px-2.5 py-1.5 rounded-lg font-semibold capitalize transition-all ${metric===m?'bg-primary text-primary-foreground':'text-muted-foreground hover:text-foreground'}`}>
                 {m}
               </button>
             ))}

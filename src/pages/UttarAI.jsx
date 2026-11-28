@@ -112,7 +112,7 @@ const markdownComponents = {
     <code className={className || 'rounded bg-secondary/70 px-1 py-0.5 text-[12px]'}>{children}</code>
   ),
   a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">{children}</a>
+    <a href={href} target="_blank" rel="noreferrer" className="accent-ink underline underline-offset-2">{children}</a>
   ),
 }
 
@@ -140,7 +140,7 @@ function NavActions({ actions, onGo }) {
           key={action.path}
           type="button"
           onClick={() => onGo(action.path)}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-3 py-1.5 accent-ink text-xs font-semibold transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           <ArrowUpRight className="h-3.5 w-3.5" />
           {action.label}
@@ -554,7 +554,7 @@ export default function UttarAI({ onClose }) {
                     className="group min-h-[72px] rounded-2xl border border-border/70 bg-card/80 p-3 text-left shadow-sm transition-all hover:border-primary/50 hover:bg-primary/10 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
                   >
                     <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                      <Icon className="h-4 w-4 shrink-0 text-primary" /> {suggestion.title}
+                      <Icon className="accent-ink h-4 w-4 shrink-0" /> {suggestion.title}
                     </span>
                     <span className="mt-1.5 block text-[11px] leading-relaxed text-foreground/75">{suggestion.text}</span>
                   </button>
@@ -588,7 +588,7 @@ export default function UttarAI({ onClose }) {
               ) : (
                 <div className="w-full max-w-[92%] space-y-2">
                   <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-foreground/70">
-                    <Sparkles className="h-3 w-3 text-primary" /> Uttar AI
+                    <Sparkles className="accent-ink h-3 w-3" /> <span className="accent-ink">Uttar AI</span>
                   </div>
                   {message.kind === 'workout' ? (
                     <WorkoutCard
@@ -637,7 +637,7 @@ export default function UttarAI({ onClose }) {
                 mode === id ? 'bg-background text-foreground shadow-sm' : 'text-foreground/80 hover:bg-background/50 hover:text-foreground'
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 shrink-0 ${mode === id ? 'text-primary' : 'text-foreground/60'}`} />
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${mode === id ? 'accent-ink' : 'text-foreground/60'}`} />
               <span className="truncate">{label}</span>
             </button>
           ))}

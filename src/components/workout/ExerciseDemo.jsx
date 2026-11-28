@@ -111,13 +111,13 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
         <Tabs.List className={`flex p-1 bg-black/30 rounded-xl ${compact ? 'mb-2' : 'mb-4'}`}>
           <Tabs.Trigger
             value="demo"
-            className={`flex-1 ${compact ? 'py-1' : 'py-1.5'} text-xs font-medium rounded-lg transition-all data-[state=active]:bg-primary data-[state=active]:text-white text-muted-foreground`}
+            className={`flex-1 ${compact ? 'py-1' : 'py-1.5'} text-xs font-medium rounded-lg transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-muted-foreground`}
           >
             Demo
           </Tabs.Trigger>
           <Tabs.Trigger
             value="map"
-            className={`flex-1 ${compact ? 'py-1' : 'py-1.5'} text-xs font-medium rounded-lg transition-all data-[state=active]:bg-primary data-[state=active]:text-white text-muted-foreground`}
+            className={`flex-1 ${compact ? 'py-1' : 'py-1.5'} text-xs font-medium rounded-lg transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-muted-foreground`}
           >
             Body Map
           </Tabs.Trigger>

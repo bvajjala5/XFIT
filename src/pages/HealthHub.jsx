@@ -69,7 +69,7 @@ function WeightTracker({ userId }) {
     <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Scale className="w-4 h-4 text-primary" />
+          <Scale className="accent-ink w-4 h-4" />
           <h3 className="font-bold text-sm">Body Weight</h3>
         </div>
         {latest && (
@@ -102,7 +102,7 @@ function WeightTracker({ userId }) {
           </button>
         </div>
         <button onClick={logWeight}
-          className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl primary-gradient px-4 text-sm font-bold text-white shadow-sm transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl primary-gradient px-4 text-sm font-bold text-primary-foreground shadow-sm transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
           Log
         </button>
       </div>
@@ -362,7 +362,7 @@ export default function HealthHub({ embedded = false } = {}) {
   const metrics = [
     { key:'steps',   label:'Steps',        icon:Footprints, color:'hsl(211,100%,52%)', colorClass:'text-blue-400',   value:todayLog.steps||0,                                       target:Number(localStorage.getItem('xfit_steps_goal')||10000), format:v=>v?.toLocaleString()||'0' },
     { key:'heart',   label:'Heart Rate',   icon:Heart,      color:'hsl(0,84%,60%)',    colorClass:'text-red-400',    value:todayLog.heart_rate_current||todayLog.heart_rate_resting||0, target:100,   format:v=>v?`${v} bpm`:'—', subtitle:todayLog.heart_rate_resting?`Resting: ${todayLog.heart_rate_resting} bpm`:null },
-    { key:'sleep',   label:'Sleep',        icon:Moon,       color:'hsl(270,65%,60%)',  colorClass:'text-purple-400', value:todayLog.sleep_duration_hours||0,                         target:Number(localStorage.getItem('xfit_sleep_goal')||8),     format:v=>v?`${v}h`:'—', subtitle:todayLog.sleep_quality?`Quality: ${todayLog.sleep_quality}/5 ★`:null },
+    { key:'sleep',   label:'Sleep',        icon:Moon,       color:'hsl(270,65%,60%)',  colorClass:'text-purple-400', value:todayLog.sleep_duration_hours||0,                         target:Number(localStorage.getItem('xfit_sleep_goal')||8),     format:v=>v?`${v}h`:'—', subtitle:todayLog.sleep_quality?`Quality: ${todayLog.sleep_quality}/5 ★\uFE0E`:null },
     { key:'calories',label:'Cal Burned',   icon:Flame,      color:'hsl(35,100%,55%)',  colorClass:'text-orange-400', value:todayLog.calories_burned||0,                              target:Number(localStorage.getItem('xfit_calories_goal')||500), format:v=>v?.toLocaleString()||'0' },
     { key:'spo2',    label:'Blood Oxygen', icon:Wind,       color:'hsl(175,70%,45%)',  colorClass:'text-teal-400',   value:todayLog.spo2||0,                                         target:100,   format:v=>v?`${v}%`:'—' },
   ];
@@ -392,7 +392,7 @@ export default function HealthHub({ embedded = false } = {}) {
         }
       </div>
       <GlassCard className="flex items-start gap-3">
-        <Activity className="w-5 h-5 text-primary mt-0.5 shrink-0" />
+        <Activity className="accent-ink w-5 h-5 mt-0.5 shrink-0" />
         <div>
           <p className="text-sm font-semibold">Connect a Fitness Device</p>
           <p className="text-xs text-muted-foreground mt-1">Health Connect and Apple Health support is planned but not available yet. For now, log your stats manually above, use the Run tracker for GPS-based step counting, or import a run file from CSV, GPX, or TCX.</p>

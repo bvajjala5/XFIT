@@ -223,7 +223,7 @@ export function BarcodePreview() {
       <div className="mt-5 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start">
         <BarcodeScreen state={state} />
         <div className="rounded-3xl border border-border/50 bg-card/60 p-5 backdrop-blur-md">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[hsl(var(--accent-text))]">State preview</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] accent-ink">State preview</p>
           <h3 className="mt-2 text-lg font-black leading-tight">{active.title}</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{active.body}</p>
           <p className="mt-4 flex items-start gap-2 rounded-2xl border border-border/50 bg-background/40 p-3 text-xs leading-relaxed text-muted-foreground">
@@ -272,7 +272,7 @@ export function FormCheckPreview() {
 
       <div className="space-y-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[hsl(var(--accent-text))]">What it checks</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] accent-ink">What it checks</p>
           <h3 className="mt-2 text-lg font-black leading-tight">A second pair of eyes — not a verdict</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             The form checker looks at one camera frame at a time and calls out the single most useful correction. It is deliberately honest about its limits so its feedback is never taken as definitive.
@@ -443,7 +443,7 @@ function AIWorkoutCard({ workout }) {
       <ol className="max-h-48 divide-y divide-border/30 overflow-y-auto">
         {workout.exercises.map((ex, i) => (
           <li key={`${ex.name}-${i}`} className="flex gap-2.5 px-3 py-2 text-xs">
-            <span className="mt-0.5 w-3 shrink-0 font-semibold text-[hsl(var(--accent-text))]">{i + 1}</span>
+            <span className="mt-0.5 w-3 shrink-0 font-semibold accent-ink">{i + 1}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{ex.name}</p>
               <p className="text-[10px] text-muted-foreground">{ex.sets} × {ex.reps} · rest {ex.rest_seconds}s</p>
@@ -500,7 +500,7 @@ function AITextAnswer({ answer }) {
         <ul className="space-y-1.5">
           {answer.bullets.map((bullet) => (
             <li key={bullet} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-              <Check className="mt-0.5 h-3 w-3 shrink-0 text-[hsl(var(--accent-text))]" />
+              <Check className="mt-0.5 h-3 w-3 shrink-0 accent-ink" />
               <span>{bullet}</span>
             </li>
           ))}
@@ -510,7 +510,7 @@ function AITextAnswer({ answer }) {
       {answer.actions?.length ? (
         <div className="flex flex-wrap gap-2 pt-0.5">
           {answer.actions.map((action) => (
-            <span key={action.label} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-[hsl(var(--accent-text))]">
+            <span key={action.label} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold accent-ink">
               <ArrowUpRight className="h-3 w-3" /> {action.label}
               <span className="sr-only"> (opens in the app)</span>
             </span>
@@ -649,7 +649,7 @@ export function AIPreview() {
 
       <div className="space-y-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[hsl(var(--accent-text))]">What it does</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] accent-ink">What it does</p>
           <h3 className="mt-2 text-lg font-black leading-tight">Ask in plain language, get a plan back</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             Uttar AI is the AI coach built into the app. It reads your profile, training history, and nutrition log, then answers in plain language — or builds something you can save. In the signed-in app you can type your own question.

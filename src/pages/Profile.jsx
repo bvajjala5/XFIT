@@ -240,14 +240,14 @@ export default function Profile() {
           <p className="text-sm text-muted-foreground">{userData?.email}</p>
         </div>
         <div className="flex items-center justify-center gap-2 flex-wrap">
-          {userData?.fitness_goal && <span className="text-xs bg-primary/10 text-primary px-3 py-1 rounded-full capitalize">{goalLabels[userData.fitness_goal]||userData.fitness_goal}</span>}
+          {userData?.fitness_goal && <span className="accent-ink text-xs bg-primary/10 px-3 py-1 rounded-full capitalize">{goalLabels[userData.fitness_goal]||userData.fitness_goal}</span>}
           {userData?.experience_level && <span className="text-xs bg-secondary text-secondary-foreground px-3 py-1 rounded-full capitalize">{userData.experience_level}</span>}
         </div>
       </div>
       <div className="space-y-2">
         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">All-time totals</p>
         <div className="grid grid-cols-3 gap-3">
-          <GlassCard className="text-center"><Dumbbell className="w-4 h-4 text-primary mx-auto mb-1"/><div className="text-xl font-bold">{logs.length}</div><div className="text-[10px] text-muted-foreground">Workouts</div></GlassCard>
+          <GlassCard className="text-center"><Dumbbell className="accent-ink w-4 h-4 mx-auto mb-1"/><div className="text-xl font-bold">{logs.length}</div><div className="text-[10px] text-muted-foreground">Workouts</div></GlassCard>
           <GlassCard className="text-center"><Clock className="w-4 h-4 text-muted-foreground mx-auto mb-1"/><div className="text-xl font-bold">{totalMins}</div><div className="text-[10px] text-muted-foreground">Minutes</div></GlassCard>
           <GlassCard className="text-center"><Flame className="w-4 h-4 text-muted-foreground mx-auto mb-1"/><div className="text-xl font-bold">{totalCals}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
         </div>
@@ -275,7 +275,7 @@ export default function Profile() {
       </GlassCard>
       <GlassCard id="app-theme" className={`space-y-4 scroll-mt-24 transition-shadow ${location.hash === '#app-theme' ? 'ring-2 ring-primary/60' : ''}`}>
         <div className="flex items-center gap-2">
-          <Palette className="w-4 h-4 text-primary" />
+          <Palette className="w-4 h-4 accent-ink" />
           <div>
             <div className="text-sm font-semibold">Customization</div>
             <p className="text-[10px] leading-relaxed text-muted-foreground">
@@ -311,7 +311,7 @@ export default function Profile() {
                   )}
                   <ThemePreview mode={key} />
                   <div className="mt-2 flex items-center gap-1 px-0.5">
-                    <Icon className={`h-3 w-3 shrink-0 ${selected ? 'text-primary' : 'text-muted-foreground'}`} />
+                    <Icon className={`h-3 w-3 shrink-0 ${selected ? 'accent-ink' : 'text-muted-foreground'}`} />
                     <span className="line-clamp-2 text-[11px] font-semibold">{label}</span>
                   </div>
                   <div className="line-clamp-2 px-0.5 text-[9px] text-muted-foreground">{desc}</div>

@@ -204,7 +204,7 @@ export default function Home() {
     : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
     : 'Your day is ready when you are.'
 
-  const cardCls = 'bg-card/75 backdrop-blur-md border border-border/50 rounded-3xl'
+  const cardCls = 'bg-card/90 border border-border/50 rounded-3xl'
   const fmt = (n) => n.toLocaleString()
   const durationOf = (w) => { try { const v = localStorage.getItem('xfit_total_duration_' + w.id); if (v) return v } catch {} return w.duration }
 
@@ -217,12 +217,14 @@ export default function Home() {
 
       {/* Greeting + quote. The quote sits under the name so the right side of
           the header stays a single, predictable target on every screen width. */}
-      <motion.header initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
+      {/* Opacity only: a translated header leaves a composited layer on iOS
+          Safari, which makes the greeting look blurred when it is stationary. */}
+      <motion.header initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}
         className="pt-3 pb-5 flex items-start justify-between gap-4 md:pt-8">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-sm">{getGreeting()}</p>
           <h1 className="text-3xl font-extrabold tracking-tight truncate">{firstName}</h1>
-          <figure className="mt-1.5 inline-flex max-w-full rounded-full bg-card/45 px-2.5 py-1 backdrop-blur-md">
+          <figure className="mt-1.5 inline-flex max-w-full rounded-full bg-card/70 px-2.5 py-1">
             <blockquote className="min-w-0 truncate text-[11px] italic leading-snug text-muted-foreground">“{quote}”</blockquote>
           </figure>
         </div>
@@ -245,7 +247,7 @@ export default function Home() {
           {scheduled && !todayLogged && (
             <Link to={scheduledLink} aria-label={`Start ${scheduled.workout_title}`}
               className="w-11 h-11 rounded-full primary-gradient flex items-center justify-center shrink-0 active:scale-95 transition-transform">
-              <Play className="w-4 h-4 text-white fill-white" />
+              <Play className="w-4 h-4 text-primary-foreground fill-current" />
             </Link>
           )}
           <div className="relative shrink-0">
@@ -258,8 +260,8 @@ export default function Home() {
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.6 } }}
                   className="absolute z-20 left-1/2 -translate-x-1/2 top-full flex flex-col items-center pointer-events-none" aria-hidden="true">
                   <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} className="flex flex-col items-center">
-                    <ArrowUp className="w-6 h-6 text-primary" strokeWidth={2.5} />
-                    <span className="text-[11px] font-semibold text-primary whitespace-nowrap mt-0.5">Daily check-in</span>
+                    <ArrowUp className="accent-ink w-6 h-6" strokeWidth={2.5} />
+                    <span className="accent-ink text-[11px] font-semibold whitespace-nowrap mt-0.5">Daily check-in</span>
                   </motion.div>
                 </motion.div>
               )}
@@ -296,7 +298,7 @@ export default function Home() {
           <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className={`${cardCls} overflow-hidden`}>
             <div className="flex items-center justify-between px-5 pt-4 pb-1">
               <h2 className="font-semibold">Start a workout</h2>
-              <Link to="/workouts" className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold text-primary transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
+              <Link to="/workouts" className="accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
             </div>
             <ul className="divide-y divide-border/40">
               {customWorkouts.filter((w) => !w.is_split_template).slice(0, 3).map((w) => (
@@ -340,8 +342,8 @@ export default function Home() {
           <Link to="/plan" className={`${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
             <CalendarDays className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">Plan</span>
           </Link>
-          <button type="button" onClick={openAI} className={`${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
-            <Sparkles className="w-4 h-4 text-primary" /><span className="text-sm font-medium">Ask AI</span>
+          <button type="button" onClick={openAI} className={`accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
+            <Sparkles className="w-4 h-4" /><span className="text-sm font-medium">Ask AI</span>
           </button>
           <Link to="/run" className={`${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
             <Zap className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">Run</span>

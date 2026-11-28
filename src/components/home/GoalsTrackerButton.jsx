@@ -151,7 +151,7 @@ export default function GoalsTrackerButton({ logs }) {
         onClick={() => setOpen(true)}
         aria-label={progress.total ? `Goals tracker, ${progress.done} of ${progress.total} done` : 'Goals tracker, no goals yet'}
         title={progress.total ? `${progress.done} of ${progress.total} done` : 'Goals tracker'}
-        className={`relative w-10 h-10 min-h-[44px] min-w-[44px] rounded-full bg-card/75 backdrop-blur-md border flex items-center justify-center transition-colors duration-500 ${level.ring} ${level.text}`}
+        className={`relative w-10 h-10 min-h-[44px] min-w-[44px] rounded-full bg-card/90 border flex items-center justify-center transition-colors duration-500 ${level.ring} ${level.text}`}
         animate={animating
           ? { boxShadow: [`0 0 0 0px ${level.glow}`, `0 0 0 8px ${level.glow.replace('0.55', '0').replace('0.35', '0')}`], scale: [1, 1.06, 1] }
           : { boxShadow: '0 0 0 0px rgba(0,0,0,0)', scale: 1 }}

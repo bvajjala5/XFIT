@@ -12,7 +12,7 @@ import { DAYS, PRESETS, TEMPLATES, templateById } from '@/data/splits'
 import { applyPreset, ensureTemplate, fetchSchedule, restEntry, saveDay, workoutEntry } from '@/lib/weeklyPlan'
 import useFocusTrap from '@/hooks/useFocusTrap'
 
-const card = 'bg-card/75 backdrop-blur-md border border-border/50 rounded-3xl'
+const card = 'bg-card/90 border border-border/50 rounded-3xl'
 const presetWeek = (p) => p.week.map((k) => (k ? TEMPLATES[k].label : 'Rest')).join(' · ')
 
 function PickerItem({ title, sub, onClick, icon }) {
@@ -145,7 +145,7 @@ export default function WeeklyPlan() {
               <div className="flex gap-2">
                 <button onClick={() => setPending(null)} className="flex-1 min-h-[44px] rounded-xl bg-secondary/60 text-sm">Cancel</button>
                 <button onClick={() => { const p = pending; setPending(null); run(() => applyPreset(uid, p.id), `${p.name} plan is set`) }}
-                  className="flex-1 min-h-[44px] rounded-xl primary-gradient text-white text-sm font-semibold">Replace plan</button>
+                  className="flex-1 min-h-[44px] rounded-xl primary-gradient text-primary-foreground text-sm font-semibold">Replace plan</button>
               </div>
             </motion.div>
           )}

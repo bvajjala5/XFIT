@@ -146,11 +146,14 @@
 }
 
 @layer components {
+  /* In-flow cards no longer use backdrop-filter. iOS Safari composites blurred
+     cards into their own layer, which makes nearby text look soft even at rest.
+     A slightly stronger card fill keeps the same stepped surface hierarchy. */
   .glass {
-    @apply bg-card/75 backdrop-blur-xl border border-border/60 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.65)];
+    @apply bg-card/90 border border-border/60 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.65)];
   }
   .glass-strong {
-    @apply bg-card/95 backdrop-blur-2xl border border-border shadow-[0_16px_48px_-28px_rgba(0,0,0,0.7)];
+    @apply bg-card/95 border border-border shadow-[0_16px_48px_-28px_rgba(0,0,0,0.7)];
   }
   .card-hover {
     @apply transition-all duration-200 hover:scale-[1.01] active:scale-[0.99];
@@ -170,6 +173,16 @@
   }
   .pill-button {
     @apply inline-flex items-center justify-center gap-1.5 rounded-full border border-border/60 bg-secondary/50 px-3 py-1.5 text-[11px] font-bold text-muted-foreground transition-all duration-200 hover:border-primary/40 hover:bg-secondary hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  /* One ink token for every accent-coloured label, glyph and icon. Accent
+     surfaces (fills, borders, progress) keep --primary; this class only tints
+     ink, so neutral cards and body copy stay untouched. */
+  .accent-ink {
+    color: hsl(var(--accent-text));
+  }
+  .accent-ink svg {
+    color: inherit;
   }
 
   /* Floating iOS-style navigation: a frosted capsule for the four tabs and a

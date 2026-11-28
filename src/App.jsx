@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
 import AppLayout from '@/components/layout/AppLayout'
+import ScrollToTop from '@/components/layout/ScrollToTop'
 import NotFound from '@/components/shared/NotFound'
 import Login from '@/pages/Login'
 import Landing from '@/pages/Landing'
@@ -89,30 +90,32 @@ function HealthRedirect() {
 export default function App() {
   const { user } = useAuth()
   return (
-    <Routes>
-      <Route path="/" element={<PublicHome />} />
-      <Route path="/login" element={user ? <Navigate to="/home" replace /> : <Login />} />
-      <Route path="/demo" element={<Suspense fallback={<LoadingScreen />}><Demo /></Suspense>} />
+    <>
+      <ScrollToTop />
+      <Routes>
+        <Route path="/" element={<PublicHome />} />
+        <Route path="/login" element={user ? <Navigate to="/home" replace /> : <Login />} />
+        <Route path="/demo" element={<Suspense fallback={<LoadingScreen />}><Demo /></Suspense>} />
 
-      {/* Public legal pages, linked from the landing page before sign-in. */}
-      <Route path="/privacy" element={<Suspense fallback={<LoadingScreen />}><Privacy /></Suspense>} />
-      <Route path="/terms" element={<Suspense fallback={<LoadingScreen />}><Terms /></Suspense>} />
-      <Route path="/changelog" element={<Suspense fallback={<LoadingScreen />}><Changelog /></Suspense>} />
-      <Route path="/status" element={<Suspense fallback={<LoadingScreen />}><Status /></Suspense>} />
+        {/* Public legal pages, linked from the landing page before sign-in. */}
+        <Route path="/privacy" element={<Suspense fallback={<LoadingScreen />}><Privacy /></Suspense>} />
+        <Route path="/terms" element={<Suspense fallback={<LoadingScreen />}><Terms /></Suspense>} />
+        <Route path="/changelog" element={<Suspense fallback={<LoadingScreen />}><Changelog /></Suspense>} />
+        <Route path="/status" element={<Suspense fallback={<LoadingScreen />}><Status /></Suspense>} />
 
-      {/* Full-screen pages */}
-      <Route path="/player/:id" element={
-        <AuthGuard><Suspense fallback={<LoadingScreen />}><WorkoutPlayer /></Suspense></AuthGuard>
-      } />
-      <Route path="/player/custom/:id" element={
-        <AuthGuard><Suspense fallback={<LoadingScreen />}><WorkoutPlayer isCustom /></Suspense></AuthGuard>
-      } />
-      <Route path="/run" element={
-        <AuthGuard><Suspense fallback={<LoadingScreen />}><Run /></Suspense></AuthGuard>
-      } />
+        {/* Full-screen pages */}
+        <Route path="/player/:id" element={
+          <AuthGuard><Suspense fallback={<LoadingScreen />}><WorkoutPlayer /></Suspense></AuthGuard>
+        } />
+        <Route path="/player/custom/:id" element={
+          <AuthGuard><Suspense fallback={<LoadingScreen />}><WorkoutPlayer isCustom /></Suspense></AuthGuard>
+        } />
+        <Route path="/run" element={
+          <AuthGuard><Suspense fallback={<LoadingScreen />}><Run /></Suspense></AuthGuard>
+        } />
 
-      {/* App pages with layout */}
-      <Route element={<AuthGuard><AppLayout /></AuthGuard>}>
+        {/* App pages with layout */}
+        <Route element={<AuthGuard><AppLayout /></AuthGuard>}>
         <Route path="home" element={<Suspense fallback={<PageLoader />}><Home /></Suspense>} />
         <Route path="workouts" element={<Suspense fallback={<PageLoader />}><WorkoutsAndRun /></Suspense>} />
         <Route path="workouts/:id" element={<Suspense fallback={<PageLoader />}><WorkoutDetail /></Suspense>} />
@@ -134,7 +137,8 @@ export default function App() {
         <Route path="history" element={<Suspense fallback={<PageLoader />}><WorkoutHistory /></Suspense>} />
         <Route path="community" element={<Suspense fallback={<PageLoader />}><Community /></Suspense>} />
         <Route path="*" element={<NotFound title="Page not found" message="That page doesn’t exist. It may have moved or been removed." />} />
-      </Route>
-    </Routes>
+        </Route>
+      </Routes>
+    </>
   )
 }

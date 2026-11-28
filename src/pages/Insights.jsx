@@ -69,7 +69,7 @@ export default function Insights() {
                   transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
                 />
               )}
-              <span className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${active ? 'bg-primary/15 text-primary' : 'bg-secondary/70'}`}>
+              <span className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${active ? 'accent-ink bg-primary/15' : 'bg-secondary/70'}`}>
                 <Icon className="h-4 w-4" />
               </span>
               <span className="relative z-10 min-w-0">

@@ -378,7 +378,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
           <Input id="food-amount-grams" type="number" inputMode="decimal" value={grams} onChange={(e) => setGrams(Math.max(1, Number(e.target.value) || 1))} className="bg-secondary/40 border-0 w-32 text-center text-lg font-bold h-12" />
           <div className="flex flex-wrap gap-1.5">
             {chips.map(([label, g]) => (
-              <button key={label + g} onClick={() => setGrams(g)} className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${grams === g ? 'bg-primary text-white' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}>{label.length > 30 ? label.slice(0, 29) + '…' : label}{g !== 100 || label !== '100 g' ? ` · ${g}g` : ''}</button>
+              <button key={label + g} onClick={() => setGrams(g)} className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${grams === g ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}>{label.length > 30 ? label.slice(0, 29) + '…' : label}{g !== 100 || label !== '100 g' ? ` · ${g}g` : ''}</button>
             ))}
           </div>
         </div>

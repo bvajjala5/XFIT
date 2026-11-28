@@ -17,6 +17,9 @@ const RELEASES = [
       'Sign-in now explains the whole app — AI coaching, plans, nutrition, health and progress — instead of three short labels.',
       'New accounts get a short tour, a few setup questions, and optional starter goals. Everything can be skipped with “Maybe later”.',
       'The mobile navigation is now a floating frosted-glass pill with a detached dark AI action, like a native iOS app, and the greeting sits safely below the status bar.',
+      'Accent-coloured labels and icons now share one ink token, so a custom colour reaches every intended label, icon and glyph without tinting ordinary cards or body text.',
+      'Every tab and page now opens at the top. Reopening the tab you are already on also returns to the top.',
+      'In-flow cards no longer use backdrop blur, so headings such as “Good afternoon” stay crisp in Safari on iPhone.',
     ],
   },
   {

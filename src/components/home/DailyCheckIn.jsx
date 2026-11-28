@@ -140,7 +140,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
                 <CheckCircle2 className="w-12 h-12 text-green-400 mx-auto" />
                 <p className="text-xl font-extrabold">{result.title}</p>
                 <p className="text-sm text-muted-foreground max-w-xs mx-auto">{result.body}</p>
-                <button onClick={() => onDismiss?.()} className="mt-5 w-full min-h-[48px] rounded-2xl primary-gradient text-white font-semibold">Done</button>
+                <button onClick={() => onDismiss?.()} className="mt-5 w-full min-h-[48px] rounded-2xl primary-gradient text-primary-foreground font-semibold">Done</button>
               </motion.div>
             ) : (
               <div className="space-y-5">
@@ -197,7 +197,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
                 </Row>
 
                 <button onClick={save} disabled={saving || !answered}
-                  className="w-full min-h-[48px] rounded-2xl primary-gradient text-white font-semibold disabled:opacity-40 active:scale-[0.98] transition-transform">
+                  className="w-full min-h-[48px] rounded-2xl primary-gradient text-primary-foreground font-semibold disabled:opacity-40 active:scale-[0.98] transition-transform">
                   {saving ? 'Saving…' : 'Save check-in'}
                 </button>
               </div>
