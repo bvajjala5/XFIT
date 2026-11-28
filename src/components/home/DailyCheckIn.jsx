@@ -1,28 +1,43 @@
-import { useState, useRef } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Droplets, X, CheckCircle2, Frown, Annoyed, Meh, Smile, Laugh, BatteryWarning, BatteryLow, BatteryMedium, BatteryFull, Zap } from 'lucide-react'
+import { Droplets, X, CheckCircle2, Frown, Annoyed, Meh, Smile, Laugh, BatteryWarning, BatteryLow, BatteryMedium, BatteryFull, Zap, Sparkles } from 'lucide-react'
 import { db } from '@/lib/firestore'
 import { doc, setDoc } from 'firebase/firestore/lite'
 import { localDateStr } from '@/lib/utils'
+import { track } from '@/lib/usageAnalytics'
 import useFocusTrap from '@/hooks/useFocusTrap'
+import useGroundedInsight from '@/hooks/useGroundedInsight'
 
 const SLEEP_FEEL = [[Frown, 'Awful'], [Annoyed, 'Poor'], [Meh, 'Okay'], [Smile, 'Good'], [Laugh, 'Great']]
 const ENERGY = [[BatteryWarning, 'Drained'], [BatteryLow, 'Low'], [BatteryMedium, 'Okay'], [BatteryFull, 'Good'], [Zap, 'Charged']]
 const SORE = [['None', 1], ['Light', 2], ['Some', 3], ['Sore', 4], ['Very', 5]]
 const FOOD = [['Yes', 'yes'], ['Partly', 'partly'], ['No', 'no']]
+const STRESS = [['Calm', 1], ['Okay', 2], ['Tense', 3], ['Stressed', 4], ['High', 5]]
 
 // 0–100, only from the answers the user actually gave. Higher = ready for a harder session.
-export function checkinReadiness({ sleepHours, sleepFeel, energy, soreness, jointPain }) {
+export function checkinReadiness({ sleepHours, sleepFeel, energy, soreness, jointPain, stress }) {
   const parts = []
   if (sleepHours != null) parts.push(Math.min(sleepHours / 8, 1) * 100)
   if (sleepFeel) parts.push(((sleepFeel - 1) / 4) * 100)
   if (energy) parts.push(((energy - 1) / 4) * 100)
   if (soreness) parts.push(((5 - soreness) / 4) * 100)
+  if (stress) parts.push(((5 - stress) / 4) * 100)
   if (!parts.length) return null
   let score = parts.reduce((a, b) => a + b, 0) / parts.length
   if (jointPain) score -= 15
   return Math.round(Math.max(0, Math.min(100, score)))
+}
+
+// Uttar AI receives buckets, never the user's exact sleep hours, soreness, or stress answers.
+function checkinFacts({ score, soreness, stress, jointPain }) {
+  const band = (n, low, high) => n == null ? 'not-given' : n <= low ? 'low' : n >= high ? 'high' : 'steady'
+  return {
+    readinessBand: band(score, 50, 75),
+    sorenessBand: soreness == null ? 'not-given' : soreness >= 4 ? 'high' : soreness >= 2 ? 'some' : 'none',
+    stressBand: stress == null ? 'not-given' : stress >= 4 ? 'high' : stress >= 2 ? 'some' : 'low',
+    jointPain: jointPain ? 'reported' : 'none',
+  }
 }
 
 function advice(score, jointPain) {
@@ -65,6 +80,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
   const [energy, setEnergy] = useState(null)
   const [food, setFood] = useState(null)
   const [soreness, setSoreness] = useState(null)
+  const [stress, setStress] = useState(null)
   const [jointPain, setJointPain] = useState(false)
   const [water, setWater] = useState(readWater)
   const [saving, setSaving] = useState(false)
@@ -77,9 +93,18 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
   const [prevOpen, setPrevOpen] = useState(open)
   if (open !== prevOpen) {
     setPrevOpen(open)
-    if (open) { setWater(readWater()); setResult(null) }
+    if (open) { setWater(readWater()); setStress(null); setResult(null) }
   }
   useFocusTrap(contentRef, open, onDismiss)
+
+  const insightFacts = useMemo(() => result?.facts || {}, [result])
+  const insightFallback = useMemo(() => (result ? `${result.title} ${result.body}` : ''), [result])
+  const { data: aiTip } = useGroundedInsight({
+    kind: 'readiness',
+    facts: insightFacts,
+    fallback: insightFallback,
+    enabled: !!result,
+  })
 
   const setGlasses = (n) => {
     const next = Math.max(0, Math.min(12, n))
@@ -87,7 +112,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
     try { localStorage.setItem(waterKey(), String(next)) } catch {}   // same place the water tracker uses
   }
 
-  const answered = sleepTouched || sleepFeel || energy || food || soreness || jointPain || water > 0
+  const answered = sleepTouched || sleepFeel || energy || food || soreness || stress || jointPain || water > 0
 
   const save = async () => {
     if (saving) return
@@ -95,16 +120,17 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
     const today = localDateStr()
     const data = {
       sleepHours: sleepTouched ? sleepHours : null,
-      sleepFeel, energy, nutritionOnTrack: food, soreness, jointPain,
+      sleepFeel, energy, nutritionOnTrack: food, soreness, stress, jointPain,
       hydrationGlasses: water, date: today, createdAt: new Date(),
     }
-    const score = checkinReadiness({ sleepHours: data.sleepHours, sleepFeel, energy, soreness, jointPain })
+    const score = checkinReadiness({ sleepHours: data.sleepHours, sleepFeel, energy, soreness, jointPain, stress })
     data.readiness = score
     try {
       if (userId) await setDoc(doc(db, 'users', userId, 'checkins', today), data)
     } catch (e) { console.error('Check-in save error:', e) }
     try { localStorage.setItem('xfit_checkin_date', today) } catch {}
-    setResult(advice(score, jointPain))
+    track('checkin_saved')
+    setResult({ ...advice(score, jointPain), facts: checkinFacts({ score, soreness, stress, jointPain }) })
     setSaving(false)
     onComplete?.(data)
   }
@@ -140,10 +166,19 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
                 <CheckCircle2 className="w-12 h-12 text-green-400 mx-auto" />
                 <p className="text-xl font-extrabold">{result.title}</p>
                 <p className="text-sm text-muted-foreground max-w-xs mx-auto">{result.body}</p>
+                {aiTip && aiTip !== insightFallback && (
+                  <p className="mx-auto flex max-w-xs items-start gap-2 rounded-xl bg-primary/5 p-3 text-left text-xs leading-relaxed text-foreground/85">
+                    <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" /> {aiTip}
+                  </p>
+                )}
+                <p className="text-[10px] leading-relaxed text-muted-foreground max-w-xs mx-auto">Optional suggestion only. Uttar AI never changed your plan or saved anything for you.</p>
                 <button onClick={() => onDismiss?.()} className="mt-5 w-full min-h-[48px] rounded-2xl primary-gradient text-primary-foreground font-semibold">Done</button>
               </motion.div>
             ) : (
               <div className="space-y-5">
+                <div className="rounded-xl bg-secondary/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
+                  Manual check-in only. Health Connect and Apple Health are not connected, so Uttar Fitness never reads health data automatically.
+                </div>
                 <Row title="Sleep" hint={sleepTouched ? `${sleepHours} h` : 'Slide to set hours'}>
                   <input type="range" min="3" max="12" step="0.5" value={sleepHours} aria-label="Hours slept"
                     onChange={(e) => { setSleepHours(Number(e.target.value)); setSleepTouched(true) }}
@@ -166,6 +201,12 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
                         <span className="block text-[10px] mt-1">{l}</span>
                       </Choice>
                     ))}
+                  </div>
+                </Row>
+
+                <Row title="Stress right now">
+                  <div className="flex gap-1.5">
+                    {STRESS.map(([l, v]) => <Choice key={v} active={stress === v} onClick={() => setStress(v)} className="text-xs">{l}</Choice>)}
                   </div>
                 </Row>
 

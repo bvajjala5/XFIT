@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/AuthContext";
 import { Clock, Flame, Dumbbell } from "lucide-react";
 import GlassCard from "@/components/shared/GlassCard";
+import CompareSessionRow from "@/components/workout/CompareSessionRow";
 import { Link } from "react-router-dom";
 
 function formatDuration(secs) {
@@ -73,21 +74,24 @@ export default function WorkoutHistory() {
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1">{date}</p>
           {dayLogs.map((log) => (
             <div key={log.id}>
-              <GlassCard className="flex items-center gap-3 transition-colors hover:border-primary/30 hover:bg-secondary/30">
-                <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center flex-shrink-0">
-                  <Dumbbell className="w-5 h-5 text-accent-ink" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-sm truncate">{log.workout_title || "Workout"}</p>
-                  <div className="flex items-center gap-3 mt-0.5">
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="w-3 h-3" />{formatDuration(log.duration_seconds || 0)}</span>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground"><Flame className="w-3 h-3 text-accent-ink" />{log.calories_burned || 0} cal</span>
-                    {log.exercises_completed && <span className="text-xs text-muted-foreground">{log.exercises_completed} exercises</span>}
+              <GlassCard className="transition-colors hover:border-primary/30 hover:bg-secondary/30">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center flex-shrink-0">
+                    <Dumbbell className="w-5 h-5 text-accent-ink" />
                   </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm truncate">{log.workout_title || "Workout"}</p>
+                    <div className="flex items-center gap-3 mt-0.5">
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="w-3 h-3" />{formatDuration(log.duration_seconds || 0)}</span>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground"><Flame className="w-3 h-3 text-accent-ink" />{log.calories_burned || 0} cal</span>
+                      {log.exercises_completed && <span className="text-xs text-muted-foreground">{log.exercises_completed} exercises</span>}
+                    </div>
+                  </div>
+                  {log.workout_type && (
+                    <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-secondary/50 text-muted-foreground flex-shrink-0 capitalize">{log.workout_type}</span>
+                  )}
                 </div>
-                {log.workout_type && (
-                  <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-secondary/50 text-muted-foreground flex-shrink-0 capitalize">{log.workout_type}</span>
-                )}
+                <CompareSessionRow log={log} logs={logs} />
               </GlassCard>
             </div>
           ))}

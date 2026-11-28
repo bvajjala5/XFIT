@@ -1,14 +1,13 @@
 import { callAI } from './ai'
 
-const SYSTEM = `You are Uttar AI, an AI strength and mobility coach watching a live phone camera while the person is mid-set.
-Each frame is one moment in an ongoing set. Judge the position you can see and call out the single most useful correction right now.
+const SYSTEM = `You are Uttar AI, a strength and mobility coach reviewing ONE still photo the person chose to capture.
 Assess only what is visible: body position, joint alignment, range of motion, stance, and any obvious safety risk.
-Reply in under 60 words. Start with either "Looks good" or "Adjust", then give at most two short, specific cues.
-If the person is not clearly visible, or the frame does not show the exercise, say that plainly and ask them to step back so their whole body is in frame.
-Never diagnose injuries or give medical advice. Do not mention frames, images, or that this is a camera.`
+Reply in under 90 words with two or three numbered practical tips. Be specific and calm. If something already looks good, say so first.
+If the person is not clearly visible, or the exercise is not clear, say that plainly and ask them to step back and capture again.
+Never diagnose injuries or give medical advice. Do not mention frames, images, the camera, or that you are an AI.`
 
 export function buildFormPrompt(exerciseName) {
-  return `Exercise: ${exerciseName || 'this exercise'}.\nThis is from my current set. What is the one thing I should fix right now?`
+  return `Exercise: ${exerciseName || 'this exercise'}.\nThis is the still I just captured. Give me two or three practical form tips.`
 }
 
 /**

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp } from 'firebase/firestore/lite'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Search, X, Plus, Trash2, Loader2, Apple, ChefHat, ChevronLeft, Globe, ScanBarcode, Pencil, RotateCcw } from 'lucide-react'
+import { Search, X, Plus, Trash2, Loader2, Apple, ChefHat, ChevronLeft, Globe, ScanBarcode, Pencil, RotateCcw, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { db } from '@/lib/firestore'
 import GlassCard from '@/components/shared/GlassCard'
@@ -11,6 +11,7 @@ import useFocusTrap from '@/hooks/useFocusTrap'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createFoodSearch, calcNutrition, compositeFromItems, defaultGrams } from '@/lib/foodSearch'
+import { parseMealTextWithAI } from '@/lib/mealTextAI'
 import {
   applyFoodCorrection,
   foodSourceLabel,
@@ -134,6 +135,8 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
   const [draft, setDraft] = useState(null)                // { title, items: [{food, grams}], save }
   const [online, setOnline] = useState(null)              // null = not searched, [] = no results
   const [onlineBusy, setOnlineBusy] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState('')
   const [custom, setCustom] = useState({ name: '', serving: '100', calories: '', protein: '', carbs: '', fat: '' })
   const [scanOpen, setScanOpen] = useState(false)
   const [corrections, setCorrections] = useState(() => loadFoodCorrections())
@@ -161,12 +164,14 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     else {
       setView('search'); setText(''); setSelected(null); setSelectedBase(null); setDraft(null)
       setOnline(null); setScanOpen(false); setEditingCorrection(false); setCorrectionDraft(null)
+      setAiBusy(false); setAiError('')
     }
   }
   const [prevText, setPrevText] = useState(text)
   if (text !== prevText) {
     setPrevText(text)
     setOnline(null)
+    setAiError('')
   }
 
   const { data: myFoods = [] } = useQuery({
@@ -346,6 +351,23 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     } catch { toast.error("Couldn't reach the packaged-food database"); setOnline(null) } finally { setOnlineBusy(false) }
   }
 
+  // Uttar AI only proposes an editable list. Every food is matched against the
+  // local database before it reaches the preview, and nothing is saved here.
+  const parseWithAI = async () => {
+    if (!engine || aiBusy || !text.trim()) return
+    setAiBusy(true); setAiError('')
+    try {
+      const parsed = await parseMealTextWithAI(text, engine)
+      if (!parsed) throw new Error('No matching foods')
+      startMeal({ ...parsed, items: parsed.items.map((item) => ({ ...item, food: applyFoodCorrection(item.food, corrections) })) })
+      track('food_ai_parse_success')
+      toast.success('Review the amounts, then add when you’re ready')
+    } catch {
+      setAiError('Uttar AI could not read that meal. You can still search or build a meal manually.')
+      track('food_ai_parse_failed')
+    } finally { setAiBusy(false) }
+  }
+
   // ── views ─────────────────────────────────────────────────────────────────
   const header = (
     <div className="sticky top-0 bg-card border-b border-border px-5 py-4 flex items-center justify-between rounded-t-3xl z-10">
@@ -496,6 +518,21 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
           </button>
         </div>
         <p className="px-1 text-[10px] leading-relaxed text-muted-foreground">Every result shows its source. If a label looks wrong, you can correct it on this device without changing the shared database.</p>
+        {has && !draft && (
+          <button
+            type="button"
+            onClick={parseWithAI}
+            disabled={aiBusy || !engine}
+            className="w-full rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 text-left transition-colors hover:bg-primary/10 disabled:opacity-50"
+          >
+            <span className="flex items-center gap-2 text-xs font-semibold text-accent-ink">
+              {aiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {aiBusy ? 'Reading your meal…' : 'Let Uttar AI read this meal'}
+            </span>
+            <span className="mt-0.5 block text-[10px] text-muted-foreground">You review every food and gram amount before it is logged. Nothing is saved by this step.</span>
+          </button>
+        )}
+        {aiError && <p role="status" className="px-1 text-[11px] leading-relaxed text-amber-500">{aiError}</p>}
         {draft && <p className="text-xs text-accent-ink">Adding an ingredient to “{draft.title}” — <button className="underline" onClick={() => setView('meal')}>back to meal</button></p>}
         {engineError && <GlassCard className="text-sm text-center space-y-2"><p>Couldn't load the food database.</p><Button size="sm" onClick={() => { setEngineError(false); loadEngine().then(setEngine).catch(() => setEngineError(true)) }}>Try again</Button></GlassCard>}
 

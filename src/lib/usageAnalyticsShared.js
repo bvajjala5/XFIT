@@ -33,9 +33,12 @@ export const EVENT_ALLOWLIST = Object.freeze({
   food_logged: ['source'],
   food_correction_saved: [],
   food_correction_reset: [],
+  food_ai_parse_success: [],
+  food_ai_parse_failed: [],
   health_permission_prompted: ['provider'],
   health_permission_granted: ['provider'],
   health_permission_denied: ['provider'],
+  checkin_saved: [],
   export_requested: [],
   export_succeeded: [],
   export_failed: [],
@@ -50,6 +53,7 @@ export const EVENT_ALLOWLIST = Object.freeze({
   ai_request_success: ['mode'],
   ai_request_failure: ['mode'],
   ai_rate_limited: [],
+  form_check_capture: [],
   firestore_write_failed: ['collection'],
 })
 

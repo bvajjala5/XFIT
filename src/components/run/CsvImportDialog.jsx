@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Download, FileSpreadsheet, Upload, X } from 'lucide-react'
+import { Download, FileSpreadsheet, Sparkles, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatDistance, formatPace, normalizeDistanceUnit } from '@/lib/distanceUnits'
 import { SAMPLE_CSV } from '@/lib/csvImport'
@@ -13,6 +13,8 @@ import {
 import { saveRun } from '@/lib/runSave'
 import { track } from '@/lib/usageAnalytics'
 import useFocusTrap from '@/hooks/useFocusTrap'
+import useGroundedInsight from '@/hooks/useGroundedInsight'
+import { runImportFallback, runImportInsightFacts } from '@/lib/runImportFacts'
 import { toast } from 'sonner'
 
 const SAMPLES = [
@@ -56,6 +58,23 @@ export default function CsvImportDialog({ open, onClose, userId, unit = 'miles' 
     () => (files.length ? parseActivityFiles(files, { unit: selectedUnit }) : null),
     [files, selectedUnit],
   )
+
+  // Uttar AI sees only counts/buckets from the parser — never file text, names,
+  // dates, or row values. The fallback is shown immediately.
+  const importFacts = useMemo(
+    () => (result?.rows?.length ? runImportInsightFacts(result) : null),
+    [result],
+  )
+  const importFallback = useMemo(
+    () => (importFacts ? runImportFallback(importFacts) : ''),
+    [importFacts],
+  )
+  const { data: importNote } = useGroundedInsight({
+    kind: 'runImport',
+    facts: importFacts || {},
+    fallback: importFallback,
+    enabled: !!importFacts,
+  })
 
   function reset() {
     setFiles([])
@@ -345,6 +364,15 @@ export default function CsvImportDialog({ open, onClose, userId, unit = 'miles' 
                     <p className="text-[11px] leading-relaxed text-muted-foreground">
                       Check the date, distance, and duration columns, or download a sample above.
                     </p>
+                  </div>
+                )}
+                {importFacts && (
+                  <div className="rounded-xl border border-primary/25 bg-primary/5 p-3">
+                    <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-accent-ink">
+                      <Sparkles className="h-3 w-3" /> Uttar AI import check
+                    </p>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-foreground/85">{importNote || importFallback}</p>
+                    <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Only row counts are checked. Your file contents stay on this device.</p>
                   </div>
                 )}
               </div>

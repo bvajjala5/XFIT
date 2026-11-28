@@ -22,7 +22,7 @@ function AILoading() {
  * logo on desktop, the centre of the mobile tab bar), so the coach is reachable
  * from every tab without a floating button covering the page.
  */
-export default function UttarAILauncher({ open, onOpenChange, activeTab = 'Home', aiActive = false }) {
+export default function UttarAILauncher({ open, onOpenChange, activeTab = 'Home', aiActive = false, prefill = null }) {
   const panelRef = useRef(null)
   const reduceMotion = useReducedMotion()
   const close = () => onOpenChange(false)
@@ -71,7 +71,7 @@ export default function UttarAILauncher({ open, onOpenChange, activeTab = 'Home'
             <div className="relative mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border md:hidden" aria-hidden="true" />
 
             <Suspense fallback={<AILoading />}>
-              <UttarAI onClose={close} />
+              <UttarAI onClose={close} prefill={prefill} />
             </Suspense>
           </motion.div>
         </motion.div>

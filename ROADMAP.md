@@ -249,6 +249,15 @@ passes and production access is approved, release in this order:
      post-workout debrief, plain-English Insights summary, and Uttar AI next-action
      buttons. These use counts/aggregates, have deterministic fallbacks, and do not
      write data. They are not bundled into a native release until explicit approval.
+   - Second website-only batch: approval-gated weekly-plan adjustment, adaptive
+     in-player cues, My Goals suggestions, shorter-workout and similar-session
+     comparisons, Uttar AI prefill from page buttons, typed meal amounts and
+     AI-read meal preview, count-only run-import check, manual readiness with
+     stress, and explicit-capture form tips.
+   - Weekly plan, goals, and meals still require a final tap before any save.
+     Form frames are sent only after Capture and are not retained. AI analytics
+     stay limited to request modes and count-only events; no prompts, food
+     names, file contents, or raw check-in values are recorded.
 
 3. **Then — Google Health Connect**
    - Android-only; do not claim Apple Health support.

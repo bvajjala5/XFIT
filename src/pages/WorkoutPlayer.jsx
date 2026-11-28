@@ -15,6 +15,7 @@ import useVoiceCounter from '@/hooks/useVoiceCounter';
 import WorkoutDemo from '@/components/workout/WorkoutDemo';
 import FormCheck from '@/components/workout/FormCheck';
 import PostWorkoutDebrief from '@/components/workout/PostWorkoutDebrief';
+import AdaptiveCoachCue from '@/components/workout/AdaptiveCoachCue';
 import { toast } from 'sonner';
 import { normalizeExercise, normalizeDurationOverrides } from '@/lib/exerciseTiming';
 import { expectedWorkoutSeconds, isWorkoutTooFast, MIN_WORKOUT_DURATION_RATIO } from '@/lib/workoutValidation';
@@ -1130,13 +1131,26 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-2">
         <div className="mx-auto flex h-full w-full max-w-md flex-col">
-          <AnimatePresence>
-            {motivation && (
-              <motion.div initial={{opacity:0,scale:0.9}} animate={{opacity:1,scale:1}} exit={{opacity:0}} className="pb-1 text-center text-xs font-semibold text-accent-ink">
-                {motivation}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <div className="space-y-1 text-center">
+            <AnimatePresence>
+              {motivation && (
+                <motion.div initial={{opacity:0,scale:0.9}} animate={{opacity:1,scale:1}} exit={{opacity:0}} className="text-xs font-semibold text-accent-ink">
+                  {motivation}
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <AdaptiveCoachCue
+              session={session}
+              exState={exState}
+              phase={phase}
+              isPaused={isPaused}
+              isComplete={isComplete}
+              setIndex={setIndex}
+              elapsed={elapsed}
+              actual={actual}
+              restLeft={restLeft}
+            />
+          </div>
           <AnimatePresence mode="wait">
             <motion.div key={exIndex} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} className="mb-2 text-center">
               <h2 className="text-lg font-black leading-tight sm:text-2xl">{currentExercise?.name}</h2>

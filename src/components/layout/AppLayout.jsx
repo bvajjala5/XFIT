@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/AuthContext';
 import Wallpaper from './Wallpaper';
 import InstallBanner from '@/components/shared/InstallBanner';
 import UttarAILauncher, { preloadUttarAI } from '@/components/ai/UttarAILauncher';
-import { UttarAIProvider } from '@/components/ai/UttarAIContext';
+import { UttarAIProvider, normalizeAIPrefill } from '@/components/ai/UttarAIContext';
 import BrandMark, { BrandEmblem } from '@/components/brand/BrandMark';
 import { applyResolvedTheme, getThemeMode, resolveTheme, THEME_KEY } from '@/lib/theme';
 import { applyAccent, getAccent, ACCENT_KEY } from '@/lib/accent';
@@ -29,7 +29,15 @@ export default function AppLayout() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [aiOpen, setAiOpen] = useState(false);
-  const openAI = useCallback(() => setAiOpen(true), []);
+  const [aiPrefill, setAiPrefill] = useState(null);
+  const openAI = useCallback((prefill) => {
+    setAiPrefill(normalizeAIPrefill(prefill));
+    setAiOpen(true);
+  }, []);
+  const onAIOpenChange = useCallback((next) => {
+    setAiOpen(next);
+    if (!next) setAiPrefill(null);
+  }, []);
 
   const isPathActive = (path) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
   const activeTab = navItems.find((item) => isPathActive(item.path))?.label ?? 'Home';
@@ -124,7 +132,7 @@ export default function AppLayout() {
     <div className="min-h-dvh-screen">
       <Wallpaper />
       <InstallBanner />
-      <UttarAILauncher open={aiOpen} onOpenChange={setAiOpen} activeTab={activeTab} aiActive={aiOpen} />
+      <UttarAILauncher open={aiOpen} onOpenChange={onAIOpenChange} activeTab={activeTab} aiActive={aiOpen} prefill={aiPrefill} />
       {/* Desktop sidebar */}
       <nav aria-label="Main navigation" className="hidden md:flex fixed left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,env(safe-area-inset-top))] bottom-[max(1rem,env(safe-area-inset-bottom))] w-[76px] flex-col items-center gap-2 overflow-y-auto scrollbar-none rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
         <button

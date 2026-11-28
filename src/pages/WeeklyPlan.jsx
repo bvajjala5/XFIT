@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -11,6 +11,9 @@ import { getLocalWeekday } from '@/lib/utils'
 import { DAYS, PRESETS, TEMPLATES, templateById } from '@/data/splits'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { applyPreset, ensureTemplate, fetchSchedule, restEntry, saveDay, workoutEntry } from '@/lib/weeklyPlan'
+import { buildWeeklyAdjustSuggestion } from '@/lib/weeklyPlanSuggestion'
+import useWorkoutLogs from '@/hooks/useWorkoutLogs'
+import WeeklyAdjustSuggestion from '@/components/workout/WeeklyAdjustSuggestion'
 import useFocusTrap from '@/hooks/useFocusTrap'
 
 const card = 'bg-card border border-border/50 rounded-3xl'
@@ -73,7 +76,7 @@ function PickerSheet({ day, custom, library, onPick, onClose }) {
 }
 
 export default function WeeklyPlan() {
-  const { user } = useAuth()
+  const { user, userData } = useAuth()
   const qc = useQueryClient()
   const uid = user?.uid
   const today = getLocalWeekday()
@@ -90,6 +93,7 @@ export default function WeeklyPlan() {
     queryKey: ['workouts'],
     queryFn: fetchWorkoutLibrary,
   })
+  const { data: logs = [] } = useWorkoutLogs()
 
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['schedule', uid] }), qc.invalidateQueries({ queryKey: ['custom-workouts', uid] })])
   const hasPlan = DAYS.some(([k]) => schedule[k])
@@ -102,6 +106,30 @@ export default function WeeklyPlan() {
   }
 
   const choosePreset = (p) => (hasPlan ? setPending(p) : run(() => applyPreset(uid, p.id), `${p.name} plan is set`))
+
+  // Read-only suggestion: the only writes happen inside applyAdjustment after a tap.
+  const suggestion = useMemo(() => buildWeeklyAdjustSuggestion({
+    schedule,
+    logs,
+    goals: userData?.goals,
+    todayKey: today,
+  }), [schedule, logs, userData?.goals, today]);
+
+  function applyAdjustment() {
+    if (!suggestion || !uid) return;
+    const e = suggestion.entry;
+    const laterLabel = DAYS.find(([key]) => key === suggestion.moveToDayKey)?.[2] || 'later day';
+    run(async () => {
+      await saveDay(uid, restEntry(suggestion.missedDayKey));
+      await saveDay(uid, workoutEntry(suggestion.moveToDayKey, e.label || e.workout_title, {
+        id: e.workout_id,
+        title: e.workout_title,
+        minutes: e.workout_duration,
+        difficulty: e.workout_difficulty,
+        custom: e.is_custom,
+      }));
+    }, `Workout moved to ${laterLabel}`);
+  }
 
   async function pick(dayKey, choice) {
     setPickDay(null)
@@ -186,6 +214,8 @@ export default function WeeklyPlan() {
           })}
         </ul>
       </section>
+
+      <WeeklyAdjustSuggestion suggestion={suggestion} busy={busy} onApply={applyAdjustment} />
 
       <p className="text-xs text-muted-foreground px-1 flex items-start gap-2"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0" />Split workouts are saved to My workouts, so you can edit or rebuild them any time. Today's workout shows on your Home screen.</p>
 

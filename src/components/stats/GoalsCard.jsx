@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import GlassCard from '@/components/shared/GlassCard';
+import GoalRecommendation from '@/components/stats/GoalRecommendation';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { Dumbbell, Moon, Utensils, Footprints, Target, ChevronDown, ChevronUp, Pencil, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
@@ -18,11 +19,19 @@ export default function GoalsCard() {
   const [editingGoal, setEditingGoal] = useState(null);
   const [editGoalVal, setEditGoalVal] = useState('');
   const [goalData, setGoalData] = useState({});
+  const [savingSuggestion, setSavingSuggestion] = useState(false);
   const editRef = useRef(null);
+  const goalDataRef = useRef({});
 
   useEffect(() => {
     if (editingGoal) editRef.current?.focus();
   }, [editingGoal]);
+
+  // Mirror state into a ref outside render so sequential saves can build on
+  // the latest values without a stale render closure.
+  useEffect(() => {
+    goalDataRef.current = goalData;
+  }, [goalData]);
 
   // Hydrate the editable goals whenever the profile loads (adjust state during
   // render so it lands before paint and without an extra effect pass).
@@ -35,9 +44,13 @@ export default function GoalsCard() {
   }
 
   const saveGoal = async (id, newVal) => {
-    const prev = goalData[id]?.current;
-    const history = [...(goalData[id]?.history||[]),{value:prev,updatedAt:new Date().toISOString()}];
-    const updated = {...goalData,[id]:{current:newVal,history}};
+    // Use the ref so two sequential saves from the recommendation card both
+    // build on the latest values instead of a stale render closure.
+    const previous = goalDataRef.current;
+    const prev = previous[id]?.current;
+    const history = [...(previous[id]?.history||[]),{value:prev,updatedAt:new Date().toISOString()}];
+    const updated = {...previous,[id]:{current:newVal,history}};
+    goalDataRef.current = updated;
     setGoalData(updated);
     setEditingGoal(null);
 
@@ -46,7 +59,8 @@ export default function GoalsCard() {
     } catch (error) {
       console.error('Could not save goal:', error);
       toast.error('Could not save goal');
-      setGoalData(goalData);
+      goalDataRef.current = previous;
+      setGoalData(previous);
       return;
     }
 
@@ -58,6 +72,22 @@ export default function GoalsCard() {
     );
   };
 
+  async function acceptSuggestion(suggestion) {
+    setSavingSuggestion(true);
+    try {
+      await saveGoal('workouts_per_week', suggestion.proposedWorkouts);
+      await saveGoal('weekly_minutes', suggestion.proposedMinutes);
+    } finally {
+      setSavingSuggestion(false);
+    }
+  }
+
+  function editSuggestion(suggestion) {
+    setGoalExpanded((prev) => ({...prev, workout:true}));
+    setEditingGoal('workouts_per_week');
+    setEditGoalVal(String(suggestion.proposedWorkouts));
+  }
+
   function getTrend(current, prev) {
     if (prev==null) return null;
     const c=parseFloat(current), p=parseFloat(prev);
@@ -67,6 +97,12 @@ export default function GoalsCard() {
   return (
       <GlassCard id="my-goals" className="space-y-3 scroll-mt-24">
         <h2 className="font-semibold text-sm flex items-center gap-2"><Target className="w-4 h-4" /> My Goals</h2>
+        <GoalRecommendation
+          goals={goalData}
+          onAccept={acceptSuggestion}
+          onEdit={editSuggestion}
+          saving={savingSuggestion}
+        />
         {PROFILE_GOAL_CATEGORIES.map(cat=>{
           const Icon = CATEGORY_ICONS[cat.key];
           return (

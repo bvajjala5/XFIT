@@ -18,6 +18,12 @@ const SYSTEMS = {
   whyWorkout: `${BASE_RULES} Explain in one sentence why this workout fits the person's recent training and goals.`,
   debrief: `${BASE_RULES} Reflect on one completed workout and suggest one concrete next step.`,
   insights: `${BASE_RULES} Explain the training trend in one plain-English sentence.`,
+  weekly: `${BASE_RULES} Suggest how to handle a missed session. Use only the supplied counts and day offsets. The app will ask before changing anything.`,
+  adaptive: `${BASE_RULES} Give one calm in-workout cue using only the supplied set, rep, and timing state. No health data.`,
+  goals: `${BASE_RULES} Suggest one realistic goal adjustment from the supplied training history. Use the exact unit supplied. The app will ask before saving.`,
+  compare: `${BASE_RULES} Compare this session with the supplied past summary in one sentence. No medical advice.`,
+  runImport: `${BASE_RULES} Summarise the supplied import counts and flag any unusual rows in one sentence. Do not invent file details.`,
+  readiness: `${BASE_RULES} Suggest today's training intensity from the supplied check-in. Keep it optional and non-medical.`,
 };
 
 export async function requestInsight({ kind, facts, fallback }) {

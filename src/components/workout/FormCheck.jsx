@@ -1,39 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Camera, CameraOff, Loader2, Play, RotateCcw, ShieldCheck, Sparkles, Square, X } from 'lucide-react'
+import { Camera, CameraOff, Loader2, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { analyzeForm } from '@/lib/formCheck'
+import { track } from '@/lib/usageAnalytics'
 
-// One frame every 12s keeps a live check at 5 requests/minute, comfortably
-// inside the AI proxy's 10-per-minute per-user limit.
-const AUTO_INTERVAL_MS = 12_000
+// A short gap stops accidental double captures from hitting the AI proxy.
 const MIN_GAP_MS = 6_000
 
-function formatClock(seconds) {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins}:${String(secs).padStart(2, '0')}`
-}
-
 /**
- * Full-screen camera sheet that keeps the stream open and checks a frame every
- * few seconds while the person trains. It is an overlay, never a route, so
- * closing it returns the user to exactly where they were in the workout.
- * Nothing is recorded or stored — only small JPEG frames are sent for cues.
+ * Full-screen camera sheet for explicit, one-off form reviews. The preview is
+ * live, but Uttar AI only receives a still when the person taps Capture. It is
+ * an overlay, never a route, so closing returns the user to the workout.
+ * Nothing is recorded or stored by Uttar Fitness.
  */
 export default function FormCheck({ open, onClose, exerciseName }) {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const busyRef = useRef(false)
   const lastCheckRef = useRef(0)
-  const startedAtRef = useRef(0)
   const sessionRef = useRef(0)
 
-  const [phase, setPhase] = useState('starting') // starting | ready | live | error
+  const [phase, setPhase] = useState('starting') // starting | ready | error
   const [feedback, setFeedback] = useState('')
   const [checks, setChecks] = useState(0)
-  const [elapsed, setElapsed] = useState(0)
-  const [hasRun, setHasRun] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [cueError, setCueError] = useState('')
@@ -61,8 +51,6 @@ export default function FormCheck({ open, onClose, exerciseName }) {
       setPhase('starting')
       setFeedback('')
       setChecks(0)
-      setElapsed(0)
-      setHasRun(false)
       setBusy(false)
       setError('')
       setCueError('')
@@ -124,15 +112,17 @@ export default function FormCheck({ open, onClose, exerciseName }) {
     return canvas.toDataURL('image/jpeg', 0.75)
   }, [])
 
-  const runCheck = useCallback(async ({ force = false } = {}) => {
-    if (busyRef.current) return
-    if (!force && document.visibilityState !== 'visible') return
+  const capture = useCallback(async () => {
+    if (busyRef.current || phase !== 'ready' || document.visibilityState !== 'visible') return
 
     const now = Date.now()
     if (now - lastCheckRef.current < MIN_GAP_MS) return
 
     const dataUrl = grabFrame()
-    if (!dataUrl) return
+    if (!dataUrl) {
+      setCueError('Could not read the camera preview. Wait a moment and try again.')
+      return
+    }
 
     const session = sessionRef.current
     lastCheckRef.current = now
@@ -144,48 +134,18 @@ export default function FormCheck({ open, onClose, exerciseName }) {
       if (session !== sessionRef.current) return
       setFeedback(text)
       setChecks((n) => n + 1)
+      track('form_check_capture')
     } catch (err) {
       if (session !== sessionRef.current) return
-      setCueError(err?.message || 'Uttar AI could not review that moment. Keep training — the next check will try again.')
+      setCueError(err?.message || 'Uttar AI could not review that frame. Try again with better light.')
     } finally {
       if (session === sessionRef.current) {
         busyRef.current = false
         setBusy(false)
       }
     }
-  }, [exerciseName, grabFrame])
+  }, [exerciseName, grabFrame, phase])
 
-  // While live, check the first frame quickly and then at a steady interval.
-  useEffect(() => {
-    if (phase !== 'live') return undefined
-    const first = window.setTimeout(() => runCheck(), 1600)
-    const timer = window.setInterval(() => runCheck(), AUTO_INTERVAL_MS)
-    return () => {
-      window.clearTimeout(first)
-      window.clearInterval(timer)
-    }
-  }, [phase, runCheck])
-
-  useEffect(() => {
-    if (phase !== 'live') return undefined
-    const timer = window.setInterval(() => {
-      setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000))
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [phase])
-
-  const startLive = () => {
-    startedAtRef.current = Date.now()
-    lastCheckRef.current = 0
-    setElapsed(0)
-    setChecks(0)
-    setFeedback('')
-    setCueError('')
-    setHasRun(true)
-    setPhase('live')
-  }
-
-  const stopLive = () => setPhase('ready')
   const retry = () => setAttempt((n) => n + 1)
   const close = () => {
     stopCamera()
@@ -194,7 +154,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
 
   if (!open) return null
 
-  const showFrame = phase === 'ready' || phase === 'live'
+  const showFrame = phase === 'ready'
 
   return createPortal(
     <AnimatePresence>
@@ -221,13 +181,9 @@ export default function FormCheck({ open, onClose, exerciseName }) {
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">Form check</p>
             <h2 id="form-check-title" className="truncate font-bold">{exerciseName || 'Your exercise'}</h2>
-            {phase === 'live' && (
-              <p className="mt-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-red-300">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
-                </span>
-                LIVE · {formatClock(elapsed)} · {checks} {checks === 1 ? 'check' : 'checks'}
+            {checks > 0 && (
+              <p className="mt-0.5 text-[10px] font-semibold text-white/60">
+                {checks} {checks === 1 ? 'review' : 'reviews'} this session
               </p>
             )}
           </div>
@@ -272,7 +228,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
                 <span className="absolute bottom-4 right-4 h-8 w-8 rounded-br-2xl border-b-4 border-r-4 border-primary" />
                 {busy && (
                   <span className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/65 px-3 py-1 text-[10px] font-semibold text-white/85 backdrop-blur-md">
-                    <Loader2 className="h-3 w-3 animate-spin" /> Checking this moment…
+                    <Loader2 className="h-3 w-3 animate-spin" /> Reviewing this still…
                   </span>
                 )}
               </div>
@@ -290,7 +246,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
                       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20">
                         <Sparkles className="h-3.5 w-3.5 text-accent-ink" />
                       </span>
-                      <p className="text-xs font-bold">AI cue</p>
+                      <p className="text-xs font-bold">Form tips</p>
                     </div>
                     {checks > 0 && (
                       <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/70">
@@ -315,61 +271,44 @@ export default function FormCheck({ open, onClose, exerciseName }) {
           {phase === 'ready' && (
             <>
               <p className="text-center text-xs text-white/70">
-                Prop your phone up so your whole body stays in frame. Uttar AI checks a few frames as you train.
+                Prop your phone up so your whole body stays in frame. Uttar AI reviews one still only when you tap Capture. Nothing is checked automatically.
               </p>
 
               <div className="mx-auto w-full max-w-sm rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-left">
                 <p className="text-[11px] font-semibold text-white/85">What Uttar AI can and can&rsquo;t do</p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-white/65">
-                  <span className="font-semibold text-white/80">It can flag</span> what the camera can see: body position, joint alignment, range of motion, stance, and obvious safety risks.
+                  <span className="font-semibold text-white/80">It can flag</span> what the still shows: body position, joint alignment, range of motion, stance, and obvious safety risks.
                 </p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-white/65">
-                  <span className="font-semibold text-white/80">It can&rsquo;t</span> feel how heavy the weight is, judge tempo or effort, see through loose clothing or poor light, or diagnose pain or injury. Camera angle limits it, so treat each cue as a second pair of eyes — not a verdict. Not medical advice.
+                  <span className="font-semibold text-white/80">It can&rsquo;t</span> feel how heavy the weight is, judge tempo or effort, see through loose clothing or poor light, or diagnose pain or injury. A camera angle can hide things, so treat these tips as a second pair of eyes — not a verdict. Not medical advice.
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={startLive}
-                className="mx-auto flex h-14 w-full max-w-sm items-center justify-center gap-2 rounded-full bg-white text-base font-bold text-black transition-transform active:scale-[0.98]"
-              >
-                <Play className="h-5 w-5" fill="currentColor" />
-                {hasRun ? 'Resume live check' : 'Start live check'}
-              </button>
+              <div className="mx-auto flex w-full max-w-sm gap-2">
+                <button
+                  type="button"
+                  onClick={capture}
+                  disabled={busy}
+                  className="flex flex-[1.4] items-center justify-center gap-2 rounded-full bg-white px-3 py-3.5 text-sm font-bold text-black transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                  {busy ? 'Reviewing…' : checks ? 'Capture again' : 'Capture & review'}
+                </button>
+                <button
+                  type="button"
+                  onClick={close}
+                  className="flex-1 rounded-full bg-white/12 px-3 py-3.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
+                >
+                  Done
+                </button>
+              </div>
             </>
           )}
 
-          {phase === 'live' && (
-            <div className="mx-auto flex w-full max-w-sm gap-2">
-              <button
-                type="button"
-                onClick={stopLive}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/12 px-3 py-3 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
-              >
-                <Square className="h-3.5 w-3.5" fill="currentColor" /> Stop
-              </button>
-              <button
-                type="button"
-                onClick={() => runCheck({ force: true })}
-                disabled={busy}
-                className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-full bg-white px-3 py-3 text-xs font-bold text-black transition-opacity disabled:opacity-60"
-              >
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />} Check now
-              </button>
-              <button
-                type="button"
-                onClick={close}
-                className="flex-1 rounded-full bg-white/12 px-3 py-3 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
-              >
-                Done
-              </button>
-            </div>
-          )}
-
           {showFrame && (
-            <p className="flex items-center justify-center gap-1.5 text-[10px] text-white/45">
+            <p className="flex items-center justify-center gap-1.5 text-[10px] leading-relaxed text-white/45">
               <ShieldCheck className="h-3 w-3 shrink-0" />
-              Frames are checked on the fly and never stored.
+              Frames are sent only when you tap Capture, reviewed once, and never stored by Uttar Fitness. They are processed by Gemini for this check.
             </p>
           )}
         </div>

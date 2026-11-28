@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createFoodSearch, calcNutrition, compositeFromItems, defaultGrams, tokenize } from './foodSearch.js';
+import { createFoodSearch, calcNutrition, compositeFromItems, defaultGrams, splitAmount, tokenize } from './foodSearch.js';
 import { CURATED } from './curatedFoods.js';
 
 const data = JSON.parse(fs.readFileSync(new URL('../data/foods.json', import.meta.url), 'utf8'));
@@ -64,6 +64,23 @@ test('"chicken and rice" becomes a two-ingredient meal', () => {
   assert.equal(fs_.parseMealQuery('eggs + toast').items.length, 2);
   assert.equal(fs_.parseMealQuery('banana'), null);
   assert.equal(fs_.parseMealQuery('chicken and zzzqqq'), null);
+});
+
+test('typed meal amounts become grams before food matching', () => {
+  const m = fs_.parseMealQuery('2 eggs, toast, and coffee');
+  assert.ok(m);
+  assert.deepEqual(m.items.map((i) => i.food.label), ['Egg, hard-boiled', 'White bread', 'Black coffee']);
+  assert.ok(m.items[0].grams > defaultGrams(fs_.byId.get(1129)));
+  assert.ok(m.items.every((i) => i.grams > 0 && i.grams <= 3000));
+  assert.deepEqual(splitAmount('200g chicken'), { text: 'chicken', count: 200, unit: 'g' });
+  assert.deepEqual(splitAmount('2 slices toast'), { text: 'toast', count: 2, unit: 'slices' });
+  assert.equal(fs_.parseMealQuery('1 cup oats + 100g chicken').items.length, 2);
+
+  const single = fs_.parseMealQuery('200g chicken');
+  assert.ok(single);
+  assert.equal(single.items.length, 1);
+  assert.equal(single.items[0].grams, 200);
+  assert.equal(fs_.parseMealQuery('banana'), null);
 });
 
 test('nutrition maths', () => {

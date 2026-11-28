@@ -29,6 +29,7 @@ const MODES = [
   { id: 'workout', label: 'Workout', icon: Dumbbell },
   { id: 'plan', label: 'Weekly plan', icon: CalendarDays },
 ]
+const MODE_IDS = new Set(MODES.map((m) => m.id))
 
 const SUGGESTIONS = [
   { mode: 'workout', icon: Dumbbell, title: 'Quick full-body', text: '20-minute full-body workout, no equipment, beginner friendly' },
@@ -294,7 +295,7 @@ function loadStoredMessages(storageKey) {
   return []
 }
 
-export default function UttarAI({ onClose }) {
+export default function UttarAI({ onClose, prefill = null }) {
   const { user, userData } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -303,14 +304,23 @@ export default function UttarAI({ onClose }) {
 
   const storageKey = user ? `xfit_uttar_ai_v1_${user.uid}` : null
   const [messages, setMessages] = useState(() => loadStoredMessages(storageKey))
-  const [input, setInput] = useState('')
-  const [mode, setMode] = useState('chat')
+  const [input, setInput] = useState(() => (typeof prefill?.prompt === 'string' ? prefill.prompt : ''))
+  const [mode, setMode] = useState(() => (MODE_IDS.has(prefill?.mode) ? prefill.mode : 'chat'))
+  const [appliedPrefill, setAppliedPrefill] = useState(prefill)
   const [busy, setBusy] = useState(false)
   const [savingId, setSavingId] = useState(null)
   const [showAllSuggestions, setShowAllSuggestions] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const scrollRef = useRef(null)
   const inputRef = useRef(null)
+
+  // A prefill from another screen lands in the composer with its mode. Using
+  // render-time state adjustment keeps effects free of synchronous setState.
+  if (prefill !== appliedPrefill) {
+    setAppliedPrefill(prefill)
+    setInput(typeof prefill?.prompt === 'string' ? prefill.prompt : '')
+    if (MODE_IDS.has(prefill?.mode)) setMode(prefill.mode)
+  }
 
   const context = useMemo(() => buildContext(userData), [userData])
   const currentScreen = useMemo(
@@ -340,6 +350,19 @@ export default function UttarAI({ onClose }) {
     const el = scrollRef.current
     if (el) el.scrollTop = el.scrollHeight
   }, [messages, busy])
+
+  // Two frames let the focus trap settle before the composer takes focus.
+  useEffect(() => {
+    if (!prefill || appliedPrefill !== prefill) return undefined
+    let second = null
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => inputRef.current?.focus())
+    })
+    return () => {
+      cancelAnimationFrame(first)
+      if (second !== null) cancelAnimationFrame(second)
+    }
+  }, [prefill, appliedPrefill])
 
   function systemFor(selectedMode) {
     const base = selectedMode === 'chat' ? CHAT_SYSTEM : selectedMode === 'plan' ? PLAN_SYSTEM : WORKOUT_SYSTEM

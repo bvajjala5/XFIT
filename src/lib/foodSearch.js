@@ -46,6 +46,32 @@ export function defaultGrams(food) {
   return Math.round((hit ? hit[1] : 100) || 100);
 }
 
+const NUMBER_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+
+/**
+ * Pull a leading amount off a typed ingredient so "2 eggs" and "200g chicken"
+ * can still be matched against the food database. The returned text is the
+ * food part; nutrition maths stays in grams so the user can correct it next.
+ */
+export function splitAmount(phrase) {
+  const raw = String(phrase || '').trim();
+  const match = /^(\d+(?:\.\d+)?|[a-z]+)\s*(g|grams?|kg|oz|ounces?|cups?|slices?|pieces?|medium|large|small|tbsp|tablespoons?)?\s+(.+)$/i.exec(raw);
+  if (!match) return { text: raw, count: 1, unit: '' };
+  const amount = match[1].toLowerCase();
+  const count = /^\d/.test(amount) ? Number(amount) : NUMBER_WORDS[amount];
+  if (!count || count <= 0) return { text: raw, count: 1, unit: '' };
+  return { text: match[3].trim(), count, unit: (match[2] || '').toLowerCase() };
+}
+
+function amountGrams(food, count, unit) {
+  let grams;
+  if (/^(g|gram|grams)$/.test(unit)) grams = count;
+  else if (unit === 'kg') grams = count * 1000;
+  else if (/^(oz|ounce|ounces)$/.test(unit)) grams = count * 28;
+  else grams = defaultGrams(food) * count;      // "2 eggs", "1 cup oats", "3 slices toast"
+  return Math.min(3000, Math.max(1, Math.round(grams)));
+}
+
 export function createFoodSearch(data, curated) {
   const foods = data.foods.map(([id, name, kcal, p, c, f, servings, branded, com]) => {
     const segs = name.split(',');
@@ -121,19 +147,29 @@ export function createFoodSearch(data, curated) {
     return r.curated[0] || r.usda[0] || null;
   };
 
-  /** "chicken and rice" / "eggs + toast" → { title, items:[{food, grams}] } or null if it isn't a multi-food phrase. */
+  /**
+   * "chicken and rice", "2 eggs", or "2 eggs, toast, and coffee" →
+   * { title, items:[{food, grams}] }. A plain single food stays a normal search
+   * result; an explicit amount becomes a one-ingredient editable preview.
+   */
   function parseMealQuery(text) {
     const parts = String(text || '').split(/\s*(?:\band\b|\bwith\b|\bw\/|\+|&|,|\/)\s*/i).map((s) => s.trim()).filter((s) => s.length >= 2);
-    if (parts.length < 2 || parts.length > 5) return null;
+    if (parts.length < 1 || parts.length > 5) return null;
+
     const items = [];
+    const phrases = [];
     for (const p of parts) {
-      const food = top(p);
+      const amount = splitAmount(p);
+      const explicitAmount = amount.text !== p || amount.unit || amount.count !== 1;
+      if (parts.length === 1 && !explicitAmount) return null;
+      const food = top(amount.text);
       if (!food) return null;
-      items.push({ food, grams: defaultGrams(food) });
+      items.push({ food, grams: amountGrams(food, amount.count, amount.unit) });
+      phrases.push(amount.text);
     }
-    const title = items.map(({ food }, i) => (food.label || parts[i]).replace(/,.*$/, '')).join(' + ');
+    const title = items.map(({ food }, i) => (food.label || phrases[i]).replace(/,.*$/, '')).join(' + ');
     return { title, items };
   }
 
-  return { search, top, parseMealQuery, byId, size: foods.length };
+  return { search, top, parseMealQuery, splitAmount, byId, size: foods.length };
 }
