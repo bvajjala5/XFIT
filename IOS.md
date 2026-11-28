@@ -31,6 +31,16 @@ npm run cap:open:ios   # open ios/App/App.xcworkspace in Xcode
 5. If Google sign-in fails, use demo mode until the Firebase iOS setup below is
    complete.
 
+## TestFlight status
+
+TestFlight is not the current path. It requires a paid Apple Developer Program
+membership, an App Store Connect record, distribution certificates/profiles, and
+an uploaded archive. This Mac currently has no installed signing identities, and
+the user chose direct USB installation with a free Apple ID for now.
+
+Direct install still does not submit anything to TestFlight, App Review, or the
+App Store.
+
 ## Native Google sign-in setup (still pending)
 
 The Google pod is included in `ios/App/Podfile`, but native Google sign-in needs
