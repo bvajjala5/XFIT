@@ -1177,6 +1177,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               voiceSupported={voiceCounter.supported}
               voiceEnabled={voiceCounter.enabled}
               voiceStatus={voiceCounter.status}
+              voiceLastHeard={voiceCounter.lastHeard}
               onVoiceToggle={voiceCounter.toggle}
               setIndex={setIndex}
               onPoseToggle={() => setPoseEnabled((value) => !value)}

@@ -53,7 +53,7 @@ function TimerSurface({ paused, onPauseToggle, tone = 'work', children }) {
 export default function HybridTracker({
   exercise, phase, restLeft, transitionLeft, nextExerciseName, elapsed, actual, weight, paused,
   poseEnabled, movement, setIndex = 0,
-  voiceSupported = false, voiceEnabled = false, voiceStatus = 'idle', onVoiceToggle,
+  voiceSupported = false, voiceEnabled = false, voiceStatus = 'idle', voiceLastHeard = '', onVoiceToggle,
   onPoseToggle, onAdjust, onWeightChange, onModeChange, onCompleteSet, onSkipRest, onSkipBreak,
   onCameraReps, onRestAdjust, onPauseToggle,
 }) {
@@ -71,7 +71,9 @@ export default function HybridTracker({
       : voiceStatus === 'error' ? 'Voice error'
         : voiceEnabled ? 'Listening…' : 'Count by voice'
   const voiceMessage = voiceStatus === 'listening'
-    ? 'Say the next rep number. Stops when you pause.'
+    ? voiceLastHeard
+      ? `Heard “${voiceLastHeard}” — waiting for ${actual + 1}.`
+      : 'Say the next rep number. Stops when you pause.'
     : voiceStatus === 'blocked'
       ? 'Microphone blocked. Use + to count.'
       : voiceStatus === 'error'

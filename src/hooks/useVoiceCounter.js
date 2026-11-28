@@ -10,15 +10,16 @@ function getRecognitionClass() {
  * Opt-in spoken rep counting for exercises the camera counter cannot see.
  *
  * The microphone stays off until toggle() is called. Recognition is stopped on
- * pause, set completion, exercise change and unmount. Only the exact next rep
- * number advances the count, and spoken coaching cues are ignored while the
- * browser synthesiser is talking.
+ * pause, set completion, exercise change and unmount. Only a single spoken
+ * number matching the exact next rep advances the count, so coaching phrases
+ * and background chatter cannot skip reps.
  */
 export default function useVoiceCounter({ active = true, exerciseKey = 'default', expectedRep = 1, onCount }) {
   const Recognition = getRecognitionClass();
   const supported = Boolean(Recognition);
   const [enabled, setEnabled] = useState(false);
   const [status, setStatus] = useState('idle');
+  const [lastHeard, setLastHeard] = useState('');
 
   const recognitionRef = useRef(null);
   const wantRef = useRef(false);
@@ -28,6 +29,7 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
   const lastAtRef = useRef(0);
   const restartTimerRef = useRef(null);
   const startLaterRef = useRef(() => {});
+  const fatalErrorRef = useRef(false);
 
   useEffect(() => { activeRef.current = active; }, [active]);
   useEffect(() => { expectedRef.current = expectedRep; }, [expectedRep]);
@@ -47,25 +49,31 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
   const start = useCallback(() => {
     if (!Recognition || !activeRef.current || recognitionRef.current) return;
     clearTimeout(restartTimerRef.current);
+    fatalErrorRef.current = false;
 
     const recognition = new Recognition();
     recognition.continuous = true;
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
-    try { recognition.lang = navigator.language || 'en-US'; } catch { /* use browser default */ }
+    // Number words are English; don't inherit a device locale that would
+    // transcribe "one" into a different language.
+    try { recognition.lang = 'en-US'; } catch { /* use browser default */ }
 
     recognition.onresult = (event) => {
-      // Never count the app's own "3, 2, 1" or set announcements as reps.
-      if (typeof window !== 'undefined' && window.speechSynthesis?.speaking) return;
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i];
         if (!result?.isFinal) continue;
-        const spoken = parseSpokenRep(result[0]?.transcript);
+        const transcript = String(result[0]?.transcript || '').trim();
+        const spoken = parseSpokenRep(transcript);
+        if (spoken === null) continue;
+
+        setLastHeard(transcript.replace(/[.!]+$/, ''));
         if (spoken !== expectedRef.current) continue;
         const now = Date.now();
         if (now - lastAtRef.current < 350) continue;
         lastAtRef.current = now;
         expectedRef.current += 1;
+        setLastHeard('');
         onCountRef.current?.();
       }
     };
@@ -74,19 +82,23 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
       const code = event?.error;
       if (code === 'not-allowed' || code === 'service-not-allowed') {
         wantRef.current = false;
+        fatalErrorRef.current = true;
         setEnabled(false);
         setStatus('blocked');
         teardown();
         return;
       }
       if (code === 'no-speech' || code === 'aborted') return;
+      fatalErrorRef.current = true;
+      wantRef.current = false;
       setStatus('error');
+      teardown();
     };
 
     recognition.onend = () => {
       teardown();
       setStatus('idle');
-      if (wantRef.current && activeRef.current) {
+      if (!fatalErrorRef.current && wantRef.current && activeRef.current) {
         clearTimeout(restartTimerRef.current);
         restartTimerRef.current = setTimeout(() => {
           if (wantRef.current && activeRef.current && !recognitionRef.current) startLaterRef.current();
@@ -98,13 +110,26 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
     wantRef.current = true;
     setEnabled(true);
     setStatus('listening');
-    try {
-      recognition.start();
-    } catch {
+
+    const fail = () => {
       wantRef.current = false;
+      fatalErrorRef.current = true;
       setEnabled(false);
       setStatus('error');
       teardown();
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      // Some WebKit builds reject continuous recognition. Retry once as a
+      // short utterance recognizer; onend will restart it for the next rep.
+      try {
+        recognition.continuous = false;
+        recognition.start();
+      } catch {
+        fail();
+      }
     }
   }, [Recognition, teardown]);
 
@@ -112,10 +137,12 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
 
   const stop = useCallback(() => {
     wantRef.current = false;
+    fatalErrorRef.current = true;
     clearTimeout(restartTimerRef.current);
     teardown();
     setEnabled(false);
     setStatus('idle');
+    setLastHeard('');
   }, [teardown]);
 
   const toggle = useCallback(() => {
@@ -135,9 +162,10 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
 
   useEffect(() => () => {
     wantRef.current = false;
+    fatalErrorRef.current = true;
     clearTimeout(restartTimerRef.current);
     teardown();
   }, [teardown]);
 
-  return { supported, enabled, status, toggle };
+  return { supported, enabled, status, lastHeard, toggle };
 }

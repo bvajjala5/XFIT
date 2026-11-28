@@ -178,17 +178,20 @@ export default function WorkoutDetail() {
 
   return (
     <div className="relative z-10 min-h-dvh-screen">
-      {/* Header */}
+      {/* Header: the back arrow sits beside a centred title above the stats. */}
       <div className="relative z-10 max-w-4xl mx-auto pt-[calc(1.5rem+env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-[max(2rem,env(safe-area-inset-left))] md:pr-[max(2rem,env(safe-area-inset-right))]">
-        <button onClick={() => navigate(-1)} aria-label="Back" className="glass icon-button rounded-full w-11 h-11 flex items-center justify-center text-foreground hover:text-foreground">
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <div className="mt-5 min-w-0">
-          <Badge className={`${typeColors[workout.type] || ''} border-0 mb-2 text-[10px] uppercase tracking-wider`}>
-            {workout.type}
-          </Badge>
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight break-words">{workout.title || workout.name}</h1>
-          <p className="text-muted-foreground mt-1 capitalize">{workout.category?.replace(/_/g, ' ')}</p>
+        <div className="flex items-start gap-3">
+          <button onClick={() => navigate(-1)} aria-label="Back" className="glass icon-button rounded-full w-11 h-11 shrink-0 flex items-center justify-center text-foreground hover:text-foreground">
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <div className="min-w-0 flex-1 text-center">
+            <Badge className={`${typeColors[workout.type] || ''} border-0 mb-2 inline-flex text-[10px] uppercase tracking-wider`}>
+              {workout.type}
+            </Badge>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight break-words text-center">{workout.title || workout.name}</h1>
+            <p className="text-muted-foreground mt-1 capitalize">{workout.category?.replace(/_/g, ' ')}</p>
+          </div>
+          <span aria-hidden="true" className="w-11 shrink-0" />
         </div>
       </div>
 
