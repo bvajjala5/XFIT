@@ -115,7 +115,7 @@ export default function WorkoutsAndRun() {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-black flex items-center gap-2">
-            <Dumbbell className="w-5 h-5 text-primary"/> Workouts
+            <Dumbbell className="w-5 h-5 text-accent-ink"/> Workouts
           </h1>
           <p className="text-muted-foreground text-xs mt-0.5">
             {isLoading
@@ -129,7 +129,7 @@ export default function WorkoutsAndRun() {
           <Link to="/plan" className="soft-button min-h-[44px] text-xs">
             Plan
           </Link>
-          <Link to="/builder" className="soft-button min-h-[44px] border-primary/25 bg-primary/10 text-xs text-primary hover:bg-primary/20">
+          <Link to="/builder" className="soft-button min-h-[44px] border-primary/25 bg-primary/10 text-xs text-accent-ink hover:bg-primary/20">
             + Build
           </Link>
         </div>
@@ -137,7 +137,7 @@ export default function WorkoutsAndRun() {
 
       {/* ── Run tracker (kept above the fold) ────────────────── */}
       <Link to="/run" className="flex items-center gap-3 rounded-2xl glass p-3 transition-transform active:scale-[0.99]">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-primary">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-accent-ink">
           <Footprints className="w-4 h-4" />
         </span>
         <span className="min-w-0 flex-1">
@@ -161,7 +161,7 @@ export default function WorkoutsAndRun() {
           aria-controls="workout-filters"
           className={`soft-button h-10 shrink-0 text-xs ${
             filtersOpen || filterCount
-              ? 'border-primary/30 bg-primary/10 text-primary hover:text-primary'
+              ? 'border-primary/30 bg-primary/10 text-accent-ink hover:text-accent-ink'
               : ''
           }`}
         >
@@ -184,7 +184,7 @@ export default function WorkoutsAndRun() {
               type="button"
               onClick={f.clear}
               aria-label={`Remove filter ${f.label}`}
-              className="pill-button border-primary/20 bg-primary/10 text-xs capitalize text-primary hover:bg-primary/20"
+              className="pill-button border-primary/20 bg-primary/10 text-xs capitalize text-accent-ink hover:bg-primary/20"
             >
               {f.label}
               <X className="w-3 h-3" />

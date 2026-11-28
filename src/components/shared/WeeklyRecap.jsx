@@ -67,13 +67,13 @@ export default function WeeklyRecap({ logs = [], open, onDismiss }) {
             onClick={event => event.stopPropagation()}>
             <button onClick={dismiss} aria-label="Close" className="absolute top-4 right-4 text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
             <div className="space-y-1">
-              <p className="text-xs font-bold text-primary uppercase tracking-wider">Weekly recap</p>
+              <p className="text-xs font-bold text-accent-ink uppercase tracking-wider">Weekly recap</p>
               <h2 id="weekly-recap-title" className="text-2xl font-black">Great week!</h2>
               <p className="text-muted-foreground text-sm">Here is what you accomplished this week</p>
             </div>
             <div className="grid grid-cols-3 gap-3">
               {[
-                { icon: Dumbbell, label: "Workouts", value: weekLogs.length, color: "text-primary" },
+                { icon: Dumbbell, label: "Workouts", value: weekLogs.length, color: "text-accent-ink" },
                 { icon: Clock, label: "Minutes", value: totalMins, color: "text-green-400" },
                 { icon: Flame, label: "Calories", value: totalCals, color: "text-orange-400" },
               ].map(({ icon: Icon, label, value, color }) => (

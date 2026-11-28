@@ -145,7 +145,7 @@ export default function AppLayout() {
           return (
             <Link key={path} to={path}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex min-h-[58px] w-full flex-col items-center justify-center gap-1 rounded-2xl border p-2 transition-all ${isActive ? 'border-primary/35 bg-primary/15 text-primary shadow-sm' : 'border-border/50 bg-secondary/45 text-muted-foreground hover:border-primary/30 hover:bg-secondary/70 hover:text-foreground'}`}>
+              className={`relative flex min-h-[58px] w-full flex-col items-center justify-center gap-1 rounded-2xl border p-2 transition-all ${isActive ? 'border-primary/35 bg-primary/15 text-accent-ink shadow-sm' : 'border-border/50 bg-secondary/45 text-muted-foreground hover:border-primary/30 hover:bg-secondary/70 hover:text-foreground'}`}>
               {isActive && <motion.div layoutId="activeNav" className="absolute inset-0 rounded-2xl bg-primary/10" />}
               <Icon className="w-[18px] h-[18px] relative z-10" />
               <span className="text-[10px] font-semibold relative z-10 leading-tight text-center">{label}</span>

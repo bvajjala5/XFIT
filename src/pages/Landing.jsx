@@ -31,7 +31,7 @@ import {
 } from '@/components/landing/AppMocks'
 
 const PRIMARY_BUTTON = 'inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[hsl(var(--accent-solid))] px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:brightness-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
-const SECONDARY_BUTTON = 'inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-card/60 px-6 text-sm font-semibold text-foreground backdrop-blur-md transition-all hover:bg-secondary/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
+const SECONDARY_BUTTON = 'inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-card/60 px-6 text-sm font-semibold text-foreground transition-all hover:bg-secondary/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
 
 const FEATURES = [
   {
@@ -115,7 +115,7 @@ const REAL_WEEK = [
 
 const WEEK_STYLES = {
   done: 'border-primary/30 bg-[hsl(var(--accent-solid))] text-primary-foreground',
-  planned: 'border-primary/30 bg-primary/10 accent-ink',
+  planned: 'border-primary/30 bg-primary/10 text-accent-ink',
   moved: 'border-amber-400/40 bg-amber-400/10 text-[hsl(var(--warn-text))]',
   rest: 'border-border/50 bg-secondary/60 text-muted-foreground',
 }
@@ -268,16 +268,16 @@ export default function Landing() {
         {/* ── Hero ─────────────────────────────────────────────── */}
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-[calc(7rem+env(safe-area-inset-top))] sm:px-6 sm:pb-20 sm:pt-[calc(9rem+env(safe-area-inset-top))] lg:pb-28">
           <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground backdrop-blur-md">
+            <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
               Built for real life
               <span className="h-3 w-px bg-border" aria-hidden="true" />
-              <span className="accent-ink">Free to start</span>
+              <span className="text-accent-ink">Free to start</span>
             </span>
 
             <h1 className="mt-6 text-balance text-[2.75rem] font-black leading-[0.96] tracking-[-0.045em] sm:text-6xl lg:text-[4.3rem]">
               Your all-in-one
-              <span className="mt-1 block accent-ink">fitness app.</span>
+              <span className="mt-1 block text-accent-ink">fitness app.</span>
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -299,7 +299,7 @@ export default function Landing() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-medium text-muted-foreground">
               {['Workouts', 'Weekly plan', 'Nutrition', 'Sleep & recovery', 'Uttar AI'].map((item) => (
                 <span key={item} className="inline-flex items-center gap-1.5">
-                  <Check className="h-3 w-3 accent-ink" /> {item}
+                  <Check className="h-3 w-3 text-accent-ink" /> {item}
                 </span>
               ))}
             </div>
@@ -309,10 +309,10 @@ export default function Landing() {
         {/* ── Trust strip ───────────────────────────────────────── */}
         <section aria-label="Why start with Uttar Fitness" className="mx-auto max-w-6xl px-4 pb-4 sm:px-6">
           <Reveal>
-            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-border/50 bg-card/40 p-2 backdrop-blur-md sm:grid-cols-4 sm:divide-x sm:divide-border/40 sm:gap-0">
+            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-border/50 bg-card/40 p-2 sm:grid-cols-4 sm:divide-x sm:divide-border/40 sm:gap-0">
               {TRUST.map(({ icon: Icon, title, copy }) => (
                 <div key={title} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 sm:rounded-none">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 accent-ink">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-accent-ink">
                     <Icon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
@@ -328,7 +328,7 @@ export default function Landing() {
         {/* ── Features ──────────────────────────────────────────── */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
           <Reveal>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] accent-ink">The whole picture</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent-ink">The whole picture</p>
             <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <h2 className="max-w-2xl text-balance text-3xl font-black leading-[1.05] tracking-[-0.035em] sm:text-4xl lg:text-5xl">
                 Everything you need to keep going.
@@ -342,13 +342,13 @@ export default function Landing() {
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, title, copy, detail }, index) => (
               <Reveal key={title} delay={index * 0.05}>
-                <article className="group h-full rounded-3xl border border-border/50 bg-card/55 p-6 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:bg-card/70 hover:shadow-xl hover:shadow-primary/5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 accent-ink transition-transform duration-300 group-hover:scale-105">
+                <article className="group h-full rounded-3xl border border-border/50 bg-card/55 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:bg-card/70 hover:shadow-xl hover:shadow-primary/5">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-accent-ink transition-transform duration-300 group-hover:scale-105">
                     <Icon className="h-5 w-5" />
                   </span>
                   <h3 className="mt-5 text-base font-bold">{title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{copy}</p>
-                  <p className="mt-4 text-xs font-semibold accent-ink">{detail}</p>
+                  <p className="mt-4 text-xs font-semibold text-accent-ink">{detail}</p>
                 </article>
               </Reveal>
             ))}
@@ -360,7 +360,7 @@ export default function Landing() {
           <Reveal>
             <div className="grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:items-center">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.2em] accent-ink">Built for real life</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent-ink">Built for real life</p>
                 <h2 className="mt-3 max-w-xl text-balance text-3xl font-black leading-[1.05] tracking-[-0.035em] sm:text-4xl lg:text-5xl">
                   Plans bend. Streaks survive. You keep going.
                 </h2>
@@ -370,8 +370,8 @@ export default function Landing() {
 
                 <div className="mt-7 space-y-3">
                   {REAL_LIFE.map(({ icon: Icon, title, copy }) => (
-                    <div key={title} className="flex gap-3 rounded-2xl border border-border/50 bg-card/40 p-3.5 backdrop-blur-md">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 accent-ink">
+                    <div key={title} className="flex gap-3 rounded-2xl border border-border/50 bg-card/40 p-3.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-accent-ink">
                         <Icon className="h-4 w-4" />
                       </span>
                       <div>
@@ -385,7 +385,7 @@ export default function Landing() {
 
               <div className="relative">
                 <div aria-hidden="true" className="absolute -inset-6 rounded-[2.5rem] bg-primary/10 blur-3xl" />
-                <div className="relative rounded-3xl border border-border/60 bg-card/80 p-5 shadow-2xl backdrop-blur-xl sm:p-6">
+                <div className="relative rounded-3xl border border-border/60 bg-card/80 p-5 shadow-2xl sm:p-6">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">This week</p>
@@ -436,12 +436,12 @@ export default function Landing() {
         {/* ── Screens ───────────────────────────────────────────── */}
         <section id="screens" className="mx-auto max-w-[1440px] scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
           <Reveal>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] accent-ink">Inside the app</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent-ink">Inside the app</p>
             <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <h2 className="max-w-2xl text-balance text-3xl font-black leading-[1.05] tracking-[-0.035em] sm:text-4xl lg:text-5xl">
                 Built to be used, not admired.
               </h2>
-              <Link to="/demo" className="inline-flex items-center gap-2 py-1.5 text-sm font-semibold accent-ink transition-opacity hover:opacity-80">
+              <Link to="/demo" className="inline-flex items-center gap-2 py-1.5 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-80">
                 Tap through the demo <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -468,10 +468,10 @@ export default function Landing() {
         {/* ── How it works ──────────────────────────────────────── */}
         <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
           <Reveal>
-            <div className="rounded-[2rem] border border-border/50 bg-card/45 p-6 backdrop-blur-md sm:p-10">
+            <div className="rounded-[2rem] border border-border/50 bg-card/45 p-6 sm:p-10">
               <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] accent-ink">Three steps</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent-ink">Three steps</p>
                   <h2 className="mt-3 text-balance text-3xl font-black leading-[1.05] tracking-[-0.035em] sm:text-4xl">
                     Start in under a minute.
                   </h2>
@@ -482,7 +482,7 @@ export default function Landing() {
                 <ol className="grid gap-3 sm:grid-cols-3">
                   {STEPS.map(({ title, copy }, index) => (
                     <li key={title} className="rounded-2xl border border-border/50 bg-background/40 p-4">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[hsl(var(--accent-solid))] text-[11px] font-bold text-white">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[hsl(var(--accent-solid))] text-[11px] font-bold text-primary-foreground">
                         {index + 1}
                       </span>
                       <p className="mt-3 text-sm font-bold leading-snug">{title}</p>
@@ -500,19 +500,19 @@ export default function Landing() {
           <Reveal>
             <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.2em] accent-ink">Questions, answered</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent-ink">Questions, answered</p>
                 <h2 className="mt-3 max-w-sm text-balance text-3xl font-black leading-[1.05] tracking-[-0.035em] sm:text-4xl">
                   Everything you might be wondering.
                 </h2>
                 <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
                   Still not sure? The demo is the fastest way to see whether Uttar Fitness fits the way you train.
                 </p>
-                <Link to="/demo" className="mt-5 inline-flex items-center gap-2 py-1.5 text-sm font-semibold accent-ink transition-opacity hover:opacity-80">
+                <Link to="/demo" className="mt-5 inline-flex items-center gap-2 py-1.5 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-80">
                   Try the demo <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
 
-              <div className="overflow-hidden rounded-3xl border border-border/50 bg-card/50 backdrop-blur-md">
+              <div className="overflow-hidden rounded-3xl border border-border/50 bg-card/50">
                 {FAQS.map(({ q, a }) => (
                   <details key={q} className="group border-b border-border/40 last:border-0">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-semibold transition-colors hover:bg-secondary/40 sm:px-6 sm:py-5 [&::-webkit-details-marker]:hidden">
@@ -530,13 +530,13 @@ export default function Landing() {
         {/* ── Demo CTA ──────────────────────────────────────────── */}
         <section id="demo" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
           <Reveal>
-            <div className="relative overflow-hidden rounded-[2rem] border border-primary/20 bg-card/55 p-6 backdrop-blur-xl sm:p-10 lg:p-12">
+            <div className="relative overflow-hidden rounded-[2rem] border border-primary/20 bg-card/55 p-6 sm:p-10 lg:p-12">
               <div aria-hidden="true" className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/20 blur-[100px]" />
               <div aria-hidden="true" className="absolute -bottom-32 left-10 h-64 w-64 rounded-full bg-primary/10 blur-[90px]" />
 
               <div className="relative grid gap-10 lg:grid-cols-[1fr_280px] lg:items-center">
                 <div>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-bold accent-ink">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-bold text-accent-ink">
                     <Play className="h-3 w-3 fill-current" /> Try before you sign up
                   </span>
                   <h2 className="mt-4 text-balance text-3xl font-black leading-[1.02] tracking-[-0.035em] sm:text-4xl lg:text-5xl">
@@ -602,7 +602,7 @@ export default function Landing() {
 
       <MobileCta />
 
-      <footer className="relative z-10 border-t border-border/40 bg-background/50 backdrop-blur-md">
+      <footer className="relative z-10 border-t border-border/40 bg-background/50">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 sm:pb-10 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
             <BrandMark className="h-9 w-9 rounded-xl" emblemClassName="w-6" />

@@ -80,7 +80,7 @@ export default function Community() {
     <div className="max-w-2xl mx-auto px-4 pt-7 pb-28 space-y-5">
       <div>
         <h1 className="text-2xl font-black flex items-center gap-2">
-          <Users className="w-6 h-6 text-primary" /> Community
+          <Users className="w-6 h-6 text-accent-ink" /> Community
         </h1>
         <p className="text-muted-foreground text-sm mt-0.5">Workouts shared by Uttar Fitness users</p>
       </div>
@@ -98,10 +98,10 @@ export default function Community() {
           className="bg-card border border-primary/40 rounded-2xl p-4 flex items-start gap-3"
         >
           <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
-            <Dumbbell className="w-5 h-5 text-primary" />
+            <Dumbbell className="w-5 h-5 text-accent-ink" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Shared with you</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-accent-ink">Shared with you</p>
             <p className="font-semibold text-sm truncate mt-0.5">{sharedLinkWorkout.workout.name}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
               {sharedLinkWorkout.workout.exercises?.length ?? 0} exercises
@@ -114,7 +114,7 @@ export default function Community() {
                 sharedByName: 'Shared link',
               }, 'link')}
               disabled={importing === sharedLinkWorkout.workout.id || !user}
-              className="mt-2 flex items-center gap-1 text-xs font-semibold bg-primary/15 text-primary px-3 py-1.5 rounded-xl hover:bg-primary/25 transition-colors disabled:opacity-50"
+              className="mt-2 flex items-center gap-1 text-xs font-semibold bg-primary/15 text-accent-ink px-3 py-1.5 rounded-xl hover:bg-primary/25 transition-colors disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
               {importing === sharedLinkWorkout.workout.id ? '…' : 'Add to my workouts'}
@@ -151,7 +151,7 @@ export default function Community() {
               className="bg-card border border-border/60 rounded-2xl p-4 flex items-start gap-3"
             >
               <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
-                <Dumbbell className="w-5 h-5 text-primary" />
+                <Dumbbell className="w-5 h-5 text-accent-ink" />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm truncate">{w.name}</p>
@@ -194,7 +194,7 @@ export default function Community() {
                   <button
                     onClick={() => handleImport(w, 'community')}
                     disabled={importing === w.id}
-                    className="flex items-center gap-1 text-xs font-semibold bg-primary/15 text-primary px-3 py-1.5 rounded-xl hover:bg-primary/25 transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1 text-xs font-semibold bg-primary/15 text-accent-ink px-3 py-1.5 rounded-xl hover:bg-primary/25 transition-colors disabled:opacity-50"
                   >
                     <Download className="w-3.5 h-3.5" />
                     {importing === w.id ? '…' : 'Add'}

@@ -81,7 +81,7 @@ function FoodRow({ food, onClick, badge }) {
       <div className="flex-1 min-w-0">
         <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
           <span className="truncate">{title(food)}</span>
-          <span className="shrink-0 rounded-full bg-primary/20 px-1.5 py-0.5 align-middle text-[9px] font-bold text-primary">{source}</span>
+          <span className="shrink-0 rounded-full bg-primary/20 px-1.5 py-0.5 align-middle text-[9px] font-bold text-accent-ink">{source}</span>
           {food.corrected && <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[9px] font-bold text-muted-foreground">Corrected</span>}
         </p>
         {(food.brand || (food.label && food.label !== food.name)) && <p className="text-xs text-muted-foreground truncate">{food.brand || food.name}</p>}
@@ -365,12 +365,12 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
           <div className="flex-1 min-w-0">
             <p className="font-bold leading-tight">{title(selected)}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[9px] font-bold text-primary">{foodSourceLabel(selected)}</span>
+              <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[9px] font-bold text-accent-ink">{foodSourceLabel(selected)}</span>
               {selected.corrected && <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9px] font-bold text-muted-foreground">Corrected on this device</span>}
             </div>
             {(selected.brand || (selected.label && selected.label !== selected.name)) && <p className="text-xs text-muted-foreground mt-0.5">{selected.brand || selected.name}</p>}
             {selected.ingredients && <p className="text-xs text-muted-foreground mt-0.5">{selected.ingredients.map((i) => `${i.name} ${i.grams}g`).join(' · ')}</p>}
-            <button onClick={() => setView('search')} className="text-xs text-primary mt-1 inline-flex items-center gap-0.5"><ChevronLeft className="w-3 h-3" />Back to search</button>
+            <button onClick={() => setView('search')} className="text-xs text-accent-ink mt-1 inline-flex items-center gap-0.5"><ChevronLeft className="w-3 h-3" />Back to search</button>
           </div>
         </div>
         <div className="space-y-2">
@@ -441,7 +441,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     const comp = compositeFromItems(draft.items.filter((i) => i.grams > 0))
     body = (
       <div className="space-y-4">
-        <button onClick={() => { setDraft(null); setView('search') }} className="text-xs text-primary inline-flex items-center gap-0.5"><ChevronLeft className="w-3 h-3" />Cancel</button>
+        <button onClick={() => { setDraft(null); setView('search') }} className="text-xs text-accent-ink inline-flex items-center gap-0.5"><ChevronLeft className="w-3 h-3" />Cancel</button>
         <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Meal name" className="bg-secondary/40 border-0 h-11 font-semibold" />
         <div className="space-y-2">
           {draft.items.length === 0 && <p className="text-sm text-muted-foreground text-center py-3">Add the ingredients that went into it</p>}
@@ -453,7 +453,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
               <button onClick={() => setDraft({ ...draft, items: draft.items.filter((_, j) => j !== i) })} aria-label="Remove" className="text-red-400 hover:text-red-300"><Trash2 className="w-4 h-4" /></button>
             </div>
           ))}
-          <button onClick={() => { setText(''); setView('search') }} className="w-full text-xs text-primary flex items-center justify-center gap-1 py-2 hover:bg-primary/5 rounded-xl"><Plus className="w-3.5 h-3.5" /> Add ingredient</button>
+          <button onClick={() => { setText(''); setView('search') }} className="w-full text-xs text-accent-ink flex items-center justify-center gap-1 py-2 hover:bg-primary/5 rounded-xl"><Plus className="w-3.5 h-3.5" /> Add ingredient</button>
         </div>
         <MacroCard n={comp} />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.save} onChange={(e) => setDraft({ ...draft, save: e.target.checked })} /> Save to My foods so I can log it again</label>
@@ -467,7 +467,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
         <Input type="number" inputMode="decimal" value={custom[k]} placeholder={ph} onChange={(e) => setCustom({ ...custom, [k]: e.target.value })} className="bg-secondary/40 border-0 h-11" /></div>)
     body = (
       <div className="space-y-4">
-        <button onClick={() => setView('search')} className="text-xs text-primary inline-flex items-center gap-0.5"><ChevronLeft className="w-3 h-3" />Back to search</button>
+        <button onClick={() => setView('search')} className="text-xs text-accent-ink inline-flex items-center gap-0.5"><ChevronLeft className="w-3 h-3" />Back to search</button>
         <Input ref={customNameRef} value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Food name (e.g. Mom's lasagna)" className="bg-secondary/40 border-0 h-11 font-semibold" />
         <p className="text-xs text-muted-foreground">Enter the numbers for ONE serving (check the label), and how many grams that serving is.</p>
         <div className="grid grid-cols-2 gap-3">{field('serving', 'Serving size (g)', '100')}{field('calories', 'Calories', '250')}{field('protein', 'Protein (g)', '20')}{field('carbs', 'Carbs (g)', '30')}{field('fat', 'Fat (g)', '8')}</div>
@@ -490,13 +490,13 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
             onFocus={preloadBarcodeScanner}
             aria-label="Scan a barcode"
             title="Scan a barcode"
-            className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors hover:bg-primary/20"
+            className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-primary/10 text-accent-ink transition-colors hover:bg-primary/20"
           >
             <ScanBarcode className="w-4 h-4" />
           </button>
         </div>
         <p className="px-1 text-[10px] leading-relaxed text-muted-foreground">Every result shows its source. If a label looks wrong, you can correct it on this device without changing the shared database.</p>
-        {draft && <p className="text-xs text-primary">Adding an ingredient to “{draft.title}” — <button className="underline" onClick={() => setView('meal')}>back to meal</button></p>}
+        {draft && <p className="text-xs text-accent-ink">Adding an ingredient to “{draft.title}” — <button className="underline" onClick={() => setView('meal')}>back to meal</button></p>}
         {engineError && <GlassCard className="text-sm text-center space-y-2"><p>Couldn't load the food database.</p><Button size="sm" onClick={() => { setEngineError(false); loadEngine().then(setEngine).catch(() => setEngineError(true)) }}>Try again</Button></GlassCard>}
 
         <div className="space-y-4">
@@ -504,16 +504,16 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
             <>
               {recent.length > 0 && <Section label="Recent">{recent.slice(0, 6).map((f) => <FoodRow key={f.id} food={f} onClick={pick} />)}</Section>}
               {myFoods.length > 0 && <Section label="My foods">{myFoods.slice(0, 6).map((f) => <FoodRow key={f.id} food={f} onClick={pick} />)}</Section>}
-              {!draft && <button onClick={() => startMeal(null)} className="w-full glass rounded-xl p-3 flex items-center gap-3 text-left hover:border-primary/30 border border-transparent"><ChefHat className="w-5 h-5 text-primary" /><div><p className="font-semibold text-sm">Build a meal</p><p className="text-xs text-muted-foreground">Combine foods, like chicken + rice, into one entry</p></div></button>}
+              {!draft && <button onClick={() => startMeal(null)} className="w-full glass rounded-xl p-3 flex items-center gap-3 text-left hover:border-primary/30 border border-transparent"><ChefHat className="w-5 h-5 text-accent-ink" /><div><p className="font-semibold text-sm">Build a meal</p><p className="text-xs text-muted-foreground">Combine foods, like chicken + rice, into one entry</p></div></button>}
               <p className="text-center text-muted-foreground text-xs py-2">Search 8,000+ foods from the USDA database</p>
             </>
           )}
 
           {has && mealSuggestion && !draft && (
             <button onClick={() => startMeal(mealSuggestion)} className="w-full rounded-xl p-3 flex items-center gap-3 text-left bg-primary/10 border border-primary/30">
-              <ChefHat className="w-5 h-5 text-primary shrink-0" />
+              <ChefHat className="w-5 h-5 text-accent-ink shrink-0" />
               <div className="flex-1 min-w-0"><p className="font-semibold text-sm">Log as one meal: {mealSuggestion.title}</p><p className="text-xs text-muted-foreground">{mealSuggestion.items.map((i) => `${title(i.food).replace(/,.*$/, '')} ${i.grams}g`).join(' + ')} — adjust amounts next</p></div>
-              <span className="text-primary text-sm font-bold">→</span>
+              <span className="text-accent-ink text-sm font-bold">→</span>
             </button>
           )}
           {has && myMatches.length > 0 && <Section label="My foods">{myMatches.map((f) => (
@@ -528,7 +528,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
 
           {has && (
             <div className="space-y-2 pt-1">
-              {!online && <button onClick={runOnline} disabled={onlineBusy} className="w-full text-xs text-primary flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-primary/30 hover:bg-primary/5">{onlineBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />} Search packaged &amp; brand-name foods online</button>}
+              {!online && <button onClick={runOnline} disabled={onlineBusy} className="w-full text-xs text-accent-ink flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-primary/30 hover:bg-primary/5">{onlineBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />} Search packaged &amp; brand-name foods online</button>}
               <button onClick={() => { setCustom({ ...custom, name: text.trim() }); setView('custom') }} className="w-full text-xs text-muted-foreground flex items-center justify-center gap-1.5 py-2 hover:text-foreground"><Plus className="w-3.5 h-3.5" /> Can't find it? Create a custom food</button>
             </div>
           )}

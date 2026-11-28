@@ -229,8 +229,8 @@ export default function Demo() {
 
       <main className="relative z-10 mx-auto max-w-5xl px-4 pb-16 pt-[calc(7rem+env(safe-area-inset-top))] sm:px-6 sm:pt-[calc(8rem+env(safe-area-inset-top))]">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground backdrop-blur-md">
-            <Sparkles className="h-3 w-3 text-primary" /> Live demo · nothing is saved
+          <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+            <Sparkles className="h-3 w-3 text-accent-ink" /> Live demo · nothing is saved
           </span>
           <h1 className="mt-5 text-balance text-4xl font-black leading-[0.98] tracking-[-0.04em] sm:text-5xl">
             Take the app for a spin.
@@ -243,9 +243,9 @@ export default function Demo() {
         <div className="mt-10 flex flex-col gap-8">
           <section
             aria-labelledby="demo-scope-title"
-            className="order-2 rounded-3xl border border-border/50 bg-card/60 p-5 backdrop-blur-md sm:p-6 lg:order-1"
+            className="order-2 rounded-3xl border border-border/50 bg-card/60 p-5 sm:p-6 lg:order-1"
           >
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] accent-ink">What&rsquo;s interactive in this demo</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">What&rsquo;s interactive in this demo</p>
             <h2 id="demo-scope-title" className="mt-2 text-lg font-black leading-tight sm:text-xl">Know what you can tap before you start</h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
               The one reason to come back is the guided workout player — timers, sets, rest, and optional voice cues so you&rsquo;re not counting reps in your head. Everything else feeds into it. Here&rsquo;s what this no-account demo covers.
@@ -266,7 +266,7 @@ export default function Demo() {
 
               <div className="flex flex-col rounded-2xl border border-border/50 bg-background/40 p-4">
                 <p className="flex items-center gap-2 text-sm font-bold">
-                  <Sparkles className="h-4 w-4 text-primary" /> Featured tools
+                  <Sparkles className="h-4 w-4 text-accent-ink" /> Featured tools
                 </p>
                 <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-muted-foreground">
                   <li>Uttar AI — preview preloaded questions; type your own in the app</li>
@@ -277,21 +277,21 @@ export default function Demo() {
                   <button
                     type="button"
                     onClick={() => setPreview('ai')}
-                    className="inline-flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-left text-xs font-semibold accent-ink transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    className="inline-flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-left text-xs font-semibold text-accent-ink transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   >
                     Open Uttar AI preview <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreview('barcode')}
-                    className="inline-flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-left text-xs font-semibold accent-ink transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    className="inline-flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-left text-xs font-semibold text-accent-ink transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   >
                     Open barcode preview <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreview('form-check')}
-                    className="inline-flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-left text-xs font-semibold accent-ink transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    className="inline-flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-left text-xs font-semibold text-accent-ink transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   >
                     Open form-check preview <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                   </button>
@@ -303,7 +303,7 @@ export default function Demo() {
 
               <div className="rounded-2xl border border-border/50 bg-background/40 p-4">
                 <p className="flex items-center gap-2 text-sm font-bold">
-                  <Lock className="h-4 w-4 text-primary" /> Needs the signed-in app
+                  <Lock className="h-4 w-4 text-accent-ink" /> Needs the signed-in app
                 </p>
                 <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-muted-foreground">
                   <li>Real sessions and the guided player</li>
@@ -319,21 +319,21 @@ export default function Demo() {
             <div ref={previewRef} id="demo-preview" className="order-1 scroll-mt-24 lg:order-2">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] accent-ink">Feature preview</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">Feature preview</p>
                   <h2 className="mt-1 text-xl font-black leading-tight sm:text-2xl">{PREVIEWS[preview].title}</h2>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={copyPreviewLink}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card/60 px-3 text-sm font-semibold text-foreground backdrop-blur-md transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card/60 px-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   >
                     <Link2 className="h-4 w-4" /> Copy link
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreview(null)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card/60 px-3 text-sm font-semibold text-foreground backdrop-blur-md transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card/60 px-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   >
                     <ArrowLeft className="h-4 w-4" /> Back to the demo
                   </button>
@@ -345,7 +345,7 @@ export default function Demo() {
                 </p>
                 <Link
                   to={user ? '/home' : '/login'}
-                  className="soft-button min-h-[40px] border-primary/25 bg-primary/10 text-xs text-primary hover:bg-primary/20 hover:text-primary"
+                  className="soft-button min-h-[40px] border-primary/25 bg-primary/10 text-xs text-accent-ink hover:bg-primary/20 hover:text-accent-ink"
                 >
                   {user ? 'Open dashboard' : 'Sign in'}
                 </Link>
@@ -364,7 +364,7 @@ export default function Demo() {
                 aria-label="Demo screens"
                 tabIndex={-1}
                 onKeyDown={handleTabKeyDown}
-                className="mb-3 grid grid-cols-2 gap-1 rounded-2xl border border-border/50 bg-card/60 p-1 backdrop-blur-md sm:flex"
+                className="mb-3 grid grid-cols-2 gap-1 rounded-2xl border border-border/50 bg-card/60 p-1 sm:flex"
               >
                 {TABS.map(({ key, label, icon: Icon }) => {
                   const selected = key === tab
@@ -444,18 +444,18 @@ export default function Demo() {
               </div>
             </div>
 
-            <aside className="rounded-3xl border border-border/50 bg-card/60 p-5 backdrop-blur-md">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <aside className="rounded-3xl border border-border/50 bg-card/60 p-5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-accent-ink">
                 <ActiveIcon className="h-5 w-5" />
               </span>
-              <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.18em] accent-ink">What you&rsquo;re seeing</p>
+              <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">What you&rsquo;re seeing</p>
               <h2 className="mt-2 text-lg font-black leading-tight">{active.title}</h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{active.copy}</p>
 
               <ul className="mt-4 space-y-2">
                 {active.bullets.map((bullet) => (
                   <li key={bullet} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" />
                     <span>{bullet}</span>
                   </li>
                 ))}
@@ -486,7 +486,7 @@ export default function Demo() {
         </div>
       </main>
 
-      <footer className="relative z-10 border-t border-border/40 bg-background/50 backdrop-blur-md">
+      <footer className="relative z-10 border-t border-border/40 bg-background/50">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-6 text-[11px] text-muted-foreground sm:flex-row sm:px-6">
           <p>Demo mode · Uttar Fitness</p>
           <nav aria-label="Demo footer" className="flex items-center gap-4">

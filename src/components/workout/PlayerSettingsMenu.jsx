@@ -12,7 +12,7 @@ function SettingRow({ icon: Icon, title, detail, onClick, pressed, disabled = fa
       disabled={disabled}
       className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${disabled ? 'cursor-not-allowed opacity-60' : 'hover:bg-secondary/60'}`}
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary/60 text-primary">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary/60 text-accent-ink">
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">

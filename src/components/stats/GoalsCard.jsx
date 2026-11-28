@@ -124,7 +124,7 @@ export default function GoalsCard() {
                           </div>
                         ) : (
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-primary">{gd.current} <span className="text-[10px] text-muted-foreground font-normal">{g.unit}</span></span>
+                            <span className="text-sm font-bold text-accent-ink">{gd.current} <span className="text-[10px] text-muted-foreground font-normal">{g.unit}</span></span>
                             <button onClick={()=>{setEditingGoal(g.id);setEditGoalVal(String(gd.current));}} className="text-muted-foreground hover:text-foreground p-1"><Pencil className="w-3 h-3"/></button>
                           </div>
                         )}

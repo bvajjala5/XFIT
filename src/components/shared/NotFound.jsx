@@ -11,7 +11,7 @@ export default function NotFound({
     <main className="min-h-screen flex items-center justify-center p-6 bg-background text-center">
       <div className="max-w-md space-y-5">
         <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
-          <SearchX className="w-8 h-8 text-primary" />
+          <SearchX className="w-8 h-8 text-accent-ink" />
         </div>
         <div>
           <h1 className="text-2xl font-bold">{title}</h1>

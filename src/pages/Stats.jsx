@@ -108,7 +108,7 @@ export default function Stats({ embedded = false } = {}) {
     <>
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: 'Workouts', value: logs.length,  color: 'text-primary',    icon: Calendar },
+          { label: 'Workouts', value: logs.length,  color: 'text-accent-ink',    icon: Calendar },
           { label: 'Streak',   value: streak,        color: 'text-orange-400', icon: Flame    },
           { label: 'Best Week',value: bestWeek,      color: 'text-green-400',  icon: Trophy   },
         ].map(({ label, value, color, icon: Icon }) => (

@@ -233,21 +233,21 @@ export default function Profile() {
     <div className="p-4 md:p-8 max-w-2xl mx-auto space-y-6">
       <div className="text-center space-y-3">
         <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center mx-auto overflow-hidden">
-          {userData?.profile_picture ? <img src={avatarImageUrl(userData.profile_picture)} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer"/> : <User className="w-8 h-8 text-primary"/>}
+          {userData?.profile_picture ? <img src={avatarImageUrl(userData.profile_picture)} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer"/> : <User className="w-8 h-8 text-accent-ink"/>}
         </div>
         <div>
           <h1 className="text-2xl font-bold">{userData?.full_name||'Athlete'}</h1>
           <p className="text-sm text-muted-foreground">{userData?.email}</p>
         </div>
         <div className="flex items-center justify-center gap-2 flex-wrap">
-          {userData?.fitness_goal && <span className="accent-ink text-xs bg-primary/10 px-3 py-1 rounded-full capitalize">{goalLabels[userData.fitness_goal]||userData.fitness_goal}</span>}
+          {userData?.fitness_goal && <span className="text-accent-ink text-xs bg-primary/10 px-3 py-1 rounded-full capitalize">{goalLabels[userData.fitness_goal]||userData.fitness_goal}</span>}
           {userData?.experience_level && <span className="text-xs bg-secondary text-secondary-foreground px-3 py-1 rounded-full capitalize">{userData.experience_level}</span>}
         </div>
       </div>
       <div className="space-y-2">
         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">All-time totals</p>
         <div className="grid grid-cols-3 gap-3">
-          <GlassCard className="text-center"><Dumbbell className="accent-ink w-4 h-4 mx-auto mb-1"/><div className="text-xl font-bold">{logs.length}</div><div className="text-[10px] text-muted-foreground">Workouts</div></GlassCard>
+          <GlassCard className="text-center"><Dumbbell className="text-accent-ink w-4 h-4 mx-auto mb-1"/><div className="text-xl font-bold">{logs.length}</div><div className="text-[10px] text-muted-foreground">Workouts</div></GlassCard>
           <GlassCard className="text-center"><Clock className="w-4 h-4 text-muted-foreground mx-auto mb-1"/><div className="text-xl font-bold">{totalMins}</div><div className="text-[10px] text-muted-foreground">Minutes</div></GlassCard>
           <GlassCard className="text-center"><Flame className="w-4 h-4 text-muted-foreground mx-auto mb-1"/><div className="text-xl font-bold">{totalCals}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
         </div>
@@ -275,7 +275,7 @@ export default function Profile() {
       </GlassCard>
       <GlassCard id="app-theme" className={`space-y-4 scroll-mt-24 transition-shadow ${location.hash === '#app-theme' ? 'ring-2 ring-primary/60' : ''}`}>
         <div className="flex items-center gap-2">
-          <Palette className="w-4 h-4 accent-ink" />
+          <Palette className="w-4 h-4 text-accent-ink" />
           <div>
             <div className="text-sm font-semibold">Customization</div>
             <p className="text-[10px] leading-relaxed text-muted-foreground">
@@ -311,7 +311,7 @@ export default function Profile() {
                   )}
                   <ThemePreview mode={key} />
                   <div className="mt-2 flex items-center gap-1 px-0.5">
-                    <Icon className={`h-3 w-3 shrink-0 ${selected ? 'accent-ink' : 'text-muted-foreground'}`} />
+                    <Icon className={`h-3 w-3 shrink-0 ${selected ? 'text-accent-ink' : 'text-muted-foreground'}`} />
                     <span className="line-clamp-2 text-[11px] font-semibold">{label}</span>
                   </div>
                   <div className="line-clamp-2 px-0.5 text-[9px] text-muted-foreground">{desc}</div>
@@ -389,7 +389,7 @@ export default function Profile() {
               type="button"
               onClick={() => setAdvancedOpen((open) => !open)}
               aria-expanded={advancedOpen}
-              className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-left transition-colors hover:bg-secondary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-left transition-colors hover:bg-secondary/40 hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               <span className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 <Database className="h-4 w-4" /> Advanced / Data tools
@@ -402,7 +402,7 @@ export default function Profile() {
                   type="button"
                   onClick={() => setExportConfirming(true)}
                   disabled={exporting}
-                  className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary disabled:opacity-60"
+                  className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink disabled:opacity-60"
                 >
                   <span className="flex min-w-0 items-center gap-3"><Download className="h-4 w-4 shrink-0 text-muted-foreground" /> <span className="min-w-0 truncate">{exporting && exportProgress ? exportProgress : 'Export Data'}</span></span>
                   <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -412,7 +412,7 @@ export default function Profile() {
                 <button
                   type="button"
                   onClick={() => navigate('/run?import=1')}
-                  className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary"
+                  className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"
                 >
                   <span className="flex items-center gap-3"><FileSpreadsheet className="h-4 w-4 text-muted-foreground" /> Import runs from a file</span>
                   <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -425,22 +425,22 @@ export default function Profile() {
           </GlassCard>
           <GlassCard className="space-y-2">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">My Fitness</p>
-            <Link to="/history" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary"><span className="flex items-center gap-3"><Dumbbell className="w-4 h-4 text-muted-foreground" /> Workout History</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
+            <Link to="/history" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Dumbbell className="w-4 h-4 text-muted-foreground" /> Workout History</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
-            <Link to="/records" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary"><span className="flex items-center gap-3"><Trophy className="w-4 h-4 text-muted-foreground" /> Personal Records</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
+            <Link to="/records" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Trophy className="w-4 h-4 text-muted-foreground" /> Personal Records</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
           </GlassCard>
           <GlassCard className="space-y-2">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Legal</p>
-            <Link to="/terms" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary"><span>Terms of Service</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
+            <Link to="/terms" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span>Terms of Service</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
-            <Link to="/privacy" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary"><span>Privacy Policy</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
+            <Link to="/privacy" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span>Privacy Policy</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
-            <Link to="/changelog" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary"><span>Changelog</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
+            <Link to="/changelog" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span>Changelog</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
-            <Link to="/status" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary"><span>Status &amp; reliability</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
+            <Link to="/status" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span>Status &amp; reliability</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
             <a href="mailto:bhanu.charan.vajjala@gmail.com" onClick={() => track('support_contacted', { destination: 'email' })}
-              className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-primary">
+              className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink">
               <span>Contact Support</span><ChevronRight className="w-4 h-4 text-muted-foreground" />
             </a>
           </GlassCard>

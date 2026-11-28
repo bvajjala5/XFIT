@@ -111,7 +111,7 @@ export default function Onboarding({ onComplete }) {
     if (current === 'welcome') {
       return (
         <div className="space-y-4 text-center">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-accent-ink">
             <Sparkles className="h-7 w-7" aria-hidden="true" />
           </span>
           <div className="space-y-2">
@@ -128,7 +128,7 @@ export default function Onboarding({ onComplete }) {
       return (
         <div className="space-y-4">
           <div className="mb-8 text-center">
-            <Target className="mx-auto mb-3 h-10 w-10 text-primary" />
+            <Target className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
             <h2 className="text-2xl font-bold">What&rsquo;s your goal?</h2>
             <p className="mt-1 text-sm text-muted-foreground">We&rsquo;ll personalize your experience</p>
           </div>
@@ -136,7 +136,7 @@ export default function Onboarding({ onComplete }) {
             {goals.map((g) => (
               <button key={g.id} onClick={() => setGoal(g.id)} className={`glass rounded-2xl p-4 text-left transition-all ${goal === g.id ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-secondary/50'}`}>
                 <div className="flex items-center gap-3">
-                  <g.icon className="h-6 w-6 text-primary" strokeWidth={1.75} />
+                  <g.icon className="h-6 w-6 text-accent-ink" strokeWidth={1.75} />
                   <div><div className="font-semibold">{g.label}</div><div className="text-xs text-muted-foreground">{g.desc}</div></div>
                 </div>
               </button>
@@ -149,7 +149,7 @@ export default function Onboarding({ onComplete }) {
       return (
         <div className="space-y-4">
           <div className="mb-8 text-center">
-            <Gauge className="mx-auto mb-3 h-10 w-10 text-primary" />
+            <Gauge className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
             <h2 className="text-2xl font-bold">Experience level?</h2>
             <p className="mt-1 text-sm text-muted-foreground">We&rsquo;ll match your intensity</p>
           </div>
@@ -168,14 +168,14 @@ export default function Onboarding({ onComplete }) {
       return (
         <div className="space-y-4">
           <div className="mb-8 text-center">
-            <Heart className="mx-auto mb-3 h-10 w-10 text-primary" />
+            <Heart className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
             <h2 className="text-2xl font-bold">What do you enjoy?</h2>
             <p className="mt-1 text-sm text-muted-foreground">Select all that apply</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             {workoutTypes.map((t) => (
               <button key={t.id} onClick={() => toggleType(t.id)} className={`glass rounded-2xl p-4 text-center transition-all ${types.includes(t.id) ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-secondary/50'}`}>
-                <t.icon className="mx-auto mb-1 h-6 w-6 text-primary" strokeWidth={1.75} />
+                <t.icon className="mx-auto mb-1 h-6 w-6 text-accent-ink" strokeWidth={1.75} />
                 <div className="text-sm font-semibold">{t.label}</div>
               </button>
             ))}
@@ -187,14 +187,14 @@ export default function Onboarding({ onComplete }) {
       return (
         <div className="space-y-4">
           <div className="mb-8 text-center">
-            <Clock className="mx-auto mb-3 h-10 w-10 text-primary" />
+            <Clock className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
             <h2 className="text-2xl font-bold">How long can you train?</h2>
             <p className="mt-1 text-sm text-muted-foreground">We&rsquo;ll size your sessions to fit</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             {timeOptions.map((option) => (
               <button key={option.id} onClick={() => setMinutes(option.id)} className={`glass rounded-2xl p-4 text-center transition-all ${minutes === option.id ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-secondary/50'}`}>
-                <div className="text-base font-bold text-primary">{option.label}</div>
+                <div className="text-base font-bold text-accent-ink">{option.label}</div>
                 <div className="text-xs text-muted-foreground">{option.desc}</div>
               </button>
             ))}
@@ -206,14 +206,14 @@ export default function Onboarding({ onComplete }) {
       return (
         <div className="space-y-4">
           <div className="mb-6 text-center">
-            <Home className="mx-auto mb-3 h-10 w-10 text-primary" />
+            <Home className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
             <h2 className="text-2xl font-bold">A quick look around</h2>
             <p className="mt-1 text-sm text-muted-foreground">Five places you&rsquo;ll come back to</p>
           </div>
           <div className="space-y-2">
             {tour.map(({ icon: Icon, title, desc }) => (
               <div key={title} className="glass flex items-start gap-3 rounded-2xl p-3 text-left">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-accent-ink">
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
@@ -229,7 +229,7 @@ export default function Onboarding({ onComplete }) {
     return (
       <div className="space-y-4">
         <div className="mb-6 text-center">
-          <Target className="mx-auto mb-3 h-10 w-10 text-primary" />
+          <Target className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
           <h2 className="text-2xl font-bold">Set your first goals</h2>
           <p className="mt-1 text-sm text-muted-foreground">Pick any to start. You can add more from Home.</p>
         </div>

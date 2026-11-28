@@ -62,7 +62,7 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
         >
           <div className="bg-card border border-border/60 rounded-2xl p-4 shadow-2xl flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-primary/15 flex items-center justify-center shrink-0 mt-0.5">
-              <Bell className="w-4 h-4 text-primary" />
+              <Bell className="w-4 h-4 text-accent-ink" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold">Stay on track</p>

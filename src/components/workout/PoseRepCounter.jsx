@@ -202,7 +202,7 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
     <div className="w-full rounded-2xl border border-border/60 bg-card/80 p-2.5 backdrop-blur-md">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-accent-ink" />
           <span className="truncate text-[11px] font-bold">Camera rep counter</span>
         </div>
         <button type="button" onClick={onClose} className="rounded-full p-1.5 text-muted-foreground hover:bg-foreground/5" aria-label="Turn off camera counter">

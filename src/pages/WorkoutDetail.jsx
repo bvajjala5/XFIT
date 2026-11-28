@@ -198,7 +198,7 @@ export default function WorkoutDetail() {
             { icon: Dumbbell,label: 'Equipment', value: workout.equipment || 'None' },
           ].map(({ icon: Icon, label, value }) => (
             <GlassCard key={label} className="text-center py-3 px-2">
-              <Icon className="w-4 h-4 text-primary mx-auto mb-1" />
+              <Icon className="w-4 h-4 text-accent-ink mx-auto mb-1" />
               <div className="text-sm font-bold capitalize">{value}</div>
               <div className="text-[10px] text-muted-foreground">{label}</div>
             </GlassCard>
@@ -228,7 +228,7 @@ export default function WorkoutDetail() {
                 )}
                 {/* Save button */}
                 <button onClick={handleSave}
-                  className={`soft-button min-h-[40px] text-xs ${justSaved ? 'border-green-500/30 bg-green-500/20 text-green-400' : 'border-primary/30 bg-primary/15 text-primary hover:bg-primary/25'}`}>
+                  className={`soft-button min-h-[40px] text-xs ${justSaved ? 'border-green-500/30 bg-green-500/20 text-green-400' : 'border-primary/30 bg-primary/15 text-accent-ink hover:bg-primary/25'}`}>
                   {justSaved ? <Check className="w-3 h-3" /> : <Save className="w-3 h-3" />}
                   {justSaved ? 'Saved!' : 'Save'}
                 </button>
@@ -248,7 +248,7 @@ export default function WorkoutDetail() {
                     transition={{ delay: i * 0.04 }} className="glass rounded-xl p-3 space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary text-sm font-bold shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-accent-ink text-sm font-bold shrink-0">
                           {i + 1}
                         </div>
                         <div>
@@ -260,14 +260,14 @@ export default function WorkoutDetail() {
                           <button
                             type="button"
                             onClick={() => setFormExercise(ex.name)}
-                            className="pill-button mt-1 border-primary/20 bg-primary/10 text-[10px] text-primary hover:bg-primary/20"
+                            className="pill-button mt-1 border-primary/20 bg-primary/10 text-[10px] text-accent-ink hover:bg-primary/20"
                           >
                             <ScanFace className="h-3 w-3" /> Check Form
                           </button>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-sm font-bold ${isCustomized ? 'text-orange-400' : 'text-primary'}`}>
+                        <span className={`text-sm font-bold ${isCustomized ? 'text-orange-400' : 'text-accent-ink'}`}>
                           {displayTime}
                         </span>
                         {/* Per-exercise reset button */}

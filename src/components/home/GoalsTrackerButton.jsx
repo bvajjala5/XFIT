@@ -51,7 +51,7 @@ function GoalRow({ item, ctx, onToggle, onDelete }) {
         <p className={`text-sm leading-snug break-words ${done ? 'line-through text-muted-foreground' : ''}`}>{item.text}</p>
         {auto && (
           <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
-            <Zap className="w-3 h-3 text-primary shrink-0" />
+            <Zap className="w-3 h-3 text-accent-ink shrink-0" />
             {autoDone ? 'Done automatically from your activity' : RULE_HINTS[rule]?.hint}
           </p>
         )}
@@ -217,7 +217,7 @@ export default function GoalsTrackerButton({ logs }) {
                     placeholder='Add a goal, e.g. "workout today"'
                     className="text-sm h-10 rounded-xl bg-secondary/50" aria-label="New goal" />
                   <button type="submit" disabled={!text.trim() || saving} aria-label="Add goal"
-                    className="w-10 h-10 shrink-0 rounded-xl bg-primary/15 text-primary flex items-center justify-center disabled:opacity-40 active:scale-95 transition-all">
+                    className="w-10 h-10 shrink-0 rounded-xl bg-primary/15 text-accent-ink flex items-center justify-center disabled:opacity-40 active:scale-95 transition-all">
                     <Plus className="w-5 h-5" />
                   </button>
                 </form>
@@ -225,7 +225,7 @@ export default function GoalsTrackerButton({ logs }) {
                   {liveRule && (
                     <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                       className="text-[11px] text-muted-foreground flex items-center gap-1 -mt-1">
-                      <Zap className="w-3 h-3 text-primary shrink-0" />
+                      <Zap className="w-3 h-3 text-accent-ink shrink-0" />
                       This goal auto-checks — {RULE_HINTS[liveRule].hint}
                     </motion.p>
                   )}

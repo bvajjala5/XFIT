@@ -153,7 +153,7 @@ export default function Badges({ logs = [], streak = 0 }) {
                     : 'bg-secondary/40 grayscale opacity-40'
                   }`}
               >
-                <badge.Icon className={`w-5 h-5 ${isUnlocked ? 'text-primary' : 'text-muted-foreground'}`} />
+                <badge.Icon className={`w-5 h-5 ${isUnlocked ? 'text-accent-ink' : 'text-muted-foreground'}`} />
                 {/* Sparkle ring for newly unlocked */}
                 {isNew && (
                   <motion.div
@@ -191,9 +191,9 @@ export default function Badges({ logs = [], streak = 0 }) {
             exit={{ opacity: 0, y: 8 }}
             className="bg-primary/10 border border-primary/20 rounded-2xl px-4 py-3 flex items-center gap-3"
           >
-            {(() => { const NI = BADGE_DEFS.find(b => b.id === newlyUnlocked[0])?.Icon; return NI ? <NI className="w-6 h-6 text-primary" /> : null; })()}
+            {(() => { const NI = BADGE_DEFS.find(b => b.id === newlyUnlocked[0])?.Icon; return NI ? <NI className="w-6 h-6 text-accent-ink" /> : null; })()}
             <div>
-              <p className="text-sm font-bold text-primary">
+              <p className="text-sm font-bold text-accent-ink">
                 {newlyUnlocked.length === 1
                   ? `New badge: ${BADGE_DEFS.find(b => b.id === newlyUnlocked[0])?.label}!`
                   : `${newlyUnlocked.length} new badges unlocked!`}

@@ -69,7 +69,7 @@ function WeightTracker({ userId }) {
     <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Scale className="accent-ink w-4 h-4" />
+          <Scale className="text-accent-ink w-4 h-4" />
           <h3 className="font-bold text-sm">Body Weight</h3>
         </div>
         {latest && (
@@ -392,7 +392,7 @@ export default function HealthHub({ embedded = false } = {}) {
         }
       </div>
       <GlassCard className="flex items-start gap-3">
-        <Activity className="accent-ink w-5 h-5 mt-0.5 shrink-0" />
+        <Activity className="text-accent-ink w-5 h-5 mt-0.5 shrink-0" />
         <div>
           <p className="text-sm font-semibold">Connect a Fitness Device</p>
           <p className="text-xs text-muted-foreground mt-1">Health Connect and Apple Health support is planned but not available yet. For now, log your stats manually above, use the Run tracker for GPS-based step counting, or import a run file from CSV, GPX, or TCX.</p>

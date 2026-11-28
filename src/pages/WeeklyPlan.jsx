@@ -162,7 +162,7 @@ export default function WeeklyPlan() {
             return (
               <li key={key} className={`flex items-center ${isToday ? 'bg-primary/8' : ''}`}>
                 <button onClick={() => setPickDay(key)} disabled={busy} className="flex flex-1 min-w-0 items-center gap-4 pl-5 py-3 min-h-[64px] text-left transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50">
-                  <span className={`w-9 text-sm font-semibold ${isToday ? 'text-primary' : 'text-muted-foreground'}`}>{short}</span>
+                  <span className={`w-9 text-sm font-semibold ${isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{short}</span>
                   <span className="flex-1 min-w-0">
                     <span className={`block font-semibold truncate ${rest ? 'text-muted-foreground' : ''}`}>{!e ? 'Not set' : rest ? 'Rest' : e.label || e.workout_title}</span>
                     {!rest && <span className="block text-xs text-muted-foreground truncate">{e.workout_title}{e.workout_duration ? ` · ${e.workout_duration} min` : ''}{tpl ? '' : ''}</span>}
@@ -171,7 +171,7 @@ export default function WeeklyPlan() {
                 </button>
                 {!rest && (
                   <Link to={e.is_custom ? `/player/custom/${e.workout_id}` : `/player/${e.workout_id}`} aria-label={`Start ${e.workout_title}`}
-                    className="icon-button mr-3 h-11 w-11 rounded-full border-primary/25 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary">
+                    className="icon-button mr-3 h-11 w-11 rounded-full border-primary/25 bg-primary/10 text-accent-ink hover:bg-primary/20 hover:text-accent-ink">
                     <Play className="w-4 h-4 fill-current" />
                   </Link>
                 )}

@@ -41,14 +41,14 @@ export default function WorkoutHistory() {
   return (
     <div className="max-w-2xl mx-auto pb-28 px-4 pt-6 space-y-4">
       <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center"><Dumbbell className="w-5 h-5 text-primary" /></div>
+        <div className="w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center"><Dumbbell className="w-5 h-5 text-accent-ink" /></div>
         <div><h1 className="text-xl font-black">Workout History</h1><p className="text-xs text-muted-foreground">{isLoading ? 'Loading workouts…' : `${logs.length} workouts completed`}</p></div>
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
         {types.map(t => (
           <button key={t} onClick={() => setFilter(t)}
-            className={`pill-button flex-shrink-0 text-xs ${filter === t ? "border-primary/30 bg-primary/20 text-primary hover:text-primary" : ""}`}>
+            className={`pill-button flex-shrink-0 text-xs ${filter === t ? "border-primary/30 bg-primary/20 text-accent-ink hover:text-accent-ink" : ""}`}>
             {t}
           </button>
         ))}
@@ -76,7 +76,7 @@ export default function WorkoutHistory() {
             <motion.div key={log.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
               <GlassCard className="flex items-center gap-3 transition-colors hover:border-primary/30 hover:bg-secondary/30">
                 <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center flex-shrink-0">
-                  <Dumbbell className="w-5 h-5 text-primary" />
+                  <Dumbbell className="w-5 h-5 text-accent-ink" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-sm truncate">{log.workout_title || "Workout"}</p>

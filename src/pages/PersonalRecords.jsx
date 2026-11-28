@@ -83,7 +83,7 @@ export default function PersonalRecords() {
                           </div>
                           <button onClick={() => setAdding(isAdding ? null : ex)}
                             aria-label={isAdding ? `Close record form for ${ex}` : `Add a record for ${ex}`}
-                            className="icon-button h-10 w-10 border-primary/20 bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary">
+                            className="icon-button h-10 w-10 border-primary/20 bg-primary/15 text-accent-ink hover:bg-primary/25 hover:text-accent-ink">
                             <Plus className="h-4 w-4" />
                           </button>
                         </div>

@@ -32,7 +32,7 @@ export default function AgeGateDialog({ onConfirm, onClose }) {
         style={{ maxHeight: 'calc(100dvh - 2rem)', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
       >
         <div className="relative mb-5 flex justify-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-accent-ink">
             <ShieldCheck className="h-7 w-7" aria-hidden="true" />
           </span>
           <button type="button" onClick={onClose} aria-label="Close"
@@ -41,7 +41,7 @@ export default function AgeGateDialog({ onConfirm, onClose }) {
           </button>
         </div>
 
-        <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">One quick check</p>
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">One quick check</p>
         <h2 id="age-gate-title" className="text-xl font-bold text-foreground">
           {blocked ? 'Not available for under 13s' : 'How old are you?'}
         </h2>

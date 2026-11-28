@@ -168,7 +168,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
           {matches.map((m, i) => (
             <button
               key={m.id} onClick={() => setAlt(i)}
-              className={`shrink-0 text-[11px] px-2.5 py-1 rounded-full border transition-colors ${i === alt ? 'border-primary/50 bg-primary/15 text-primary' : 'border-white/10 text-muted-foreground'}`}
+              className={`shrink-0 text-[11px] px-2.5 py-1 rounded-full border transition-colors ${i === alt ? 'border-primary/50 bg-primary/15 text-accent-ink' : 'border-white/10 text-muted-foreground'}`}
             >{m.name}</button>
           ))}
         </div>
@@ -178,7 +178,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
       {!compact && (
         <div className="flex flex-wrap justify-center gap-1.5">
           {current.primary.map((m) => (
-            <span key={`p-${m}`} className="text-[11px] px-2 py-0.5 rounded-full bg-primary/20 text-primary font-medium">{prettyMuscle(m)}</span>
+            <span key={`p-${m}`} className="text-[11px] px-2 py-0.5 rounded-full bg-primary/20 text-accent-ink font-medium">{prettyMuscle(m)}</span>
           ))}
           {current.secondary.map((m) => (
             <span key={`s-${m}`} className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-muted-foreground">{prettyMuscle(m)}</span>

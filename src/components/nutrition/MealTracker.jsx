@@ -177,7 +177,7 @@ export default function MealTracker({ userId }) {
                       </div>
                     ))}
                     <button onClick={() => { setPickerMeal(meal); setModalOpen(true) }}
-                      className="w-full text-xs text-primary flex items-center justify-center gap-1 py-2 hover:bg-primary/5 rounded-xl transition-all">
+                      className="w-full text-xs text-accent-ink flex items-center justify-center gap-1 py-2 hover:bg-primary/5 rounded-xl transition-all">
                       <Plus className="w-3.5 h-3.5"/> Add to {meal}
                     </button>
                   </motion.div>

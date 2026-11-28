@@ -168,7 +168,7 @@ Rules:
         )}
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Pencil className="w-6 h-6 text-primary" />
+            <Pencil className="w-6 h-6 text-accent-ink" />
             {step === 1 ? 'Build Workout' : isPlan ? 'Preview Weekly Plan' : 'Preview & Edit'}
           </h1>
           <p className="text-muted-foreground text-sm">
@@ -206,7 +206,7 @@ Rules:
                     onClick={() => setPrompt(ex)}
                     className="text-left glass rounded-xl px-3 py-2.5 text-xs text-muted-foreground hover:text-foreground hover:border-primary/30 border border-transparent transition-all"
                   >
-                    <span className="text-primary mr-2">→</span>{ex}
+                    <span className="text-accent-ink mr-2">→</span>{ex}
                   </button>
                 ))}
               </div>
@@ -218,7 +218,7 @@ Rules:
               {planDays.map((day) => (
                 <GlassCard key={day.dayKey} className="p-4 flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <div className="w-24 font-bold text-sm text-primary">{day.dayLabel}</div>
+                    <div className="w-24 font-bold text-sm text-accent-ink">{day.dayLabel}</div>
                     <div className="flex flex-col">
                       <span className="font-semibold text-sm">{day.title}</span>
                       {!day.isRest && <span className="text-[10px] text-muted-foreground">{day.minutes} min · {day.exercises.length} exercises</span>}
@@ -257,7 +257,7 @@ Rules:
                 <motion.div key={ex.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
                   <GlassCard className="space-y-3">
                     <div className="flex items-start gap-3">
-                      <span className="w-6 h-6 rounded-full bg-primary/20 text-primary text-xs flex items-center justify-center font-bold shrink-0 mt-0.5">
+                      <span className="w-6 h-6 rounded-full bg-primary/20 text-accent-ink text-xs flex items-center justify-center font-bold shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                       <div className="flex-1 space-y-2">
@@ -310,7 +310,7 @@ Rules:
 
               <button
                 onClick={addExercise}
-                className="w-full glass rounded-xl py-3 flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-primary border border-dashed border-white/10 hover:border-primary/30 transition-all"
+                className="w-full glass rounded-xl py-3 flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-accent-ink border border-dashed border-white/10 hover:border-primary/30 transition-all"
               >
                 <Plus className="w-4 h-4" /> Add Exercise
               </button>

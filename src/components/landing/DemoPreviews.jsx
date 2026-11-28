@@ -38,7 +38,7 @@ import {
 function PreviewPhone({ children, label }) {
   return (
     <div className="relative mx-auto w-full max-w-[280px]" role="img" aria-label={label}>
-      <div className="relative overflow-hidden rounded-[2.4rem] border border-border/70 bg-card/80 p-1.5 shadow-[0_35px_90px_-35px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+      <div className="relative overflow-hidden rounded-[2.4rem] border border-border/70 bg-card/80 p-1.5 shadow-[0_35px_90px_-35px_rgba(0,0,0,0.75)]">
         <div className="h-[min(470px,68dvh)] min-h-[380px] overflow-hidden rounded-[2rem] border border-border/50 bg-black">
           {children}
         </div>
@@ -222,12 +222,12 @@ export function BarcodePreview() {
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start">
         <BarcodeScreen state={state} />
-        <div className="rounded-3xl border border-border/50 bg-card/60 p-5 backdrop-blur-md">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] accent-ink">State preview</p>
+        <div className="rounded-3xl border border-border/50 bg-card/60 p-5">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">State preview</p>
           <h3 className="mt-2 text-lg font-black leading-tight">{active.title}</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{active.body}</p>
           <p className="mt-4 flex items-start gap-2 rounded-2xl border border-border/50 bg-background/40 p-3 text-xs leading-relaxed text-muted-foreground">
-            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" />
             Tap the state buttons above to step through each screen. This preview is read-only — the real scanner needs a signed-in session and camera access.
           </p>
         </div>
@@ -272,7 +272,7 @@ export function FormCheckPreview() {
 
       <div className="space-y-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] accent-ink">What it checks</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">What it checks</p>
           <h3 className="mt-2 text-lg font-black leading-tight">A second pair of eyes — not a verdict</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             The form checker looks at one camera frame at a time and calls out the single most useful correction. It is deliberately honest about its limits so its feedback is never taken as definitive.
@@ -304,8 +304,8 @@ export function FormCheckPreview() {
           </div>
         </div>
 
-        <p className="flex items-start gap-2 rounded-2xl border border-border/50 bg-card/60 p-3.5 text-xs leading-relaxed text-muted-foreground backdrop-blur-md">
-          <Camera className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+        <p className="flex items-start gap-2 rounded-2xl border border-border/50 bg-card/60 p-3.5 text-xs leading-relaxed text-muted-foreground">
+          <Camera className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" />
           The form checker needs a signed-in session and camera access, so it is outside the no-account demo. Treat every cue as guidance and stop if something hurts.
         </p>
       </div>
@@ -443,7 +443,7 @@ function AIWorkoutCard({ workout }) {
       <ol className="max-h-48 divide-y divide-border/30 overflow-y-auto">
         {workout.exercises.map((ex, i) => (
           <li key={`${ex.name}-${i}`} className="flex gap-2.5 px-3 py-2 text-xs">
-            <span className="mt-0.5 w-3 shrink-0 font-semibold accent-ink">{i + 1}</span>
+            <span className="mt-0.5 w-3 shrink-0 font-semibold text-accent-ink">{i + 1}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{ex.name}</p>
               <p className="text-[10px] text-muted-foreground">{ex.sets} × {ex.reps} · rest {ex.rest_seconds}s</p>
@@ -500,7 +500,7 @@ function AITextAnswer({ answer }) {
         <ul className="space-y-1.5">
           {answer.bullets.map((bullet) => (
             <li key={bullet} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-              <Check className="mt-0.5 h-3 w-3 shrink-0 accent-ink" />
+              <Check className="mt-0.5 h-3 w-3 shrink-0 text-accent-ink" />
               <span>{bullet}</span>
             </li>
           ))}
@@ -510,7 +510,7 @@ function AITextAnswer({ answer }) {
       {answer.actions?.length ? (
         <div className="flex flex-wrap gap-2 pt-0.5">
           {answer.actions.map((action) => (
-            <span key={action.label} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold accent-ink">
+            <span key={action.label} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-accent-ink">
               <ArrowUpRight className="h-3 w-3" /> {action.label}
               <span className="sr-only"> (opens in the app)</span>
             </span>
@@ -554,10 +554,10 @@ export function AIPreview() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-      <div className="overflow-hidden rounded-3xl border border-border/50 bg-card/60 backdrop-blur-md">
+      <div className="overflow-hidden rounded-3xl border border-border/50 bg-card/60">
         <div className="flex items-center justify-between gap-3 border-b border-border/40 p-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-accent-ink">
               <Sparkles className="h-5 w-5" />
             </span>
             <div className="min-w-0">
@@ -589,7 +589,7 @@ export function AIPreview() {
             ) : (
               <div key={message.id} className="space-y-1.5">
                 <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <Sparkles className="h-3 w-3 text-primary" /> Uttar AI
+                  <Sparkles className="h-3 w-3 text-accent-ink" /> Uttar AI
                 </p>
                 {message.answer.kind === 'workout' ? <AIWorkoutCard workout={message.answer.workout} />
                   : message.answer.kind === 'plan' ? <AIPlanCard days={message.answer.days} />
@@ -619,7 +619,7 @@ export function AIPreview() {
                       className="rounded-2xl border border-border/50 bg-card/50 p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-60"
                     >
                       <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <Icon className="h-3.5 w-3.5 shrink-0 text-primary" /> {question.title}
+                        <Icon className="h-3.5 w-3.5 shrink-0 text-accent-ink" /> {question.title}
                       </span>
                       <span className="mt-1 block text-[10px] leading-relaxed text-muted-foreground">{question.prompt}</span>
                     </button>
@@ -634,7 +634,7 @@ export function AIPreview() {
           <div className="flex gap-1 rounded-xl bg-secondary/50 p-1">
             {[['Chat', MessageCircle, true], ['Workout', Dumbbell, false], ['Weekly plan', CalendarDays, false]].map(([label, Icon, active]) => (
               <span key={label} className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[10px] font-semibold ${active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>
-                <Icon className={`h-3 w-3 shrink-0 ${active ? 'text-primary' : ''}`} /> {label}
+                <Icon className={`h-3 w-3 shrink-0 ${active ? 'text-accent-ink' : ''}`} /> {label}
               </span>
             ))}
           </div>
@@ -649,7 +649,7 @@ export function AIPreview() {
 
       <div className="space-y-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] accent-ink">What it does</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">What it does</p>
           <h3 className="mt-2 text-lg font-black leading-tight">Ask in plain language, get a plan back</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             Uttar AI is the AI coach built into the app. It reads your profile, training history, and nutrition log, then answers in plain language — or builds something you can save. In the signed-in app you can type your own question.
@@ -663,14 +663,14 @@ export function AIPreview() {
             'Weekly plan — a full week you can apply to your Plan page',
           ].map((item) => (
             <li key={item} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" />
               <span>{item}</span>
             </li>
           ))}
         </ul>
 
-        <p className="flex items-start gap-2 rounded-2xl border border-border/50 bg-card/60 p-3.5 text-xs leading-relaxed text-muted-foreground backdrop-blur-md">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+        <p className="flex items-start gap-2 rounded-2xl border border-border/50 bg-card/60 p-3.5 text-xs leading-relaxed text-muted-foreground">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" />
           This preview answers a fixed set of questions offline so you can see the shape of it. The real AI uses your own history and needs a signed-in account.
         </p>
         <p className="text-[11px] leading-relaxed text-muted-foreground">

@@ -175,15 +175,9 @@
     @apply inline-flex items-center justify-center gap-1.5 rounded-full border border-border/60 bg-secondary/50 px-3 py-1.5 text-[11px] font-bold text-muted-foreground transition-all duration-200 hover:border-primary/40 hover:bg-secondary hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50;
   }
 
-  /* One ink token for every accent-coloured label, glyph and icon. Accent
-     surfaces (fills, borders, progress) keep --primary; this class only tints
-     ink, so neutral cards and body copy stay untouched. */
-  .accent-ink {
-    color: hsl(var(--accent-text));
-  }
-  .accent-ink svg {
-    color: inherit;
-  }
+  /* Accent ink is exposed as Tailwind's `accent.ink` token so labels, icons and
+     hover/active variants all resolve to --accent-text. Accent fills keep
+     --primary and use --primary-foreground for contrasting text. */
 
   /* Floating iOS-style navigation: a frosted capsule for the four tabs and a
      detached dark circle for Uttar AI. Tabs themselves have no fill or border. */

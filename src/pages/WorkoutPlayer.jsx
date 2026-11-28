@@ -930,7 +930,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       <div className="min-h-dvh-screen safe-p-lg flex items-center justify-center">
         <motion.div initial={{scale:0.8,opacity:0}} animate={{scale:1,opacity:1}} className="w-full max-w-md text-center space-y-6">
           <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center mx-auto">
-            <Trophy className="w-10 h-10 text-primary" />
+            <Trophy className="w-10 h-10 text-accent-ink" />
           </div>
           <div><h1 className="text-3xl font-bold">Workout complete</h1></div>
           <div className="grid grid-cols-3 gap-2">
@@ -1066,14 +1066,14 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
                       <button key={i} onClick={() => setPrExercise(ex.name)}
                         className="w-full p-3 text-left bg-secondary/40 hover:bg-primary/20 rounded-xl transition-colors flex items-center justify-between group">
                         <span className="text-sm font-medium">{ex.name}</span>
-                        <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary" />
+                        <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-accent-ink" />
                       </button>
                     ))}
                   </div>
                 ) : (
                   <div className="space-y-4">
                     <div className="text-center">
-                      <p className="text-sm font-bold text-primary">{prExercise}</p>
+                      <p className="text-sm font-bold text-accent-ink">{prExercise}</p>
                     </div>
                     <div className="flex gap-2">
                       <input type="number" placeholder="Value" value={prValue}
@@ -1142,7 +1142,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
           aria-haspopup="dialog"
           aria-expanded={settingsOpen}
         >
-          <Settings2 className="h-5 w-5 text-primary" />
+          <Settings2 className="h-5 w-5 text-accent-ink" />
         </button>
         <PlayerSettingsMenu
           open={settingsOpen}
@@ -1167,7 +1167,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         <div className="mx-auto w-full max-w-md">
           <AnimatePresence>
             {motivation && (
-              <motion.div initial={{opacity:0,scale:0.9}} animate={{opacity:1,scale:1}} exit={{opacity:0}} className="pb-1 text-center text-sm font-semibold text-primary">
+              <motion.div initial={{opacity:0,scale:0.9}} animate={{opacity:1,scale:1}} exit={{opacity:0}} className="pb-1 text-center text-sm font-semibold text-accent-ink">
                 {motivation}
               </motion.div>
             )}

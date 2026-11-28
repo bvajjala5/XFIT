@@ -243,7 +243,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           animate={{ scale: 1, opacity: 1 }}
           className="h-16 w-16 shrink-0 rounded-full bg-primary/20 flex items-center justify-center shadow-xl shadow-primary/10 sm:h-24 sm:w-24"
         >
-          <Navigation className="w-12 h-12 text-primary" />
+          <Navigation className="w-12 h-12 text-accent-ink" />
         </motion.div>
         <div className="space-y-2">
           <h2 className="text-3xl font-black tracking-tight">Start a Run</h2>

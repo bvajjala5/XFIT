@@ -242,7 +242,7 @@ export default function Home() {
           <div className="flex-1 min-w-0">
             <p className="font-semibold">Today</p>
             <p className="text-sm text-muted-foreground leading-snug">{todayText}</p>
-            {!hasAnyPlan && !todayLogged && <Link to="/plan" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-primary hover:underline">Set up your weekly split</Link>}
+            {!hasAnyPlan && !todayLogged && <Link to="/plan" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
           </div>
           {scheduled && !todayLogged && (
             <Link to={scheduledLink} aria-label={`Start ${scheduled.workout_title}`}
@@ -260,8 +260,8 @@ export default function Home() {
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.6 } }}
                   className="absolute z-20 left-1/2 -translate-x-1/2 top-full flex flex-col items-center pointer-events-none" aria-hidden="true">
                   <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} className="flex flex-col items-center">
-                    <ArrowUp className="accent-ink w-6 h-6" strokeWidth={2.5} />
-                    <span className="accent-ink text-[11px] font-semibold whitespace-nowrap mt-0.5">Daily check-in</span>
+                    <ArrowUp className="text-accent-ink w-6 h-6" strokeWidth={2.5} />
+                    <span className="text-accent-ink text-[11px] font-semibold whitespace-nowrap mt-0.5">Daily check-in</span>
                   </motion.div>
                 </motion.div>
               )}
@@ -298,7 +298,7 @@ export default function Home() {
           <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className={`${cardCls} overflow-hidden`}>
             <div className="flex items-center justify-between px-5 pt-4 pb-1">
               <h2 className="font-semibold">Start a workout</h2>
-              <Link to="/workouts" className="accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
+              <Link to="/workouts" className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
             </div>
             <ul className="divide-y divide-border/40">
               {customWorkouts.filter((w) => !w.is_split_template).slice(0, 3).map((w) => (
@@ -311,7 +311,7 @@ export default function Home() {
                     <Play className="w-4 h-4 text-muted-foreground" />
                   </Link>
                   <button onClick={() => handleShare(w)} disabled={sharingId === w.id} aria-label="Share workout"
-                    className="icon-button w-11 h-11 rounded-full text-muted-foreground hover:text-primary">
+                    className="icon-button w-11 h-11 rounded-full text-muted-foreground hover:text-accent-ink">
                     <Share2 className="w-4 h-4" />
                   </button>
                 </li>
@@ -342,7 +342,7 @@ export default function Home() {
           <Link to="/plan" className={`${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
             <CalendarDays className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">Plan</span>
           </Link>
-          <button type="button" onClick={openAI} className={`accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
+          <button type="button" onClick={openAI} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
             <Sparkles className="w-4 h-4" /><span className="text-sm font-medium">Ask AI</span>
           </button>
           <Link to="/run" className={`${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>

@@ -81,16 +81,16 @@ const NAV_ITEMS = [
 
 function BottomNav({ active = 'home', onNavigate }) {
   return (
-    <div className="m-2 flex shrink-0 items-center gap-1 rounded-2xl border border-border/50 bg-card/70 px-1.5 py-1.5 shadow-[0_12px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+    <div className="m-2 flex shrink-0 items-center gap-1 rounded-2xl border border-border/50 bg-card/70 px-1.5 py-1.5 shadow-[0_12px_30px_-20px_rgba(0,0,0,0.8)]">
       {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
         const isActive = key === active
-        const tone = isActive ? 'accent-ink' : 'text-muted-foreground'
+        const tone = isActive ? 'text-accent-ink' : 'text-muted-foreground'
         const inner = (
           <>
             {key === 'ai' ? (
               <span className="relative z-10 flex h-6 w-6 items-center justify-center rounded-lg bg-[hsl(var(--brand-tile))] ring-1 ring-[hsl(var(--brand-mark)/0.22)]">
                 <BrandEmblem className="w-4" />
-                <Sparkles className="absolute -right-0.5 -top-0.5 h-2 w-2 text-primary" />
+                <Sparkles className="absolute -right-0.5 -top-0.5 h-2 w-2 text-accent-ink" />
               </span>
             ) : (
               <Icon className={`h-[15px] w-[15px] ${tone}`} />
@@ -139,7 +139,7 @@ export function PhoneFrame({ children, className = '', label, active = 'home', o
       role={label ? 'img' : undefined}
       aria-label={label}
     >
-      <div className="relative overflow-hidden rounded-[2.4rem] border border-border/70 bg-card/80 p-1.5 shadow-[0_35px_90px_-35px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+      <div className="relative overflow-hidden rounded-[2.4rem] border border-border/70 bg-card/80 p-1.5 shadow-[0_35px_90px_-35px_rgba(0,0,0,0.75)]">
         <div className="h-[min(500px,70dvh)] min-h-[420px] overflow-hidden rounded-[2rem] border border-border/50 bg-background/90">
           <AppScreen active={active} onNavigate={onNavigate}>{children}</AppScreen>
         </div>
@@ -162,7 +162,7 @@ export function DemoFrame({ children, className = '', active = 'home', onNavigat
     : { background: '#fff', color: 'hsl(var(--foreground))' }
   return (
     <div className={`mx-auto w-full max-w-2xl ${className}`}>
-      <div className="overflow-hidden rounded-[1.75rem] border border-border/60 bg-card/70 p-1.5 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+      <div className="overflow-hidden rounded-[1.75rem] border border-border/60 bg-card/70 p-1.5 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.7)]">
         <div style={screenStyle} className={`overflow-hidden rounded-[1.35rem] border border-border/50 theme-${screenTheme}`}>
           <div className="flex items-center gap-2 border-b border-border/40 px-4 py-2.5" aria-hidden="true">
             <span className="h-2 w-2 rounded-full bg-red-400/70" />
@@ -273,12 +273,12 @@ export function HomeMock({ done = false, onToggleDone, onNavigate }) {
             <button
               type="button"
               onClick={() => go('workouts')}
-              className="flex items-center text-[9px] accent-ink"
+              className="flex items-center text-[9px] text-accent-ink"
             >
               All <ChevronRight className="h-2.5 w-2.5" />
             </button>
           ) : (
-            <span className="flex items-center text-[9px] accent-ink">
+            <span className="flex items-center text-[9px] text-accent-ink">
               All <ChevronRight className="h-2.5 w-2.5" />
             </span>
           )}
@@ -572,7 +572,7 @@ function InsightsHeader({ view, onView }) {
           const active = view === key
           const inner = (
             <>
-              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-primary/15 text-primary' : 'bg-secondary/70 text-muted-foreground'}`}>
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-primary/15 text-accent-ink' : 'bg-secondary/70 text-muted-foreground'}`}>
                 <Icon className="h-3.5 w-3.5" />
               </span>
               <span className={`min-w-0 truncate text-xs font-bold leading-tight ${active ? 'text-foreground' : 'text-muted-foreground'}`}>{label}</span>
@@ -599,7 +599,7 @@ function InsightsHeader({ view, onView }) {
   )
 }
 
-function MetricCard({ icon: Icon, label, value, sub, pct, tone = 'text-primary' }) {
+function MetricCard({ icon: Icon, label, value, sub, pct, tone = 'text-accent-ink' }) {
   return (
     <div className={`${CARD} min-w-0 p-2.5`}>
       <div className="flex items-center gap-1.5 truncate text-[9px] leading-tight text-muted-foreground">
@@ -694,7 +694,7 @@ export function InsightsHealthMock({
           <div className={`${CARD} p-3`}>
             <div className="flex items-baseline justify-between gap-2">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight">
-                <Utensils className="h-3 w-3 shrink-0 accent-ink" /> Nutrition
+                <Utensils className="h-3 w-3 shrink-0 text-accent-ink" /> Nutrition
               </p>
               <p className="whitespace-nowrap text-[9px] leading-tight text-muted-foreground">
                 <span className="font-semibold text-foreground">1,840</span> / 2,300 kcal
@@ -741,7 +741,7 @@ export function InsightsStatsMock({ view = 'stats', onView, range = '1M', onRang
       <div className="space-y-3 px-4 py-3.5">
         <div className="grid grid-cols-3 gap-2">
           {[
-            { label: 'Workouts', value: 48, tone: 'text-primary', icon: Calendar },
+            { label: 'Workouts', value: 48, tone: 'text-accent-ink', icon: Calendar },
             { label: 'Streak', value: 7, tone: 'text-orange-400', icon: Flame },
             { label: 'Best Week', value: 28, tone: 'text-green-400', icon: Trophy },
           ].map(({ label, value, tone, icon: Icon }) => (
@@ -861,7 +861,7 @@ export function WorkoutsMock({
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5 text-lg font-black leading-tight">
-            <Dumbbell className="h-4 w-4 text-primary" /> Workouts
+            <Dumbbell className="h-4 w-4 text-accent-ink" /> Workouts
           </div>
           <p className="text-[9px] text-muted-foreground">
             {isFiltered ? `${filtered.length} of ${total} workouts match` : `${total} workouts available`}
@@ -869,7 +869,7 @@ export function WorkoutsMock({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="whitespace-nowrap rounded-lg bg-secondary/60 px-2 py-1 text-[9px] font-semibold leading-tight">Plan</span>
-          <span className="whitespace-nowrap rounded-lg bg-primary/10 px-2 py-1 text-[9px] font-semibold leading-tight accent-ink">+ Build</span>
+          <span className="whitespace-nowrap rounded-lg bg-primary/10 px-2 py-1 text-[9px] font-semibold leading-tight text-accent-ink">+ Build</span>
         </div>
       </div>
 
@@ -881,7 +881,7 @@ export function WorkoutsMock({
               type="button"
               onClick={f.clear}
               aria-label={`Remove filter ${f.label}`}
-              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold capitalize accent-ink transition-colors hover:bg-primary/20"
+              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold capitalize text-accent-ink transition-colors hover:bg-primary/20"
             >
               {f.label}
               <X className="h-2.5 w-2.5" />
@@ -983,21 +983,21 @@ export function ProfileMock({ theme = 'cosmic', onTheme }) {
     <div className="space-y-3 px-4 py-3.5">
       <div className="flex flex-col items-center gap-1.5 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/20">
-          <User className="h-6 w-6 text-primary" />
+          <User className="h-6 w-6 text-accent-ink" />
         </span>
         <div>
           <p className="text-sm font-bold leading-tight">Demo user</p>
           <p className="text-[9px] text-muted-foreground">demo@example.com</p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-1.5">
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold accent-ink">Build Muscle</span>
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold text-accent-ink">Build Muscle</span>
           <span className="rounded-full bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground">Advanced</span>
         </div>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
         {[
-          { label: 'Workouts', value: 48, icon: Dumbbell, tone: 'text-primary' },
+          { label: 'Workouts', value: 48, icon: Dumbbell, tone: 'text-accent-ink' },
           { label: 'Minutes', value: 10, icon: Clock, tone: 'text-muted-foreground' },
           { label: 'Calories', value: 93, icon: Flame, tone: 'text-muted-foreground' },
         ].map(({ label, value, icon: Icon, tone }) => (
@@ -1033,7 +1033,7 @@ export function ProfileMock({ theme = 'cosmic', onTheme }) {
 
       <div className={`${CARD} space-y-2 p-3`}>
         <p className="flex items-center gap-1.5 text-[11px] font-semibold">
-          <Palette className="h-3.5 w-3.5 text-primary" /> Wallpaper
+          <Palette className="h-3.5 w-3.5 text-accent-ink" /> Wallpaper
         </p>
         <div className="grid grid-cols-3 gap-1.5">
           {THEME_OPTIONS.map(({ key, label, desc, icon: Icon }) => {
@@ -1046,7 +1046,7 @@ export function ProfileMock({ theme = 'cosmic', onTheme }) {
                   </span>
                 )}
                 <ThemeSwatch mode={key} />
-                <span className={`mt-1.5 flex items-center gap-1 truncate text-[9px] font-semibold leading-tight ${selected ? 'text-primary' : 'text-foreground'}`}>
+                <span className={`mt-1.5 flex items-center gap-1 truncate text-[9px] font-semibold leading-tight ${selected ? 'text-accent-ink' : 'text-foreground'}`}>
                   <Icon className="h-2.5 w-2.5 shrink-0" /> {label}
                 </span>
                 <span className="block truncate text-[8px] leading-tight text-muted-foreground">{desc}</span>

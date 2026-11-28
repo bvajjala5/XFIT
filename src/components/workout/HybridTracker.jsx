@@ -73,9 +73,9 @@ export default function HybridTracker({
 
       {isTransition ? (
         <div className="rounded-3xl border border-primary/30 bg-primary/5 px-4 py-7 text-center">
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-primary">Up next</p>
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-accent-ink">Up next</p>
           <p className="mt-1 text-lg font-bold">{nextExerciseName || 'Next exercise'}</p>
-          <p aria-live="polite" className="mt-3 text-6xl font-black tabular-nums text-primary sm:text-7xl">{formatClock(transitionLeft)}</p>
+          <p aria-live="polite" className="mt-3 text-6xl font-black tabular-nums text-accent-ink sm:text-7xl">{formatClock(transitionLeft)}</p>
           <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-muted-foreground">
             Take a breath, reset your space, and get ready. The next timer starts when the break ends.
           </p>
@@ -135,7 +135,7 @@ export default function HybridTracker({
             </div>
             <p className="mt-2 text-xs font-medium text-muted-foreground">{exercise?.name}</p>
             {!isReps && exercise?.holdSeconds > 0 && (
-              <p className="mt-1 text-[11px] font-semibold text-primary">
+              <p className="mt-1 text-[11px] font-semibold text-accent-ink">
                 Hold {Math.floor(elapsed / exercise.holdSeconds) + 1} of {Math.ceil(target / exercise.holdSeconds)}
               </p>
             )}

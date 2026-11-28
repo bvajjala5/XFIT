@@ -185,7 +185,7 @@ export default function CsvImportDialog({ open, onClose, userId, unit = 'miles' 
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-black flex items-center gap-2">
-                <FileSpreadsheet className="w-5 h-5 text-primary" /> Import runs
+                <FileSpreadsheet className="w-5 h-5 text-accent-ink" /> Import runs
               </h2>
               <p className="text-xs text-muted-foreground mt-1">
                 Drop one or more files. They are checked here on your device, then saved to your workout history.
@@ -251,7 +251,7 @@ export default function CsvImportDialog({ open, onClose, userId, unit = 'miles' 
                 ))}
               </div>
               {dragging && (
-                <p className="pt-2 text-center text-[11px] font-semibold text-primary">Drop CSV, GPX, or TCX files here</p>
+                <p className="pt-2 text-center text-[11px] font-semibold text-accent-ink">Drop CSV, GPX, or TCX files here</p>
               )}
             </div>
 

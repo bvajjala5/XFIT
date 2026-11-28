@@ -86,7 +86,7 @@ export default function TermsModal({ userId, onDismiss }) {
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Before we begin</p>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent-ink">Before we begin</p>
               <h2 id="terms-title" className="text-[1.75rem] font-black leading-tight tracking-tight">Welcome to Uttar Fitness!</h2>
               <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
                 Please review and agree to our terms before getting started.
@@ -118,7 +118,7 @@ export default function TermsModal({ userId, onDismiss }) {
                 </span>
                 <span className="text-sm leading-relaxed text-muted-foreground">
                   I have read and agree to the{" "}
-                  <Link to="/terms" target="_blank" rel="noreferrer" className="accent-ink font-medium underline" onClick={(e) => e.stopPropagation()}>
+                  <Link to="/terms" target="_blank" rel="noreferrer" className="text-accent-ink font-medium underline" onClick={(e) => e.stopPropagation()}>
                     Terms of Service
                   </Link>
                 </span>
@@ -132,7 +132,7 @@ export default function TermsModal({ userId, onDismiss }) {
                 </span>
                 <span className="text-sm leading-relaxed text-muted-foreground">
                   I have read and agree to the{" "}
-                  <Link to="/privacy" target="_blank" rel="noreferrer" className="accent-ink font-medium underline" onClick={(e) => e.stopPropagation()}>
+                  <Link to="/privacy" target="_blank" rel="noreferrer" className="text-accent-ink font-medium underline" onClick={(e) => e.stopPropagation()}>
                     Privacy Policy
                   </Link>
                 </span>
