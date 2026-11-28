@@ -56,13 +56,9 @@
     --brand-tile: 0 0% 12%;
     --brand-mark: 0 0% 100%;
     --brand-glow: 0 0% 46%;
-    /* Bottom dock: solid surface, bright active label, light AI action. */
-    --nav-surface: 0 0% 12%;
-    --nav-border: 0 0% 24%;
+    /* Floating navigation: frosted pill and detached dark AI circle. */
     --nav-active: 0 0% 98%;
     --nav-inactive: 0 0% 66%;
-    --nav-action: 0 0% 92%;
-    --nav-action-foreground: 0 0% 9%;
     --radius: 0.875rem;
   }
 
@@ -96,22 +92,18 @@
     --brand-tile: 0 0% 100%;
     --brand-mark: 0 0% 0%;
     --brand-glow: 0 0% 32%;
-    /* White dock, hairline #E5E7EB-style border, #111827 active text,
-       #6B7280 inactive text, and a dark circular AI action. */
-    --nav-surface: 0 0% 100%;
-    --nav-border: 220 14% 91%;
+    /* Frosted white pill, #111827 active text and #6B7280 inactive text.
+       The detached AI circle is a fixed dark fill in nav-ai-action. */
     --nav-active: 221 39% 11%;
     --nav-inactive: 220 9% 46%;
-    --nav-action: 221 39% 11%;
-    --nav-action-foreground: 0 0% 100%;
     --radius: 0.875rem;
   }
 
   /* ── ACCENT: Custom ──
      `applyAccent` writes the user's hex as --custom-* HSL parts. Every colour
      token that represents something active or tappable follows it, including
-     the centre dock action and the AI launcher glow. Backgrounds, cards,
-     borders and body copy stay neutral. */
+     CTAs, active states and the AI launcher glow. The floating navigation stays
+     monochrome so it reads like a native iOS control. */
   html[data-accent='custom'] {
     --primary: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
     --primary-foreground: var(--custom-foreground);
@@ -122,8 +114,6 @@
     --ring: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
     --card-glow: var(--custom-h) var(--custom-s) var(--custom-l);
     --brand-glow: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
-    --nav-action: var(--custom-h) var(--custom-s) var(--custom-solid-dark);
-    --nav-action-foreground: var(--custom-foreground);
   }
   html[data-accent='custom'].theme-alabaster {
     --primary: var(--custom-h) var(--custom-s) var(--custom-solid-light);
@@ -132,8 +122,6 @@
     --ring: var(--custom-h) var(--custom-s) var(--custom-solid-light);
     --card-glow: var(--custom-h) var(--custom-s) var(--custom-l);
     --brand-glow: var(--custom-h) var(--custom-s) var(--custom-solid-light);
-    --nav-action: var(--custom-h) var(--custom-s) var(--custom-solid-light);
-    --nav-action-foreground: var(--custom-foreground);
   }
 
   * { @apply border-border; }
@@ -184,9 +172,55 @@
     @apply inline-flex items-center justify-center gap-1.5 rounded-full border border-border/60 bg-secondary/50 px-3 py-1.5 text-[11px] font-bold text-muted-foreground transition-all duration-200 hover:border-primary/40 hover:bg-secondary hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50;
   }
 
-  /* The centre dock action is a filled circle, so the brand mask must follow
-     the action's foreground rather than the wallpaper's usual emblem colour. */
-  .nav-ai-emblem { --brand-mark: var(--nav-action-foreground); }
+  /* Floating iOS-style navigation: a frosted capsule for the four tabs and a
+     detached dark circle for Uttar AI. Tabs themselves have no fill or border. */
+  .nav-pill {
+    @apply flex min-w-0 flex-1 items-center justify-around rounded-full;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.08);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+  .theme-cosmic .nav-pill {
+    background: rgba(24, 24, 27, 0.78);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.8), 0 2px 10px rgba(0, 0, 0, 0.35);
+  }
+  .nav-tab {
+    @apply flex flex-1 flex-col items-center justify-center gap-[3px] rounded-full py-[6px] outline-none transition-colors duration-200 active:opacity-70;
+    min-width: 0;
+    color: hsl(var(--nav-inactive));
+  }
+  .nav-tab[data-active='true'] {
+    color: hsl(var(--nav-active));
+    font-weight: 700;
+  }
+  .nav-tab svg { width: 22px; height: 22px; }
+  .nav-tab span {
+    width: 100%;
+    font-size: 11px;
+    line-height: 14px;
+    text-align: center;
+  }
+  .nav-tab:focus-visible {
+    outline: 2px solid hsl(var(--nav-active));
+    outline-offset: -2px;
+  }
+  .nav-ai-action {
+    @apply flex shrink-0 items-center justify-center rounded-full outline-none;
+    width: 56px;
+    height: 56px;
+    background: #111827;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 14px 30px -10px rgba(17, 24, 39, 0.7), 0 2px 8px rgba(0, 0, 0, 0.3);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .nav-ai-action:active { transform: scale(0.95); }
+  .nav-ai-action:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .nav-ai-action .nav-ai-emblem { --brand-mark: 0 0% 100%; }
 }
 
 /* Auto mode (and any manual switch) fades the two static wallpapers into each

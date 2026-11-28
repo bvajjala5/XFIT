@@ -218,7 +218,7 @@ export default function Home() {
       {/* Greeting + quote. The quote sits under the name so the right side of
           the header stays a single, predictable target on every screen width. */}
       <motion.header initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-        className="pt-8 pb-5 flex items-start justify-between gap-4">
+        className="pt-3 pb-5 flex items-start justify-between gap-4 md:pt-8">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-sm">{getGreeting()}</p>
           <h1 className="text-3xl font-extrabold tracking-tight truncate">{firstName}</h1>

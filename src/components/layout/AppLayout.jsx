@@ -14,8 +14,8 @@ import { applyResolvedTheme, getThemeMode, resolveTheme, THEME_KEY } from '@/lib
 import { applyAccent, getAccent, ACCENT_KEY } from '@/lib/accent';
 import useAutoTheme from '@/hooks/useAutoTheme';
 
-// Shared order for both shells. The mobile dock inserts the AI action in the
-// middle slot, so the five tabs read Home · Workouts · AI · Insights · Profile.
+// Shared order for both shells. On mobile the four main tabs live in a floating
+// pill and Uttar AI sits beside it as a detached circular action.
 const navItems = [
   { path: '/home',      icon: Home,           label: 'Home'     },
   { path: '/workouts',  icon: Dumbbell,       label: 'Workouts' },
@@ -98,17 +98,17 @@ export default function AppLayout() {
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.state, location.pathname, location.search, navigate]);
 
-  // Standard tabs carry no chip, border or background: the active state is a
-  // filled icon plus high-contrast bold label, exactly like a native fitness app.
+  // No chip, fill or border per tab: active is a filled icon plus bold dark
+  // label, inactive is a clean outline icon plus muted grey label.
   const renderMobileNav = ({ path, icon: Icon, label }) => {
     const isActive = location.pathname === path || (path !== '/' && location.pathname.startsWith(path));
     return (
       <Link key={path} to={path}
         aria-current={isActive ? 'page' : undefined}
-        className="flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 transition-colors active:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--nav-active))]">
-        <Icon fill={isActive ? 'currentColor' : 'none'} strokeWidth={isActive ? 1.75 : 2}
-          className={`h-6 w-6 shrink-0 transition-colors ${isActive ? 'text-[hsl(var(--nav-active))]' : 'text-[hsl(var(--nav-inactive))]'}`} />
-        <span className={`w-full truncate text-center text-[11px] leading-4 transition-colors ${isActive ? 'font-semibold text-[hsl(var(--nav-active))]' : 'font-medium text-[hsl(var(--nav-inactive))]'}`}>{label}</span>
+        data-active={isActive ? 'true' : undefined}
+        className="nav-tab">
+        <Icon fill={isActive ? 'currentColor' : 'none'} strokeWidth={isActive ? 1.9 : 2} aria-hidden="true" />
+        <span>{label}</span>
       </Link>
     );
   };
@@ -155,18 +155,18 @@ export default function AppLayout() {
       </nav>
 
       {/* Main content */}
-      <main className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-[calc(7rem+env(safe-area-inset-left))]">
+      <main className="pt-[var(--safe-top)] pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-[calc(7rem+env(safe-area-inset-left))]">
         <UttarAIProvider onOpen={openAI}>
           <Outlet />
         </UttarAIProvider>
       </main>
 
-      {/* Mobile bottom dock: edge to edge, flush with the bottom, and extended
-          through the home-indicator inset. Five equal tabs with the coach in the
-          middle so the primary action always sits under the thumb. */}
-      <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-t-[hsl(var(--nav-border))] bg-[hsl(var(--nav-surface))] pb-[env(safe-area-inset-bottom)] md:hidden">
-        {renderMobileNav(navItems[0])}
-        {renderMobileNav(navItems[1])}
+      {/* Floating split navigation: a frosted capsule for the four main tabs
+          and a detached dark circle for Uttar AI, lifted above the home bar. */}
+      <nav aria-label="Main navigation" className="fixed bottom-[calc(env(safe-area-inset-bottom)+8px)] left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] z-50 flex items-center gap-[11px] md:hidden">
+        <div className="nav-pill">
+          {navItems.map(renderMobileNav)}
+        </div>
         <button
           type="button"
           onClick={() => setAiOpen(true)}
@@ -174,15 +174,10 @@ export default function AppLayout() {
           onFocus={preloadUttarAI}
           aria-label="Open Uttar AI coach"
           aria-haspopup="dialog"
-          className="ai-logo flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 outline-none transition-opacity active:opacity-75 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--nav-active))]"
+          className="nav-ai-action"
         >
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[hsl(var(--nav-action))] transition-transform duration-200 active:scale-95">
-            <BrandEmblem className="nav-ai-emblem w-8" />
-          </span>
-          <span className="w-full truncate text-center text-[11px] font-medium leading-4 text-[hsl(var(--nav-inactive))]">AI</span>
+          <BrandEmblem className="nav-ai-emblem w-8" />
         </button>
-        {renderMobileNav(navItems[2])}
-        {renderMobileNav(navItems[3])}
       </nav>
     </div>
   );

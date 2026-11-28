@@ -16,6 +16,7 @@ const RELEASES = [
       'The loading logo now sits directly on the wallpaper without a tile or box, and the U keeps spinning inside the emblem.',
       'Sign-in now explains the whole app — AI coaching, plans, nutrition, health and progress — instead of three short labels.',
       'New accounts get a short tour, a few setup questions, and optional starter goals. Everything can be skipped with “Maybe later”.',
+      'The mobile navigation is now a floating frosted-glass pill with a detached dark AI action, like a native iOS app, and the greeting sits safely below the status bar.',
     ],
   },
   {
