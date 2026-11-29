@@ -215,6 +215,6 @@ export function getHomeGoals(savedGoals, storage) {
   const workouts = read('workouts_per_week', 'xfit_goals_workouts_per_week', 3);
   const minutes = read('weekly_minutes', 'xfit_goals_weekly_minutes', 150);
   const activeCalories = read('active_calories', 'xfit_calories_goal', 500);
-  const calories = Math.min(WEEKLY_CALORIE_LIMIT, activeCalories * 7);
-  return { workouts, minutes, calories };
+  // Return the saved day targets; Home multiplies them by 7 for "This week".
+  return { workouts, minutes, activeCalories };
 }

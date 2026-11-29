@@ -179,10 +179,14 @@ export default function Home() {
   const recommended = workouts.find(w => userDoc?.preferred_types?.includes(w.type)) || workouts[0]
 
   const quote = getDailyQuote()
-  const { workouts: goalWorkouts, minutes: goalMinutes, calories: goalCalories } = getHomeGoals(
+  const dailyGoals = getHomeGoals(
     userDoc?.goals,
     typeof window !== 'undefined' ? window.localStorage : null,
   )
+  // "This week" compares a week of activity to the saved day target × 7.
+  const goalWorkouts = dailyGoals.workouts * 7
+  const goalMinutes = dailyGoals.minutes * 7
+  const goalCalories = dailyGoals.activeCalories * 7
   const scheduled = todaySchedule && !todaySchedule.is_rest_day ? todaySchedule : null
   const scheduledLink = scheduled ? (scheduled.is_custom ? `/player/custom/${scheduled.workout_id}` : `/player/${scheduled.workout_id}`) : null
   const todayText = todayLogged
@@ -265,17 +269,17 @@ export default function Home() {
           {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts. Refresh the page to try again.</p>}
           <div className="grid grid-cols-3 divide-x divide-border/50">
             {[
-              ['Workouts', weekWorkouts, goalWorkouts],
-              ['Minutes', weekMinutes, goalMinutes],
-              ['Active cal', weekCalories, goalCalories],
-            ].map(([label, val, goal], i) => (
+              ['Workouts', weekWorkouts, goalWorkouts, dailyGoals.workouts],
+              ['Minutes', weekMinutes, goalMinutes, dailyGoals.minutes],
+              ['Active cal', weekCalories, goalCalories, dailyGoals.activeCalories],
+            ].map(([label, val, goal, daily], i) => (
               <div key={label} className={i === 0 ? 'pr-4' : 'px-4'}>
                 <p className="text-3xl font-bold tabular-nums leading-none">{fmt(val)}</p>
                 <p className="text-sm text-muted-foreground mt-2">{label}</p>
                 <div className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden">
                   <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.min(100, (val / goal) * 100)}%` }} />
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">of {fmt(goal)}</p>
+                <p className="mt-2 text-[10px] leading-tight text-muted-foreground">of {fmt(goal)} · {fmt(daily)}/day × 7</p>
               </div>
             ))}
           </div>

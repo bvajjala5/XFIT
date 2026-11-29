@@ -106,18 +106,18 @@ test('home goals come from saved goals and ignore corrupt local values', () => {
   assert.deepEqual(getHomeGoals(goals, storage), {
     workouts: 4,
     minutes: 30,
-    calories: 3500,
+    activeCalories: 500,
   });
   assert.deepEqual(getHomeGoals(null, storage), {
     workouts: 3,
     minutes: 150,
-    calories: 3500,
+    activeCalories: 500,
   });
 });
 
-test('weekly calorie goal is capped at a sane maximum', () => {
+test('saved day targets are capped before Home multiplies them by 7', () => {
   const storage = fakeStorage({ xfit_calories_goal: '50000' });
-  assert.equal(getHomeGoals({ active_calories: { current: 50000 } }, storage).calories, 14000);
+  assert.equal(getHomeGoals({ active_calories: { current: 50000 } }, storage).activeCalories, 2000);
 });
 
 test('syncing goals updates device-local tracker keys', () => {
