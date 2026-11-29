@@ -11,6 +11,7 @@ const RELEASES = [
       'Forest, Track and Gym use bundled high-resolution artwork with a soft focus and contrast scrim. Cards and navigation turn into frosted glass only while a photo wallpaper is active, with readable text in both light and dark mode.',
       'Theme, wallpaper and accent choices stay on this device. The public landing, demo and sign-in pages keep their neutral clean look.',
       'Forest, Track and Gym now use sharper mockup-matched artwork with tuned crops for phones, tablets and wide screens. The optional CSS blur has been removed so the wallpapers stay crisp.',
+      'Cards and navigation now take a subtle tint from the active wallpaper in both light and dark mode, so they read as translucent glass over the scene instead of flat white panels.',
     ],
   },
   {

@@ -450,37 +450,61 @@ html.theme-transition *::after {
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgba(248, 250, 252, 0.90) 0%,
-    rgba(248, 250, 252, 0.25) 100%
+    rgba(248, 250, 252, 0.78) 0%,
+    rgba(248, 250, 252, 0.18) 100%
   );
 }
-/* Dark mode keeps the same top-to-bottom falloff with a charcoal scrim, so
-   near-white foreground text never sits on the bright part of a photo. */
+/* Dark mode keeps the same top-to-bottom falloff with a slightly stronger
+   charcoal scrim, so near-white foreground text never sits on a bright photo. */
 html.theme-cosmic .wallpaper-photo .wallpaper-layer-scrim {
   background: linear-gradient(
     to bottom,
-    rgba(14, 14, 14, 0.90) 0%,
-    rgba(14, 14, 14, 0.35) 100%
+    rgba(14, 14, 14, 0.88) 0%,
+    rgba(14, 14, 14, 0.32) 100%
   );
 }
 
 /* Frosted cards and navigation only while a photo backdrop is active. Clean
-   keeps the crisp opaque surfaces that avoid Safari text softening. Light mode
-   uses the requested white glass; dark mode uses a charcoal glass with a white
-   hairline so body copy stays readable over every wallpaper. */
+   keeps the crisp opaque surfaces that avoid Safari text softening. Each photo
+   wallpaper supplies its own glass tint, so cards read as part of the scene
+   instead of flat white panels. Dark mode swaps in the matching dark tint. */
+html[data-wallpaper='forest'] {
+  --photo-glass-light: rgba(235, 242, 236, 0.70);
+  --photo-glass-border-light: rgba(255, 255, 255, 0.86);
+  --photo-glass-dark: rgba(20, 38, 30, 0.74);
+  --photo-glass-border-dark: rgba(168, 210, 184, 0.26);
+}
+html[data-wallpaper='track'] {
+  --photo-glass-light: rgba(232, 238, 243, 0.70);
+  --photo-glass-border-light: rgba(255, 255, 255, 0.86);
+  --photo-glass-dark: rgba(22, 30, 38, 0.74);
+  --photo-glass-border-dark: rgba(170, 190, 210, 0.26);
+}
+html[data-wallpaper='gym'] {
+  --photo-glass-light: rgba(233, 236, 239, 0.70);
+  --photo-glass-border-light: rgba(255, 255, 255, 0.86);
+  --photo-glass-dark: rgba(22, 25, 28, 0.74);
+  --photo-glass-border-dark: rgba(190, 198, 205, 0.24);
+}
+html:is([data-wallpaper='forest'], [data-wallpaper='track'], [data-wallpaper='gym']) {
+  --photo-glass: var(--photo-glass-light);
+  --photo-glass-border: var(--photo-glass-border-light);
+}
+html.theme-cosmic:is([data-wallpaper='forest'], [data-wallpaper='track'], [data-wallpaper='gym']) {
+  --photo-glass: var(--photo-glass-dark);
+  --photo-glass-border: var(--photo-glass-border-dark);
+}
 html:is([data-wallpaper='forest'], [data-wallpaper='track'], [data-wallpaper='gym'])
   :is(.glass, .glass-strong, .nav-pill, .app-sidebar) {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(255, 255, 255, 0.95);
+  background: var(--photo-glass);
+  border-color: var(--photo-glass-border);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   backdrop-filter: blur(16px) saturate(140%);
-  box-shadow: 0 16px 48px -28px rgba(15, 23, 42, 0.32);
+  box-shadow: 0 16px 48px -28px rgba(15, 23, 42, 0.26);
 }
 html.theme-cosmic:is([data-wallpaper='forest'], [data-wallpaper='track'], [data-wallpaper='gym'])
   :is(.glass, .glass-strong, .nav-pill, .app-sidebar) {
-  background: rgba(20, 20, 20, 0.78);
-  border-color: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 16px 48px -28px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 16px 48px -28px rgba(0, 0, 0, 0.72);
 }
 
 /* Scrollbar */
