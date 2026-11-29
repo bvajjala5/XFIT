@@ -130,15 +130,15 @@ function AppScreen({ children, active = 'home', onNavigate }) {
 }
 
 /** Decorative phone shell used by the landing page previews. */
-export function PhoneFrame({ children, className = '', label, active = 'home', onNavigate, compact = false }) {
+export function PhoneFrame({ children, className = '', label, active = 'home', onNavigate, compact = false, shadow = true }) {
   return (
     <div
       className={`relative mx-auto w-full max-w-[320px] ${className}`}
       role={label ? 'img' : undefined}
       aria-label={label}
     >
-      <div className="relative overflow-hidden rounded-[2.4rem] border border-border/70 bg-card/80 p-1.5 shadow-[0_35px_90px_-35px_rgba(0,0,0,0.75)]">
-        <div className={`overflow-hidden rounded-[2rem] border border-border/50 bg-background/90 ${compact ? 'h-[min(320px,42dvh)] min-h-[260px]' : 'h-[min(500px,70dvh)] min-h-[420px]'}`}>
+      <div className={`relative overflow-hidden rounded-[2.4rem] border border-border/70 bg-card/80 p-1.5 ${shadow ? 'shadow-[0_35px_90px_-35px_rgba(0,0,0,0.75)]' : ''}`}>
+        <div className={`overflow-hidden rounded-[2rem] border border-border/50 bg-background/90 ${compact ? 'h-[min(420px,52dvh)] min-h-[340px]' : 'h-[min(500px,70dvh)] min-h-[420px]'}`}>
           <AppScreen active={active} onNavigate={onNavigate}>{children}</AppScreen>
         </div>
       </div>

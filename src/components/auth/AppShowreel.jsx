@@ -8,8 +8,8 @@ import { PhoneFrame, PREVIEW_SCREENS } from '@/components/landing/AppMocks';
 
 function PreviewCard({ screen, compact }) {
   return (
-    <div className={`shrink-0 ${compact ? 'w-[200px] sm:w-[240px]' : 'w-[280px] sm:w-[300px]'}`}>
-      <PhoneFrame compact={compact} label={`${screen.label} screen preview`} active={screen.active}>
+    <div className={`shrink-0 ${compact ? 'w-[250px] sm:w-[290px]' : 'w-[280px] sm:w-[300px]'}`}>
+      <PhoneFrame compact={compact} shadow={false} label={`${screen.label} screen preview`} active={screen.active}>
         <screen.Component />
       </PhoneFrame>
       <div className="mx-auto mt-3 max-w-[280px] text-center">
