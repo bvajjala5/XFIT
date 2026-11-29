@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import Wallpaper from '@/components/layout/Wallpaper';
+import BrandMark from '@/components/brand/BrandMark';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
-import LoginShowreel from '@/components/auth/LoginShowreel';
 import { applyResolvedTheme } from '@/lib/theme';
 import usePublicWallpaper from '@/hooks/usePublicWallpaper';
 import { isNativeApp } from '@/lib/platform';
@@ -34,9 +34,14 @@ export default function Login() {
         </Link>
       )}
 
-      {/* The showreel takes every pixel the sign-in footer does not need. */}
-      <section className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-2 pt-[calc(2.75rem+env(safe-area-inset-top))] sm:px-6">
-        <LoginShowreel />
+      {/* A calm brand panel; the app screens now live on the landing page. */}
+      <section className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 pt-[calc(2.75rem+env(safe-area-inset-top))] text-center">
+        <BrandMark className="h-16 w-16 rounded-[1.5rem] shadow-xl sm:h-20 sm:w-20" emblemClassName="w-2/3" />
+        <h1 className="mt-5 text-3xl font-black tracking-tight text-neutral-900 sm:text-4xl">Uttar Fitness</h1>
+        <p className="mt-1 text-sm text-neutral-500">Direct Your Greatness, Live Uttar</p>
+        <p className="mt-3 hidden max-w-sm text-[13px] leading-relaxed text-neutral-500 sm:block">
+          Follow a plan, log food and health, and ask Uttar AI anything — all in one calm space.
+        </p>
       </section>
 
       {/* Solid footer: the button never overlaps the reel, on any viewport. */}
@@ -50,7 +55,7 @@ export default function Login() {
               {authError}
             </div>
           )}
-          <GoogleSignInButton variant="light" className="h-14 text-base shadow-md" />
+          <GoogleSignInButton variant="light" buttonClassName="h-14 rounded-full text-base shadow-md" />
           <p className="text-center text-[10px] text-neutral-500">
             By continuing you agree to our{' '}
             <Link to="/terms" className="rounded underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">Terms</Link>

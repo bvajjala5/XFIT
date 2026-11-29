@@ -20,6 +20,7 @@ const VARIANTS = {
  */
 export default function GoogleSignInButton({
   className = '',
+  buttonClassName = '',
   label = 'Continue with Google',
   variant = 'outline',
   onError,
@@ -76,7 +77,8 @@ export default function GoogleSignInButton({
         disabled={loading}
         className={cn(
           'inline-flex h-12 w-full items-center justify-center gap-3 rounded-2xl px-5 text-sm font-semibold transition-all active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-60',
-          VARIANTS[variant] ?? VARIANTS.outline
+          VARIANTS[variant] ?? VARIANTS.outline,
+          buttonClassName
         )}
       >
         {loading

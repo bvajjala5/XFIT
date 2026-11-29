@@ -284,16 +284,10 @@ html.theme-transition *::after {
   }
 }
 
-/* Signed-out showreel: two identical scene sets make the loop seamless. */
-.login-reel-track { animation: login-reel 78s linear infinite; }
-@keyframes login-reel {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .login-reel-track { animation: none; }
-  .login-reel-track > [aria-hidden='true'] { display: none; }
-}
+/* Public showreel: drifts by itself but stays a real scroll container so a
+   swipe or drag can take over immediately. */
+.app-showreel-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+.app-showreel-scroll::-webkit-scrollbar { display: none; }
 
 /* ── Brand mark ───────────────────────────────────────────────────────────
    The emblem is a white-on-transparent PNG used as a mask, so its colour can

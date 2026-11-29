@@ -33,7 +33,7 @@ const RELEASES = [
       'Voice cues now use a single natural US English coach voice, and the voice picker has been removed.',
       'Voice rep counting now reacts as soon as it hears the next number instead of waiting for the end of a sentence, while still accepting only the exact next rep.',
       'Fast consecutive voice reps no longer get merged into “12”: the counter now understands that “1” followed by “2” means two reps, without accepting a number that skips ahead.',
-      'The sign-in page now shows a silent looping preview of the tabs, a workout, food logging, Uttar AI chat and run tracking, with the Google button kept clear below it.',
+      'The landing page now shows a silent, self-scrolling preview under “Built to be used, not admired.” covering the tabs, a workout, food logging, Uttar AI chat and run tracking; swipe or drag to browse it yourself.',
       'Home-screen web apps on iPhone now use an opaque status bar so the greeting and name stay crisp instead of softening under a translucent bar.',
       'The between-exercise break now shows and demonstrates the upcoming exercise, and coaching no longer announces the exercise you just finished after introducing the next one.',
       'Hiding the exercise demo now gives the timer and controls the space it used to take, with larger numbers and buttons that still fit one phone screen.',

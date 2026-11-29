@@ -22,11 +22,11 @@ import {
 import Wallpaper from '@/components/layout/Wallpaper'
 import BrandMark from '@/components/brand/BrandMark'
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton'
+import AppShowreel from '@/components/auth/AppShowreel'
 import usePreviewWallpaper from '@/hooks/usePreviewWallpaper'
 import usePageMeta from '@/hooks/usePageMeta'
 import {
   PhoneFrame,
-  PREVIEW_SCREENS,
   WorkoutsMock,
 } from '@/components/landing/AppMocks'
 
@@ -150,14 +150,6 @@ const FAQS = [
     a: 'Yes. In Profile open Advanced / Data tools. CSV, GPX, and TCX runs are previewed on your device before they are saved, and you can download a JSON copy of your data anytime.',
   },
 ]
-
-const PREVIEW_LABELS = {
-  home: 'Home',
-  health: 'Health',
-  stats: 'Stats',
-  workouts: 'Workouts',
-  profile: 'Profile',
-}
 
 function Reveal({ children, delay = 0, className = '' }) {
   const reduceMotion = useReducedMotion()
@@ -446,22 +438,12 @@ export default function Landing() {
               </Link>
             </div>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              A quick look at the screens you&rsquo;ll live in: your home, health and stats, the workout library, and your profile.
+              A quick look at the screens you&rsquo;ll live in: your home, workout player, food log, Uttar AI chat and run tracker. It drifts on its own — swipe or drag to explore at your pace.
             </p>
           </Reveal>
 
-          <div className="mt-10 flex snap-x gap-5 overflow-x-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:gap-6">
-            {PREVIEW_SCREENS.map(({ key, label, caption, Component, active }, index) => (
-              <Reveal key={key} delay={index * 0.06} className="w-[280px] shrink-0 snap-center sm:w-[300px]">
-                <PhoneFrame label={`${PREVIEW_LABELS[key] ?? label} screen preview`} active={active}>
-                  <Component />
-                </PhoneFrame>
-                <div className="mx-auto mt-3 max-w-[280px] text-center">
-                  <p className="text-sm font-semibold">{label}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{caption}</p>
-                </div>
-              </Reveal>
-            ))}
+          <div className="mt-10">
+            <AppShowreel />
           </div>
         </section>
 
