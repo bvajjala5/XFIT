@@ -57,9 +57,9 @@ const GOAL_LIMITS = {
   sleep_hours: [1, 24],
   daily_steps: [100, 200000],
   weekly_distance: [0.1, 1000],
-  active_calories: [50, 5000],
+  active_calories: [50, 2000],
 };
-const WEEKLY_CALORIE_LIMIT = 35000;
+const WEEKLY_CALORIE_LIMIT = 14000;
 
 export function clampGoalValue(id, value) {
   const number = Number(typeof value === 'string' ? value.trim() : value);

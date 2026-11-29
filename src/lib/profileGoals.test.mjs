@@ -59,11 +59,11 @@ test('goal values validate and fall back to defaults', () => {
 });
 
 test('goal values are clamped to a realistic range', () => {
-  assert.equal(clampGoalValue('active_calories', '50000'), 5000);
+  assert.equal(clampGoalValue('active_calories', '50000'), 2000);
   assert.equal(clampGoalValue('active_calories', 500), 500);
   assert.equal(clampGoalValue('workouts_per_week', 0), 1);
   assert.equal(clampGoalValue('weekly_minutes', 100000), 10080);
-  assert.equal(normalizeGoalValue('active_calories', '50000'), 5000);
+  assert.equal(normalizeGoalValue('active_calories', '50000'), 2000);
 });
 
 test('saved goals are clamped when hydrated, not just when edited', () => {
@@ -72,7 +72,7 @@ test('saved goals are clamped when hydrated, not just when edited', () => {
     workouts_per_week: { current: 0 },
     daily_steps: { current: -5 },
   });
-  assert.equal(goals.active_calories.current, 5000);
+  assert.equal(goals.active_calories.current, 2000);
   assert.equal(goals.workouts_per_week.current, 1);
   assert.equal(goals.daily_steps.current, 100);
 });
@@ -113,6 +113,11 @@ test('home goals come from saved goals and ignore corrupt local values', () => {
     minutes: 150,
     calories: 3500,
   });
+});
+
+test('weekly calorie goal is capped at a sane maximum', () => {
+  const storage = fakeStorage({ xfit_calories_goal: '50000' });
+  assert.equal(getHomeGoals({ active_calories: { current: 50000 } }, storage).calories, 14000);
 });
 
 test('syncing goals updates device-local tracker keys', () => {

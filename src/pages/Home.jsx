@@ -3,7 +3,7 @@ import { useAuth } from '@/lib/AuthContext'
 import { useQuery } from '@tanstack/react-query'
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore/lite'
 import { db } from '@/lib/firestore'
-import { calcStreak, localDateStr, getLocalWeekday } from '@/lib/utils'
+import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/lib/utils'
 import { getHomeGoals, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link } from 'react-router-dom'
@@ -181,10 +181,10 @@ export default function Home() {
   const firstName = userDoc?.full_name?.split(' ')[0] || user?.displayName?.split(' ')[0] || 'there'
   const streak = calcStreak(logs)
 
-  const weekAgo = new Date(now - 7 * 86400000)
+  const weekStart = startOfLocalWeek(now)
   const weekLogs = logs.filter(l => {
     const d = new Date(l.completedAt?.toDate?.() || l.completedAt || 0)
-    return d >= weekAgo
+    return d >= weekStart
   })
   const weekWorkouts = weekLogs.length
   const weekMinutes = Math.round(weekLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60)
@@ -284,7 +284,7 @@ export default function Home() {
         <section className={`${cardCls} p-5`}>
           <div className="flex items-baseline justify-between mb-5">
             <h2 className="font-semibold">This week</h2>
-            <span className="text-sm text-muted-foreground">{streak > 0 ? `${streak} day streak` : 'Last 7 days'}</span>
+            {streak > 0 && <span className="text-sm text-muted-foreground">{streak} day streak</span>}
           </div>
           <div className="grid grid-cols-3 divide-x divide-border/50">
             {[
