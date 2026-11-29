@@ -269,17 +269,17 @@ export default function Home() {
           {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts. Refresh the page to try again.</p>}
           <div className="grid grid-cols-3 divide-x divide-border/50">
             {[
-              ['Workouts', weekWorkouts, goalWorkouts, dailyGoals.workouts],
-              ['Minutes', weekMinutes, goalMinutes, dailyGoals.minutes],
-              ['Active cal', weekCalories, goalCalories, dailyGoals.activeCalories],
-            ].map(([label, val, goal, daily], i) => (
+              ['Workouts', weekWorkouts, goalWorkouts],
+              ['Minutes', weekMinutes, goalMinutes],
+              ['Active cal', weekCalories, goalCalories],
+            ].map(([label, val, goal], i) => (
               <div key={label} className={i === 0 ? 'pr-4' : 'px-4'}>
                 <p className="text-3xl font-bold tabular-nums leading-none">{fmt(val)}</p>
                 <p className="text-sm text-muted-foreground mt-2">{label}</p>
                 <div className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden">
                   <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.min(100, (val / goal) * 100)}%` }} />
                 </div>
-                <p className="mt-2 text-[10px] leading-tight text-muted-foreground">of {fmt(goal)} · {fmt(daily)}/day × 7</p>
+                <p className="mt-2 text-xs text-muted-foreground">of {fmt(goal)}</p>
               </div>
             ))}
           </div>

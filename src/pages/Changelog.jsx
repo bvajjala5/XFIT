@@ -33,7 +33,7 @@ const RELEASES = [
       'Voice cues now use a single natural US English coach voice, and the voice picker has been removed.',
       'Voice rep counting now reacts as soon as it hears the next number instead of waiting for the end of a sentence, while still accepting only the exact next rep, and the site now explicitly allows microphone use for it.',
       'Home, History, Stats and Profile now share one workout-log source, so the same completed sessions and offline-saved workouts appear everywhere. Very short 0–8 second sessions are excluded from completed totals, and failed loads show a retry message instead of zero.',
-      'Home weekly targets now show the saved day goal × 7 for workouts, minutes and active calories, with the daily value and calculation shown under each bar. “This week” resets every Sunday instead of rolling seven days.',
+      'Home weekly targets now show the saved day goal × 7 for workouts, minutes and active calories, with a clean “of target” label. “This week” resets every Sunday instead of rolling seven days.',
       'Fast consecutive voice reps no longer get merged into “12”: the counter now understands that “1” followed by “2” means two reps, without accepting a number that skips ahead.',
       'The original home, health, stats, workouts and profile screen previews now drift automatically on both the landing page and the sign-in page; swipe or drag left and right to browse them yourself.',
       'Home-screen web apps on iPhone now use an opaque status bar so the greeting and name stay crisp instead of softening under a translucent bar.',
