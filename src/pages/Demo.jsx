@@ -187,7 +187,7 @@ export default function Demo() {
 
   const handleTheme = (key) => {
     setTheme(key)
-    toast.message(`Theme set to ${THEME_LABELS[key] || key}.`)
+    toast.message(`Wallpaper set to ${THEME_LABELS[key] || key}.`)
   }
 
   const resetDemo = () => {

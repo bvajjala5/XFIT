@@ -1003,7 +1003,7 @@ export function ProfileMock({ theme = 'cosmic', onTheme }) {
 
       <div className={`${CARD} space-y-2 p-3`}>
         <p className="flex items-center gap-1.5 text-[11px] font-semibold">
-          <Palette className="h-3.5 w-3.5 text-accent-ink" /> Theme
+          <Palette className="h-3.5 w-3.5 text-accent-ink" /> Wallpaper
         </p>
         <div className="grid grid-cols-3 gap-1.5">
           {THEME_OPTIONS.map(({ key, label, desc, icon: Icon }) => {

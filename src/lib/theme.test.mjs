@@ -2,19 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   DEFAULT_WALLPAPER,
-  DEFAULT_PHOTO_WALLPAPER,
   THEME_KEY,
-  WALLPAPER_CHOICES,
-  WALLPAPER_KEY,
   applyResolvedTheme,
   getThemeMode,
-  getWallpaper,
   migrateThemeMode,
   msUntilNextThemeChange,
-  normalizeWallpaper,
   resolveTheme,
   setThemeMode,
-  setWallpaper,
   wallpaperForTime,
 } from './theme.js'
 
@@ -111,30 +105,4 @@ test('applyResolvedTheme is safe to import and call without a DOM', () => {
   assert.equal(applyResolvedTheme('cosmic'), 'cosmic')
   assert.equal(applyResolvedTheme('sunrise'), 'alabaster')
   assert.equal(applyResolvedTheme('auto', new Date(2026, 0, 1, 12, 0)), 'alabaster')
-})
-
-test('backdrop choices are independent of the theme mode', () => {
-  assert.deepEqual(WALLPAPER_CHOICES, ['clean', 'forest', 'track', 'gym'])
-  assert.equal(DEFAULT_PHOTO_WALLPAPER, 'clean')
-  assert.equal(normalizeWallpaper('forest'), 'forest')
-  assert.equal(normalizeWallpaper('gradient'), 'clean')
-
-  withStorage((store) => {
-    assert.equal(getWallpaper(), 'clean')
-    assert.equal(store.get(WALLPAPER_KEY), 'clean')
-
-    assert.equal(setWallpaper('track'), 'track')
-    assert.equal(store.get(WALLPAPER_KEY), 'track')
-    assert.equal(store.has(THEME_KEY), false)
-
-    store.set(WALLPAPER_KEY, 'legacy')
-    assert.equal(getWallpaper(), 'clean')
-    assert.equal(store.get(WALLPAPER_KEY), 'clean')
-
-    store.set(THEME_KEY, 'auto')
-    store.set(WALLPAPER_KEY, 'gym')
-    assert.equal(setThemeMode('alabaster'), 'alabaster')
-    assert.equal(store.get(WALLPAPER_KEY), 'gym')
-    assert.equal(store.get(THEME_KEY), 'alabaster')
-  })
 })

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { applyResolvedTheme, getThemeMode } from '@/lib/theme'
+import { applyResolvedTheme, getThemeMode, resolveTheme } from '@/lib/theme'
 
 /**
  * The sign-in page always shows the crisp alabaster wallpaper, whatever the
@@ -12,8 +12,8 @@ import { applyResolvedTheme, getThemeMode } from '@/lib/theme'
  */
 export default function usePublicWallpaper() {
   useEffect(() => {
-    const saved = getThemeMode()
-    applyResolvedTheme('alabaster', new Date(), { wallpaper: 'clean' })
+    const saved = resolveTheme(getThemeMode())
+    applyResolvedTheme('alabaster')
     return () => applyResolvedTheme(saved)
   }, [])
 

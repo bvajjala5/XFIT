@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { applyResolvedTheme, getThemeMode, msUntilNextThemeChange } from '@/lib/theme'
+import { applyResolvedTheme, getThemeMode, msUntilNextThemeChange, resolveTheme } from '@/lib/theme'
 import { getPublicWallpaper, setPublicWallpaper, subscribePublicWallpaper } from '@/lib/publicWallpaper'
 
 /**
@@ -15,14 +15,14 @@ export default function usePreviewWallpaper() {
 
   useEffect(() => {
     if (mode !== 'auto') {
-      applyResolvedTheme(mode, new Date(), { wallpaper: 'clean' })
+      applyResolvedTheme(mode)
       return undefined
     }
     if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
 
     let timer
     const sync = () => {
-      applyResolvedTheme('auto', new Date(), { wallpaper: 'clean' })
+      applyResolvedTheme('auto')
       window.clearTimeout(timer)
       timer = window.setTimeout(sync, msUntilNextThemeChange())
     }
@@ -37,8 +37,8 @@ export default function usePreviewWallpaper() {
     }
   }, [mode])
 
-  // A public page leaving puts the saved theme and backdrop back in charge.
-  useEffect(() => () => applyResolvedTheme(getThemeMode()), [])
+  // A public page leaving puts the saved app wallpaper back in charge.
+  useEffect(() => () => applyResolvedTheme(resolveTheme(getThemeMode())), [])
 
   const select = useCallback((next) => setPublicWallpaper(next), [])
 

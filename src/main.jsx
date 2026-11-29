@@ -8,7 +8,7 @@ import { queryClientInstance as queryClient } from '@/lib/query-client'
 import { AuthProvider, useAuth } from '@/lib/AuthContext'
 import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from 'sonner'
-import { applyResolvedTheme, getThemeMode, getWallpaper, resolveTheme } from '@/lib/theme'
+import { applyResolvedTheme, getThemeMode, resolveTheme } from '@/lib/theme'
 import { applyAccent, getAccent } from '@/lib/accent'
 import { getPublicWallpaper } from '@/lib/publicWallpaper'
 import { registerSW } from 'virtual:pwa-register'
@@ -19,13 +19,10 @@ import { registerSW } from 'virtual:pwa-register'
 // between the static shell and the first React paint.
 const publicPath = window.location.pathname.replace(/\/+$/, '') || '/'
 const isDemoPage = publicPath === '/' || publicPath === '/demo'
-const isPublicPage = isDemoPage || publicPath === '/login'
 const initialTheme = publicPath === '/login'
   ? 'alabaster'
   : isDemoPage ? getPublicWallpaper() : resolveTheme(getThemeMode())
-applyResolvedTheme(initialTheme, new Date(), {
-  wallpaper: isPublicPage ? 'clean' : getWallpaper(),
-})
+applyResolvedTheme(initialTheme)
 // Public pages keep the neutral preview accent; the signed-in app uses the
 // saved preset. This matches the inline boot script before React mounts.
 applyAccent(isDemoPage || publicPath === '/login' ? 'neutral' : getAccent())

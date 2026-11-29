@@ -1,6 +1,6 @@
 # Uttar Fitness Roadmap
 
-_Last updated: 2026-11-29 (closed test live; global availability live; wallpaper customization and website polish pushed; post-test release order confirmed; local iOS target created and simulator build passing)._
+_Last updated: 2026-11-28 (closed test live; global availability live; website polish and voice counting pushed; post-test release order confirmed; local iOS target created and simulator build passing)._
 
 ## Current gate: closed testing
 
@@ -111,21 +111,6 @@ Second website-only pass on 2026-11-28:
   quiet slate support tone. Cards, borders and body copy stay neutral; public
   `/` and `/demo` keep the neutral preview while signed-in app pages use the
   saved preset. The inline boot script and CSP hash were updated together.
-
-## Wallpaper customization — 2026-11-29 (website)
-
-Profile → Customization now separates **Themes** (Dark, Light, Auto) from
-**Wallpapers** (Default Clean, Forest, Track, Gym). Both preferences stay in
-local storage: theme in `xfit-theme`, backdrop in `xfit-wallpaper`. Every photo
-wallpaper follows the selected theme, including Auto, and the public `/`,
-`/demo`, and `/login` pages always stay on clean glass.
-
-Forest, Track, and Gym are locally bundled 1170 × 2535 WebP files under
-`public/wallpapers/`, with source credits in `docs/WALLPAPER_CREDITS.md`. CSS
-desaturation, a small blur, and a vertical scrim keep foreground text readable;
-photo backdrops opt cards and navigation into 16px frosted glass with a white
-hairline, while Default Clean keeps the opaque blur-free surfaces that avoid
-Safari text softening.
 
 All of this is website-only. The installed closed-test build stays at version
 code 3 until an explicit v4 upload is approved. Deployed web changes also do
