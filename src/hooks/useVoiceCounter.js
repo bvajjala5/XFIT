@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { parseSpokenRep } from '@/lib/voiceCounting';
+import { parseSpokenRepNear } from '@/lib/voiceCounting';
 
 function getRecognitionClass() {
   if (typeof window === 'undefined') return null;
@@ -25,6 +25,7 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
   const wantRef = useRef(false);
   const activeRef = useRef(active);
   const expectedRef = useRef(expectedRep);
+  const lastCountedRef = useRef(Math.max(0, expectedRep - 1));
   const onCountRef = useRef(onCount);
   const lastAtRef = useRef(0);
   const restartTimerRef = useRef(null);
@@ -32,7 +33,10 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
   const fatalErrorRef = useRef(false);
 
   useEffect(() => { activeRef.current = active; }, [active]);
-  useEffect(() => { expectedRef.current = expectedRep; }, [expectedRep]);
+  useEffect(() => {
+    expectedRef.current = expectedRep;
+    lastCountedRef.current = Math.max(0, expectedRep - 1);
+  }, [expectedRep]);
   useEffect(() => { onCountRef.current = onCount; }, [onCount]);
 
   const teardown = useCallback(() => {
@@ -66,7 +70,7 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i];
         const transcript = String(result?.[0]?.transcript || '').trim();
-        const spoken = parseSpokenRep(transcript);
+        const spoken = parseSpokenRepNear(transcript, expectedRef.current, lastCountedRef.current);
         if (spoken === null) continue;
 
         setLastHeard(transcript.replace(/[.!]+$/, ''));
@@ -77,6 +81,7 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
         const now = Date.now();
         if (now - lastAtRef.current < 120) continue;
         lastAtRef.current = now;
+        lastCountedRef.current = expectedRef.current;
         expectedRef.current += 1;
         setLastHeard('');
         onCountRef.current?.();
