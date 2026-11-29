@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/AuthContext';
 import Wallpaper from '@/components/layout/Wallpaper';
 import BrandMark from '@/components/brand/BrandMark';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import AppShowreel from '@/components/auth/AppShowreel';
 import { applyResolvedTheme } from '@/lib/theme';
 import usePublicWallpaper from '@/hooks/usePublicWallpaper';
 import { isNativeApp } from '@/lib/platform';
@@ -34,14 +35,14 @@ export default function Login() {
         </Link>
       )}
 
-      {/* A calm brand panel; the app screens now live on the landing page. */}
-      <section className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 pt-[calc(2.75rem+env(safe-area-inset-top))] text-center">
-        <BrandMark className="h-16 w-16 rounded-[1.5rem] shadow-xl sm:h-20 sm:w-20" emblemClassName="w-2/3" />
-        <h1 className="mt-5 text-3xl font-black tracking-tight text-neutral-900 sm:text-4xl">Uttar Fitness</h1>
-        <p className="mt-1 text-sm text-neutral-500">Direct Your Greatness, Live Uttar</p>
-        <p className="mt-3 hidden max-w-sm text-[13px] leading-relaxed text-neutral-500 sm:block">
-          Follow a plan, log food and health, and ask Uttar AI anything — all in one calm space.
-        </p>
+      {/* Compact version of the original landing screen previews. */}
+      <section className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-2 pt-[calc(2.5rem+env(safe-area-inset-top))] text-center">
+        <div className="shrink-0">
+          <BrandMark className="mx-auto h-11 w-11 rounded-2xl shadow-lg sm:h-12 sm:w-12" emblemClassName="w-2/3" />
+          <h1 className="mt-2 text-xl font-black tracking-tight text-neutral-900 sm:text-2xl">Uttar Fitness</h1>
+          <p className="text-xs text-neutral-500">Direct Your Greatness, Live Uttar</p>
+        </div>
+        <AppShowreel compact />
       </section>
 
       {/* Solid footer: the button never overlaps the reel, on any viewport. */}

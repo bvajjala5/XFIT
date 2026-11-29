@@ -438,7 +438,7 @@ export default function Landing() {
               </Link>
             </div>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              A quick look at the screens you&rsquo;ll live in: your home, workout player, food log, Uttar AI chat and run tracker. It drifts on its own — swipe or drag to explore at your pace.
+              A quick look at the screens you&rsquo;ll live in: your home, health and stats, the workout library, and your profile. It drifts on its own — swipe or drag to explore at your pace.
             </p>
           </Reveal>
 
