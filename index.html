@@ -38,13 +38,16 @@
     <script>
 (function () {
   var KEY = 'xfit-theme';
+  var WALLPAPER_KEY = 'xfit-wallpaper';
   var PREVIEW_KEY = 'xfit-public-wallpaper';
   var ACCENT_KEY = 'xfit-accent';
   var saved = null;
+  var wallpaperSaved = null;
   var preview = null;
   var accentSaved = null;
   try {
     saved = localStorage.getItem(KEY);
+    wallpaperSaved = localStorage.getItem(WALLPAPER_KEY);
   } catch (error) {
     /* private mode */
   }
@@ -69,9 +72,18 @@
   } catch (error) {
     /* private mode */
   }
-  // Auto only resolves to one of the two static wallpapers: Light from 7am to
-  // 7pm, Dark otherwise. Login stays Alabaster; the landing and demo pages
-  // follow the shared session preview instead of the saved account preference.
+  // Backdrop artwork is a separate on-device preference so every wallpaper can
+  // be used with Dark, Light, or Auto. Public pages always stay on clean glass.
+  var wallpaperChoices = ['clean', 'forest', 'track', 'gym'];
+  var migratedWallpaper = wallpaperChoices.indexOf(wallpaperSaved) >= 0 ? wallpaperSaved : 'clean';
+  try {
+    if (wallpaperSaved !== migratedWallpaper) localStorage.setItem(WALLPAPER_KEY, migratedWallpaper);
+  } catch (error) {
+    /* private mode */
+  }
+  // Auto only resolves to one of the two static themes: Light from 7am to 7pm,
+  // Dark otherwise. Login stays Alabaster; the landing and demo pages follow
+  // the shared session preview instead of the saved account preference.
   var hour = new Date().getHours();
   var autoWallpaper = hour >= 7 && hour < 19 ? 'alabaster' : 'cosmic';
   function resolve(value) {
@@ -136,6 +148,7 @@
   root.classList.add('theme-' + mode);
   root.setAttribute('data-theme', mode);
   root.setAttribute('data-theme-mode', migrated);
+  root.setAttribute('data-wallpaper', path === '/login' || isDemoPage ? 'clean' : migratedWallpaper);
   root.setAttribute('data-accent', accentIsCustom ? 'custom' : accent);
   if (accentIsCustom) {
     var color = normalizeHex(accent.slice(7)) || '#3b82f6';

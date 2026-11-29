@@ -7,7 +7,7 @@ import { collection, getDocs, getDoc, deleteDoc, doc, query, orderBy, where } fr
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { clearAppCaches } from '@/lib/cache';
-import { getThemeMode, setThemeMode } from '@/lib/theme';
+import { getThemeMode, setThemeMode, getWallpaper, setWallpaper } from '@/lib/theme';
 import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
 import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
@@ -46,6 +46,13 @@ const THEME_OPTIONS = [
   { key: 'auto',      label: 'Auto mode', desc: 'Dark at night', icon: Clock },
 ];
 
+const WALLPAPER_OPTIONS = [
+  { key: 'clean',  label: 'Default (Clean)', desc: 'Crisp solid colour', image: null },
+  { key: 'forest', label: 'Forest', desc: 'Calm · Outdoor', image: '/wallpapers/forest.webp' },
+  { key: 'track',  label: 'Track', desc: 'Speed · Cardio', image: '/wallpapers/track.webp' },
+  { key: 'gym',    label: 'Gym', desc: 'Strength · Focus', image: '/wallpapers/gym.webp' },
+];
+
 // Neutral ink, or any colour the user picks. Cards and body copy stay neutral
 // so the chosen colour is reserved for what is active or tappable.
 const ACCENT_OPTIONS = [
@@ -72,6 +79,23 @@ function ThemePreview({ mode }) {
       <span className={`absolute left-2 top-4 h-1 w-6 rounded-full ${dark ? 'bg-white/15' : 'bg-black/10'}`} />
     </div>
   )
+}
+
+function WallpaperPreview({ image }) {
+  return (
+    <div
+      className="relative h-11 w-full overflow-hidden rounded-xl border border-border/40 bg-secondary/60"
+      style={image ? {
+        backgroundImage: `linear-gradient(to bottom, rgba(248,250,252,0.72), rgba(248,250,252,0.12)), url(${image})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        filter: 'saturate(0.7)',
+      } : undefined}
+    >
+      <span className="absolute left-2 top-2 h-1 w-9 rounded-full bg-foreground/25" />
+      <span className="absolute bottom-2 left-2 right-2 h-3 rounded-md bg-background/55" />
+    </div>
+  );
 }
 
 function AccentPreview({ preset, color }) {
@@ -106,12 +130,19 @@ export default function Profile() {
   const [customizationOpen, setCustomizationOpen] = useState(() => location.hash === '#app-theme');
   const [prevHash, setPrevHash] = useState(location.hash);
   const [theme, setTheme] = useState(() => getThemeMode());
+  const [wallpaper, setWallpaperChoice] = useState(() => getWallpaper());
   const [accent, setAccentPreset] = useState(() => getAccent());
   const [hexDraft, setHexDraft] = useState(() => customColor(getAccent()));
 
-  const handleWallpaper = (key) => {
+  const handleTheme = (key) => {
     setThemeMode(key);
     setTheme(key);
+  };
+
+  const handleWallpaper = (key) => {
+    // Both preferences stay on this device: no account write and no analytics.
+    const next = setWallpaper(key);
+    setWallpaperChoice(next);
   };
 
   const handleAccent = (key) => {
@@ -294,7 +325,7 @@ export default function Profile() {
             <span className="min-w-0">
               <span className="block text-sm font-semibold">Customization</span>
               <span className="block text-[10px] leading-relaxed text-muted-foreground">
-                Wallpaper and accent stay on this device. Colour is reserved for what you can tap and what is active.
+                Theme, wallpaper and accent stay on this device. Colour is reserved for what you can tap and what is active.
               </span>
             </span>
           </span>
@@ -306,7 +337,7 @@ export default function Profile() {
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
             <Moon className="h-3 w-3 text-muted-foreground" />
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Wallpaper</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Themes</p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {THEME_OPTIONS.map(({ key, label, desc, icon: Icon }) => {
@@ -315,7 +346,7 @@ export default function Profile() {
                 <button
                   key={key}
                   type="button"
-                  onClick={() => handleWallpaper(key)}
+                  onClick={() => handleTheme(key)}
                   aria-pressed={selected}
                   className={`relative min-h-[96px] rounded-2xl border p-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:min-h-[104px] ${
                     selected
@@ -346,6 +377,43 @@ export default function Profile() {
         <div className="border-t border-border/30 pt-3 space-y-2">
           <div className="flex items-center gap-1.5">
             <Layers className="h-3 w-3 text-muted-foreground" />
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Wallpapers</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {WALLPAPER_OPTIONS.map(({ key, label, desc, image }) => {
+              const selected = wallpaper === key
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => handleWallpaper(key)}
+                  aria-pressed={selected}
+                  className={`relative min-h-[96px] rounded-2xl border p-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:min-h-[104px] ${
+                    selected
+                      ? 'border-primary/70 bg-primary/10 ring-2 ring-primary/25'
+                      : 'border-border/40 bg-secondary/40 hover:border-primary/30 hover:bg-secondary/70'
+                  }`}
+                >
+                  {selected && (
+                    <span className="absolute right-1.5 top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md">
+                      <Check className="h-3 w-3" strokeWidth={3} />
+                    </span>
+                  )}
+                  <WallpaperPreview image={image} />
+                  <div className="mt-2 truncate px-0.5 text-[11px] font-semibold">{label}</div>
+                  <div className="truncate px-0.5 text-[9px] text-muted-foreground">{desc}</div>
+                </button>
+              )
+            })}
+          </div>
+          <p className="text-[10px] leading-relaxed text-muted-foreground">
+            Every wallpaper works with Dark, Light, and Auto. Artwork, cards and navigation stay on this device.
+          </p>
+        </div>
+
+        <div className="border-t border-border/30 pt-3 space-y-2">
+          <div className="flex items-center gap-1.5">
+            <Palette className="h-3 w-3 text-muted-foreground" />
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Accent</p>
           </div>
           <div className="grid grid-cols-2 gap-2">

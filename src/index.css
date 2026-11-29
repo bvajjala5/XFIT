@@ -147,9 +147,10 @@
 }
 
 @layer components {
-  /* In-flow cards are opaque and blur-free. On iOS Safari, alpha cards over the
-     fixed wallpaper and any backdrop layer can leave nearby text soft at rest.
-     The card tokens still provide the stepped dark/light surface hierarchy. */
+  /* In-flow cards are opaque and blur-free by default. On iOS Safari, alpha
+     cards over the fixed wallpaper and any backdrop layer can leave nearby text
+     soft at rest. Photo wallpapers opt into frosted glass explicitly further
+     down; the card tokens still provide the stepped dark/light hierarchy. */
   .glass {
     @apply bg-card border border-border/60 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.65)];
   }
@@ -404,6 +405,61 @@ html.theme-transition *::after {
 .wallpaper-alabaster .wallpaper-layer-shape,
 .wallpaper-alabaster .wallpaper-layer-glow {
   display: none;
+}
+
+/* ── Photo wallpapers ─────────────────────────────────────────────────────
+   Bundled 9:19.5 images sit behind the same theme tokens. CSS desaturation and
+   a small blur keep them quiet; the scrim guarantees readable foreground text.
+   Nothing here animates, so reduced-motion users need no special case. */
+.wallpaper-layer-scrim { display: none; }
+.wallpaper-photo .wallpaper-layer-base {
+  background-color: hsl(var(--background));
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  filter: saturate(0.58) blur(1.25px);
+  transform: scale(1.035);
+}
+.wallpaper-forest .wallpaper-layer-base { background-image: url('/wallpapers/forest.webp'); }
+.wallpaper-track .wallpaper-layer-base { background-image: url('/wallpapers/track.webp'); }
+.wallpaper-gym .wallpaper-layer-base { background-image: url('/wallpapers/gym.webp'); }
+
+.wallpaper-photo .wallpaper-layer-scrim {
+  display: block;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(248, 250, 252, 0.90) 0%,
+    rgba(248, 250, 252, 0.25) 100%
+  );
+}
+/* Dark mode keeps the same top-to-bottom falloff with a charcoal scrim, so
+   near-white foreground text never sits on the bright part of a photo. */
+html.theme-cosmic .wallpaper-photo .wallpaper-layer-scrim {
+  background: linear-gradient(
+    to bottom,
+    rgba(14, 14, 14, 0.90) 0%,
+    rgba(14, 14, 14, 0.35) 100%
+  );
+}
+
+/* Frosted cards and navigation only while a photo backdrop is active. Clean
+   keeps the crisp opaque surfaces that avoid Safari text softening. Light mode
+   uses the requested white glass; dark mode uses a charcoal glass with a white
+   hairline so body copy stays readable over every wallpaper. */
+html:is([data-wallpaper='forest'], [data-wallpaper='track'], [data-wallpaper='gym'])
+  :is(.glass, .glass-strong, .nav-pill, .app-sidebar) {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.95);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 16px 48px -28px rgba(15, 23, 42, 0.32);
+}
+html.theme-cosmic:is([data-wallpaper='forest'], [data-wallpaper='track'], [data-wallpaper='gym'])
+  :is(.glass, .glass-strong, .nav-pill, .app-sidebar) {
+  background: rgba(20, 20, 20, 0.78);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 16px 48px -28px rgba(0, 0, 0, 0.8);
 }
 
 /* Scrollbar */

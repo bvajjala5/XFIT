@@ -4,6 +4,15 @@ import usePageMeta from '@/hooks/usePageMeta';
 
 const RELEASES = [
   {
+    date: '2026-11-29',
+    title: 'Pick your backdrop',
+    items: [
+      'Profile → Customization now has separate Themes and Wallpapers controls. Themes are Dark, Light and Auto; wallpapers are Default (Clean), Forest, Track and Gym.',
+      'Forest, Track and Gym use bundled high-resolution artwork with a soft focus and contrast scrim. Cards and navigation turn into frosted glass only while a photo wallpaper is active, with readable text in both light and dark mode.',
+      'Theme, wallpaper and accent choices stay on this device. The public landing, demo and sign-in pages keep their neutral clean look.',
+    ],
+  },
+  {
     date: '2026-11-28',
     title: 'Clearer controls and a calmer look',
     items: [
@@ -22,7 +31,7 @@ const RELEASES = [
       'The mobile navigation is now a floating frosted-glass pill with a detached dark AI action, like a native iOS app, and the greeting sits safely below the status bar.',
       'Accent-coloured labels and icons now share one ink token, so a custom colour reaches every intended label, icon and glyph without tinting ordinary cards or body text.',
       'Every tab and page now opens at the top. Reopening the tab you are already on also returns to the top.',
-      'In-flow cards no longer use backdrop blur, so headings such as “Good afternoon” stay crisp in Safari on iPhone.',
+      'On the clean backdrop, in-flow cards no longer use backdrop blur, so headings such as “Good afternoon” stay crisp in Safari on iPhone.',
       'The pre-workout stats now wrap into two rows on phones, so “Intermediate” and long equipment names stay inside their own tiles.',
       'The top of the app is crisper: in-flow cards are opaque and their entrance animations no longer leave composited layers on iOS.',
       'Minutes and calories icons, the Plan and Run quick links, Uttar AI, the active tab and the AI mode chips now follow your chosen accent.',
