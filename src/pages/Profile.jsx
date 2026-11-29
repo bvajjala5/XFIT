@@ -109,7 +109,7 @@ export default function Profile() {
   const [accent, setAccentPreset] = useState(() => getAccent());
   const [hexDraft, setHexDraft] = useState(() => customColor(getAccent()));
 
-  const handleWallpaper = (key) => {
+  const handleTheme = (key) => {
     setThemeMode(key);
     setTheme(key);
   };
@@ -294,7 +294,7 @@ export default function Profile() {
             <span className="min-w-0">
               <span className="block text-sm font-semibold">Customization</span>
               <span className="block text-[10px] leading-relaxed text-muted-foreground">
-                Wallpaper and accent stay on this device. Colour is reserved for what you can tap and what is active.
+                Theme and accent stay on this device. Colour is reserved for what you can tap and what is active.
               </span>
             </span>
           </span>
@@ -306,7 +306,7 @@ export default function Profile() {
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
             <Moon className="h-3 w-3 text-muted-foreground" />
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Wallpaper</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Theme</p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {THEME_OPTIONS.map(({ key, label, desc, icon: Icon }) => {
@@ -315,7 +315,7 @@ export default function Profile() {
                 <button
                   key={key}
                   type="button"
-                  onClick={() => handleWallpaper(key)}
+                  onClick={() => handleTheme(key)}
                   aria-pressed={selected}
                   className={`relative min-h-[96px] rounded-2xl border p-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:min-h-[104px] ${
                     selected

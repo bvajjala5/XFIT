@@ -33,7 +33,7 @@ Console account, store screenshots, and a reviewer test account. The 1024×500 f
 > - Run tracking with pace and splits; import past runs from CSV, GPX or TCX files, including Strava exports
 > - Streaks, personal records, progress charts, water and health logs
 > - Offline workout logging and a one-tap JSON data export
-> - Dark, light, and automatic wallpapers
+> - Dark, light, and automatic themes
 >
 > Uttar Fitness is free to use, with no ads, subscriptions, or in-app payments. Uttar AI is included free. Sign in with Google to keep your data across devices.
 >

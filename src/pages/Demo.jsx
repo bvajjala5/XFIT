@@ -61,11 +61,11 @@ const TABS = [
     label: 'Profile',
     icon: User,
     title: 'Make the app yours',
-    copy: 'Your goal, level, and preferred training sit above your all-time totals, with a wallpaper you can switch in one tap.',
+    copy: 'Your goal, level, and preferred training sit above your all-time totals, with a theme you can switch in one tap.',
     bullets: [
       'See your all-time totals at a glance',
       'Review your goal, level, and preferences',
-      'Tap Dark mode, Light mode, or Auto to change the wallpaper',
+      'Tap Dark mode, Light mode, or Auto to change the theme',
     ],
   },
 ]
@@ -187,7 +187,7 @@ export default function Demo() {
 
   const handleTheme = (key) => {
     setTheme(key)
-    toast.message(`Wallpaper set to ${THEME_LABELS[key] || key}.`)
+    toast.message(`Theme set to ${THEME_LABELS[key] || key}.`)
   }
 
   const resetDemo = () => {
@@ -236,7 +236,7 @@ export default function Demo() {
             Take the app for a spin.
           </h1>
           <p className="mt-4 text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Tap through the real screens. Complete a workout, switch between Health and Stats, filter the workout library, and preview the wallpaper picker. Sign in only when you want to keep your own data.
+            Tap through the real screens. Complete a workout, switch between Health and Stats, filter the workout library, and preview the theme picker. Sign in only when you want to keep your own data.
           </p>
         </div>
 
@@ -260,7 +260,7 @@ export default function Demo() {
                   <li>Home — complete the sample workout</li>
                   <li>Insights — switch Health/Stats, log a day, change the range</li>
                   <li>Workouts — search and filter the library</li>
-                  <li>Profile — preview Dark, Light, and Auto wallpapers</li>
+                  <li>Profile — preview Dark, Light, and Auto themes</li>
                 </ul>
               </div>
 

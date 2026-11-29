@@ -15,8 +15,8 @@ const RELEASES = [
       'The pre-workout page now centres the workout title above the Duration, Calories, Level and Equipment cards, with the back arrow beside the title.',
       'Reps exercises without camera counting can now use opt-in voice counting: tap the mic chip and say the next rep number. It waits for English numbers, shows what it heard, stops when you pause, and plus/minus remain available. The app does not record or store audio.',
       'The run tracker now has a close control on every screen, including an active run. Leaving mid-run asks first and returns to the screen you came from.',
-      'Profile now has one Customization card for wallpaper and an accent choice: Neutral ink or any custom colour, with colour kept for CTAs, active states and the centre AI action.',
-      'The loading logo now sits directly on the wallpaper without a tile or box, and the U keeps spinning inside the emblem.',
+      'Profile now has one Customization card for theme and an accent choice: Neutral ink or any custom colour, with colour kept for CTAs, active states and the centre AI action.',
+      'The loading logo now sits directly on the app background without a tile or box, and the U keeps spinning inside the emblem.',
       'Sign-in now explains the whole app — AI coaching, plans, nutrition, health and progress — instead of three short labels.',
       'New accounts now set the numbers behind Insights → My Goals during setup, then get a short tour and a few training questions. Those goals can be changed any time on the Insights page.',
       'The mobile navigation is now a floating frosted-glass pill with a detached dark AI action, like a native iOS app, and the greeting sits safely below the status bar.',
@@ -26,7 +26,7 @@ const RELEASES = [
       'The pre-workout stats now wrap into two rows on phones, so “Intermediate” and long equipment names stay inside their own tiles.',
       'The top of the app is crisper: in-flow cards are opaque and their entrance animations no longer leave composited layers on iOS.',
       'Minutes and calories icons, the Plan and Run quick links, Uttar AI, the active tab and the AI mode chips now follow your chosen accent.',
-      'The Customization card on Profile is collapsed by default; tap its header to open wallpaper and accent choices.',
+      'The Customization card on Profile is collapsed by default; tap its header to open theme and accent choices.',
       'Jump Squats in Athletic HIIT Cardio now use a bundled vector coaching loop: clean line art, smooth motion trails, accented working muscles and synced form cues. It works offline and follows your chosen accent.',
       'Duration sliders and edited duration tags on the pre-workout page now follow the chosen accent.',
       'Workout minutes now come from one shared calculation, so cards, the weekly plan picker, the pre-workout page, the start button and the player agree — including Core Crusher.',
@@ -45,6 +45,7 @@ const RELEASES = [
       'Form check now shows a quick good-light / whole-body / steady-phone checklist, and voice counting now states that it is experimental, US English only and next-number-only while keeping +/− available.',
       'Your chosen accent now reaches the Profile settings, Workout History and Personal Records icons, plus the workout type chip on the pre-workout page.',
       'The Uttar AI clear-chat confirmation now uses the normal card surface and readable foreground text instead of low-contrast orange.',
+      'Starting a workout now shows a 3–2–1 countdown before the timer begins, so you can get ready instead of losing the first seconds.',
     ],
   },
   {
@@ -72,11 +73,11 @@ const RELEASES = [
   },
   {
     date: '2026-11',
-    title: 'Auto wallpaper and a shared preview theme',
+    title: 'Auto theme and a shared preview theme',
     items: [
       'Added Auto mode, which switches between Light and Dark at 7am and 7pm using your device clock.',
-      'The landing page and demo now share one preview wallpaper, while Login stays light.',
-      'Wallpaper changes cross-fade instead of snapping.',
+      'The landing page and demo now share one preview theme, while Login stays light.',
+      'Theme changes cross-fade instead of snapping.',
     ],
   },
   {

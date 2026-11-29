@@ -261,6 +261,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const cameraRepsRef = useRef(0);
   const lastCueRef = useRef(-1);
   const [isPaused, setIsPaused] = useState(false);
+  // Fresh workouts get a short visual 3–2–1 before the timer or voice starts.
+  // Resumed sessions skip it so you pick up exactly where you left off.
+  const [isStarting, setIsStarting] = useState(false);
+  const [startCountdown, setStartCountdown] = useState(null);
   // The animated demo / body map is opt-out: hiding it gives a quieter screen
   // and skips the lazy photo downloads entirely. Remember the choice.
   const [showMedia, setShowMedia] = useState(() => {
@@ -409,6 +413,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     const next = resuming ? saved : createSession(exercises);
     const start = resuming ? resume : { exIndex: 0, setIndex: 0 };
     setSessionOrigin(resuming ? 'resumed' : 'started');
+    setIsStarting(!resuming);
+    setStartCountdown(resuming ? null : 3);
     persistSession(next);
     setSession(next);
     setExIndex(start.exIndex);
@@ -436,6 +442,20 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     announcedRef.current = { exIndex: -1, countdown: false };
   }, [sessionKey]);
 
+  // One tick per second, then release the timer. Keeping this separate from the
+  // main interval means the countdown cannot consume workout time.
+  useEffect(() => {
+    if (!isStarting || startCountdown === null) return undefined;
+    const timer = window.setTimeout(() => {
+      if (startCountdown > 1) setStartCountdown(startCountdown - 1);
+      else {
+        setStartCountdown(null);
+        setIsStarting(false);
+      }
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [isStarting, startCountdown]);
+
   // A restored session counts as resumed; a fresh one as started. The ref guard
   // keeps StrictMode double-renders/effects from double-counting.
   useEffect(() => {
@@ -451,7 +471,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
   // Announce the exercise whenever it changes.
   useEffect(() => {
-    if (!session?.exercises?.length || isComplete) return;
+    if (!session?.exercises?.length || isComplete || isStarting) return;
     const ex = session.exercises[exIndex];
     if (!ex) return;
 
@@ -464,7 +484,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       else if (isLast) speakText(`${pick(PRAISE)} Last one. ${ex.name}. ${amount}. Give it everything.`, voiceEnabled);
       else speakText(`${pick(PRAISE)} Next, ${ex.name}. ${amount}.`, voiceEnabled);
     }
-  }, [exIndex, isComplete, session, voiceEnabled]);
+  }, [exIndex, isComplete, isStarting, session, voiceEnabled]);
 
   useEffect(() => { sessionRef.current = session; }, [session]);
   useEffect(() => { exIndexRef.current = exIndex; }, [exIndex]);
@@ -607,7 +627,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   }, [goNext]);
 
   useEffect(() => {
-    if (isPaused || isComplete || !session) return undefined;
+    if (isPaused || isStarting || isComplete || !session) return undefined;
     clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       if (!mountedRef.current) return;
@@ -656,7 +676,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       }
     }, 1000);
     return () => clearInterval(timerRef.current);
-  }, [isPaused, isComplete, session, tempoEnabled, voiceEnabled, finishSet, skipRest, skipBreak]);
+  }, [isPaused, isStarting, isComplete, session, tempoEnabled, voiceEnabled, finishSet, skipRest, skipBreak]);
 
   // +/- controls nudge the underlying elapsed time or rep count. There is no
   // typed time box on the active screen: one fewer row keeps every control in
@@ -742,6 +762,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setWeight(firstWeight); weightRef.current = firstWeight;
     setTotalTime(0);
     setIsPaused(false);
+    setIsStarting(true);
+    setStartCountdown(3);
     setIsComplete(false);
     setMotivation('');
     setPoseEnabled(false);
@@ -842,7 +864,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const exState = session?.exercises?.[exIndex];
   const movement = movementFromExercise(exState?.name || currentExercise?.name || '');
   const voiceCounter = useVoiceCounter({
-    active: phase === 'work' && exState?.mode === MODE_REPS && !movement && !isPaused && !isComplete,
+    active: phase === 'work' && exState?.mode === MODE_REPS && !movement && !isPaused && !isStarting && !isComplete,
     exerciseKey: `${sessionKey || 'local'}:${exIndex}`,
     expectedRep: actual + 1,
     onCount: handleVoiceRep,
@@ -1084,6 +1106,35 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         {flash && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.3 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 bg-primary pointer-events-none" />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {isStarting && (
+          <motion.div
+            key="start-countdown"
+            role="status"
+            aria-live="assertive"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-background px-6 text-center"
+          >
+            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-muted-foreground">Get ready</p>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={startCountdown}
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 1.35, opacity: 0 }}
+                transition={{ duration: 0.35 }}
+                className="mt-3 text-8xl font-black leading-none tabular-nums text-accent-ink sm:text-9xl"
+              >
+                {startCountdown}
+              </motion.div>
+            </AnimatePresence>
+            <p className="mt-5 max-w-xs text-sm font-semibold text-foreground">{currentExercise?.name}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Your first set starts when the count ends.</p>
+          </motion.div>
         )}
       </AnimatePresence>
       <div className="relative z-30 flex items-center justify-center px-4 py-1">

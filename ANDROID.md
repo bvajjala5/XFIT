@@ -178,7 +178,7 @@ Health Connect and Apple Health are not wired into the wrapper yet. See
 - Camera permission and a live Form Check session.
 - Location permission and a short GPS run.
 - Food source badges and a local-only food correction.
-- Dark mode, Light mode, and Auto wallpaper.
+- Dark mode, Light mode, and Auto theme.
 
 ## Changing values later
 

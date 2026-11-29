@@ -40,7 +40,7 @@ const tour = [
   {icon:Dumbbell,title:'Workouts',desc:'Pick a session, follow a plan, or build your own.'},
   {icon:Sparkles,title:'Uttar AI',desc:'Ask anything or let AI build a week around your goal.'},
   {icon:TrendingUp,title:'Insights',desc:'Log food and health numbers, set My Goals, then see your trends.'},
-  {icon:User,title:'Profile',desc:'Wallpaper, accent, data tools and your account.'},
+  {icon:User,title:'Profile',desc:'Theme, accent, data tools and your account.'},
 ];
 
 const GOAL_STEP_IDS = PROFILE_GOAL_CATEGORIES.map((category) => `goals-${category.key}`);

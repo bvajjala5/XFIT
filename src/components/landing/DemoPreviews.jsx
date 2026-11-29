@@ -396,7 +396,7 @@ const AI_QUESTIONS = [
     id: 'theme',
     icon: Compass,
     title: 'Find a feature',
-    prompt: 'How do I change my wallpaper?',
+    prompt: 'How do I change my theme?',
     answer: {
       kind: 'text',
       intro: 'You can change it in two taps:',
@@ -405,7 +405,7 @@ const AI_QUESTIONS = [
         'Pick Dark mode, Light mode, or Auto',
       ],
       outro: 'Dark and Light stay put. Auto follows the clock and fades between them at 7am and 7pm.',
-      actions: [{ label: 'Change wallpaper' }],
+      actions: [{ label: 'Change theme' }],
     },
   },
   {

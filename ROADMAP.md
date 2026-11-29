@@ -106,7 +106,7 @@ Second website-only pass on 2026-11-28:
   on mobile, with translucent surfaces instead of an attached white bar. Tabs
   start near the top on desktop and are vertically centered on mobile; inactive
   tiles get visible surfaces so buttons read as buttons.
-- Profile has one **Customization** card containing Wallpaper and Accent. Accent
+- Profile has one **Customization** card containing Theme and Accent. Accent
   is local-only: `Neutral ink` (default) or `Blueprint`, one primary blue plus a
   quiet slate support tone. Cards, borders and body copy stay neutral; public
   `/` and `/demo` keep the neutral preview while signed-in app pages use the
