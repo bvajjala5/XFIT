@@ -1,5 +1,5 @@
-/* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */
-import { useCallback, useEffect, useRef } from 'react';
+/* eslint-disable jsx-a11y/no-noninteractive-tabindex */
+import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { PhoneFrame, PREVIEW_SCREENS } from '@/components/landing/AppMocks';
 
@@ -23,17 +23,23 @@ function PreviewCard({ screen, compact }) {
 export default function AppShowreel({ compact = false }) {
   const scrollRef = useRef(null);
   const pausedRef = useRef(false);
-  const resumeRef = useRef(null);
+  const holdRef = useRef(null);
+  const pressRef = useRef({ x: 0 });
   const dragRef = useRef({ active: false, startX: 0, startLeft: 0 });
   const reduceMotion = useReducedMotion();
 
-  const pause = useCallback(() => {
-    pausedRef.current = true;
-    window.clearTimeout(resumeRef.current);
-    resumeRef.current = window.setTimeout(() => { pausedRef.current = false; }, 3500);
-  }, []);
+  // A quick tap or swipe keeps the drift going. Only holding in place pauses it.
+  const startHold = () => {
+    window.clearTimeout(holdRef.current);
+    holdRef.current = window.setTimeout(() => { pausedRef.current = true; }, 450);
+  };
+  const endHold = () => {
+    window.clearTimeout(holdRef.current);
+    holdRef.current = null;
+    pausedRef.current = false;
+  };
 
-  useEffect(() => () => window.clearTimeout(resumeRef.current), []);
+  useEffect(() => () => window.clearTimeout(holdRef.current), []);
 
   // Drift through the previews on a real scroll container so a swipe can take
   // over at any point. The duplicate set makes the loop seamless.
@@ -57,18 +63,21 @@ export default function AppShowreel({ compact = false }) {
   }, [reduceMotion]);
 
   const onPointerDown = (event) => {
-    pause();
+    pressRef.current = { x: event.clientX };
+    startHold();
     if (event.pointerType !== 'mouse' || !scrollRef.current) return;
     dragRef.current = { active: true, startX: event.clientX, startLeft: scrollRef.current.scrollLeft };
     try { scrollRef.current.setPointerCapture?.(event.pointerId); } catch { /* capture is best-effort */ }
   };
 
   const onPointerMove = (event) => {
+    if (Math.abs(event.clientX - pressRef.current.x) > 6) window.clearTimeout(holdRef.current);
     if (!dragRef.current.active || !scrollRef.current) return;
     scrollRef.current.scrollLeft = dragRef.current.startLeft - (event.clientX - dragRef.current.startX);
   };
 
   const onPointerUp = (event) => {
+    endHold();
     if (!dragRef.current.active) return;
     dragRef.current.active = false;
     try { scrollRef.current?.releasePointerCapture?.(event.pointerId); } catch { /* already released */ }
@@ -80,17 +89,14 @@ export default function AppShowreel({ compact = false }) {
       <div
         ref={scrollRef}
         role="region"
-        aria-label="Preview of Uttar Fitness screens. Scroll or swipe to explore; it also moves on its own."
+        aria-label="Preview of Uttar Fitness screens. It keeps moving; scroll or swipe to explore, and press and hold to pause."
         tabIndex={0}
         className="app-showreel-scroll flex cursor-grab touch-pan-x overflow-x-auto active:cursor-grabbing"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onWheel={pause}
-        onTouchStart={pause}
-        onKeyDown={pause}
-        onFocus={pause}
+        onPointerLeave={endHold}
       >
         {[0, 1].map((copy) => (
           <div
