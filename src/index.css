@@ -479,6 +479,50 @@ html.theme-transition *::after {
   --player-metric-lg: clamp(2.75rem, 8dvh, 4.75rem);
   --player-chip: clamp(30px, 4vh, 38px);
   --player-chip: clamp(30px, 4dvh, 38px);
+  --player-label: clamp(10px, 1.3vh, 12px);
+  --player-label: clamp(10px, 1.3dvh, 12px);
+  --player-action: clamp(13px, 1.7vh, 15px);
+  --player-action: clamp(13px, 1.7dvh, 15px);
   --player-demo: clamp(210px, 32vh, 300px);
   --player-demo: clamp(210px, 32dvh, 300px);
+}
+
+/* With the demo hidden, the timer becomes the focus: give it the vertical space
+   the photo used to occupy instead of leaving a large empty band on phones. */
+.player-surface.player--no-media {
+  --player-gap: clamp(10px, 1.8vh, 18px);
+  --player-gap: clamp(10px, 1.8dvh, 18px);
+  --player-control: clamp(52px, 7vh, 66px);
+  --player-control: clamp(52px, 7dvh, 66px);
+  --player-button-width: clamp(58px, 8vh, 72px);
+  --player-button-width: clamp(58px, 8dvh, 72px);
+  --player-pad: clamp(24px, 4vh, 40px);
+  --player-pad: clamp(24px, 4dvh, 40px);
+  --player-metric: clamp(3.25rem, 10vh, 5.5rem);
+  --player-metric: clamp(3.25rem, 10dvh, 5.5rem);
+  --player-metric-lg: clamp(3.75rem, 11vh, 6.25rem);
+  --player-metric-lg: clamp(3.75rem, 11dvh, 6.25rem);
+  --player-chip: clamp(36px, 5vh, 44px);
+  --player-chip: clamp(36px, 5dvh, 44px);
+  --player-label: clamp(12px, 1.8vh, 14px);
+  --player-label: clamp(12px, 1.8dvh, 14px);
+  --player-action: clamp(15px, 2.2vh, 18px);
+  --player-action: clamp(15px, 2.2dvh, 18px);
+}
+
+.player-tracker--expanded {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.player-tracker--expanded > * { flex-shrink: 0; }
+
+.player-tracker--expanded > .player-timer {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
 }

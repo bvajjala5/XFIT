@@ -85,6 +85,7 @@ function cleanForSpeech(text) {
 }
 
 let voicesReady = null;
+let speechToken = 0;
 function whenVoicesReady() {
   if (!voicesReady) voicesReady = new Promise((resolve) => {
     const synth = window.speechSynthesis;
@@ -99,8 +100,13 @@ function whenVoicesReady() {
 function speakText(text, enabled = true, opts = {}) {
   if (!enabled || typeof window === 'undefined' || !window.speechSynthesis) return;
   const synth = window.speechSynthesis;
+  // Cancel straight away and again once voices are ready. The token stops an
+  // older scheduled line from playing after a newer one has replaced it.
+  const token = ++speechToken;
+  try { synth.cancel(); } catch { /* speech may already be idle */ }
   whenVoicesReady().then(() => {
-    synth.cancel();
+    if (token !== speechToken) return;
+    try { synth.cancel(); } catch { /* speech may already be idle */ }
     const u = new SpeechSynthesisUtterance(cleanForSpeech(text));
     const v = pickVoice();
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
@@ -309,6 +315,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const restLeftRef = useRef(0);
   const transitionLeftRef = useRef(0);
   const pendingNextRef = useRef(null);
+  // Mirrored in state so the between-exercise preview can render the upcoming
+  // exercise; the ref keeps restart/skip handlers synchronous.
+  const [pendingNext, setPendingNext] = useState(null);
   const actualRef = useRef(0);
   const weightRef = useRef('');
   const logModalRef = useRef(null);
@@ -423,6 +432,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setElapsed(0);
     setRestLeft(0);
     setTransitionLeft(0);
+    setPendingNext(null);
     setActual(0);
     setWeight(next.exercises[start.exIndex]?.weight || '');
     setPoseEnabled(false);
@@ -538,6 +548,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const commitNext = useCallback((nextSession, pos) => {
     if (!nextSession?.exercises?.[pos.exIndex]) return;
     pendingNextRef.current = null;
+    setPendingNext(null);
     setExIndex(pos.exIndex); exIndexRef.current = pos.exIndex;
     setSetIndex(pos.setIndex); setIndexRef.current = pos.setIndex;
     setPhase('work'); phaseRef.current = 'work';
@@ -549,6 +560,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     weightRef.current = nextSession.exercises[pos.exIndex]?.weight || '';
     cameraRepsRef.current = 0;
     lastCueRef.current = -1;
+    // The transition line already introduced this exercise. Mark it announced
+    // before the exIndex effect runs so it cannot repeat an old exercise name.
+    announcedRef.current = { exIndex: pos.exIndex, countdown: false };
     setPoseEnabled(false);
   }, []);
 
@@ -567,6 +581,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     persistSession(nextSession);
     if (pos.done) {
       pendingNextRef.current = null;
+      setPendingNext(null);
       setTransitionLeft(0); transitionLeftRef.current = 0;
       trackCompleted();
       speakText('Workout complete. You crushed it today.', voiceEnabled);
@@ -581,13 +596,15 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       const seconds = transitionSeconds(DEFAULT_TRANSITION_SECONDS);
       const nextName = nextSession.exercises[pos.exIndex]?.name;
       pendingNextRef.current = pos;
+      setPendingNext(pos);
       setPhase('transition'); phaseRef.current = 'transition';
       setRestLeft(0); restLeftRef.current = 0;
       setTransitionLeft(seconds); transitionLeftRef.current = seconds;
-      // Announce once here. Marking it announced stops the exIndex effect from
-      // repeating the same line when the break ends.
-      announcedRef.current.exIndex = pos.exIndex;
-      announcedRef.current.countdown = false;
+      // Mark the *current* exercise as announced: `setSession` above re-runs the
+      // announcement effect while exIndex is still old, and without this it
+      // says “Next, plank” after plank is already finished. commitNext marks
+      // the new exercise once the break ends.
+      announcedRef.current = { exIndex: fromEx, countdown: false };
       speakText(`Nice work. Up next, ${nextName}. Take a ${seconds} second transition.`, voiceEnabled);
       return;
     }
@@ -758,6 +775,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setRestLeft(0); restLeftRef.current = 0;
     setTransitionLeft(0); transitionLeftRef.current = 0;
     pendingNextRef.current = null;
+    setPendingNext(null);
     setActual(0); actualRef.current = 0;
     setWeight(firstWeight); weightRef.current = firstWeight;
     setTotalTime(0);
@@ -861,6 +879,13 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   };
 
   const currentExercise = exercises[exIndex] || exercises[0] || {};
+  // During the between-exercise break, show the exercise we are about to do.
+  // Without this the demo and title keep showing the one just finished.
+  const transitionIndex = phase === 'transition' && pendingNext
+    ? pendingNext.exIndex
+    : null;
+  const visibleIndex = transitionIndex ?? exIndex;
+  const visibleExercise = exercises[visibleIndex] || currentExercise;
   const exState = session?.exercises?.[exIndex];
   const movement = movementFromExercise(exState?.name || currentExercise?.name || '');
   const voiceCounter = useVoiceCounter({
@@ -1101,7 +1126,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
   // ── ACTIVE WORKOUT ───────────────────────────────────────────────────────
   return (
-    <div className="player-surface h-dvh-screen flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className={`player-surface h-dvh-screen flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${showMedia ? '' : 'player--no-media'}`}>
       <AnimatePresence>
         {flash && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.3 }} exit={{ opacity: 0 }}
@@ -1147,10 +1172,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         </button>
         <div className="flex min-w-0 flex-col items-center px-12 text-center">
           <div className="w-full truncate text-[13px] font-semibold text-foreground">
-            {exState ? `Set ${setIndex + 1} of ${exState.setCount}` : 'Preparing workout'}
+            {transitionIndex !== null ? 'Coming up' : exState ? `Set ${setIndex + 1} of ${exState.setCount}` : 'Preparing workout'}
           </div>
           <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            {exIndex + 1} / {exercises.length} exercises
+            {visibleIndex + 1} / {exercises.length} exercises
           </div>
         </div>
         <button
@@ -1203,9 +1228,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
             />
           </div>
           <AnimatePresence mode="wait">
-            <motion.div key={exIndex} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} className="mb-2 text-center">
-              <h2 className="text-lg font-black leading-tight sm:text-2xl">{currentExercise?.name}</h2>
-              {currentExercise?.instructions && <p className="mx-auto mt-0.5 max-w-md text-[10px] leading-snug text-muted-foreground line-clamp-1">{currentExercise.instructions}</p>}
+            <motion.div key={visibleIndex} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} className="mb-2 text-center">
+              {transitionIndex !== null && <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-accent-ink">Up next</span>}
+              <h2 className={`font-black leading-tight ${showMedia ? 'text-lg sm:text-2xl' : 'text-xl sm:text-3xl'}`}>{visibleExercise?.name}</h2>
+              {visibleExercise?.instructions && <p className="mx-auto mt-0.5 max-w-md text-[10px] leading-snug text-muted-foreground line-clamp-1">{visibleExercise.instructions}</p>}
             </motion.div>
           </AnimatePresence>
 
@@ -1227,6 +1253,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               voiceStatus={voiceCounter.status}
               voiceLastHeard={voiceCounter.lastHeard}
               onVoiceToggle={voiceCounter.toggle}
+              expanded={!showMedia}
               setIndex={setIndex}
               onPoseToggle={() => setPoseEnabled((value) => !value)}
               onAdjust={handleAdjust}
@@ -1246,13 +1273,13 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
           {/* The camera panel is the live demo while it is open, so the vector loop steps aside. */}
           {showMedia && !poseEnabled && (
             <div className="flex min-h-0 flex-1 items-center justify-center py-[var(--player-gap)]">
-              <WorkoutDemo compact exerciseName={currentExercise?.name} nextExerciseName={exercises[exIndex + 1]?.name} />
+              <WorkoutDemo compact exerciseName={visibleExercise?.name} nextExerciseName={exercises[visibleIndex + 1]?.name} />
             </div>
           )}
         </div>
       </div>
 
-      <FormCheck open={formOpen} exerciseName={currentExercise?.name} onClose={closeFormCheck} />
+      <FormCheck open={formOpen} exerciseName={visibleExercise?.name} onClose={closeFormCheck} />
     </div>
   );
 }
