@@ -53,7 +53,10 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
 
     const recognition = new Recognition();
     recognition.continuous = true;
-    recognition.interimResults = false;
+    // Interim results are the difference between reacting on the spoken number
+    // and waiting for the recognizer's end-of-sentence silence (~2–3s). We still
+    // only advance once per expected number; the ref below rejects repeats.
+    recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     // Number words are English; don't inherit a device locale that would
     // transcribe "one" into a different language.
@@ -62,15 +65,17 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
     recognition.onresult = (event) => {
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i];
-        if (!result?.isFinal) continue;
-        const transcript = String(result[0]?.transcript || '').trim();
+        const transcript = String(result?.[0]?.transcript || '').trim();
         const spoken = parseSpokenRep(transcript);
         if (spoken === null) continue;
 
         setLastHeard(transcript.replace(/[.!]+$/, ''));
         if (spoken !== expectedRef.current) continue;
+        // Small guard for a stale final result arriving right after the
+        // interim one that already counted this rep. The expected number has
+        // moved on, so a genuine next rep still passes immediately.
         const now = Date.now();
-        if (now - lastAtRef.current < 350) continue;
+        if (now - lastAtRef.current < 120) continue;
         lastAtRef.current = now;
         expectedRef.current += 1;
         setLastHeard('');
@@ -102,7 +107,7 @@ export default function useVoiceCounter({ active = true, exerciseKey = 'default'
         clearTimeout(restartTimerRef.current);
         restartTimerRef.current = setTimeout(() => {
           if (wantRef.current && activeRef.current && !recognitionRef.current) startLaterRef.current();
-        }, 250);
+        }, 120);
       }
     };
 
