@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { collection, getDocs } from 'firebase/firestore/lite'
 import { db } from '@/lib/firestore'
 import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/lib/utils'
-import { getHomeGoals, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
+import { getHomeWeeklyTargets, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link } from 'react-router-dom'
 import { Sparkles, ChevronRight, Play, Circle, CheckCircle2, ClipboardCheck, Zap, Share2, ArrowUp, CalendarDays } from 'lucide-react'
@@ -179,14 +179,15 @@ export default function Home() {
   const recommended = workouts.find(w => userDoc?.preferred_types?.includes(w.type)) || workouts[0]
 
   const quote = getDailyQuote()
-  const dailyGoals = getHomeGoals(
+  // Workouts and minutes are saved as weekly goals; only daily active calories
+  // are multiplied by 7. All three follow whatever the user saved in My Goals.
+  const weeklyTargets = getHomeWeeklyTargets(
     userDoc?.goals,
     typeof window !== 'undefined' ? window.localStorage : null,
   )
-  // "This week" compares a week of activity to the saved day target × 7.
-  const goalWorkouts = dailyGoals.workouts * 7
-  const goalMinutes = dailyGoals.minutes * 7
-  const goalCalories = dailyGoals.activeCalories * 7
+  const goalWorkouts = weeklyTargets.workouts
+  const goalMinutes = weeklyTargets.minutes
+  const goalCalories = weeklyTargets.calories
   const scheduled = todaySchedule && !todaySchedule.is_rest_day ? todaySchedule : null
   const scheduledLink = scheduled ? (scheduled.is_custom ? `/player/custom/${scheduled.workout_id}` : `/player/${scheduled.workout_id}`) : null
   const todayText = todayLogged

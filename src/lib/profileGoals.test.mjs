@@ -4,6 +4,7 @@ import {
   clampGoalValue,
   defaultProfileGoals,
   getHomeGoals,
+  getHomeWeeklyTargets,
   goalCurrent,
   hydrateProfileGoals,
   isValidGoalValue,
@@ -115,9 +116,28 @@ test('home goals come from saved goals and ignore corrupt local values', () => {
   });
 });
 
-test('saved day targets are capped before Home multiplies them by 7', () => {
+test('saved daily calorie target is capped before Home multiplies it by 7', () => {
   const storage = fakeStorage({ xfit_calories_goal: '50000' });
   assert.equal(getHomeGoals({ active_calories: { current: 50000 } }, storage).activeCalories, 2000);
+});
+
+test('Home weekly targets use saved workouts and minutes, with calories times seven', () => {
+  const storage = fakeStorage({ xfit_calories_goal: '500' });
+  const goals = {
+    workouts_per_week: { current: 4 },
+    weekly_minutes: { current: 120 },
+    active_calories: { current: 500 },
+  };
+  assert.deepEqual(getHomeWeeklyTargets(goals, storage), {
+    workouts: 4,
+    minutes: 120,
+    calories: 3500,
+  });
+  assert.deepEqual(getHomeWeeklyTargets(null, storage), {
+    workouts: 3,
+    minutes: 150,
+    calories: 3500,
+  });
 });
 
 test('syncing goals updates device-local tracker keys', () => {

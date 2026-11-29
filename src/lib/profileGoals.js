@@ -215,6 +215,14 @@ export function getHomeGoals(savedGoals, storage) {
   const workouts = read('workouts_per_week', 'xfit_goals_workouts_per_week', 3);
   const minutes = read('weekly_minutes', 'xfit_goals_weekly_minutes', 150);
   const activeCalories = read('active_calories', 'xfit_calories_goal', 500);
-  // Return the saved day targets; Home multiplies them by 7 for "This week".
   return { workouts, minutes, activeCalories };
+}
+
+/**
+ * Targets for Home's "This week" card. Workouts and minutes are already saved
+ * as weekly goals; only active calories is a daily goal, so it gets ×7.
+ */
+export function getHomeWeeklyTargets(savedGoals, storage) {
+  const { workouts, minutes, activeCalories } = getHomeGoals(savedGoals, storage);
+  return { workouts, minutes, calories: activeCalories * 7 };
 }
