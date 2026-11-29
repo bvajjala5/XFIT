@@ -125,9 +125,9 @@ Forest, Track, and Gym are locally bundled WebP files under
 `docs/WALLPAPER_CREDITS.md`. CSS desaturation, a vertical scrim, and responsive
 crop positions keep foreground text readable on phones, tablets, and wide
 screens. No CSS blur is applied to the artwork, so it stays crisp. Photo
-backdrops opt cards and navigation into 16px frosted glass tinted per wallpaper
-(sage, slate, or steel) in both light and dark mode, while Default Clean keeps
-the opaque blur-free surfaces that avoid Safari text softening.
+backdrops opt cards and navigation into 16px frosted glass with a white
+hairline, while Default Clean keeps the opaque blur-free surfaces that avoid
+Safari text softening.
 
 All of this is website-only. The installed closed-test build stays at version
 code 3 until an explicit v4 upload is approved. Deployed web changes also do
