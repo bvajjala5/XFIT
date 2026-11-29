@@ -1,8 +1,5 @@
 import { useState } from "react";
-import { db } from "@/lib/firestore";
-import { collection, getDocs, query, orderBy } from "firebase/firestore/lite";
-import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/lib/AuthContext";
+import useWorkoutLogs from "@/hooks/useWorkoutLogs";
 import { Clock, Flame, Dumbbell } from "lucide-react";
 import GlassCard from "@/components/shared/GlassCard";
 import CompareSessionRow from "@/components/workout/CompareSessionRow";
@@ -15,24 +12,14 @@ function formatDuration(secs) {
 }
 
 export default function WorkoutHistory() {
-  const { user } = useAuth();
   const [filter, setFilter] = useState("All");
-
-  const { data: logs = [], isLoading } = useQuery({
-    queryKey: ["workout-history", user?.uid],
-    queryFn: async () => {
-      const q = query(collection(db, "users", user.uid, "workouts"), orderBy("completedAt", "desc"));
-      const snap = await getDocs(q);
-      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    },
-    enabled: !!user,
-  });
+  const { logs, isLoading, isError } = useWorkoutLogs();
 
   const filtered = filter === "All" ? logs : logs.filter(l => l.workout_type === filter.toLowerCase());
   const types = ["All", ...new Set(logs.map(l => l.workout_type).filter(Boolean).map(t => t.charAt(0).toUpperCase() + t.slice(1)))];
 
   const grouped = filtered.reduce((acc, log) => {
-    const date = log.completedAt?.toDate ? log.completedAt.toDate().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "Unknown";
+    const date = log.completedDate ? log.completedDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "Unknown";
     if (!acc[date]) acc[date] = [];
     acc[date].push(log);
     return acc;
@@ -60,7 +47,9 @@ export default function WorkoutHistory() {
           <div className="mx-auto mt-3 h-3 w-24 animate-pulse rounded-full bg-secondary/40" />
           <span className="sr-only">Loading workout history…</span>
         </GlassCard>
-      ) : Object.entries(grouped).length === 0 && (
+      ) : isError && (
+        <GlassCard className="py-8 text-center text-sm text-destructive">Couldn&rsquo;t load workout history. Refresh the page to try again.</GlassCard>
+      ) || Object.entries(grouped).length === 0 && (
         <GlassCard className="text-center py-12">
           <Dumbbell className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
           <p className="font-semibold">No workouts yet</p>

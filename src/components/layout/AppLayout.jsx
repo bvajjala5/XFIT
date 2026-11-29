@@ -60,9 +60,7 @@ export default function AppLayout() {
         const count = await flushWorkoutLogQueue(user.uid);
         if (cancelled || count === 0) return;
         toast.success(`${count} offline workout${count === 1 ? '' : 's'} synced`);
-        ['workout-logs', 'workout-logs-stats', 'workout-logs-profile'].forEach((key) => {
-          queryClient.invalidateQueries({ queryKey: [key, user.uid] });
-        });
+        queryClient.invalidateQueries({ queryKey: ['workout-logs', user.uid] });
       } catch (error) {
         console.warn('Could not sync offline workouts yet; will retry.', error);
       } finally {

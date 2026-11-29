@@ -1,6 +1,7 @@
 import { createContext, useState, useContext, useEffect, useRef, useCallback } from 'react';
 import { registerPlugin } from '@capacitor/core';
 import { clearAppCaches } from './cache';
+import { queryClientInstance } from './query-client';
 import { clearSessionHint, hasSessionHint, markSessionHint } from './session';
 import { isNativeApp } from './platform';
 
@@ -212,6 +213,7 @@ export const AuthProvider = ({ children }) => {
     }
     const { auth, signOut } = await getAuthApi();
     await clearAppCaches();
+    queryClientInstance.clear();
     await signOut(auth);
     clearSessionHint();
   };

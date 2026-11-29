@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/AuthContext'
 import { useQuery } from '@tanstack/react-query'
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore/lite'
+import { collection, getDocs } from 'firebase/firestore/lite'
 import { db } from '@/lib/firestore'
 import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/lib/utils'
 import { getHomeGoals, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
@@ -15,7 +15,7 @@ import NotificationSetup from '@/components/shared/NotificationSetup'
 import { shareCustomWorkout } from '@/lib/workoutShareLink'
 import { seedWorkouts } from '@/lib/seedWorkouts'
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
-import { getPendingWorkoutLogs, WORKOUT_LOGS_CHANGED } from '@/lib/workoutLogQueue'
+import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import { track } from '@/lib/usageAnalytics'
 import DailyCheckIn from '@/components/home/DailyCheckIn'
 import DailyCoachCard from '@/components/home/DailyCoachCard'
@@ -126,33 +126,9 @@ export default function Home() {
     queryFn: fetchWorkoutLibrary,
   })
 
-  const { data: remoteLogs = [] } = useQuery({
-    queryKey: ['workout-logs', user?.uid],
-    queryFn: async () => {
-      if (!user) return []
-      const q = query(collection(db, 'users', user.uid, 'workouts'), orderBy('completedAt', 'desc'), limit(100))
-      const snap = await getDocs(q)
-      return snap.docs.map(d => ({ id: d.id, ...d.data() }))
-    },
-    enabled: !!user,
-  })
-
-  // Sessions completed offline stay visible here until they sync, so the
-  // workout never appears to have vanished just because the write failed.
-  const [pendingLogs, setPendingLogs] = useState(() => (user?.uid ? getPendingWorkoutLogs(user.uid) : []))
-  useEffect(() => {
-    if (!user?.uid) return undefined
-    const refresh = () => setPendingLogs(getPendingWorkoutLogs(user.uid))
-    window.addEventListener(WORKOUT_LOGS_CHANGED, refresh)
-    return () => window.removeEventListener(WORKOUT_LOGS_CHANGED, refresh)
-  }, [user?.uid])
-
-  const logs = useMemo(() => {
-    const time = (log) => new Date(log.completedAt?.toDate?.() || log.completedAt || 0).getTime() || 0
-    const pending = pendingLogs.map(entry => ({ id: entry.id, ...entry.log, pending: true }))
-    const seen = new Set(remoteLogs.map(log => log.id))
-    return [...pending.filter(log => !seen.has(log.id)), ...remoteLogs].sort((a, b) => time(b) - time(a))
-  }, [remoteLogs, pendingLogs])
+  // One shared log source for Home, History, Stats and Profile. It merges
+  // queued offline sessions and excludes incomplete fragments everywhere.
+  const { logs, isError: logsError } = useWorkoutLogs()
 
   const { data: customWorkouts = [] } = useQuery({
     queryKey: ['custom-workouts', user?.uid],
@@ -286,6 +262,7 @@ export default function Home() {
             <h2 className="font-semibold">This week</h2>
             {streak > 0 && <span className="text-sm text-muted-foreground">{streak} day streak</span>}
           </div>
+          {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts. Refresh the page to try again.</p>}
           <div className="grid grid-cols-3 divide-x divide-border/50">
             {[
               ['Workouts', weekWorkouts, goalWorkouts],

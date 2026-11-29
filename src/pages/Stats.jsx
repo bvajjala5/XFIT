@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { db } from '@/lib/firestore';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore/lite';
-import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
+import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { AreaChart, Area, BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { Trophy, Flame, Calendar, Clock, TrendingUp, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -78,19 +76,11 @@ const CustomTooltip = ({ active, payload }) => {
 
 
 export default function Stats({ embedded = false } = {}) {
-  const { user, userData } = useAuth();
+  const { userData } = useAuth();
   const [range, setRange] = useState('1M');
   const [metric, setMetric] = useState('workouts');
 
-  const { data: logs = [] } = useQuery({
-    queryKey: ['workout-logs-stats', user?.uid],
-    queryFn: async () => {
-      if (!user) return [];
-      const snap = await getDocs(query(collection(db, 'users', user.uid, 'workouts'), orderBy('completedAt', 'desc')));
-      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    },
-    enabled: !!user,
-  });
+  const { logs, isError: logsError } = useWorkoutLogs();
 
   const streak = calcStreak(logs);
   const days = RANGE_OPTIONS.find(r => r.key === range)?.days || 30;
@@ -108,6 +98,7 @@ export default function Stats({ embedded = false } = {}) {
 
   const content = (
     <>
+      {logsError && <p role="alert" className="mb-4 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive">Couldn&rsquo;t load workouts. Refresh the page to try again.</p>}
       <StatsInsight
         logs={logs}
         userData={userData}

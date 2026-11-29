@@ -1,6 +1,7 @@
 import { db } from './firestore'
 import { doc, setDoc, Timestamp } from 'firebase/firestore/lite'
 import { track } from './usageAnalytics'
+import { isValidCompletedWorkout } from './workoutLogs'
 
 // Firestore's lite SDK does not keep an offline write queue, so completed
 // sessions get a durable local entry first. Writes use a client-generated id,
@@ -108,6 +109,7 @@ export function getPendingWorkoutLogs(uid) {
  */
 export async function saveWorkoutLog(uid, log) {
   if (!uid) throw new Error('A signed-in user is required to save a workout')
+  if (!isValidCompletedWorkout(log)) throw new Error('Workout is too short to log')
   const entry = makeEntry(uid, log)
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {

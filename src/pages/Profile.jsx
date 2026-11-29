@@ -3,9 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { auth } from '@/lib/firebase';
 import { db } from '@/lib/firestore';
 import { deleteUser } from 'firebase/auth';
-import { collection, getDocs, getDoc, deleteDoc, doc, query, orderBy, where } from 'firebase/firestore/lite';
-import { useQuery } from '@tanstack/react-query';
+import { collection, getDocs, getDoc, deleteDoc, doc, query, where } from 'firebase/firestore/lite';
 import { useAuth } from '@/lib/AuthContext';
+import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { clearAppCaches } from '@/lib/cache';
 import { getThemeMode, setThemeMode } from '@/lib/theme';
 import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
@@ -155,15 +155,7 @@ export default function Profile() {
     }
   }
 
-  const { data: logs=[] } = useQuery({
-    queryKey: ['workout-logs-profile', user?.uid],
-    queryFn: async () => {
-      if (!user) return [];
-      const snap = await getDocs(query(collection(db,'users',user.uid,'workouts'),orderBy('completedAt','desc')));
-      return snap.docs.map(d=>({id:d.id,...d.data()}));
-    },
-    enabled: !!user
-  });
+  const { logs, isError: logsError } = useWorkoutLogs();
 
   const handleSave = async () => {
     setSaving(true);
@@ -254,6 +246,7 @@ export default function Profile() {
       </div>
       <div className="space-y-2">
         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">All-time totals</p>
+        {logsError && <p role="alert" className="text-xs text-destructive">Couldn&rsquo;t load workouts. Refresh the page to try again.</p>}
         <div className="grid grid-cols-3 gap-3">
           <GlassCard className="text-center"><Dumbbell className="text-accent-ink w-4 h-4 mx-auto mb-1"/><div className="text-xl font-bold">{logs.length}</div><div className="text-[10px] text-muted-foreground">Workouts</div></GlassCard>
           <GlassCard className="text-center"><Clock className="w-4 h-4 text-accent-ink mx-auto mb-1"/><div className="text-xl font-bold">{totalMins}</div><div className="text-[10px] text-muted-foreground">Minutes</div></GlassCard>

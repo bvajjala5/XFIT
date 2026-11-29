@@ -277,7 +277,7 @@ export default function Landing() {
             </p>
 
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-center">
-              <Link to="/demo" className={`group ${PRIMARY_BUTTON}`}>
+              <Link to="/demo" className={`group ${PRIMARY_BUTTON} h-14 px-7 text-base sm:min-w-[264px]`}>
                 Try the 2-minute demo
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>

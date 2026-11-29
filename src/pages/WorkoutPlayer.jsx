@@ -818,9 +818,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       track('workout_logged', { workoutType, queued });
       if (queued) toast.success('Saved on this device — it will sync when you’re back online.');
       else toast.success('Workout logged');
-      ['workout-logs', 'workout-logs-stats', 'workout-logs-profile'].forEach((key) => {
-        queryClient.invalidateQueries({ queryKey: [key, user.uid] });
-      });
+      queryClient.invalidateQueries({ queryKey: ['workout-logs', user.uid] });
     } catch(e) {
       console.error('handleLogWorkout error:', e);
       toast.error('Could not save this workout. Please try again.');
