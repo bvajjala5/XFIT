@@ -6,13 +6,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Play, Clock, Flame, Dumbbell, Signal, Save, Check, RotateCcw, ScanFace } from 'lucide-react';
+import { ArrowLeft, Play, Clock, Flame, Dumbbell, Signal, Save, Check, RotateCcw, ScanFace, Repeat, Timer } from 'lucide-react';
 import { motion } from 'framer-motion';
 import GlassCard from '@/components/shared/GlassCard';
 import NotFound from '@/components/shared/NotFound';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
 import { cacheWorkout, findCachedWorkout } from '@/lib/workoutCache';
-import { normalizeExercise, plannedWorkoutSeconds } from '@/lib/exerciseTiming';
+import { firstNumber, normalizeExercise, plannedWorkoutSeconds, estimatedRepsSeconds } from '@/lib/exerciseTiming';
+import { buildPrepQuery, normalizePrepMode } from '@/lib/workoutPrep';
+import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking';
 import FormCheck from '@/components/workout/FormCheck';
 import WhyThisWorkout from '@/components/workout/WhyThisWorkout';
 import ShortOnTimeCard from '@/components/workout/ShortOnTimeCard';
@@ -58,14 +60,25 @@ function getStandardDefault(ex) {
   return normalizeExercise(ex).duration;
 }
 
+const clampReps = (value) => Math.min(999, Math.max(1, Math.round(Number(value) || 10)));
+
+function getDefaultReps(ex) {
+  return clampReps(firstNumber(ex?.reps));
+}
+
 export default function WorkoutDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const storageKey = `xfit_durations_${id}`;
+  const durationKey = `xfit_durations_${id}`;
+  const repsKey = `xfit_reps_${id}`;
+  const modeKey = `xfit_prep_mode_${id}`;
+  const totalKey = 'xfit_total_duration_' + id;
   const isLockedIn = id === 'locked-in';
 
   const [customDurations, setCustomDurations] = useState({});
+  const [customReps, setCustomReps] = useState({});
+  const [prepMode, setPrepMode] = useState(MODE_TIME);
   const [justSaved, setJustSaved] = useState(false);
   const [formExercise, setFormExercise] = useState(null);
 
@@ -79,8 +92,9 @@ export default function WorkoutDetail() {
           cacheWorkout(remote, user?.uid);
           return remote;
         }
-        // AI-saved and builder workouts live under the user, but are linked from the same
-        // library grid as global workouts. Resolve them here so the detail page doesn't 404.
+        // AI-saved and builder workouts live under the user, but are linked from
+        // the plan, Home and the library grid. Resolve them here so those links
+        // reach the same pre-workout page as catalog workouts.
         if (user) {
           const customSnap = await getDoc(doc(db, 'users', user.uid, 'customWorkouts', id));
           if (customSnap.exists()) {
@@ -98,24 +112,29 @@ export default function WorkoutDetail() {
     enabled: !!id,
   });
   const isCustom = !!workout?.isCustom;
+  const isRepsMode = prepMode === MODE_REPS;
 
   // Load the saved slider values once the workout resolves (and when navigating
   // between workouts), adjusting state during render instead of in an effect.
   const [loadedFor, setLoadedFor] = useState(null);
   if (workout && loadedFor !== workout.id) {
     setLoadedFor(workout.id);
-    let value = {};
-    const stored = localStorage.getItem(storageKey);
-    if (stored) {
+    const readMap = (key) => {
       try {
-        const parsed = JSON.parse(stored);
-        value = parsed && typeof parsed === 'object' ? parsed : {};
+        const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+        return parsed && typeof parsed === 'object' ? parsed : {};
       } catch {
-        localStorage.removeItem(storageKey);
-        value = {};
+        localStorage.removeItem(key);
+        return {};
       }
+    };
+    setCustomDurations(readMap(durationKey));
+    setCustomReps(readMap(repsKey));
+    try {
+      setPrepMode(normalizePrepMode(localStorage.getItem(modeKey)) || MODE_TIME);
+    } catch {
+      setPrepMode(MODE_TIME);
     }
-    setCustomDurations(value);
   }
 
   const getDefaultDuration = (ex, i) =>
@@ -124,45 +143,71 @@ export default function WorkoutDetail() {
   const getDuration = (ex, i) =>
     customDurations[i] !== undefined ? customDurations[i] : getDefaultDuration(ex, i);
 
+  const getReps = (ex, i) =>
+    customReps[i] !== undefined ? clampReps(customReps[i]) : getDefaultReps(ex);
 
   const handleSave = () => {
-    localStorage.setItem(storageKey, JSON.stringify(customDurations));
-    // Also save total duration so workout cards can display it correctly
-    const totalSecs = workout?.exercises?.reduce((s, ex, i) => {
-      const d = customDurations[i] !== undefined ? customDurations[i] : getDefaultDuration(ex, i);
-      return s + d;
-    }, 0) || 0;
-    localStorage.setItem('xfit_total_duration_' + id, String(Math.round(totalSecs / 60)));
+    try {
+      localStorage.setItem(durationKey, JSON.stringify(customDurations));
+      localStorage.setItem(repsKey, JSON.stringify(customReps));
+      localStorage.setItem(modeKey, prepMode);
+    } catch {
+      // Private mode: the current session still uses these values.
+    }
+    const totalSecs = workout?.exercises?.reduce((sum, ex, i) => (
+      sum + (isRepsMode
+        ? estimatedRepsSeconds(ex, getReps(ex, i), 15)
+        : getDuration(ex, i))
+    ), 0) || 0;
+    try {
+      localStorage.setItem(totalKey, String(Math.max(1, Math.round(totalSecs / 60))));
+    } catch { /* storage may be disabled */ }
     setJustSaved(true);
     setTimeout(() => setJustSaved(false), 2000);
   };
 
-  // Reset a single exercise to its default
+  // Reset a single exercise to its default in the active tab.
   const handleReset = (ex, i) => {
-    const defaultDur = getDefaultDuration(ex, i);
-    setCustomDurations(prev => ({ ...prev, [i]: defaultDur }));
+    setCustomDurations((prev) => ({ ...prev, [i]: getDefaultDuration(ex, i) }));
+    setCustomReps((prev) => ({ ...prev, [i]: getDefaultReps(ex) }));
   };
 
-  // Reset ALL exercises to defaults
+  // Reset ALL exercises to defaults and go back to the time sliders.
   const handleResetAll = () => {
     setCustomDurations({});
-    localStorage.removeItem(storageKey);
-    localStorage.removeItem('xfit_total_duration_' + id);
+    setCustomReps({});
+    setPrepMode(MODE_TIME);
+    try {
+      localStorage.removeItem(durationKey);
+      localStorage.removeItem(repsKey);
+      localStorage.removeItem(modeKey);
+      localStorage.removeItem(totalKey);
+    } catch { /* storage may be disabled */ }
   };
 
-  let savedTotalOverride = null;
-  try { savedTotalOverride = localStorage.getItem('xfit_total_duration_' + id); } catch {}
   const customDurationList = workout?.exercises?.map((_, i) => customDurations[i]) ?? null;
-  const plannedSeconds = workout
-    ? plannedWorkoutSeconds(workout, { durationOverrides: customDurationList, totalOverride: savedTotalOverride })
+  let savedTotalOverride = null;
+  try { savedTotalOverride = localStorage.getItem(totalKey); } catch {}
+  const repsPlannedSeconds = isRepsMode && workout?.exercises?.length
+    ? workout.exercises.reduce((sum, ex, i) => sum + estimatedRepsSeconds(ex, getReps(ex, i), 15), 0)
     : 0;
+  // Use the values on screen, not a total saved in the other tab. The saved
+  // total is only a fallback for workouts with no exercise list.
+  const timePlannedSeconds = workout?.exercises?.length
+    ? workout.exercises.reduce((sum, ex, i) => sum + getDuration(ex, i), 0)
+    : plannedWorkoutSeconds(workout, {
+        durationOverrides: customDurationList,
+        totalOverride: savedTotalOverride,
+      });
+  const plannedSeconds = workout ? (repsPlannedSeconds || timePlannedSeconds) : 0;
   const totalCustomMins = Math.max(1, Math.round(plannedSeconds / 60));
 
   const buildPlayerUrl = () => {
     if (!workout) return '#';
-    const durations = workout.exercises?.map((ex, i) => getDuration(ex, i));
+    const durations = workout.exercises?.map((ex, i) => getDuration(ex, i)) || [];
+    const reps = workout.exercises?.map((ex, i) => getReps(ex, i)) || [];
     const base = isCustom ? `/player/custom/${workout.id}` : `/player/${workout.id}`;
-    return `${base}?durations=${encodeURIComponent(JSON.stringify(durations))}`;
+    return `${base}${buildPrepQuery({ mode: prepMode, durations, reps })}`;
   };
 
   if (isLoading) return (
@@ -178,7 +223,9 @@ export default function WorkoutDetail() {
     actionLabel="Browse workouts"
   />;
 
-  const hasAnyCustom = Object.keys(customDurations).length > 0;
+  const hasAnyCustom = isRepsMode
+    || Object.keys(customDurations).length > 0
+    || Object.keys(customReps).length > 0;
 
   return (
     <div className="relative z-10 min-h-dvh-screen">
@@ -228,6 +275,24 @@ export default function WorkoutDetail() {
 
         <ShortOnTimeCard workout={workout} durationMinutes={totalCustomMins} />
 
+        {/* Reps/time switch: one tap swaps every slider on this page. */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setPrepMode((current) => (current === MODE_REPS ? MODE_TIME : MODE_REPS))}
+            aria-pressed={isRepsMode}
+            className={`soft-button min-h-[44px] text-sm ${isRepsMode ? 'border-primary/40 bg-primary/20 text-accent-ink' : 'text-foreground hover:text-accent-ink'}`}
+          >
+            {isRepsMode ? <Timer className="w-4 h-4" /> : <Repeat className="w-4 h-4" />}
+            {isRepsMode ? 'Switch to time' : 'Switch to reps'}
+          </button>
+          <p className="text-[11px] text-muted-foreground">
+            {isRepsMode
+              ? 'Set reps for each exercise. 15s break between sets.'
+              : 'Set how long each exercise lasts.'}
+          </p>
+        </div>
+
         {/* Exercises */}
         {workout.exercises?.length > 0 && (
           <div>
@@ -253,10 +318,15 @@ export default function WorkoutDetail() {
             <div className="space-y-3">
               {workout.exercises.map((ex, i) => {
                 const dur = getDuration(ex, i);
+                const reps = getReps(ex, i);
                 const defaultDur = getDefaultDuration(ex, i);
-                const isCustomized = customDurations[i] !== undefined && customDurations[i] !== defaultDur;
+                const defaultReps = getDefaultReps(ex);
+                const isCustomized = isRepsMode
+                  ? customReps[i] !== undefined && customReps[i] !== defaultReps
+                  : customDurations[i] !== undefined && customDurations[i] !== defaultDur;
                 const mins = Math.floor(dur / 60), secs = dur % 60;
                 const displayTime = mins > 0 ? `${mins}m${secs > 0 ? ' ' + secs + 's' : ''}` : `${secs}s`;
+                const metric = isRepsMode ? `${reps} reps` : displayTime;
 
                 return (
                   <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
@@ -269,6 +339,7 @@ export default function WorkoutDetail() {
                         <div>
                           <div className="font-medium text-sm">{ex.name}</div>
                           <div className="text-[11px] text-muted-foreground">
+                            {ex.sets ? `${ex.sets} sets · ` : ''}
                             {ex.reps ? `${ex.reps} reps` : ''}
                             {ex.weight ? ` · ${ex.weight}` : ''}
                           </div>
@@ -282,8 +353,8 @@ export default function WorkoutDetail() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-sm font-bold text-accent-ink ${isCustomized ? 'underline decoration-primary/50 underline-offset-4' : ''}`} title={isCustomized ? 'Edited duration' : undefined}>
-                          {displayTime}
+                        <span className={`text-sm font-bold text-accent-ink ${isCustomized ? 'underline decoration-primary/50 underline-offset-4' : ''}`} title={isCustomized ? `Edited ${isRepsMode ? 'reps' : 'duration'}` : undefined}>
+                          {metric}
                         </span>
                         {/* Per-exercise reset button */}
                         {isCustomized && (
@@ -295,14 +366,25 @@ export default function WorkoutDetail() {
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 px-1">
-                      <span className="text-[10px] text-muted-foreground w-6">15s</span>
-                      <input type="range" min={15} max={600} step={15} value={dur}
-                        onChange={e => setCustomDurations(prev => ({ ...prev, [i]: Number(e.target.value) }))}
-                        style={{ '--range-progress': `${Math.min(100, Math.max(0, ((dur - 15) / 585) * 100))}%` }}
-                        className="accent-range flex-1 h-1.5 cursor-pointer" />
-                      <span className="text-[10px] text-muted-foreground w-8 text-right">10m</span>
-                    </div>
+                    {isRepsMode ? (
+                      <div className="flex items-center gap-2 px-1">
+                        <span className="text-[10px] text-muted-foreground w-6">1</span>
+                        <input type="range" min={1} max={50} step={1} value={reps}
+                          onChange={e => setCustomReps(prev => ({ ...prev, [i]: Number(e.target.value) }))}
+                          style={{ '--range-progress': `${Math.min(100, Math.max(0, ((reps - 1) / 49) * 100))}%` }}
+                          className="accent-range flex-1 h-1.5 cursor-pointer" />
+                        <span className="text-[10px] text-muted-foreground w-8 text-right">50</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 px-1">
+                        <span className="text-[10px] text-muted-foreground w-6">15s</span>
+                        <input type="range" min={15} max={600} step={15} value={dur}
+                          onChange={e => setCustomDurations(prev => ({ ...prev, [i]: Number(e.target.value) }))}
+                          style={{ '--range-progress': `${Math.min(100, Math.max(0, ((dur - 15) / 585) * 100))}%` }}
+                          className="accent-range flex-1 h-1.5 cursor-pointer" />
+                        <span className="text-[10px] text-muted-foreground w-8 text-right">10m</span>
+                      </div>
+                    )}
                   </motion.div>
                 );
               })}

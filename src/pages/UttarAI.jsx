@@ -74,7 +74,7 @@ Rules:
 - reps is a string: "10", "8-12", "10 per leg", or "to failure".
 - rest_seconds must be 0-180. Keep notes under 12 words.
 - Respect injuries and limitations the person mentions.
-- If they ask for a multi-day or weekly plan, return {"type":"plan","plan":{"Monday":{"type":"workout","workout_title":"...","workout_duration":45,"workout_difficulty":"intermediate","exercises":[...]},"Tuesday":{"type":"rest","label":"Rest"},...}} instead.`
+- Return one workout only. If the request mentions a whole week, build the single first session described and let the person use Weekly plan mode for all seven days.`
 
 const PLAN_SYSTEM = `You are Uttar AI, a strength and conditioning coach inside the Uttar Fitness app.
 Build a weekly training plan. Return ONLY a JSON object, with no markdown fences and no prose, in this shape:
@@ -85,7 +85,7 @@ Rules:
 - 4-8 exercises per training day. Keep sessions within the requested time.
 - Use realistic weekly spacing and avoid training the same muscle group hard on back-to-back days.
 - duration_seconds is a number for holds/timed cardio, otherwise null. reps is a string such as "10" or "8-12".
-- If they only asked for a single workout, return {"name":"...","estimated_duration":30,"estimated_calories":250,"difficulty":"...","exercises":[...]} instead.`
+- If they name only one session, still return a complete seven-day week with that session included.`
 
 function buildContext(userData) {
   if (!userData) return ''
@@ -367,17 +367,28 @@ export default function UttarAI({ onClose, prefill = null }) {
 
   function systemFor(selectedMode) {
     const base = selectedMode === 'chat' ? CHAT_SYSTEM : selectedMode === 'plan' ? PLAN_SYSTEM : WORKOUT_SYSTEM
-    const parts = []
-    // Only chat needs to know where the person is; builders should just build.
-    if (selectedMode === 'chat') parts.push(`The person is currently on: ${currentScreen}.`)
+    const parts = [`The person is currently on: ${currentScreen}.`]
+    if (selectedMode === 'workout') {
+      parts.push('This is Workout mode. Return exactly one workout JSON object. Never return a weekly plan, even if earlier messages contain one or the request mentions several days.')
+    }
+    if (selectedMode === 'plan') {
+      parts.push('This is Weekly plan mode. Return exactly one seven-day plan JSON object. Never return a single workout by itself.')
+    }
     if (context) parts.push(`About this person:\n${context}`)
-    return parts.length ? `${base}\n\n${parts.join('\n\n')}` : base
+    return `${base}\n\n${parts.join('\n\n')}`
   }
 
-  function historyFrom(list) {
+  function historyFrom(list, selectedMode) {
+    const matchesMode = (m) => {
+      if (selectedMode === 'chat') return true
+      if (m.kind === 'workout' || m.kind === 'plan') return m.kind === selectedMode
+      return !m.mode || m.mode === selectedMode
+    }
     return list
-      .filter((m) => !m.error && m.content)
-      .slice(-12)
+      .filter((m) => !m.error && m.content && matchesMode(m))
+      // A shorter, mode-matched history keeps prompts quick and stops an old
+      // weekly plan from turning a workout request into another plan.
+      .slice(-6)
       .map((m) => {
         let extra = ''
         if (m.kind === 'workout' && m.payload) {
@@ -392,7 +403,7 @@ export default function UttarAI({ onClose, prefill = null }) {
         if (m.navActions?.length) {
           extra += `${extra ? ' ' : ''}Suggested destinations: ${m.navActions.map((a) => a.path).join(', ')}`
         }
-        return { role: m.role, content: `${m.content}${extra ? `\n${extra}` : ''}`.slice(0, 4000) }
+        return { role: m.role, content: `${m.content}${extra ? `\n${extra}` : ''}`.slice(0, 1800) }
       })
   }
 
@@ -412,7 +423,7 @@ export default function UttarAI({ onClose, prefill = null }) {
       if (selectedMode === 'chat') {
         const reply = await callAI({
           system: systemFor('chat'),
-          messages: historyFrom(nextMessages),
+          messages: historyFrom(nextMessages, 'chat'),
           maxTokens: 1200,
           allowMock: false,
           mode: 'chat',
@@ -427,32 +438,53 @@ export default function UttarAI({ onClose, prefill = null }) {
           id: newId(),
           role: 'assistant',
           kind: 'text',
+          mode: 'chat',
           content: prose || fallback,
           navActions,
         }])
       } else {
         const reply = await callAI({
           system: systemFor(selectedMode),
-          messages: historyFrom(nextMessages),
-          maxTokens: 2000,
+          messages: historyFrom(nextMessages, selectedMode),
+          maxTokens: 1600,
           allowMock: false,
           mode: selectedMode,
         })
         const parsed = parseAIResponse(reply)
+        const wrongKind = parsed && (
+          (selectedMode === 'workout' && parsed.kind !== 'workout')
+          || (selectedMode === 'plan' && parsed.kind !== 'plan')
+        )
 
         if (!parsed) {
           setMessages((prev) => [...prev, {
             id: newId(),
             role: 'assistant',
             kind: 'text',
+            mode: selectedMode,
             content: reply,
-            warning: 'I could not turn that into a workout card. Add a time, equipment, and experience level and try again.',
+            warning: selectedMode === 'plan'
+              ? 'I could not turn that into a weekly plan. Add a goal, days per week, and session length and try again.'
+              : 'I could not turn that into a workout card. Add a time, equipment, and experience level and try again.',
+          }])
+        } else if (wrongKind) {
+          // A weekly plan must never appear from a workout request opened on
+          // the workout page. Keep the response out and explain the fix.
+          setMessages((prev) => [...prev, {
+            id: newId(),
+            role: 'assistant',
+            kind: 'text',
+            mode: selectedMode,
+            content: selectedMode === 'workout'
+              ? 'That reply came back as a weekly plan, so I left it out of this workout request. Try again, or switch to Weekly plan mode.'
+              : 'That reply came back as a single workout, so I left it out of this plan request. Try again, or switch to Workout mode.',
           }])
         } else if (parsed.kind === 'plan') {
           setMessages((prev) => [...prev, {
             id: newId(),
             role: 'assistant',
             kind: 'plan',
+            mode: selectedMode,
             content: 'Here is a week that fits your request. Apply it when you are ready.',
             payload: parsed.days,
             prompt: content,
@@ -462,6 +494,7 @@ export default function UttarAI({ onClose, prefill = null }) {
             id: newId(),
             role: 'assistant',
             kind: 'workout',
+            mode: selectedMode,
             content: 'Here is a workout you can save and start.',
             payload: parsed.workout,
             prompt: content,
@@ -470,15 +503,18 @@ export default function UttarAI({ onClose, prefill = null }) {
       }
     } catch (err) {
       console.error('Uttar AI request failed', err)
-      const friendly = err?.code === 'AI_RATE_LIMITED'
-        ? 'That was a lot of requests at once. Give it a minute and try again.'
-        : /failed to fetch|network/i.test(err?.message || '')
-          ? 'I could not reach the AI coach. Check your connection and try again.'
-          : err?.message || 'Something went wrong. Please try again.'
+      const friendly = err?.code === 'AI_TIMEOUT'
+        ? 'The AI coach took too long. Try sending that again.'
+        : err?.code === 'AI_RATE_LIMITED'
+          ? 'That was a lot of requests at once. Give it a minute and try again.'
+          : /failed to fetch|network/i.test(err?.message || '')
+            ? 'I could not reach the AI coach. Check your connection and try again.'
+            : err?.message || 'Something went wrong. Please try again.'
       setMessages((prev) => [...prev, {
         id: newId(),
         role: 'assistant',
         kind: 'text',
+        mode: selectedMode,
         content: friendly,
         error: true,
       }])
@@ -657,7 +693,7 @@ export default function UttarAI({ onClose, prefill = null }) {
                       message={message}
                       saving={savingId === message.id}
                       onSave={handleSaveWorkout}
-                      onStart={(id) => navigate(`/player/custom/${id}`)}
+                      onStart={(id) => navigate(`/workouts/${id}`)}
                     />
                   ) : message.kind === 'plan' ? (
                     <PlanCard

@@ -210,7 +210,7 @@ export default function Home() {
   const goalMinutes = weeklyTargets.minutes
   const goalCalories = weeklyTargets.calories
   const scheduled = todaySchedule && !todaySchedule.is_rest_day ? todaySchedule : null
-  const scheduledLink = scheduled ? (scheduled.is_custom ? `/player/custom/${scheduled.workout_id}` : `/player/${scheduled.workout_id}`) : null
+  const scheduledLink = scheduled ? `/workouts/${scheduled.workout_id}` : null
   const todayText = todayLogged
     ? 'Workout done. Rest up and recover.'
     : scheduled ? `${scheduled.workout_title} · ${scheduled.workout_duration} min`
@@ -327,7 +327,7 @@ export default function Home() {
             <ul className="divide-y divide-border/40">
               {customWorkouts.filter((w) => !w.is_split_template).slice(0, 3).map((w) => (
                 <li key={w.id} className="flex items-center gap-1 pr-3 hover:bg-secondary/40 transition-colors">
-                  <Link to={`/player/custom/${w.id}`} className="flex-1 min-w-0 flex items-center gap-3 pl-5 py-3 min-h-[56px]">
+                  <Link to={`/workouts/${w.id}`} className="flex-1 min-w-0 flex items-center gap-3 pl-5 py-3 min-h-[56px]">
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{w.name}</p>
                       <p className="text-xs text-muted-foreground">Mine · {durationOf(w)} min · {w.exercises?.length || 0} exercises</p>

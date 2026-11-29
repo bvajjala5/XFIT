@@ -75,7 +75,7 @@ Rules:
 - reps: can be a number string like "12" or a range like "8-12" or "To failure"
 - Include 5-15 exercises appropriate to the description
 - Be realistic with timing and difficulty`
-      const text = await callAI({ system: systemPrompt, messages: [{ role: 'user', content: prompt }], maxTokens: 1500 })
+      const text = await callAI({ system: systemPrompt, messages: [{ role: 'user', content: prompt }], maxTokens: 1500, allowMock: false, mode: 'builder' })
       const result = parseAIResponse(text)
       if (!result) throw new Error('The AI did not return a usable workout.')
       track('custom_workout_generate_success')
@@ -129,7 +129,7 @@ Rules:
       track('custom_workout_saved', { source: 'builder' })
       queryClient.invalidateQueries({ queryKey: ['custom-workouts', user.uid] })
       toast.success('Workout saved!')
-      if (startNow) navigate(`/player/custom/${id}`)
+      if (startNow) navigate(`/workouts/${id}`)
       else navigate('/home')
     } catch (err) {
       console.error(err)

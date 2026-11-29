@@ -1,7 +1,7 @@
 // One place that decides how long an exercise takes, shared by the player, the plan and the workout templates.
 import { parseQuantity } from './workoutTracking.js'
 
-const firstNumber = (v) => { const m = String(v ?? '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null }
+export const firstNumber = (v) => { const m = String(v ?? '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null }
 
 /** Accepts library exercises ({duration, reps, sets}) and builder exercises ({duration_seconds, reps:"8-12", rest_seconds}). */
 export function normalizeExercise(ex = {}) {
@@ -76,6 +76,14 @@ export function plannedWorkoutSeconds(workout = {}, { durationOverrides = null, 
 
 export const plannedWorkoutMinutes = (workout = {}, options = {}) =>
   Math.round(plannedWorkoutSeconds(workout, options) / 60)
+
+/** Rough duration for a reps-first set: lifting time plus the short breaks. */
+export function estimatedRepsSeconds(ex = {}, reps, restSeconds = 15) {
+  const sets = Math.max(1, Number(ex.sets) || 1)
+  const count = Math.max(1, Math.round(Number(firstNumber(reps)) || 10))
+  const rest = Math.max(0, Math.round(Number(restSeconds ?? ex.rest_seconds) || 0))
+  return sets * count * 3 + Math.max(0, sets - 1) * rest
+}
 
 /** "3 sets of 10 reps", "12 reps", "45 seconds" */
 export function amountLabel(ex = {}, { short = false } = {}) {

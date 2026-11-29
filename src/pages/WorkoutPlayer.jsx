@@ -17,7 +17,10 @@ import FormCheck from '@/components/workout/FormCheck';
 import PostWorkoutDebrief from '@/components/workout/PostWorkoutDebrief';
 import AdaptiveCoachCue from '@/components/workout/AdaptiveCoachCue';
 import { toast } from 'sonner';
-import { normalizeExercise, normalizeDurationOverrides } from '@/lib/exerciseTiming';
+import {
+  normalizeDurationOverrides, estimatedRepsSeconds,
+} from '@/lib/exerciseTiming';
+import { normalizePrepMode, parsePrepJson, prepareWorkoutExercises } from '@/lib/workoutPrep';
 import { expectedWorkoutSeconds, isWorkoutTooFast, MIN_WORKOUT_DURATION_RATIO } from '@/lib/workoutValidation';
 import { savePR } from '@/lib/personalRecords';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
@@ -31,7 +34,7 @@ import { track, flushAnalytics } from '@/lib/usageAnalytics';
 import {
   MODE_REPS, MODE_TIME, createSession, restoreSession, persistSession,
   recordSet, nextPosition, setExerciseMode, adjust, sessionProgress, flattenSets,
-  detectMode, signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
+  signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
   DEFAULT_TRANSITION_SECONDS, transitionSeconds,
 } from '@/lib/workoutTracking';
 
@@ -246,14 +249,30 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         if (fromUrl) return fromUrl
       } catch { /* fall through to the locally saved values */ }
     }
-    // Detail saves slider values locally. Home starts the player directly, so
-    // honor those same values when a deep link has no explicit durations.
+    // Detail saves slider values locally. Home/plan starts now open the detail
+    // page first, but older links still honor those saved values.
     try {
       return normalizeDurationOverrides(JSON.parse(localStorage.getItem(`xfit_durations_${workoutId}`) || 'null'))
     } catch {
       return null
     }
   }, [customDurationsParam, workoutId]);
+
+  // Reps/time prep comes from the pre-workout page. A URL value wins; otherwise
+  // use the last saved choice so old deep links still behave consistently.
+  const prepModeParam = searchParams.get('mode');
+  const prepRepsParam = searchParams.get('reps');
+  const prepMode = useMemo(() => {
+    const fromUrl = normalizePrepMode(prepModeParam);
+    if (fromUrl) return fromUrl;
+    try { return normalizePrepMode(localStorage.getItem(`xfit_prep_mode_${workoutId}`)); }
+    catch { return null; }
+  }, [prepModeParam, workoutId]);
+  const customReps = useMemo(() => {
+    if (prepRepsParam) return parsePrepJson(decodeURIComponent(prepRepsParam));
+    try { return parsePrepJson(localStorage.getItem(`xfit_reps_${workoutId}`)); }
+    catch { return null; }
+  }, [prepRepsParam, workoutId]);
 
   // Hybrid tracking state. `session` holds one record per completed set; the
   // remaining values describe the set currently on screen.
@@ -392,26 +411,31 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     enabled: !!workoutId
   });
 
-  const exercises = useMemo(() => {
-    if (!workout?.exercises) return [];
-    return workout.exercises.map((raw,i) => {
-      // Decide the mode from the source exercise before normalizeExercise adds
-      // default sets/duration. Otherwise timed intervals with reps+duration
-      // look like single-set strength work and stop auto-advancing.
-      const mode = detectMode(raw);
-      const ex = normalizeExercise(raw);   // handles builder-style fields (duration_seconds, "8-12" reps)
-      if (customDurations && customDurations[i] !== undefined) return {...ex, duration:customDurations[i], mode};
-      return {...ex, mode};
-    });
-  }, [workout, customDurations]);
+  // Build the live list from the same prep settings the person chose on the
+  // pre-workout page. Mode is decided before defaults are added so timed
+  // intervals with reps+duration do not accidentally become strength sets.
+  const exercises = useMemo(() => prepareWorkoutExercises(workout?.exercises || [], {
+    mode: prepMode,
+    reps: customReps,
+    durations: customDurations,
+  }), [workout, prepMode, customReps, customDurations]);
 
-  // How long this workout should take. The durations the user picked on the
-  // detail sliders (or the durations stored with the workout) are the source of
-  // truth; the plan's rounded duration is only a fallback for empty workouts.
+  // How long this workout should take. Reps-first sessions use the count-based
+  // estimate; timed sessions keep using the detail-page duration sliders.
   const expectedSeconds = useMemo(() => {
-    const selectedSeconds = exercises.reduce((s, e) => s + exerciseDurationSeconds(e), 0);
+    // Use the live session when it exists so an in-player reps/time switch also
+    // updates the "finished too fast" check, not just the visible timer.
+    const source = session?.exercises?.length ? session.exercises : exercises;
+    const selectedSeconds = source.reduce((sum, ex) => {
+      if (ex.mode === MODE_REPS) {
+        const sets = ex.setCount || ex.sets || 1;
+        const rest = ex.restSeconds ?? ex.rest_seconds ?? 15;
+        return sum + estimatedRepsSeconds({ sets, rest_seconds: rest }, ex.repsTarget ?? ex.reps ?? ex.target, rest);
+      }
+      return sum + (ex.secondsTarget ?? ex.duration ?? ex.target ?? exerciseDurationSeconds(ex));
+    }, 0);
     return expectedWorkoutSeconds(workout, selectedSeconds);
-  }, [workout, exercises]);
+  }, [workout, exercises, session]);
 
   const caloriesFor = (seconds) => Math.round(
     (workout?.calories_estimate || 200) * Math.min(seconds / (expectedSeconds || 1800), 1.2)
@@ -640,7 +664,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     persistSession(next);
     const pos = nextPosition(next, exIndexRef.current, setIndexRef.current);
     if (!pos.done && pos.exIndex === exIndexRef.current) {
-      const rest = ex.restSeconds || 30;
+      const rest = ex.restSeconds ?? 30;
       setPhase('rest'); phaseRef.current = 'rest';
       setRestLeft(rest); restLeftRef.current = rest;
       speakText(`Rest for ${rest} seconds`, voiceEnabled);
@@ -714,9 +738,16 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     const ex = session?.exercises[exIndex];
     if (!ex) return;
     if (ex.mode === MODE_REPS) {
-      const next = adjust(value, 0, 0, 999);
+      const next = adjust(value, 0, 0, ex.target);
       actualRef.current = next;
       setActual(next);
+      // Reaching the chosen rep target completes the set automatically, so the
+      // 15s break starts without an extra tap. +/- is still available for
+      // corrections and for finishing a set early.
+      if (next >= ex.target && phaseRef.current === 'work' && !isPaused) {
+        triggerFlash();
+        finishSet('manual');
+      }
     } else {
       const next = adjust(value, 0, 0, ex.target);
       elapsedRef.current = next;

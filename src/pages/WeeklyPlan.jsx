@@ -204,7 +204,7 @@ export default function WeeklyPlan() {
                   <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
                 </button>
                 {!rest && (
-                  <Link to={e.is_custom ? `/player/custom/${e.workout_id}` : `/player/${e.workout_id}`} aria-label={`Start ${e.workout_title}`}
+                  <Link to={`/workouts/${e.workout_id}`} aria-label={`Prepare ${e.workout_title}`}
                     className="icon-button mr-3 h-11 w-11 rounded-full border-primary/25 bg-primary/10 text-accent-ink hover:bg-primary/20 hover:text-accent-ink">
                     <Play className="w-4 h-4 fill-current" />
                   </Link>

@@ -6,6 +6,7 @@ import {
   normalizeDurationOverrides,
   plannedWorkoutMinutes,
   plannedWorkoutSeconds,
+  estimatedRepsSeconds,
 } from './exerciseTiming.js'
 
 test('typed duration becomes the value shown on the timer', () => {
@@ -63,6 +64,11 @@ test('explicit slider overrides win, then a saved total, then the exercise sum',
   assert.equal(plannedWorkoutSeconds(workout, { totalOverride: '8' }), 480)
   assert.equal(plannedWorkoutSeconds(workout, { durationOverrides: [120], totalOverride: '8' }), 180)
   assert.equal(plannedWorkoutSeconds({ duration: 12 }, {}), 12)
+})
+
+test('reps mode estimates include lifting time and short breaks', () => {
+  assert.equal(estimatedRepsSeconds({ sets: 3, rest_seconds: 75 }, 10), 120)
+  assert.equal(estimatedRepsSeconds({ sets: 2 }, '8-12', 15), 63)
 })
 
 test('duration overrides keep their exercise index', () => {

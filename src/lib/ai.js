@@ -176,15 +176,17 @@ export function isAIProxyConfigured() {
   return Boolean(PROXY_URL && !PROXY_URL.includes('your-proxy-url'));
 }
 
-// allowMock: workout building can fall back to the local generator, but the conversational
-// coach must never pretend a failed request was answered, so chat passes false.
+// The coach must never pretend a failed request was answered, so real screens
+// pass allowMock:false. A client timeout keeps a slow model from holding the UI
+// open indefinitely while the worker tries multiple models.
 export async function callAI({
   system,
   messages,
   maxTokens = 1000,
-  allowMock = true,
+  allowMock = false,
   image = null,
   mode = 'chat',
+  timeoutMs = 20000,
 }) {
   const userPrompt = messages?.find((m) => m.role === 'user')?.content || '';
 
@@ -194,6 +196,8 @@ export async function callAI({
   }
 
   track('ai_request', { mode });
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), Math.max(5000, timeoutMs)) : null;
 
   try {
     const token = await idToken();
@@ -201,6 +205,7 @@ export async function callAI({
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ system, messages, maxTokens, mode, ...(image ? { image } : {}) }),
+      ...(controller ? { signal: controller.signal } : {}),
     });
     const data = await res.json().catch(() => ({}));
 
@@ -220,9 +225,17 @@ export async function callAI({
   } catch (err) {
     if (err.code) throw err;
     track('ai_request_failure', { mode });
+    if (err.name === 'AbortError') {
+      const timeout = aiError('The AI coach took too long. Try that again.', 504, 'AI_TIMEOUT');
+      if (!allowMock) throw timeout;
+      console.warn('AI request timed out, falling back to mock:', err);
+      return await getMockResponse(userPrompt);
+    }
     if (err.message?.includes('sign in')) throw err;
     if (!allowMock) throw err;
     console.warn('AI request failed, falling back to mock:', err);
     return await getMockResponse(userPrompt);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }

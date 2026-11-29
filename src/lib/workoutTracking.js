@@ -19,6 +19,13 @@ const clampInt = (value, fallback, min, max) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
 }
 
+// AI workouts use strings like "8-12" and "10 per leg"; the first number is
+// the target the player should count toward.
+const firstRepsNumber = (value) => {
+  const match = String(value ?? '').match(/\d+(?:\.\d+)?/)
+  return match ? Number(match[0]) : value
+}
+
 export function normalizeMode(value) {
   return value === MODE_REPS || value === MODE_TIME ? value : null
 }
@@ -48,7 +55,7 @@ export function targetFor(ex, mode) {
   if (mode === MODE_TIME) {
     return clampInt(ex?.duration ?? ex?.duration_seconds, DEFAULT_SECONDS, 1, 3600)
   }
-  return clampInt(ex?.reps, DEFAULT_REPS, 1, 999)
+  return clampInt(firstRepsNumber(ex?.reps), DEFAULT_REPS, 1, 999)
 }
 
 export function signatureFor(exercises) {
@@ -66,6 +73,18 @@ export function signatureFor(exercises) {
     .join('::')
 }
 
+/** Session state uses camelCase fields; rebuild the source-key signature from them. */
+function sessionSignature(exercises) {
+  return signatureFor((exercises || []).map((ex) => ({
+    name: ex?.name,
+    mode: ex?.mode,
+    reps: ex?.repsTarget,
+    duration: ex?.secondsTarget,
+    sets: ex?.setCount,
+    rest_seconds: ex?.restSeconds,
+  })))
+}
+
 /** Build a fresh session. `sets` holds one record per completed set, or null. */
 export function createSession(exercises) {
   const list = Array.isArray(exercises) ? exercises : []
@@ -81,7 +100,7 @@ export function createSession(exercises) {
         mode,
         setCount,
         target: targetFor(raw, mode),
-        repsTarget: clampInt(raw?.reps, DEFAULT_REPS, 1, 999),
+        repsTarget: clampInt(firstRepsNumber(raw?.reps), DEFAULT_REPS, 1, 999),
         secondsTarget: clampInt(raw?.duration ?? raw?.duration_seconds, DEFAULT_SECONDS, 1, 3600),
         weight: raw?.weight ? String(raw.weight) : '',
         restSeconds: clampInt(raw?.rest_seconds, DEFAULT_REST_SECONDS, 0, 600),
@@ -96,19 +115,19 @@ export function createSession(exercises) {
 export function setExerciseMode(session, exIndex, mode) {
   const nextMode = normalizeMode(mode)
   if (!nextMode || !session?.exercises?.[exIndex]) return session
-  return {
-    ...session,
-    exercises: session.exercises.map((ex, i) => {
-      if (i !== exIndex || ex.mode === nextMode) return ex
-      const raw = { reps: ex.repsTarget, duration: ex.secondsTarget }
-      return {
-        ...ex,
-        mode: nextMode,
-        target: targetFor(raw, nextMode),
-        // Completed sets keep the metric they were actually performed with.
-      }
-    }),
-  }
+  const exercises = session.exercises.map((ex, i) => {
+    if (i !== exIndex || ex.mode === nextMode) return ex
+    const raw = { reps: ex.repsTarget, duration: ex.secondsTarget }
+    return {
+      ...ex,
+      mode: nextMode,
+      target: targetFor(raw, nextMode),
+      // Rep sets move on after a short break instead of a full rest period.
+      restSeconds: nextMode === MODE_REPS ? DEFAULT_TRANSITION_SECONDS : ex.restSeconds,
+      // Completed sets keep the metric they were actually performed with.
+    }
+  })
+  return { ...session, signature: sessionSignature(exercises), exercises }
 }
 
 export function adjust(value, delta, min = 0, max = 9999) {
@@ -173,10 +192,8 @@ export function firstIncomplete(session) {
 export function setRestSeconds(session, exIndex, seconds) {
   if (!session?.exercises?.[exIndex]) return session
   const restSeconds = clampInt(seconds, DEFAULT_REST_SECONDS, 0, 600)
-  return {
-    ...session,
-    exercises: session.exercises.map((ex, i) => (i === exIndex ? { ...ex, restSeconds } : ex)),
-  }
+  const exercises = session.exercises.map((ex, i) => (i === exIndex ? { ...ex, restSeconds } : ex))
+  return { ...session, signature: sessionSignature(exercises), exercises }
 }
 
 /** Distinct exercises with at least one completed set (for workout logs). */

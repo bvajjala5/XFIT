@@ -23,7 +23,7 @@ export default function PostWorkoutDebrief({ workout, totalTime = 0, calories = 
       : 0;
     const delta = average > 0 ? Math.round(((minutes - average) / average) * 100) : 0;
     const completedSets = session?.exercises?.reduce(
-      (sum, ex) => sum + (ex?.sets?.filter((set) => set?.completed).length || 0),
+      (sum, ex) => sum + (ex?.sets?.filter(Boolean).length || 0),
       0,
     ) || 0;
 

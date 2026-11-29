@@ -43,6 +43,8 @@ test('targetFor picks the metric that matches the mode', () => {
   assert.equal(targetFor({ reps: 8, duration: 60 }, MODE_TIME), 60)
   assert.equal(targetFor({}, MODE_REPS), 10)
   assert.equal(targetFor({}, MODE_TIME), 30)
+  assert.equal(targetFor({ reps: '8-12' }, MODE_REPS), 8)
+  assert.equal(targetFor({ reps: '10 per leg' }, MODE_REPS), 10)
 })
 
 test('createSession normalizes sets, targets, rest and intervals without mutating input', () => {
@@ -74,9 +76,13 @@ test('setExerciseMode switches the metric and keeps the session immutable', () =
   const timed = setExerciseMode(session, 0, MODE_TIME)
   assert.equal(timed.exercises[0].mode, MODE_TIME)
   assert.equal(timed.exercises[0].target, 30)
+  assert.notEqual(timed.signature, session.signature)
   assert.equal(session.exercises[0].mode, MODE_REPS)
   assert.equal(setExerciseMode(session, 0, 'bogus'), session)
   assert.equal(setExerciseMode(session, 99, MODE_TIME), session)
+  const reps = setExerciseMode(createSession(exercises), 1, MODE_REPS)
+  assert.equal(reps.exercises[1].mode, MODE_REPS)
+  assert.equal(reps.exercises[1].restSeconds, DEFAULT_TRANSITION_SECONDS)
 })
 
 test('adjust clamps to a safe range and rounds', () => {
@@ -165,6 +171,7 @@ test('setRestSeconds updates one exercise without touching the others', () => {
   const session = createSession(exercises)
   const next = setRestSeconds(session, 0, 75)
   assert.equal(next.exercises[0].restSeconds, 75)
+  assert.notEqual(next.signature, session.signature)
   assert.equal(next.exercises[1].restSeconds, DEFAULT_REST_SECONDS)
   assert.equal(session.exercises[0].restSeconds, 90)
   assert.equal(setRestSeconds(session, 0, 9999).exercises[0].restSeconds, 600)
