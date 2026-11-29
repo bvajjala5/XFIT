@@ -32,6 +32,7 @@ const RELEASES = [
       'Workout minutes now come from one shared calculation, so cards, the weekly plan picker, the pre-workout page, the start button and the player agree — including Core Crusher.',
       'Voice cues now use a single natural US English coach voice, and the voice picker has been removed.',
       'Voice rep counting now reacts as soon as it hears the next number instead of waiting for the end of a sentence, while still accepting only the exact next rep.',
+      'Home weekly targets now come from your saved goals instead of stale device values, with goal inputs clamped to realistic ranges so a mistyped number cannot show a goal like 350,000 calories.',
       'Fast consecutive voice reps no longer get merged into “12”: the counter now understands that “1” followed by “2” means two reps, without accepting a number that skips ahead.',
       'The original home, health, stats, workouts and profile screen previews now drift automatically on both the landing page and the sign-in page; swipe or drag left and right to browse them yourself.',
       'Home-screen web apps on iPhone now use an opaque status bar so the greeting and name stay crisp instead of softening under a translucent bar.',

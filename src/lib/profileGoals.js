@@ -45,6 +45,30 @@ const ALL_GOALS = PROFILE_GOAL_CATEGORIES.flatMap((category) => category.goals);
 const GOAL_BY_ID = new Map(ALL_GOALS.map((goal) => [goal.id, goal]));
 const TIME_GOAL_IDS = new Set(['bedtime', 'wake_time']);
 
+// Keep saved goals inside a realistic range. Without this, a mistyped number
+// can make Home show things like "549 of 350,000" calories.
+const GOAL_LIMITS = {
+  workouts_per_week: [1, 14],
+  mins_per_session: [1, 300],
+  weekly_minutes: [1, 10080],
+  daily_calories: [500, 10000],
+  daily_protein: [1, 1000],
+  daily_water: [1, 40],
+  sleep_hours: [1, 24],
+  daily_steps: [100, 200000],
+  weekly_distance: [0.1, 1000],
+  active_calories: [50, 5000],
+};
+const WEEKLY_CALORIE_LIMIT = 35000;
+
+export function clampGoalValue(id, value) {
+  const number = Number(typeof value === 'string' ? value.trim() : value);
+  if (!Number.isFinite(number)) return GOAL_BY_ID.get(id)?.default ?? 0;
+  const limits = GOAL_LIMITS[id];
+  if (!limits) return Math.max(0, number);
+  return Math.min(limits[1], Math.max(limits[0], number));
+}
+
 export function goalCurrent(goals, id, fallback) {
   const entry = goals?.[id];
   if (entry === undefined || entry === null) return fallback;
@@ -92,7 +116,7 @@ export function normalizeGoalValue(id, value) {
   if (!goal) return value;
   if (!isValidGoalValue(id, value)) return goal.default;
   if (TIME_GOAL_IDS.has(id)) return String(value).trim();
-  return Number(typeof value === 'string' ? value.trim() : value);
+  return clampGoalValue(id, value);
 }
 
 // Mirror the editable goals into the device-local keys used by Home, water,
@@ -106,7 +130,7 @@ export function syncProfileGoalsToLocalStorage(goals, storage, dispatchEvent) {
     const entry = goals?.[id];
     const raw = entry && typeof entry === 'object' ? entry.current : entry;
     const number = Number(typeof raw === 'string' ? raw.trim() : raw);
-    return Number.isFinite(number) ? number : null;
+    return Number.isFinite(number) ? clampGoalValue(id, number) : null;
   };
 
   const water = current('daily_water');
@@ -117,7 +141,7 @@ export function syncProfileGoalsToLocalStorage(goals, storage, dispatchEvent) {
   if (workouts !== null) set('xfit_goals_workouts_per_week', workouts);
   const activeCalories = current('active_calories');
   if (activeCalories !== null) {
-    set('xfit_goals_weekly_calories', activeCalories * 7);
+    set('xfit_goals_weekly_calories', Math.min(WEEKLY_CALORIE_LIMIT, activeCalories * 7));
     set('xfit_calories_goal', activeCalories);
   }
   const weeklyMinutes = current('weekly_minutes');
@@ -155,4 +179,25 @@ export function syncProfileGoalsToLocalStorage(goals, storage, dispatchEvent) {
   }
 
   if (typeof dispatchEvent === 'function') dispatchEvent(new Event('storage'));
+}
+
+/**
+ * Goals for the Home summary. Firestore goals win; device-local values are a
+ * fallback for signed-out/older accounts and are always clamped before use.
+ */
+export function getHomeGoals(savedGoals, storage) {
+  const goals = hydrateProfileGoals(savedGoals);
+  const read = (id, key, fallback) => {
+    const fromGoals = Number(goalCurrent(goals, id, NaN));
+    if (Number.isFinite(fromGoals)) return clampGoalValue(id, fromGoals);
+    const stored = storage?.getItem?.(key);
+    const fromStorage = Number(stored);
+    return Number.isFinite(fromStorage) ? clampGoalValue(id, fromStorage) : fallback;
+  };
+
+  const workouts = read('workouts_per_week', 'xfit_goals_workouts_per_week', 3);
+  const minutes = read('weekly_minutes', 'xfit_goals_weekly_minutes', 150);
+  const activeCalories = read('active_calories', 'xfit_calories_goal', 500);
+  const calories = Math.min(WEEKLY_CALORIE_LIMIT, activeCalories * 7);
+  return { workouts, minutes, calories };
 }

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore/lite'
 import { db } from '@/lib/firestore'
 import { calcStreak, localDateStr, getLocalWeekday } from '@/lib/utils'
+import { getHomeGoals, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link } from 'react-router-dom'
 import { Sparkles, ChevronRight, Play, Circle, CheckCircle2, ClipboardCheck, Zap, Share2, ArrowUp, CalendarDays } from 'lucide-react'
@@ -113,6 +114,13 @@ export default function Home() {
     seedWorkouts(user?.uid)
   }, [user?.uid])
 
+  // Repair stale device-local goal keys (older builds could write huge calorie
+  // goals) from the user's saved goals, without firing a storage event.
+  useEffect(() => {
+    if (!userDoc?.goals || typeof window === 'undefined') return
+    syncProfileGoalsToLocalStorage(hydrateProfileGoals(userDoc.goals), window.localStorage)
+  }, [userDoc?.goals])
+
   const { data: workouts = [] } = useQuery({
     queryKey: ['workouts'],
     queryFn: fetchWorkoutLibrary,
@@ -195,9 +203,10 @@ export default function Home() {
   const recommended = workouts.find(w => userDoc?.preferred_types?.includes(w.type)) || workouts[0]
 
   const quote = getDailyQuote()
-  const goalWorkouts = Number(localStorage.getItem('xfit_goals_workouts_per_week')) || 7
-  const goalMinutes = Number(localStorage.getItem('xfit_goals_weekly_minutes')) || 150
-  const goalCalories = Number(localStorage.getItem('xfit_goals_weekly_calories')) || 2000
+  const { workouts: goalWorkouts, minutes: goalMinutes, calories: goalCalories } = getHomeGoals(
+    userDoc?.goals,
+    typeof window !== 'undefined' ? window.localStorage : null,
+  )
   const scheduled = todaySchedule && !todaySchedule.is_rest_day ? todaySchedule : null
   const scheduledLink = scheduled ? (scheduled.is_custom ? `/player/custom/${scheduled.workout_id}` : `/player/${scheduled.workout_id}`) : null
   const todayText = todayLogged

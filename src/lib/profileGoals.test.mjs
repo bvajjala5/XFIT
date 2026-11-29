@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  clampGoalValue,
   defaultProfileGoals,
+  getHomeGoals,
   goalCurrent,
   hydrateProfileGoals,
   isValidGoalValue,
@@ -53,6 +55,38 @@ test('goal values validate and fall back to defaults', () => {
   assert.equal(normalizeGoalValue('daily_calories', 'abc'), 2200);
   assert.equal(normalizeGoalValue('bedtime', '11:00 PM'), '11:00 PM');
   assert.equal(normalizeGoalValue('bedtime', ''), '10:30');
+});
+
+test('goal values are clamped to a realistic range', () => {
+  assert.equal(clampGoalValue('active_calories', '50000'), 5000);
+  assert.equal(clampGoalValue('active_calories', 500), 500);
+  assert.equal(clampGoalValue('workouts_per_week', 0), 1);
+  assert.equal(clampGoalValue('weekly_minutes', 100000), 10080);
+  assert.equal(normalizeGoalValue('active_calories', '50000'), 5000);
+});
+
+test('home goals come from saved goals and ignore corrupt local values', () => {
+  const storage = fakeStorage({
+    xfit_goals_workouts_per_week: '4',
+    xfit_goals_weekly_minutes: '30',
+    xfit_goals_weekly_calories: '350000',
+    xfit_calories_goal: '50000',
+  });
+  const goals = {
+    workouts_per_week: { current: 4 },
+    weekly_minutes: { current: 30 },
+    active_calories: { current: 500 },
+  };
+  assert.deepEqual(getHomeGoals(goals, storage), {
+    workouts: 4,
+    minutes: 30,
+    calories: 3500,
+  });
+  assert.deepEqual(getHomeGoals(null, storage), {
+    workouts: 3,
+    minutes: 150,
+    calories: 3500,
+  });
 });
 
 test('syncing goals updates device-local tracker keys', () => {

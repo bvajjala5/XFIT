@@ -8,6 +8,7 @@ import { Dumbbell, Moon, Utensils, Footprints, Target, ChevronDown, ChevronUp, P
 import {
   PROFILE_GOAL_CATEGORIES,
   hydrateProfileGoals,
+  normalizeGoalValue,
   syncProfileGoalsToLocalStorage,
 } from '@/lib/profileGoals';
 
@@ -49,7 +50,7 @@ export default function GoalsCard() {
     const previous = goalDataRef.current;
     const prev = previous[id]?.current;
     const history = [...(previous[id]?.history||[]),{value:prev,updatedAt:new Date().toISOString()}];
-    const updated = {...previous,[id]:{current:newVal,history}};
+    const updated = {...previous,[id]:{current:normalizeGoalValue(id, newVal),history}};
     goalDataRef.current = updated;
     setGoalData(updated);
     setEditingGoal(null);
