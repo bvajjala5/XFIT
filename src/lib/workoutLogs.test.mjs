@@ -21,6 +21,15 @@ test('short sessions are not completed workouts', () => {
   assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ type: 'run', distance: 2.4, elapsed: 8 })), true);
 });
 
+test('serialized Firestore timestamps keep their original date', () => {
+  const log = normalizeWorkoutLog({
+    id: 'queued',
+    duration: 600,
+    completedAt: { seconds: 1764324000, nanoseconds: 0 },
+  });
+  assert.equal(log.completedDate.toISOString(), '2025-11-28T10:00:00.000Z');
+});
+
 test('logs sort newest first', () => {
   const sorted = sortWorkoutLogs([
     normalizeWorkoutLog({ id: 'old', completedAt: '2026-11-20T10:00:00.000Z' }),

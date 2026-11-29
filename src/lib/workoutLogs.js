@@ -3,16 +3,48 @@
 
 const MIN_COMPLETED_SECONDS = 10;
 
+/** Accept Firestore Timestamps, serialized Timestamps, Dates, ISO strings and ms. */
+export function coerceDate(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  if (typeof value === 'number') {
+    const fromNumber = new Date(value);
+    return Number.isNaN(fromNumber.getTime()) ? null : fromNumber;
+  }
+  if (typeof value === 'object') {
+    if (typeof value.toDate === 'function') {
+      const fromTimestamp = value.toDate();
+      return fromTimestamp instanceof Date && !Number.isNaN(fromTimestamp.getTime()) ? fromTimestamp : null;
+    }
+    if (Number.isFinite(value.seconds)) {
+      const millis = value.seconds * 1000 + Math.floor((value.nanoseconds || 0) / 1_000_000);
+      const fromSerialized = new Date(millis);
+      return Number.isNaN(fromSerialized.getTime()) ? null : fromSerialized;
+    }
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function logTimestamp(log) {
+  const date = coerceDate(
+    log?.completedDate ?? log?.completedAt ?? log?.createdAt ?? log?.date ?? log?.timestamp,
+  );
+  return date ? date.getTime() : 0;
+}
+
 export function normalizeWorkoutLog(raw = {}) {
   const completedAt = raw.completedAt ?? raw.createdAt ?? raw.date ?? raw.timestamp ?? null;
-  const completedDate = completedAt?.toDate?.() || new Date(completedAt || 0);
+  const completedDate = coerceDate(completedAt);
   const duration = Number(raw.duration_seconds ?? raw.duration ?? raw.elapsed ?? 0);
   const calories = Number(raw.calories_burned ?? raw.calories ?? 0);
   return {
     ...raw,
     id: raw.id,
     completedAt,
-    completedDate: Number.isNaN(completedDate.getTime()) ? null : completedDate,
+    completedDate,
     duration_seconds: Number.isFinite(duration) ? Math.max(0, duration) : 0,
     calories_burned: Number.isFinite(calories) ? Math.max(0, calories) : 0,
   };
@@ -28,6 +60,5 @@ export function isValidCompletedWorkout(log) {
 }
 
 export function sortWorkoutLogs(logs) {
-  const time = (log) => log.completedDate?.getTime?.() || new Date(log.completedAt || 0).getTime() || 0;
-  return [...logs].sort((a, b) => time(b) - time(a));
+  return [...logs].sort((a, b) => logTimestamp(b) - logTimestamp(a));
 }

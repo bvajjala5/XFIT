@@ -224,5 +224,26 @@ export function getHomeGoals(savedGoals, storage) {
  */
 export function getHomeWeeklyTargets(savedGoals, storage) {
   const { workouts, minutes, activeCalories } = getHomeGoals(savedGoals, storage);
-  return { workouts, minutes, calories: activeCalories * 7 };
+  let weeklyMinutes = minutes;
+
+  // Older accounts may have workouts/session length but no saved weekly total.
+  // Derive it from those goals instead of showing the untouched default.
+  const savedNumber = (value) => (
+    value === null || value === undefined || value === '' ? NaN : Number(value)
+  );
+  const hasSavedMinutes = Number.isFinite(savedNumber(goalCurrent(savedGoals, 'weekly_minutes', null)))
+    || Number.isFinite(savedNumber(storage?.getItem?.('xfit_goals_weekly_minutes')));
+  if (!hasSavedMinutes) {
+    const sessions = savedNumber(goalCurrent(savedGoals, 'workouts_per_week', null));
+    const perSession = savedNumber(goalCurrent(savedGoals, 'mins_per_session', null));
+    const storedSessions = savedNumber(storage?.getItem?.('xfit_goals_workouts_per_week'));
+    const storedPerSession = savedNumber(storage?.getItem?.('xfit_goals_mins_per_session'));
+    const sourceSessions = Number.isFinite(sessions) ? sessions : storedSessions;
+    const sourcePerSession = Number.isFinite(perSession) ? perSession : storedPerSession;
+    if (sourceSessions > 0 && sourcePerSession > 0) {
+      weeklyMinutes = clampGoalValue('weekly_minutes', sourceSessions * sourcePerSession);
+    }
+  }
+
+  return { workouts, minutes: weeklyMinutes, calories: activeCalories * 7 };
 }

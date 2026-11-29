@@ -2,6 +2,9 @@
 // No top-level browser-API or firebase imports so `node --test` can load this
 // module directly; firestore is imported dynamically inside loadGoals/saveGoals.
 
+import { startOfLocalWeek } from './utils.js'
+import { logTimestamp } from './workoutLogs.js'
+
 export const STORAGE_KEY = 'xfit_goals_tracker_v1'
 export const GOALS_CHANGED = 'xfit-goals-changed'
 
@@ -104,22 +107,22 @@ export function evaluateGoal(item, ctx) {
 }
 
 // Derive the data context (today, streak, weekly totals) from workout logs.
-// Deterministic when `now` is passed. Logs may carry Firestore Timestamps
-// (completedAt?.toDate?.()) — same handling as Home.jsx.
+// Deterministic when `now` is passed. The week is Sunday-to-now, matching the
+// Home "This week" card rather than a rolling seven-day window.
 export function computeContext(logs = [], now = new Date()) {
   const list = Array.isArray(logs) ? logs : []
-  const time = (log) => {
-    const raw = log?.completedAt?.toDate?.() || log?.completedAt || log?.createdAt || 0
-    return new Date(raw).getTime() || 0
-  }
-  const weekAgo = new Date(now.getTime() - 7 * 86400000)
-  const weekLogs = list.filter((l) => time(l) >= weekAgo.getTime() && time(l) <= now.getTime())
+  const time = (log) => logTimestamp(log)
+  const weekStart = startOfLocalWeek(now).getTime()
+  const weekLogs = list.filter((l) => time(l) >= weekStart && time(l) <= now.getTime())
   const todayStr = localDateStr(now)
-  const todayLogged = list.some((l) => localDateStr(new Date(time(l))) === todayStr)
+  const todayLogged = list.some((l) => time(l) > 0 && localDateStr(new Date(time(l))) === todayStr)
 
   // Deterministic streak (same walk-back logic as utils.calcStreak, but
   // anchored at `now` instead of Date.now()).
-  const dates = [...new Set(list.map((l) => localDateStr(new Date(time(l)))))].sort().reverse()
+  const dates = [...new Set(list
+    .map((l) => time(l))
+    .filter((value) => value > 0)
+    .map((value) => localDateStr(new Date(value))))].sort().reverse()
   let streak = 0
   for (let i = 0; i < 90; i++) {
     const check = localDateStr(new Date(now.getTime() - i * 86400000))

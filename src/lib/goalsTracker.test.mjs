@@ -187,9 +187,9 @@ test('computeContext week-window math with fixed now', () => {
   assert.equal(ctx.streak, 1)
 })
 
-test('computeContext counts a log exactly 7 days back as in-week', () => {
-  const ctx = computeContext([logAt(7)], now)
-  assert.equal(ctx.weekWorkouts, 1)
+test('computeContext keeps Sunday onward and excludes the previous week', () => {
+  assert.equal(computeContext([logAt(6)], now).weekWorkouts, 1)
+  assert.equal(computeContext([logAt(7)], now).weekWorkouts, 0)
 })
 
 test('computeContext streak from consecutive days', () => {

@@ -7,7 +7,12 @@ export const MAX_IMPORT_ROWS = 200
 const HEADERS = {
   date: ['activity date', 'start time', 'started at', 'date', 'timestamp', 'completed at', 'completedat', 'completed_at'],
   distance: ['distance', 'distance mi', 'distance miles', 'distance km', 'distance kilometers', 'distance meters'],
-  duration: ['duration', 'moving time', 'elapsed time', 'duration seconds', 'duration minutes', 'duration min', 'minutes'],
+  duration: [
+    'duration', 'moving time', 'elapsed time', 'time',
+    'duration seconds', 'duration second', 'duration s', 'duration sec', 'duration secs',
+    'duration minutes', 'duration minute', 'duration min', 'minutes', 'minute',
+    'elapsed seconds', 'elapsed s', 'moving time s', 'time s', 'seconds', 'second', 'secs', 'sec',
+  ],
   calories: ['calories', 'calories burned', 'active calories', 'kcal'],
   steps: ['steps', 'step count', 'total steps'],
   title: ['activity name', 'title', 'name', 'workout'],
@@ -109,7 +114,7 @@ export function parseDurationSeconds(value, header = '') {
   if (!Number.isFinite(number) || number <= 0) return null
   // A bare number in a column named "seconds" is seconds; everywhere else
   // workout exports conventionally use minutes.
-  return /\bseconds?\b/i.test(String(header ?? '')) ? number : number * 60
+  return /\b(s|sec|secs|seconds?)\b/i.test(String(header ?? '')) ? number : number * 60
 }
 
 function parseCompletedAt(value) {

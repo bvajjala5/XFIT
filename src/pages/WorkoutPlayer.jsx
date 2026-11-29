@@ -35,6 +35,11 @@ import {
   DEFAULT_TRANSITION_SECONDS, transitionSeconds,
 } from '@/lib/workoutTracking';
 
+function makeCompletionId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
+  return `workout-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
 // ── Voice: one natural-sounding US English coach, no voice picker ──
 const GOOD_US_VOICES = [
   /Microsoft (Aria|Jenny|Guy|Davis|Sonia|Ryan|Libby).*Online/i, // Edge/Windows neural voices
@@ -333,6 +338,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const dropOffTrackedRef = useRef(false);
   const dropOffReadyRef = useRef(false);
   const completedRef = useRef(false);
+  const finishedRef = useRef(false);
+  const completionIdRef = useRef(null);
+  const loggingRef = useRef(false);
+  const [logging, setLogging] = useState(false);
 
 
   useEffect(() => {
@@ -473,6 +482,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     trackedSessionKeyRef.current = sessionKey;
     dropOffTrackedRef.current = false;
     completedRef.current = false;
+    finishedRef.current = false;
+    completionIdRef.current = null;
     track(
       sessionOrigin === 'resumed' ? 'workout_resumed' : 'workout_started',
       { workoutType: isCustom ? 'custom' : 'builtin' },
@@ -529,7 +540,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     // Ignore StrictMode's synchronous mount/unmount rehearsal in development.
     const readyTimer = window.setTimeout(() => { dropOffReadyRef.current = true; }, 0);
     const onPageHide = () => {
-      if (!sessionRef.current || completedRef.current) return;
+      if (!sessionRef.current || finishedRef.current || completedRef.current) return;
       trackDropOff('pagehide');
       void flushAnalytics();
     };
@@ -537,7 +548,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     return () => {
       window.clearTimeout(readyTimer);
       window.removeEventListener('pagehide', onPageHide);
-      if (dropOffReadyRef.current && sessionRef.current && !completedRef.current) trackDropOff('unmount');
+      if (dropOffReadyRef.current && sessionRef.current && !finishedRef.current && !completedRef.current) trackDropOff('unmount');
       dropOffReadyRef.current = false;
     };
   }, [trackDropOff]);
@@ -583,7 +594,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       pendingNextRef.current = null;
       setPendingNext(null);
       setTransitionLeft(0); transitionLeftRef.current = 0;
-      trackCompleted();
+      finishedRef.current = true;
+      if (!completionIdRef.current) completionIdRef.current = makeCompletionId();
       speakText('Workout complete. You crushed it today.', voiceEnabled);
       setIsComplete(true);
       setPoseEnabled(false);
@@ -610,7 +622,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     }
     commitNext(nextSession, pos);
     speakText(`Set ${pos.setIndex + 1}`, voiceEnabled);
-  }, [voiceEnabled, trackCompleted, commitNext]);
+  }, [voiceEnabled, commitNext]);
 
   const finishSet = useCallback((source = 'manual') => {
     const current = sessionRef.current;
@@ -790,17 +802,24 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     announcedRef.current = { exIndex: -1, countdown: false };
     dropOffTrackedRef.current = false;
     completedRef.current = false;
+    finishedRef.current = false;
+    completionIdRef.current = null;
     toast.success('Workout restarted from the first set.');
   }, [exercises]);
 
   const handleLogWorkout = async () => {
     if (!user) { navigate('/home'); return; }
+    if (loggingRef.current) return;
     if (isWorkoutTooFast(totalTime, expectedSeconds)) {
       toast.error(`This workout was completed too quickly to count. Finish at least ${formatTime(minimumSeconds)} of the ${Math.round(expectedSeconds / 60)}-minute session before logging it.`);
       return;
     }
+    loggingRef.current = true;
+    setLogging(true);
     try {
+      if (!completionIdRef.current) completionIdRef.current = makeCompletionId();
       const { queued } = await saveWorkoutLog(user.uid, {
+        id: completionIdRef.current,
         workout_id: workoutId,
         workout_title: workout?.title||workout?.name||'',
         workout_type: workout?.type||'',
@@ -816,6 +835,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       });
       const workoutType = isCustom ? 'custom' : 'builtin';
       track('workout_logged', { workoutType, queued });
+      trackCompleted();
       if (queued) toast.success('Saved on this device — it will sync when you’re back online.');
       else toast.success('Workout logged');
       queryClient.invalidateQueries({ queryKey: ['workout-logs', user.uid] });
@@ -823,6 +843,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       console.error('handleLogWorkout error:', e);
       toast.error('Could not save this workout. Please try again.');
       return;
+    } finally {
+      loggingRef.current = false;
+      setLogging(false);
     }
     persistSession(null);
     navigate('/home');
@@ -1043,9 +1066,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
                     className="flex-1 h-11 rounded-2xl bg-secondary/50 text-sm font-semibold hover:bg-secondary transition-colors">
                     Back
                   </button>
-                  <button onClick={handleLogWorkout}
-                    className="flex-1 h-11 rounded-2xl primary-gradient text-primary-foreground text-sm font-bold active:scale-[0.98] transition-transform">
-                    Save and log
+                  <button onClick={handleLogWorkout} disabled={logging}
+                    className="flex-1 h-11 rounded-2xl primary-gradient text-primary-foreground text-sm font-bold active:scale-[0.98] transition-transform disabled:opacity-50">
+                    {logging ? 'Saving…' : 'Save and log'}
                   </button>
                 </div>
               </motion.div>

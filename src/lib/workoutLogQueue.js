@@ -1,7 +1,7 @@
 import { db } from './firestore'
 import { doc, setDoc, Timestamp } from 'firebase/firestore/lite'
 import { track } from './usageAnalytics'
-import { isValidCompletedWorkout } from './workoutLogs'
+import { coerceDate, isValidCompletedWorkout } from './workoutLogs'
 
 // Firestore's lite SDK does not keep an offline write queue, so completed
 // sessions get a durable local entry first. Writes use a client-generated id,
@@ -56,26 +56,40 @@ function makeId() {
   return `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-function makeEntry(uid, log) {
+function makeEntry(uid, log, mirror) {
   const { id: _ignored, pending: _pending, ...data } = log || {}
   return {
     id: log?.id || makeId(),
     uid,
     queuedAt: new Date().toISOString(),
     log: data,
+    ...(mirror ? { mirror } : {}),
   }
 }
 
-function toFirestore(entry) {
-  const when = new Date(entry.log?.completedAt || entry.queuedAt)
-  return {
-    ...entry.log,
-    completedAt: Number.isNaN(when.getTime()) ? Timestamp.now() : Timestamp.fromDate(when),
+function firestoreData(data, fallbackDate) {
+  const next = { ...data }
+  if ('completedAt' in next) {
+    next.completedAt = Timestamp.fromDate(coerceDate(next.completedAt) || fallbackDate)
   }
+  return next
 }
 
 function writeEntry(entry) {
-  return setDoc(doc(db, 'users', entry.uid, 'workouts', entry.id), toFirestore(entry))
+  const when = coerceDate(entry.log?.completedAt || entry.log?.createdAt || entry.queuedAt) || new Date()
+  const writes = [setDoc(
+    doc(db, 'users', entry.uid, 'workouts', entry.id),
+    firestoreData(entry.log, when),
+  )]
+  // Runs keep a second `runs` mirror for export/run history. Writing it here
+  // means queued/offline runs are mirrored too, with the same stable id/date.
+  if (entry.mirror?.collection && entry.mirror.id) {
+    writes.push(setDoc(
+      doc(db, 'users', entry.uid, entry.mirror.collection, entry.mirror.id),
+      firestoreData(entry.mirror.data || {}, when),
+    ))
+  }
+  return Promise.all(writes)
 }
 
 function withTimeout(promise, ms) {
@@ -107,10 +121,10 @@ export function getPendingWorkoutLogs(uid) {
  * out), the session is queued locally instead of being lost.
  * Returns `{ queued: true }` when it is waiting for a connection.
  */
-export async function saveWorkoutLog(uid, log) {
+export async function saveWorkoutLog(uid, log, { mirror } = {}) {
   if (!uid) throw new Error('A signed-in user is required to save a workout')
   if (!isValidCompletedWorkout(log)) throw new Error('Workout is too short to log')
-  const entry = makeEntry(uid, log)
+  const entry = makeEntry(uid, log, mirror)
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     if (!enqueue(entry)) throw new Error('Could not store this workout on the device')
@@ -120,6 +134,7 @@ export async function saveWorkoutLog(uid, log) {
 
   try {
     await withTimeout(writeEntry(entry), WRITE_TIMEOUT_MS)
+    notifyChanged()
     return { queued: false, id: entry.id }
   } catch (error) {
     console.warn('Workout log write failed; keeping it on this device.', error)
@@ -136,12 +151,17 @@ export async function flushWorkoutLogQueue(uid) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0
 
   const pending = getPendingWorkoutLogs(uid)
+  const invalidIds = new Set(pending.filter((entry) => !isValidCompletedWorkout(entry.log)).map((entry) => entry.id))
+  if (invalidIds.size) {
+    writeQueue(readQueue().filter((item) => !invalidIds.has(item.id)))
+  }
   let synced = 0
 
   for (const entry of pending) {
+    if (invalidIds.has(entry.id)) continue
     try {
       await withTimeout(writeEntry(entry), WRITE_TIMEOUT_MS)
-      const remaining = readQueue().filter((item) => item.id !== entry.id)
+      const remaining = readQueue().filter((item) => !(item.id === entry.id && item.queuedAt === entry.queuedAt))
       writeQueue(remaining)
       synced += 1
     } catch (error) {

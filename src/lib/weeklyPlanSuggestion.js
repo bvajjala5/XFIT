@@ -2,14 +2,15 @@
 // here: the caller decides whether to apply the proposed move.
 
 import { DAYS } from '@/data/splits';
-import { goalCurrent } from '@/lib/profileGoals';
-import { recentWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
+import { getHomeGoals } from '@/lib/profileGoals';
+import { logTimestamp } from '@/lib/workoutLogs';
+import { thisWeekWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
 
-const dayIndex = (key) => DAYS.findIndex(([dayKey]) => dayKey === key);
+// Schedule keys stay Mon–Sun; the suggestion window rotates to Sun–Sat so it
+// matches Home's "This week" reset.
+const WEEK_ORDER = [...DAYS.slice(6), ...DAYS.slice(0, 6)];
 
-function logTime(log) {
-  return new Date(log?.completedAt?.toDate?.() || log?.completedAt || 0).getTime() || 0;
-}
+const dayIndex = (key) => WEEK_ORDER.findIndex(([dayKey]) => dayKey === key);
 
 function sameWorkout(log, entry) {
   const logId = log?.workout_id || log?.workoutId;
@@ -19,39 +20,24 @@ function sameWorkout(log, entry) {
   return Boolean(a && b && a === b);
 }
 
-function savedGoalValue(key, fallback) {
-  try {
-    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
-    return raw === null ? fallback : raw;
-  } catch {
-    return fallback;
-  }
-}
-
-/** Find one missed session and one free later day in the current Mon–Sun week. */
+/** Find one missed session and one free later day in the current Sun–Sat week. */
 export function buildWeeklyAdjustSuggestion({ schedule = {}, logs = [], goals = {}, todayKey = '', nowMs = Date.now() } = {}) {
   const todayIndex = dayIndex(todayKey);
-  if (todayIndex < 1 || todayIndex >= DAYS.length) return null;
+  if (todayIndex < 0 || todayIndex >= WEEK_ORDER.length) return null;
 
-  const now = new Date(nowMs);
-  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
-  const weekLogs = recentWorkoutLogs(logs, 7, nowMs).filter((log) => {
-    const time = logTime(log);
-    return time >= weekStart && time <= nowMs;
-  });
-  const weekdayKeyFor = (log) => DAYS[(new Date(logTime(log)).getDay() + 6) % 7]?.[0];
+  const weekLogs = thisWeekWorkoutLogs(logs, nowMs);
+  const weekdayKeyFor = (log) => WEEK_ORDER[new Date(logTimestamp(log)).getDay()]?.[0];
 
-  const weeklyGoal = Math.max(1, Math.round(Number(goalCurrent(
+  const weeklyGoal = getHomeGoals(
     goals,
-    'workouts_per_week',
-    savedGoalValue('xfit_goals_workouts_per_week', 3),
-  )) || 3));
+    typeof localStorage === 'undefined' ? null : localStorage,
+  ).workouts;
 
-  const laterDays = DAYS.slice(todayIndex + 1)
+  const laterDays = WEEK_ORDER.slice(todayIndex + 1)
     .filter(([key]) => !schedule[key] || schedule[key].is_rest_day);
   if (!laterDays.length) return null;
 
-  const missed = DAYS.slice(0, todayIndex).find(([key]) => {
+  const missed = WEEK_ORDER.slice(0, todayIndex).find(([key]) => {
     const entry = schedule[key];
     if (!entry || entry.is_rest_day || !entry.workout_id) return false;
     return !weekLogs.some((log) => weekdayKeyFor(log) === key && sameWorkout(log, entry));
@@ -61,7 +47,7 @@ export function buildWeeklyAdjustSuggestion({ schedule = {}, logs = [], goals = 
   const [missedKey, , missedLabel] = missed;
   const [laterKey, , laterLabel] = laterDays[0];
   const entry = schedule[missedKey];
-  const plannedThisWeek = DAYS.filter(([key]) => {
+  const plannedThisWeek = WEEK_ORDER.filter(([key]) => {
     const day = schedule[key];
     return day && !day.is_rest_day && day.workout_id;
   }).length;
@@ -73,6 +59,7 @@ export function buildWeeklyAdjustSuggestion({ schedule = {}, logs = [], goals = 
     entry,
     facts: {
       // Counts only — day names stay in the UI copy and never enter the prompt.
+      period: 'sunday_to_now',
       missedDaysAgo: todayIndex - dayIndex(missedKey),
       moveToDaysAhead: dayIndex(laterKey) - todayIndex,
       plannedWorkoutsThisWeek: plannedThisWeek,

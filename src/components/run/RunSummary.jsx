@@ -1,9 +1,10 @@
+import { useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import GlassCard from '@/components/shared/GlassCard'
 import { Button } from '@/components/ui/button'
 import { Trophy, Navigation, Footprints, Flame, Clock, TrendingUp, RotateCcw } from 'lucide-react'
-import { saveRun as persistRun } from '@/lib/runSave'
+import { makeRunId, saveRun as persistRun } from '@/lib/runSave'
 import { formatDistance, formatPace, normalizeDistanceUnit, unitConfig } from '@/lib/distanceUnits'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
@@ -17,6 +18,8 @@ function formatTime(s) {
 
 export default function RunSummary({ summary, userId, unit = 'miles' }) {
   const navigate = useNavigate()
+  const [saving, setSaving] = useState(false)
+  const runIdRef = useRef(summary?.id || makeRunId())
   const { distance = 0, elapsed = 0, steps = 0, calories = 0, pace = 0, splits = [], distanceUnit: savedUnit } = summary || {}
   const distanceUnit = normalizeDistanceUnit(savedUnit || unit)
   const config = unitConfig(distanceUnit)
@@ -32,6 +35,8 @@ export default function RunSummary({ summary, userId, unit = 'miles' }) {
 
   async function saveRun() {
     if (!userId) { toast.error('Not signed in'); return }
+    if (saving) return
+    setSaving(true)
     try {
       const { queued } = await persistRun(userId, {
         distance,
@@ -41,15 +46,18 @@ export default function RunSummary({ summary, userId, unit = 'miles' }) {
         pace,
         splits,
         distanceUnit,
-      })
-      // Only the coarse source bucket is recorded — no distance, pace or time.
-      track('run_completed', { source: 'gps' })
+      }, { id: runIdRef.current })
+      // Queued runs are not durable completions yet, so they stay out of the
+      // completed-run count until the queue flushes successfully.
+      if (!queued) track('run_completed', { source: 'gps' })
       toast.success(queued
         ? 'Saved on this device — it will sync when you’re back online.'
         : 'Run saved!')
     } catch (err) {
       console.error('Save run error:', err)
       toast.error('Failed to save: ' + (err.message || 'Unknown error'))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -133,8 +141,8 @@ export default function RunSummary({ summary, userId, unit = 'miles' }) {
         <Button variant="outline" className="flex-1 rounded-xl h-12 gap-2" onClick={() => navigate('/home')}>
           <RotateCcw className="w-4 h-4" /> Done
         </Button>
-        <Button className="flex-1 rounded-xl h-12 gap-2" onClick={saveRun}>
-          <Navigation className="w-4 h-4" /> Save Run
+        <Button className="flex-1 rounded-xl h-12 gap-2" onClick={saveRun} disabled={saving}>
+          <Navigation className="w-4 h-4" /> {saving ? 'Saving…' : 'Save Run'}
         </Button>
       </div>
     </div>

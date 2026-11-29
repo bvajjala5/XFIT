@@ -19,7 +19,7 @@ import { useAuth } from '@/lib/AuthContext'
 import { callAI } from '@/lib/ai'
 import { parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
-import { goalCurrent } from '@/lib/profileGoals'
+import { getHomeWeeklyTargets } from '@/lib/profileGoals'
 import {
   APP_GUIDE, NAV_OUTPUT_RULES, describeLocation, extractNavActions, findNavSuggestions,
 } from '@/lib/appNavigation'
@@ -90,8 +90,6 @@ Rules:
 function buildContext(userData) {
   if (!userData) return ''
   const parts = []
-  const first = String(userData.full_name || '').trim().split(/\s+/)[0]
-  if (first) parts.push(`Name: ${first}`)
   if (userData.fitness_goal) parts.push(`Fitness goal: ${userData.fitness_goal}`)
   const goal = userData.goal && userData.goal !== userData.fitness_goal ? userData.goal : ''
   if (goal) parts.push(`Main goal: ${goal}`)
@@ -99,10 +97,13 @@ function buildContext(userData) {
   if (Array.isArray(userData.preferred_types) && userData.preferred_types.length) {
     parts.push(`Preferred training: ${userData.preferred_types.join(', ')}`)
   }
-  const workouts = goalCurrent(userData.goals, 'workouts_per_week', null)
-  const weeklyMinutes = goalCurrent(userData.goals, 'weekly_minutes', null)
-  if (workouts !== null && workouts !== undefined) parts.push(`Workout goal: ${workouts} sessions per week`)
-  if (weeklyMinutes !== null && weeklyMinutes !== undefined) parts.push(`Weekly time goal: ${weeklyMinutes} minutes`)
+  const targets = getHomeWeeklyTargets(
+    userData.goals,
+    typeof window !== 'undefined' ? window.localStorage : null,
+  )
+  parts.push(`Workout goal: ${targets.workouts} sessions per week`)
+  parts.push(`Weekly time goal: ${targets.minutes} minutes`)
+  parts.push(`Weekly active calorie goal: ${targets.calories} calories`)
   return parts.join('\n')
 }
 

@@ -5,13 +5,13 @@ import useGroundedInsight from '@/hooks/useGroundedInsight';
 
 /** Compact debrief shown on the completion screen. No health data, no writes. */
 export default function PostWorkoutDebrief({ workout, totalTime = 0, calories = 0, session, tooFast = false }) {
-  const { data: logs = [] } = useWorkoutLogs();
+  const { logs, isError } = useWorkoutLogs();
 
   const insight = useMemo(() => {
     const type = String(workout?.type || workout?.category || 'workout').replace(/_/g, ' ').slice(0, 32);
     const minutes = Math.max(0, Math.round(totalTime / 60));
     const exerciseCount = workout?.exercises?.length || 0;
-    const similar = logs.filter((log) => {
+    const similar = isError ? [] : logs.filter((log) => {
       const candidate = String(log.workout_type || log.workoutType || log.type || '').replace(/_/g, ' ');
       return candidate && candidate === type;
     });
@@ -28,7 +28,9 @@ export default function PostWorkoutDebrief({ workout, totalTime = 0, calories = 
     ) || 0;
 
     let fallback;
-    if (tooFast) {
+    if (isError) {
+      fallback = `Good session. You finished ${exerciseCount} exercises in ${minutes} minutes. Next time, add one set or five minutes.`;
+    } else if (tooFast) {
       fallback = 'This session ended early. Restart it when you have the full time to get the most from the plan.';
     } else if (average >= 5 && delta >= 10) {
       fallback = `Nice work. You trained ${delta}% longer than your recent ${type} sessions. Keep that pace and add one controlled set next time.`;
@@ -52,12 +54,13 @@ export default function PostWorkoutDebrief({ workout, totalTime = 0, calories = 
       },
       fallback,
     };
-  }, [logs, workout?.type, workout?.category, workout?.exercises?.length, totalTime, calories, session, tooFast]);
+  }, [logs, isError, workout?.type, workout?.category, workout?.exercises?.length, totalTime, calories, session, tooFast]);
 
   const { data } = useGroundedInsight({
     kind: 'debrief',
     facts: insight.facts,
     fallback: insight.fallback,
+    enabled: !isError,
   });
 
   return (

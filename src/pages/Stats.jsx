@@ -5,6 +5,7 @@ import { AreaChart, Area, BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tool
 import { Trophy, Flame, Calendar, Clock, TrendingUp, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { localDateStr, calcStreak } from '@/lib/utils';
+import { previousWeekWorkoutLogs } from '@/lib/workoutInsightFacts';
 import Badges from '@/components/shared/Badges';
 import GoalsCard from '@/components/stats/GoalsCard';
 import StatsInsight from '@/components/stats/StatsInsight';
@@ -58,7 +59,6 @@ function buildWeeklyData(logs) {
   });
   return Object.values(weeks)
     .sort((a, b) => a.key.localeCompare(b.key))
-    .slice(-8)
     .map(w => ({ ...w, label: new Date(w.key + 'T12:00:00').toLocaleDateString('en', { month: 'short', day: 'numeric' }) }));
 }
 
@@ -85,11 +85,12 @@ export default function Stats({ embedded = false } = {}) {
   const streak = calcStreak(logs);
   const days = RANGE_OPTIONS.find(r => r.key === range)?.days || 30;
   const dailyData = buildDailyData(logs, days);
-  const weeklyData = buildWeeklyData(logs);
+  const allWeeklyData = buildWeeklyData(logs);
+  const weeklyData = allWeeklyData.slice(-8);
   const totalMins = Math.round(logs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60);
   const totalCals = logs.reduce((s, l) => s + (l.calories_burned || 0), 0);
-  const bestWeek = Math.max(...weeklyData.map(w => w.workouts), 0);
-  const previousWeekWorkouts = weeklyData.length > 1 ? (weeklyData[weeklyData.length - 2]?.workouts || 0) : 0;
+  const bestWeek = Math.max(...allWeeklyData.map(w => w.workouts), 0);
+  const previousWeekWorkouts = previousWeekWorkoutLogs(logs).length;
 
   const typeCounts = {};
   logs.forEach(l => { const t = l.workout_type || 'other'; typeCounts[t] = (typeCounts[t] || 0) + 1; });

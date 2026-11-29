@@ -4,33 +4,39 @@ import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { useAuth } from '@/lib/AuthContext';
 import { useUttarAI } from '@/components/ai/UttarAIContext';
 import useGroundedInsight from '@/hooks/useGroundedInsight';
-import { goalCurrent } from '@/lib/profileGoals';
-import { recentWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
+import { getHomeWeeklyTargets } from '@/lib/profileGoals';
+import { thisWeekWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
 
 /** Explains how the session connects to recent training and saved goals. */
 export default function WhyThisWorkout({ workout, durationMinutes }) {
   const { userData } = useAuth();
   const openAI = useUttarAI();
-  const { data: logs = [] } = useWorkoutLogs();
+  const { logs, isError } = useWorkoutLogs();
 
   const insight = useMemo(() => {
-    const weekLogs = recentWorkoutLogs(logs);
+    const weekLogs = thisWeekWorkoutLogs(logs);
     const workouts = weekLogs.length;
     const minutes = workoutMinutes(weekLogs);
-    const goals = userData?.goals || {};
-    const goalWorkouts = Number(goalCurrent(goals, 'workouts_per_week', localStorage.getItem('xfit_goals_workouts_per_week') || 3)) || 3;
-    const goalMinutes = Number(goalCurrent(goals, 'weekly_minutes', localStorage.getItem('xfit_goals_weekly_minutes') || 150)) || 150;
+    const targets = getHomeWeeklyTargets(
+      userData?.goals,
+      typeof window !== 'undefined' ? window.localStorage : null,
+    );
+    const goalWorkouts = targets.workouts;
+    const goalMinutes = targets.minutes;
     const type = String(workout?.type || workout?.category || 'workout').replace(/_/g, ' ').slice(0, 32);
     const duration = Math.max(1, Math.round(Number(durationMinutes) || 0));
-    const fallback = workouts === 0
-      ? `This ${duration}-minute ${type} session is a simple way to start toward ${goalWorkouts} workouts this week.`
-      : workouts >= goalWorkouts
-        ? `You’ve already logged ${workouts} workouts this week. This ${duration}-minute ${type} session adds useful volume.`
-        : `You’ve logged ${workouts} of ${goalWorkouts} workouts this week. This ${duration}-minute ${type} session keeps you on track.`;
+    const fallback = isError
+      ? `This ${duration}-minute ${type} session adds useful volume. Your weekly progress is unavailable right now.`
+      : workouts === 0
+        ? `This ${duration}-minute ${type} session is a simple way to start toward ${goalWorkouts} workouts this week.`
+        : workouts >= goalWorkouts
+          ? `You’ve already logged ${workouts} workouts this week. This ${duration}-minute ${type} session adds useful volume.`
+          : `You’ve logged ${workouts} of ${goalWorkouts} workouts this week. This ${duration}-minute ${type} session keeps you on track.`;
     return {
       facts: {
-        workoutsLast7Days: workouts,
-        minutesLast7Days: minutes,
+        period: 'sunday_to_now',
+        workoutsThisWeek: workouts,
+        minutesThisWeek: minutes,
         goalWorkouts,
         goalMinutes,
         workoutType: type,
@@ -39,12 +45,13 @@ export default function WhyThisWorkout({ workout, durationMinutes }) {
       },
       fallback,
     };
-  }, [logs, userData?.goals, workout?.type, workout?.category, workout?.exercises?.length, durationMinutes]);
+  }, [logs, userData?.goals, workout?.type, workout?.category, workout?.exercises?.length, durationMinutes, isError]);
 
   const { data } = useGroundedInsight({
     kind: 'whyWorkout',
     facts: insight.facts,
     fallback: insight.fallback,
+    enabled: !isError,
   });
 
   return (

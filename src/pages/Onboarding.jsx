@@ -70,6 +70,10 @@ export default function Onboarding({ onComplete }) {
   const toggleType = (id) => setTypes((prev) => prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]);
 
   const updateGoal = (id, value, deriveWeeklyMinutes = false) => {
+    if (id === 'mins_per_session') {
+      const numeric = Number(value);
+      if (Number.isFinite(numeric)) setMinutes(numeric);
+    }
     setGoalData((prev) => {
       const next = { ...prev, [id]: { ...prev[id], current: value } };
       return deriveWeeklyMinutes ? withDerivedWeeklyMinutes(next) : next;

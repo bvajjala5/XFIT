@@ -140,6 +140,21 @@ test('Home weekly targets use saved workouts and minutes, with calories times se
   });
 });
 
+test('Home derives weekly minutes when an older account has no saved total', () => {
+  const goals = {
+    workouts_per_week: { current: 4 },
+    mins_per_session: { current: 45 },
+    active_calories: { current: 400 },
+  };
+  assert.deepEqual(getHomeWeeklyTargets(goals, fakeStorage()), {
+    workouts: 4,
+    minutes: 180,
+    calories: 2800,
+  });
+  // An explicitly saved total still wins.
+  assert.equal(getHomeWeeklyTargets({ ...goals, weekly_minutes: { current: 120 } }, fakeStorage()).minutes, 120);
+});
+
 test('syncing goals updates device-local tracker keys', () => {
   const storage = fakeStorage({
     xfit_nutrition_goals: JSON.stringify({ calories: 2000, protein: 150, carbs: 250, fat: 65 }),

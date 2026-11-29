@@ -652,7 +652,7 @@ export function AIPreview() {
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">What it does</p>
           <h3 className="mt-2 text-lg font-black leading-tight">Ask in plain language, get a plan back</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Uttar AI is the AI coach built into the app. It reads your profile, training history, and nutrition log, then answers in plain language — or builds something you can save. In the signed-in app you can type your own question.
+            Uttar AI is the AI coach built into the app. It uses your saved profile and goals, then answers in plain language — or builds something you can save. In the signed-in app you can type your own question.
           </p>
         </div>
 
@@ -671,7 +671,7 @@ export function AIPreview() {
 
         <p className="flex items-start gap-2 rounded-2xl border border-border/50 bg-card/60 p-3.5 text-xs leading-relaxed text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" />
-          This preview answers a fixed set of questions offline so you can see the shape of it. The real AI uses your own history and needs a signed-in account.
+          This preview answers a fixed set of questions offline so you can see the shape of it. The real AI uses your settings and typed questions, and needs a signed-in account.
         </p>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           AI can make mistakes — check form and safety, and talk to a clinician about injuries or medical conditions.

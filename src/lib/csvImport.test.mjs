@@ -60,6 +60,14 @@ test('mapRunRows reads a bare-minute duration column', () => {
   assert.equal(rows[0].elapsed, 1920)
 })
 
+test('mapRunRows reads a seconds-valued Duration (s) column', () => {
+  const csv = 'date,distance,duration (s)\n2026-11-20,5,1800\n'
+  const { rows, errors } = mapRunRows(csv, { unit: 'kilometers' })
+  assert.equal(errors.length, 0)
+  assert.equal(rows[0].elapsed, 1800)
+  assert.equal(parseDurationSeconds('1800', 'Duration (s)'), 1800)
+})
+
 test('invalid and duplicate rows are skipped with reasons', () => {
   const csv = [
     'date,distance,duration',

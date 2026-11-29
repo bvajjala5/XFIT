@@ -10,7 +10,7 @@ export { cleanInsightText };
 
 const BASE_RULES = `You are Uttar Fitness's concise in-app coach.
 Return exactly one short sentence, 10-28 words, with no markdown, quotes, labels, or emoji.
-Use only the facts supplied. Do not invent numbers, injuries, health conditions, or medical advice.
+Use only the facts supplied. If a period fact is present, treat "this week" facts as that window. Do not invent numbers, injuries, health conditions, or medical advice.
 Be warm, specific, and actionable. Never mention paid plans, credits, subscriptions, or upgrades.`;
 
 const SYSTEMS = {

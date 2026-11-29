@@ -3,9 +3,9 @@ import { ArrowUpRight, Droplets, Dumbbell, Sparkles, Utensils, X } from 'lucide-
 import { useUttarAI } from '@/components/ai/UttarAIContext';
 import useGroundedInsight from '@/hooks/useGroundedInsight';
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
-import { goalCurrent } from '@/lib/profileGoals';
+import { clampGoalValue, getHomeWeeklyTargets } from '@/lib/profileGoals';
 import { localDateStr } from '@/lib/utils';
-import { recentWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
+import { thisWeekWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
 
 // Small local hash so the dismissed value never has to store the prompt text.
 function hashInsight(value) {
@@ -28,17 +28,16 @@ function readPositiveNumber(key, fallback) {
 
 function nutritionTarget(userData) {
   const goals = userData?.goals || {};
-  const calories = Number(goalCurrent(goals, 'daily_calories', 2000)) || 2000;
-  const protein = Number(goalCurrent(goals, 'daily_protein', 150)) || 150;
-  try {
-    const stored = JSON.parse(localStorage.getItem('xfit_nutrition_goals') || '{}');
-    return {
-      calories: Number(stored?.calories) || calories,
-      protein: Number(stored?.protein) || protein,
-    };
-  } catch {
-    return { calories, protein };
-  }
+  const stored = (() => {
+    try { return JSON.parse(localStorage.getItem('xfit_nutrition_goals') || '{}'); }
+    catch { return {}; }
+  })();
+  const savedCalories = goals.daily_calories?.current ?? goals.daily_calories ?? stored?.calories;
+  const savedProtein = goals.daily_protein?.current ?? goals.daily_protein ?? stored?.protein;
+  return {
+    calories: clampGoalValue('daily_calories', savedCalories ?? 2000),
+    protein: clampGoalValue('daily_protein', savedProtein ?? 150),
+  };
 }
 
 function waterState() {
@@ -50,19 +49,17 @@ function waterState() {
 }
 
 /** One dismissible, data-grounded focus card on Home. No health data, no writes. */
-export default function DailyCoachCard({ logs = [], userData, recommended, scheduled, todayLogged, userId }) {
+export default function DailyCoachCard({ logs = [], userData, recommended, scheduled, todayLogged, userId, logsUnavailable = false }) {
   const openAI = useUttarAI();
 
   const focus = useMemo(() => {
-    const weekLogs = recentWorkoutLogs(logs);
+    const weekLogs = thisWeekWorkoutLogs(logs);
     const workouts = weekLogs.length;
     const minutes = workoutMinutes(weekLogs);
-    const goals = userData?.goals || {};
-    const goalWorkouts = Number(goalCurrent(
-      goals,
-      'workouts_per_week',
-      localStorage.getItem('xfit_goals_workouts_per_week') || 3,
-    )) || 3;
+    const goalWorkouts = getHomeWeeklyTargets(
+      userData?.goals,
+      typeof window !== 'undefined' ? window.localStorage : null,
+    ).workouts;
 
     const today = localDateStr();
     let checkedIn = false;
@@ -88,16 +85,19 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
         : 'Check-in complete — keep it going'
       : 'Log today’s check-in';
 
-    const fallback = todayLogged
-      ? 'Workout done. Recovery counts too — come back ready tomorrow.'
-      : !checkedIn
-        ? 'Start with your check-in, then keep today simple and steady.'
-        : workouts >= goalWorkouts
-          ? `You’ve hit ${goalWorkouts} sessions this week. Keep any extra movement easy.`
-          : `You’ve trained ${workouts} of ${goalWorkouts} sessions this week. A short ${typeLabel} session keeps the momentum going.`;
+    const fallback = logsUnavailable
+      ? 'Couldn’t load your workouts right now. Refresh the page to check your weekly progress.'
+      : todayLogged
+        ? 'Workout done. Recovery counts too — come back ready tomorrow.'
+        : !checkedIn
+          ? 'Start with your check-in, then keep today simple and steady.'
+          : workouts >= goalWorkouts
+            ? `You’ve hit ${goalWorkouts} sessions this week. Keep any extra movement easy.`
+            : `You’ve trained ${workouts} of ${goalWorkouts} sessions this week. A short ${typeLabel} session keeps the momentum going.`;
 
     // No dates, file names, document IDs, or exact macro values go to Uttar AI.
     const facts = {
+      period: 'sunday_to_now',
       workoutsThisWeek: workouts,
       minutesThisWeek: minutes,
       goalWorkouts,
@@ -117,7 +117,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
       fuelText: `≈${nutrition.calories.toLocaleString()} cal · ${nutrition.protein}g protein`,
       habitText,
     };
-  }, [logs, userData, recommended, scheduled, todayLogged]);
+  }, [logs, userData, recommended, scheduled, todayLogged, logsUnavailable]);
 
   const signature = useMemo(() => hashInsight(JSON.stringify({
     date: focus.date,
@@ -148,7 +148,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
     kind: 'focus',
     facts: focus.facts,
     fallback: focus.fallback,
-    enabled: Boolean(logs.length || todayLogged) && !dismissed,
+    enabled: !logsUnavailable && Boolean(logs.length || todayLogged) && !dismissed,
   });
 
   if (dismissed) return null;

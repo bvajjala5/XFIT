@@ -2,20 +2,23 @@ import { useMemo } from 'react';
 import { Sparkles, ArrowUpRight } from 'lucide-react';
 import useGroundedInsight from '@/hooks/useGroundedInsight';
 import { useUttarAI } from '@/components/ai/UttarAIContext';
-import { goalCurrent } from '@/lib/profileGoals';
-import { recentWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
+import { getHomeWeeklyTargets } from '@/lib/profileGoals';
+import { thisWeekWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
 
 /** Plain-English explanation of the charts, using counts and goals only. */
 export default function StatsInsight({ logs = [], userData, bestWeek = 0, previousWeekWorkouts = 0, totalMinutes = 0 }) {
   const openAI = useUttarAI();
 
   const insight = useMemo(() => {
-    const weekLogs = recentWorkoutLogs(logs);
+    const weekLogs = thisWeekWorkoutLogs(logs);
     const weekWorkouts = weekLogs.length;
     const weekMinutes = workoutMinutes(weekLogs);
-    const goals = userData?.goals || {};
-    const goalWorkouts = Number(goalCurrent(goals, 'workouts_per_week', localStorage.getItem('xfit_goals_workouts_per_week') || 3)) || 3;
-    const goalMinutes = Number(goalCurrent(goals, 'weekly_minutes', localStorage.getItem('xfit_goals_weekly_minutes') || 150)) || 150;
+    const targets = getHomeWeeklyTargets(
+      userData?.goals,
+      typeof window !== 'undefined' ? window.localStorage : null,
+    );
+    const goalWorkouts = targets.workouts;
+    const goalMinutes = targets.minutes;
     let fallback;
     if (!logs.length) {
       fallback = 'Complete a workout to get a plain-English summary of your training trend.';
@@ -28,14 +31,15 @@ export default function StatsInsight({ logs = [], userData, bestWeek = 0, previo
     }
     return {
       facts: {
-        totalWorkouts: logs.length,
+        period: 'sunday_to_now',
+        allTimeWorkouts: logs.length,
+        allTimeMinutes: totalMinutes,
         workoutsThisWeek: weekWorkouts,
         minutesThisWeek: weekMinutes,
         previousWeekWorkouts,
         bestWeek,
         goalWorkouts,
         goalMinutes,
-        totalMinutes,
       },
       fallback,
     };

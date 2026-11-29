@@ -148,7 +148,28 @@ export default function Home() {
     enabled: !!user,
   })
 
-  const [now] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+
+  // Keep "This week" tied to the local calendar even if the page stays open
+  // across Sunday midnight or returns from a background tab.
+  useEffect(() => {
+    let timer
+    const scheduleMidnight = () => {
+      const next = new Date()
+      next.setHours(24, 0, 0, 0)
+      timer = window.setTimeout(() => {
+        setNow(Date.now())
+        scheduleMidnight()
+      }, next.getTime() - Date.now() + 1000)
+    }
+    scheduleMidnight()
+    const onVisible = () => { if (!document.hidden) setNow(Date.now()) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
   if (showOnboarding) {
     return <Onboarding onComplete={async () => { setShowOnboarding(false); await refreshUserDoc() }} />
@@ -293,6 +314,7 @@ export default function Home() {
           scheduled={scheduled}
           todayLogged={todayLogged}
           userId={user?.uid}
+          logsUnavailable={logsError}
         />
 
         {/* Start */}

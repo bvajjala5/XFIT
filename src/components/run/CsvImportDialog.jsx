@@ -149,9 +149,11 @@ export default function CsvImportDialog({ open, onClose, userId, unit = 'miles' 
       for (const row of result.rows) {
         try {
           const outcome = await saveRun(userId, row, { id: row.id })
-          track('run_import_saved', { source })
           if (outcome.queued) queued += 1
-          else saved += 1
+          else {
+            saved += 1
+            track('run_import_saved', { source })
+          }
         } catch {
           failed += 1
           track('run_import_failed', { source })

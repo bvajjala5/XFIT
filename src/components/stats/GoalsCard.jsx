@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Dumbbell, Moon, Utensils, Footprints, Target, ChevronDown, ChevronUp, Pencil, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
 import {
   PROFILE_GOAL_CATEGORIES,
+  clampGoalValue,
   hydrateProfileGoals,
   normalizeGoalValue,
   syncProfileGoalsToLocalStorage,
@@ -45,21 +46,29 @@ export default function GoalsCard() {
     }
   }
 
-  const saveGoal = async (id, newVal) => {
-    // Use the ref so two sequential saves from the recommendation card both
-    // build on the latest values instead of a stale render closure.
+  // Batch writes keep a suggested goal trio consistent, and only derive weekly
+  // minutes when the workout count or session length actually changed.
+  const applyUpdates = async (updates, { derive = true } = {}) => {
     const previous = goalDataRef.current;
-    const prev = previous[id]?.current;
-    const history = [...(previous[id]?.history||[]),{value:prev,updatedAt:new Date().toISOString()}];
-    const base = {...previous,[id]:{current:normalizeGoalValue(id, newVal),history}};
-    const derived = withDerivedWeeklyMinutes(base);
-    const updated = derived === base ? base : {
+    const updatedAt = new Date().toISOString();
+    const next = { ...previous };
+    Object.entries(updates).forEach(([id, newVal]) => {
+      next[id] = {
+        current: normalizeGoalValue(id, newVal),
+        history: [...(next[id]?.history || []), { value: next[id]?.current, updatedAt }],
+      };
+    });
+
+    const shouldDerive = derive
+      && (updates.workouts_per_week !== undefined || updates.mins_per_session !== undefined);
+    const derived = shouldDerive ? withDerivedWeeklyMinutes(next) : next;
+    const updated = derived === next ? next : {
       ...derived,
       weekly_minutes: {
         ...derived.weekly_minutes,
         history: [...(derived.weekly_minutes?.history || []), {
           value: previous.weekly_minutes?.current,
-          updatedAt: new Date().toISOString(),
+          updatedAt,
         }],
       },
     };
@@ -68,7 +77,7 @@ export default function GoalsCard() {
     setEditingGoal(null);
 
     try {
-      await updateUserData({goals:updated});
+      await updateUserData({ goals: updated });
     } catch (error) {
       console.error('Could not save goal:', error);
       toast.error('Could not save goal');
@@ -85,11 +94,22 @@ export default function GoalsCard() {
     );
   };
 
+  const saveGoal = (id, newVal) => applyUpdates({ [id]: newVal });
+
   async function acceptSuggestion(suggestion) {
     setSavingSuggestion(true);
     try {
-      await saveGoal('workouts_per_week', suggestion.proposedWorkouts);
-      await saveGoal('weekly_minutes', suggestion.proposedMinutes);
+      const workouts = clampGoalValue('workouts_per_week', suggestion.proposedWorkouts);
+      const minutes = clampGoalValue('weekly_minutes', suggestion.proposedMinutes);
+      const sessionMinutes = clampGoalValue(
+        'mins_per_session',
+        Math.round((minutes / Math.max(1, workouts)) * 10) / 10,
+      );
+      await applyUpdates({
+        workouts_per_week: workouts,
+        mins_per_session: sessionMinutes,
+        weekly_minutes: minutes,
+      }, { derive: false });
     } finally {
       setSavingSuggestion(false);
     }

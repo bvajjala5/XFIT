@@ -2,21 +2,22 @@ import { useMemo } from 'react';
 import { Sparkles, Pencil, Check } from 'lucide-react';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import useGroundedInsight from '@/hooks/useGroundedInsight';
-import { goalCurrent } from '@/lib/profileGoals';
-import { recentWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
+import { clampGoalValue, getHomeWeeklyTargets } from '@/lib/profileGoals';
+import { thisWeekWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const roundTo = (value, step) => Math.round(value / step) * step;
 
 function buildSuggestion(logs, goals) {
-  const weekLogs = recentWorkoutLogs(logs);
+  const weekLogs = thisWeekWorkoutLogs(logs);
   const sessions = weekLogs.length;
   if (!sessions) return null;
 
   const minutes = workoutMinutes(weekLogs);
-  const currentWorkouts = Math.max(0, Math.round(Number(goalCurrent(goals, 'workouts_per_week', 3)) || 3));
-  const currentMinutes = Math.max(0, Math.round(Number(goalCurrent(goals, 'weekly_minutes', 150)) || 150));
-  const proposedWorkouts = clamp(sessions + (sessions < currentWorkouts ? 1 : 0), 1, 7);
+  const targets = getHomeWeeklyTargets(goals, typeof window !== 'undefined' ? window.localStorage : null);
+  const currentWorkouts = targets.workouts;
+  const currentMinutes = targets.minutes;
+  const proposedWorkouts = clampGoalValue('workouts_per_week', sessions + (sessions < currentWorkouts ? 1 : 0));
   const averageMinutes = minutes > 0
     ? roundTo(minutes / sessions, 5)
     : roundTo(currentMinutes / Math.max(1, currentWorkouts), 5);
@@ -28,8 +29,9 @@ function buildSuggestion(logs, goals) {
     proposedWorkouts,
     proposedMinutes,
     facts: {
-      workoutsLast7Days: sessions,
-      minutesLast7Days: minutes,
+      period: 'sunday_to_now',
+      workoutsThisWeek: sessions,
+      minutesThisWeek: minutes,
       currentWorkoutsGoal: currentWorkouts,
       currentWeeklyMinutesGoal: currentMinutes,
       proposedWorkoutsPerWeek: proposedWorkouts,
@@ -41,8 +43,11 @@ function buildSuggestion(logs, goals) {
 
 /** Inline, approval-gated goal suggestion. No goal is written until Accept. */
 export default function GoalRecommendation({ goals, onAccept, onEdit, saving = false }) {
-  const { data: logs = [] } = useWorkoutLogs();
-  const suggestion = useMemo(() => buildSuggestion(logs, goals), [logs, goals]);
+  const { logs, isError } = useWorkoutLogs();
+  const suggestion = useMemo(
+    () => (isError ? null : buildSuggestion(logs, goals)),
+    [logs, goals, isError],
+  );
 
   const { data } = useGroundedInsight({
     kind: 'goals',

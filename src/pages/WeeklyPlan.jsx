@@ -93,7 +93,7 @@ export default function WeeklyPlan() {
     queryKey: ['workouts'],
     queryFn: fetchWorkoutLibrary,
   })
-  const { data: logs = [] } = useWorkoutLogs()
+  const { logs, isError: logsError } = useWorkoutLogs()
 
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['schedule', uid] }), qc.invalidateQueries({ queryKey: ['custom-workouts', uid] })])
   const hasPlan = DAYS.some(([k]) => schedule[k])
@@ -108,12 +108,12 @@ export default function WeeklyPlan() {
   const choosePreset = (p) => (hasPlan ? setPending(p) : run(() => applyPreset(uid, p.id), `${p.name} plan is set`))
 
   // Read-only suggestion: the only writes happen inside applyAdjustment after a tap.
-  const suggestion = useMemo(() => buildWeeklyAdjustSuggestion({
+  const suggestion = useMemo(() => (logsError ? null : buildWeeklyAdjustSuggestion({
     schedule,
     logs,
     goals: userData?.goals,
     todayKey: today,
-  }), [schedule, logs, userData?.goals, today]);
+  })), [schedule, logs, userData?.goals, today, logsError]);
 
   function applyAdjustment() {
     if (!suggestion || !uid) return;
