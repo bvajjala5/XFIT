@@ -191,13 +191,20 @@ export default function Home() {
   const rawToday = schedule[today]
   const todaySchedule = rawToday?.workout_id === 'locked-in' ? null : rawToday   // 'Locked In' was removed
   const hasAnyPlan = Object.values(schedule).some((e) => e && e.workout_id !== 'locked-in')
+  // The Today card already shows the workout assigned to today, and the plan
+  // can change daily. Keep the same IDs out of the generic Start list.
+  const plannedIds = new Set(Object.values(schedule)
+    .map((e) => e && e.workout_id !== 'locked-in' ? e.workout_id : null)
+    .filter(Boolean))
   const todayStr = localDateStr()
   const todayLogged = logs.some(l => {
     const d = new Date(l.completedAt?.toDate?.() || l.completedAt || 0)
     return localDateStr(d) === todayStr
   })
 
-  const recommended = workouts.find(w => userDoc?.preferred_types?.includes(w.type)) || workouts[0]
+  const startableCustom = (customWorkouts || []).filter((w) => !w.is_split_template && !plannedIds.has(w.id))
+  const recommended = workouts.find(w => !plannedIds.has(w.id) && userDoc?.preferred_types?.includes(w.type))
+    || workouts.find(w => !plannedIds.has(w.id))
 
   const quote = getDailyQuote()
   // Workouts and minutes are saved as weekly goals; only daily active calories
@@ -318,14 +325,14 @@ export default function Home() {
         />
 
         {/* Start */}
-        {(customWorkouts.some((w) => !w.is_split_template) || recommended) && (
+        {(startableCustom.length > 0 || recommended) && (
           <section className={`${cardCls} overflow-hidden`}>
             <div className="flex items-center justify-between px-5 pt-4 pb-1">
               <h2 className="font-semibold">Start a workout</h2>
               <Link to="/workouts" className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
             </div>
             <ul className="divide-y divide-border/40">
-              {customWorkouts.filter((w) => !w.is_split_template).slice(0, 3).map((w) => (
+              {startableCustom.slice(0, 3).map((w) => (
                 <li key={w.id} className="flex items-center gap-1 pr-3 hover:bg-secondary/40 transition-colors">
                   <Link to={`/workouts/${w.id}`} className="flex-1 min-w-0 flex items-center gap-3 pl-5 py-3 min-h-[56px]">
                     <div className="flex-1 min-w-0">

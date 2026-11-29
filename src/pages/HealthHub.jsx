@@ -366,15 +366,31 @@ export default function HealthHub({ embedded = false } = {}) {
     { key:'spo2',    label:'Blood Oxygen', icon:Wind,       color:'hsl(175,70%,45%)',  colorClass:'text-teal-400',   value:todayLog.spo2||0,                                         target:100,   format:v=>v?`${v}%`:'—' },
   ];
 
+  const healthTabs = [
+    { key: 'overview', label: 'Overview', blurb: 'Daily metrics', Icon: BarChart3 },
+    { key: 'weight', label: 'Weight', blurb: 'Body trend', Icon: Scale },
+    { key: 'nutrition', label: 'Nutrition', blurb: 'Food log', Icon: Utensils },
+  ];
+
   const tabSwitcher = (
-    <div className="flex gap-1.5 rounded-2xl bg-secondary/50 p-1.5">
-      {[{ key:'overview', label:'Overview', Icon:BarChart3 },{ key:'weight', label:'Weight', Icon:Scale },{ key:'nutrition', label:'Nutrition', Icon:Utensils }].map(t => (
-        <button key={t.key} type="button" onClick={() => selectTab(t.key)}
-          aria-pressed={activeTab === t.key}
-          className={`min-h-[44px] flex-1 rounded-xl text-xs font-semibold transition-all sm:text-sm ${activeTab===t.key?'bg-primary text-primary-foreground shadow-sm':'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'}`}>
-          <span className="inline-flex items-center justify-center gap-1.5"><t.Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />{t.label}</span>
-        </button>
-      ))}
+    <div role="tablist" aria-label="Health sections" className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border/60 bg-secondary/40 p-1.5">
+      {healthTabs.map(({ key, label, blurb, Icon }) => {
+        const active = activeTab === key;
+        return (
+          <button key={key} id={`health-tab-${key}`} type="button" role="tab" aria-selected={active} aria-controls="health-panel"
+            onClick={() => selectTab(key)}
+            className={`relative flex min-h-[58px] flex-col items-start gap-1 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:px-3 ${active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+            {active && <span aria-hidden="true" className="absolute inset-0 rounded-xl bg-card shadow-sm ring-1 ring-border/60" />}
+            <span className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${active ? 'bg-primary/15 text-accent-ink' : 'bg-secondary/70 text-muted-foreground'}`}>
+              <Icon className="h-3.5 w-3.5" />
+            </span>
+            <span className="relative z-10 min-w-0">
+              <span className="block text-xs font-bold leading-tight">{label}</span>
+              <span className="hidden text-[9px] leading-tight text-muted-foreground min-[380px]:block">{blurb}</span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -401,11 +417,11 @@ export default function HealthHub({ embedded = false } = {}) {
   );
 
   const sections = (
-    <>
+    <div id="health-panel" role="tabpanel" aria-labelledby={`health-tab-${activeTab}`} className="space-y-5">
       {overview}
       {activeTab === 'weight' && <WeightTracker userId={user?.uid} />}
       {activeTab === 'nutrition' && <MealTracker userId={user?.uid} />}
-    </>
+    </div>
   );
 
   const logModal = (

@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { db } from '@/lib/firestore';
 import { doc, getDoc } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Progress } from '@/components/ui/progress';
 import { Trophy, X, ArrowRight, Star, Share2, Loader2, ChevronRight, AlertTriangle, Settings2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -238,6 +239,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const isCustom = isCustomRoute || id?.startsWith('custom/');
   const workoutId = isCustom ? id.replace('custom/','') : id;
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -309,6 +311,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const [isComplete, setIsComplete] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exitConfirming, setExitConfirming] = useState(false);
   const formWasPausedRef = useRef(false);
   const [totalTime, setTotalTime] = useState(0);
   const [motivation, setMotivation] = useState('');
@@ -980,6 +983,17 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     if (window.confirm('Restart this workout from the first set? Your saved progress will be cleared.')) restartWorkout();
   };
 
+  // Leaving from the X must be deliberate: the saved session is cleared so the
+  // next open starts fresh instead of silently resuming old progress.
+  const requestExit = () => setExitConfirming(true);
+  const leaveWorkout = () => {
+    setExitConfirming(false);
+    if (sessionRef.current) trackDropOff('back');
+    persistSession(null);
+    if (location.key && location.key !== 'default') navigate(-1);
+    else navigate('/home', { replace: true });
+  };
+
   const tooFast = isWorkoutTooFast(totalTime, expectedSeconds);
   const minimumSeconds = Math.round(expectedSeconds * MIN_WORKOUT_DURATION_RATIO);
   const overallProgress = sessionProgress(session).percent;
@@ -1216,7 +1230,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       </AnimatePresence>
       <div className="relative z-30 flex items-center justify-center px-4 py-1">
         <button
-          onClick={() => { if (sessionRef.current) trackDropOff('back'); navigate(-1); }}
+          onClick={requestExit}
           className="glass absolute left-[max(1rem,env(safe-area-inset-left))] flex h-11 w-11 items-center justify-center rounded-full"
           aria-label="Back"
         >
@@ -1332,6 +1346,21 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       </div>
 
       <FormCheck open={formOpen} exerciseName={visibleExercise?.name} onClose={closeFormCheck} />
+
+      <AlertDialog open={exitConfirming} onOpenChange={setExitConfirming}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave this workout?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your progress in this session will be reset. You can start again from the first set.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">No, keep going</AlertDialogCancel>
+            <AlertDialogAction className="rounded-xl" onClick={leaveWorkout}>Yes, leave and reset</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

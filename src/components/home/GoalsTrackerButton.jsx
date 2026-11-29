@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Target, CheckCircle2, Circle, Trash2, Plus, Zap, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { doc, getDoc } from 'firebase/firestore/lite'
+import { useQuery } from '@tanstack/react-query'
+import { db } from '@/lib/firestore'
 import { useAuth } from '@/lib/AuthContext'
 import useFocusTrap from '@/hooks/useFocusTrap'
 import { Input } from '@/components/ui/input'
@@ -10,6 +13,7 @@ import { Progress } from '@/components/ui/progress'
 import {
   GOALS_CHANGED,
   RULE_HINTS,
+  localDateStr,
   inferRule,
   evaluateGoal,
   autoSatisfied,
@@ -21,6 +25,13 @@ import {
   removeItem,
   toggleDone,
 } from '@/lib/goalsTracker'
+
+function readGoalNumber(key, fallback) {
+  try {
+    const value = Number(window.localStorage.getItem(key))
+    return Number.isFinite(value) && value > 0 ? value : fallback
+  } catch { return fallback }
+}
 
 const LEVEL_STYLES = {
   empty: { text: 'text-muted-foreground', ring: 'border-border/60', glow: 'rgba(120,120,130,0.35)' },
@@ -75,7 +86,50 @@ export default function GoalsTrackerButton({ logs }) {
   const contentRef = useRef(null)
   useFocusTrap(contentRef, open, () => setOpen(false))
 
-  const ctx = useMemo(() => computeContext(logs), [logs])
+  const todayStr = localDateStr()
+  // Daily inputs live in other collections/keys. Aggregate them locally into
+  // buckets for the goal rules; none of these values are sent to Uttar AI.
+  const { data: daily = {} } = useQuery({
+    queryKey: ['goal-context', uid, todayStr],
+    queryFn: async () => {
+      const [checkinSnap, healthSnap] = await Promise.all([
+        getDoc(doc(db, 'users', uid, 'checkins', todayStr)),
+        getDoc(doc(db, 'users', uid, 'healthLogs', todayStr)),
+      ])
+      const checkin = checkinSnap.exists() ? checkinSnap.data() : {}
+      const health = healthSnap.exists() ? healthSnap.data() : {}
+      let checkinToday = checkinSnap.exists()
+      if (!checkinToday) {
+        try { checkinToday = localStorage.getItem('xfit_checkin_date') === todayStr } catch { /* private mode */ }
+      }
+      const read = (key, fallback) => {
+        try {
+          const value = Number(localStorage.getItem(key))
+          return Number.isFinite(value) && value > 0 ? value : fallback
+        } catch { return fallback }
+      }
+      const sleepHours = checkin.sleepHours != null ? Number(checkin.sleepHours) : Number(health.sleep_duration_hours)
+      return {
+        checkinToday,
+        steps: Number(health.steps) || 0,
+        water: read(`xfit_water_${todayStr}`, 0),
+        sleepHours: Number.isFinite(sleepHours) ? sleepHours : 0,
+        nutritionOnTrack: checkin.nutritionOnTrack === 'yes',
+      }
+    },
+    enabled: !!uid,
+    staleTime: 60_000,
+  })
+  const ctx = useMemo(() => computeContext(logs, new Date(), {
+    checkinToday: daily.checkinToday,
+    steps: daily.steps,
+    stepGoal: readGoalNumber('xfit_steps_goal', 10000),
+    water: daily.water,
+    waterGoal: readGoalNumber('xfit_water_goal', 8),
+    sleepHours: daily.sleepHours,
+    sleepGoal: readGoalNumber('xfit_sleep_goal', 8),
+    nutritionOnTrack: daily.nutritionOnTrack,
+  }), [logs, daily])
   // Latest items for async handlers so rapid mutations can't act on a stale
   // snapshot and overwrite each other (lost-update between persist calls).
   const itemsRef = useRef(items)
@@ -214,7 +268,7 @@ export default function GoalsTrackerButton({ logs }) {
 
                 <form onSubmit={handleAdd} className="flex gap-2 pt-2">
                   <Input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)}
-                    placeholder='Add a goal, e.g. "workout today"'
+                    placeholder='e.g. "go on a run" or "30 min workout"'
                     className="text-sm h-10 rounded-xl bg-secondary/50" aria-label="New goal" />
                   <button type="submit" disabled={!text.trim() || saving} aria-label="Add goal"
                     className="w-10 h-10 shrink-0 rounded-xl bg-primary/15 text-accent-ink flex items-center justify-center disabled:opacity-40 active:scale-95 transition-all">

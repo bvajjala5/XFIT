@@ -33,11 +33,51 @@ export const RULE_HINTS = {
     patterns: ['calorie', 'calories', 'cal', 'cals', 'kcal'],
     hint: 'Auto: marked done when weekly calories reach the number in the text',
   },
+  steps: {
+    patterns: ['step', 'steps'],
+    hint: 'Auto: marked done when today’s step goal is reached',
+  },
+  water: {
+    patterns: ['water', 'hydration', 'hydrate', 'hydrated'],
+    hint: 'Auto: marked done when today’s water goal is reached',
+  },
+  sleep: {
+    patterns: ['sleep', 'slept'],
+    hint: 'Auto: marked done when today’s sleep goal is reached',
+  },
+  nutrition: {
+    patterns: ['nutrition', 'meal', 'meals', 'food', 'eat', 'eating', 'protein'],
+    hint: 'Auto: marked done when your check-in says nutrition was on track',
+  },
+  run: {
+    patterns: ['run', 'running', 'jog', 'jogging', '5k', '10k'],
+    hint: 'Auto: marked done when a run is logged this week',
+  },
+  walk: {
+    patterns: ['walk', 'walking', 'stroll'],
+    hint: 'Auto: marked done when a walk is logged this week',
+  },
+  strength: {
+    patterns: ['strength', 'weights', 'weightlifting', 'lifting', 'lift', 'dumbbell', 'gym'],
+    hint: 'Auto: marked done when a strength session is logged this week',
+  },
+  yoga: {
+    patterns: ['yoga', 'stretch', 'stretching', 'mobility', 'pilates'],
+    hint: 'Auto: marked done when a mobility or yoga session is logged this week',
+  },
+  cardio: {
+    patterns: ['cardio', 'hiit', 'interval', 'intervals', 'cycling', 'cycle', 'bike', 'swim', 'rowing'],
+    hint: 'Auto: marked done when a cardio session is logged this week',
+  },
 }
 
 // Specific/numeric rules are checked before the generic "workout" catch-all,
-// so "30 min workout" is a minutes goal rather than 30 workouts.
-export const RULE_PRIORITY = ['streak', 'minutes', 'calories', 'checkin', 'workout']
+// so "30 min workout" is a minutes goal rather than 30 workouts. Activity
+// words beat the generic catch-all too, so "go on a run" becomes a run goal.
+export const RULE_PRIORITY = [
+  'steps', 'water', 'sleep', 'streak', 'minutes', 'calories', 'nutrition',
+  'run', 'walk', 'strength', 'yoga', 'cardio', 'checkin', 'workout',
+]
 
 const hasWord = (text, word) => new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?\\b`, 'i').test(text)
 
@@ -54,12 +94,18 @@ export function inferRule(text) {
   return null
 }
 
-// Extract the first integer from the goal text (used as a numeric target).
+// Extract the first number from the goal text (used as a numeric target).
+// "10k steps" means 10,000, while "30 min" stays 30.
 function targetNumber(text, fallback = 1) {
-  const m = /(\d+)/.exec(text || '')
+  const k = /(\d+(?:\.\d+)?)\s*k\b/i.exec(text || '')
+  if (k) {
+    const n = Number(k[1]) * 1000
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback
+  }
+  const m = /(\d+(?:\.\d+)?)/.exec(text || '')
   if (!m) return fallback
   const n = Number(m[1])
-  return Number.isFinite(n) && n > 0 ? n : fallback
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback
 }
 
 // A manual check is tied to the day it was made, so daily goals untick
@@ -89,7 +135,8 @@ export function evaluateGoal(item, ctx) {
       auto = (ctx.weekWorkouts || 0) >= targetNumber(item.text, 1)
       break
     case 'checkin':
-      auto = !!ctx.todayLogged
+      // A check-in goal follows the saved daily check-in, not a workout log.
+      auto = !!ctx.checkinToday
       break
     case 'streak':
       auto = (ctx.streak || 0) >= targetNumber(item.text, 1)
@@ -100,6 +147,25 @@ export function evaluateGoal(item, ctx) {
     case 'calories':
       auto = (ctx.weekCalories || 0) >= targetNumber(item.text, 500)
       break
+    case 'steps':
+      auto = (ctx.todaySteps || 0) >= targetNumber(item.text, ctx.stepGoal || 10000)
+      break
+    case 'water':
+      auto = (ctx.todayWater || 0) >= targetNumber(item.text, ctx.waterGoal || 8)
+      break
+    case 'sleep':
+      auto = (ctx.todaySleepHours || 0) >= targetNumber(item.text, ctx.sleepGoal || 8)
+      break
+    case 'nutrition':
+      auto = !!ctx.nutritionOnTrack
+      break
+    case 'run':
+    case 'walk':
+    case 'strength':
+    case 'yoga':
+    case 'cardio':
+      auto = (ctx.activity?.[rule] || 0) >= targetNumber(item.text, 1)
+      break
     default:
       return manualDone(item, ctx)
   }
@@ -109,7 +175,19 @@ export function evaluateGoal(item, ctx) {
 // Derive the data context (today, streak, weekly totals) from workout logs.
 // Deterministic when `now` is passed. The week is Sunday-to-now, matching the
 // Home "This week" card rather than a rolling seven-day window.
-export function computeContext(logs = [], now = new Date()) {
+function activityType(log) {
+  const raw = [
+    log?.workout_type, log?.workoutType, log?.type, log?.title, log?.name, log?.workout_title,
+  ].filter(Boolean).join(' ').toLowerCase()
+  if (/\brun|jog/.test(raw)) return 'run'
+  if (/\bwalk|steps?/.test(raw)) return 'walk'
+  if (/strength|weights?|lift|dumbbell|gym|resistance/.test(raw)) return 'strength'
+  if (/yoga|stretch|mobility|pilates/.test(raw)) return 'yoga'
+  if (/hiit|interval|cardio|cycl|bike|swim|row/.test(raw)) return 'cardio'
+  return 'workout'
+}
+
+export function computeContext(logs = [], now = new Date(), extra = {}) {
   const list = Array.isArray(logs) ? logs : []
   const time = (log) => logTimestamp(log)
   const weekStart = startOfLocalWeek(now).getTime()
@@ -130,13 +208,30 @@ export function computeContext(logs = [], now = new Date()) {
     else if (i > 0) break
   }
 
+  const activity = { run: 0, walk: 0, strength: 0, yoga: 0, cardio: 0, workout: 0 }
+  weekLogs.forEach((log) => { activity[activityType(log)] += 1 })
+
+  const number = (value, fallback = 0) => {
+    const n = Number(value)
+    return Number.isFinite(n) ? n : fallback
+  }
+
   return {
     todayStr,
     todayLogged,
+    checkinToday: !!extra.checkinToday,
     streak,
     weekWorkouts: weekLogs.length,
     weekMinutes: Math.round(weekLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60),
     weekCalories: weekLogs.reduce((s, l) => s + (l.calories_burned || 0), 0),
+    activity,
+    todaySteps: Math.max(0, number(extra.steps)),
+    stepGoal: Math.max(1, number(extra.stepGoal, 10000)),
+    todayWater: Math.max(0, number(extra.water)),
+    waterGoal: Math.max(1, number(extra.waterGoal, 8)),
+    todaySleepHours: Math.max(0, number(extra.sleepHours)),
+    sleepGoal: Math.max(1, number(extra.sleepGoal, 8)),
+    nutritionOnTrack: !!extra.nutritionOnTrack,
   }
 }
 

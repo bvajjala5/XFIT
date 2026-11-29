@@ -15,38 +15,7 @@ const SORE = [['None', 1], ['Light', 2], ['Some', 3], ['Sore', 4], ['Very', 5]]
 const FOOD = [['Yes', 'yes'], ['Partly', 'partly'], ['No', 'no']]
 const STRESS = [['Calm', 1], ['Okay', 2], ['Tense', 3], ['Stressed', 4], ['High', 5]]
 
-// 0–100, only from the answers the user actually gave. Higher = ready for a harder session.
-export function checkinReadiness({ sleepHours, sleepFeel, energy, soreness, jointPain, stress }) {
-  const parts = []
-  if (sleepHours != null) parts.push(Math.min(sleepHours / 8, 1) * 100)
-  if (sleepFeel) parts.push(((sleepFeel - 1) / 4) * 100)
-  if (energy) parts.push(((energy - 1) / 4) * 100)
-  if (soreness) parts.push(((5 - soreness) / 4) * 100)
-  if (stress) parts.push(((5 - stress) / 4) * 100)
-  if (!parts.length) return null
-  let score = parts.reduce((a, b) => a + b, 0) / parts.length
-  if (jointPain) score -= 15
-  return Math.round(Math.max(0, Math.min(100, score)))
-}
-
-// Uttar AI receives buckets, never the user's exact sleep hours, soreness, or stress answers.
-function checkinFacts({ score, soreness, stress, jointPain }) {
-  const band = (n, low, high) => n == null ? 'not-given' : n <= low ? 'low' : n >= high ? 'high' : 'steady'
-  return {
-    readinessBand: band(score, 50, 75),
-    sorenessBand: soreness == null ? 'not-given' : soreness >= 4 ? 'high' : soreness >= 2 ? 'some' : 'none',
-    stressBand: stress == null ? 'not-given' : stress >= 4 ? 'high' : stress >= 2 ? 'some' : 'low',
-    jointPain: jointPain ? 'reported' : 'none',
-  }
-}
-
-function advice(score, jointPain) {
-  if (score == null) return { title: 'Checked in', body: 'Have a great day.' }
-  if (jointPain) return { title: 'Go easy on the joints', body: 'Pick mobility or light work today, and skip anything that hurts.' }
-  if (score >= 75) return { title: 'Ready to push', body: 'You’re well recovered. A good day for a hard session.' }
-  if (score >= 50) return { title: 'Good to train', body: 'Solid base. Train as planned and listen to your body.' }
-  return { title: 'Take it easier', body: 'Recovery is low. Keep it light or do mobility today.' }
-}
+import { checkinReadiness, checkinFacts, checkinAdvice } from '@/lib/checkinInsight'
 
 const waterKey = () => 'xfit_water_' + localDateStr()
 const readWater = () => { try { return Number(localStorage.getItem(waterKey())) || 0 } catch { return 0 } }
@@ -130,7 +99,11 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
     } catch (e) { console.error('Check-in save error:', e) }
     try { localStorage.setItem('xfit_checkin_date', today) } catch {}
     track('checkin_saved')
-    setResult({ ...advice(score, jointPain), facts: checkinFacts({ score, soreness, stress, jointPain }) })
+    const checkinData = {
+      score, sleepHours: data.sleepHours, sleepFeel, energy, soreness, stress,
+      jointPain, food, hydrationGlasses: water, waterGoal: goal,
+    }
+    setResult({ ...checkinAdvice(checkinData), facts: checkinFacts(checkinData) })
     setSaving(false)
     onComplete?.(data)
   }

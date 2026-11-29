@@ -24,7 +24,7 @@ const SYSTEMS = {
   goals: `${BASE_RULES} Suggest one realistic goal adjustment from the supplied training history. Use the exact unit supplied. The app will ask before saving.`,
   compare: `${BASE_RULES} Compare this session with the supplied past summary in one sentence. No medical advice.`,
   runImport: `${BASE_RULES} Summarise the supplied import counts and flag any unusual rows in one sentence. Do not invent file details.`,
-  readiness: `${BASE_RULES} Suggest today's training intensity from the supplied check-in. Keep it optional and non-medical.`,
+  readiness: `${BASE_RULES} Suggest today's training intensity from the supplied check-in buckets. Weigh stress, energy, sleep, soreness, nutrition, hydration, and joint pain together; mention the strongest limiting bucket when one is present. Keep it optional, non-medical, and never say you changed a plan.`,
 };
 
 export async function requestInsight({ kind, facts, fallback }) {

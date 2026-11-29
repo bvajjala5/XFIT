@@ -19,7 +19,7 @@ import { useAuth } from '@/lib/AuthContext'
 import { callAI } from '@/lib/ai'
 import { parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
-import { getHomeWeeklyTargets } from '@/lib/profileGoals'
+import { getHomeWeeklyTargets, goalCurrent } from '@/lib/profileGoals'
 import {
   APP_GUIDE, NAV_OUTPUT_RULES, describeLocation, extractNavActions, findNavSuggestions,
 } from '@/lib/appNavigation'
@@ -54,7 +54,7 @@ const QUICK_ACTIONS = [
 
 const CHAT_SYSTEM = `You are Uttar AI, the health and fitness coach inside the Uttar Fitness app.
 You help with training, exercise technique, weekly programming, nutrition, hydration, sleep, recovery, and healthy habits.
-Style: warm, direct, and practical. Prefer short paragraphs and compact bullet lists. Give specific numbers (sets, reps, minutes, grams, calories) when useful. Ask one clarifying question if the person's goal, experience, equipment, or available time is unclear.
+Style: warm, direct, and practical. Prefer short paragraphs and compact bullet lists. Give specific numbers (sets, reps, minutes, grams, calories) when useful. Tailor every training, nutrition, hydration, sleep, and recovery answer to the goals listed under "About this person"; if a recommendation would conflict with a goal or safety note, say so and explain the adjustment. Ask one clarifying question if the person's goal, experience, equipment, or available time is unclear.
 Safety: you are not a doctor. Do not diagnose. For chest pain, fainting, severe shortness of breath, head injury, or suspected fracture, tell them to stop and seek medical care. Pregnancy, eating disorders, and medical conditions need a clinician.
 Scope: stay on health and fitness; if asked something unrelated, answer briefly and steer back. Questions about where something is in this app are always in scope.
 The app can save workouts and weekly plans. When the person wants one, explain that you can build it and ask them to tap Workout or Weekly plan below. Never output workout JSON in chat mode; the only structured block you may output is the navigation block described below.
@@ -74,6 +74,7 @@ Rules:
 - reps is a string: "10", "8-12", "10 per leg", or "to failure".
 - rest_seconds must be 0-180. Keep notes under 12 words.
 - Respect injuries and limitations the person mentions.
+- Match the supplied fitness goal, weekly targets, preferred session length, and preferred training types. For fat loss favor sustainable, joint-friendly sessions; for muscle gain favor progressive strength work; for endurance favor conditioning; for flexibility favor mobility and longer holds.
 - Return one workout only. If the request mentions a whole week, build the single first session described and let the person use Weekly plan mode for all seven days.`
 
 const PLAN_SYSTEM = `You are Uttar AI, a strength and conditioning coach inside the Uttar Fitness app.
@@ -85,12 +86,21 @@ Rules:
 - 4-8 exercises per training day. Keep sessions within the requested time.
 - Use realistic weekly spacing and avoid training the same muscle group hard on back-to-back days.
 - duration_seconds is a number for holds/timed cardio, otherwise null. reps is a string such as "10" or "8-12".
+- Build the week around the supplied fitness goal and weekly workout/time targets. Match the requested session length, spread hard days sensibly, and use the person's preferred training types where they fit.
 - If they name only one session, still return a complete seven-day week with that session included.`
+
+const FITNESS_GOAL_LABELS = {
+  lose_weight: 'lose weight',
+  build_muscle: 'build muscle',
+  improve_endurance: 'improve endurance',
+  flexibility: 'improve flexibility',
+}
 
 function buildContext(userData) {
   if (!userData) return ''
   const parts = []
-  if (userData.fitness_goal) parts.push(`Fitness goal: ${userData.fitness_goal}`)
+  const focus = FITNESS_GOAL_LABELS[userData.fitness_goal] || userData.fitness_goal
+  if (focus) parts.push(`Fitness goal: ${focus}`)
   const goal = userData.goal && userData.goal !== userData.fitness_goal ? userData.goal : ''
   if (goal) parts.push(`Main goal: ${goal}`)
   if (userData.experience_level) parts.push(`Experience: ${userData.experience_level}`)
@@ -104,6 +114,26 @@ function buildContext(userData) {
   parts.push(`Workout goal: ${targets.workouts} sessions per week`)
   parts.push(`Weekly time goal: ${targets.minutes} minutes`)
   parts.push(`Weekly active calorie goal: ${targets.calories} calories`)
+
+  // Saved numeric goals make nutrition, hydration, sleep, and step advice fit
+  // the person instead of guessing. These are targets, not raw health data.
+  const saved = (id) => goalCurrent(userData.goals, id, null)
+  const dailyCalories = saved('daily_calories')
+  const dailyProtein = saved('daily_protein')
+  const dailyWater = saved('daily_water')
+  const sleepHours = saved('sleep_hours')
+  const dailySteps = saved('daily_steps')
+  const weeklyDistance = saved('weekly_distance')
+  const minsPerSession = saved('mins_per_session')
+  if (dailyCalories != null && dailyProtein != null) {
+    parts.push(`Nutrition targets: ${dailyCalories} calories and ${dailyProtein} g protein per day`)
+  } else if (dailyCalories != null) parts.push(`Nutrition target: ${dailyCalories} calories per day`)
+  else if (dailyProtein != null) parts.push(`Protein target: ${dailyProtein} g per day`)
+  if (dailyWater != null) parts.push(`Water target: ${dailyWater} glasses per day`)
+  if (sleepHours != null) parts.push(`Sleep target: ${sleepHours} hours per night`)
+  if (dailySteps != null) parts.push(`Step target: ${dailySteps} per day`)
+  if (weeklyDistance != null) parts.push(`Weekly distance target: ${weeklyDistance} miles`)
+  if (minsPerSession != null) parts.push(`Preferred session length: ${minsPerSession} minutes`)
   return parts.join('\n')
 }
 
@@ -693,14 +723,14 @@ export default function UttarAI({ onClose, prefill = null }) {
                       message={message}
                       saving={savingId === message.id}
                       onSave={handleSaveWorkout}
-                      onStart={(id) => navigate(`/workouts/${id}`)}
+                      onStart={(id) => goTo(`/workouts/${id}`)}
                     />
                   ) : message.kind === 'plan' ? (
                     <PlanCard
                       message={message}
                       saving={savingId === message.id}
                       onApply={handleApplyPlan}
-                      onOpen={() => navigate('/plan')}
+                      onOpen={() => goTo('/plan')}
                     />
                   ) : (
                     <div className={`rounded-2xl rounded-bl-md border px-3.5 py-2.5 ${message.error ? 'border-red-400/30 bg-red-500/10 text-red-200' : 'border-border/50 bg-card/75'}`}>

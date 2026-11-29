@@ -32,6 +32,15 @@ test('inferRule maps all auto patterns', () => {
   assert.equal(inferRule('20 mins of stretching'), 'minutes')
   assert.equal(inferRule('burn 2000 calories'), 'calories')
   assert.equal(inferRule('eat 500 kcal'), 'calories')
+  assert.equal(inferRule('go on a run'), 'run')
+  assert.equal(inferRule('walk the dog'), 'walk')
+  assert.equal(inferRule('10k steps'), 'steps')
+  assert.equal(inferRule('drink 8 glasses of water'), 'water')
+  assert.equal(inferRule('sleep 8 hours'), 'sleep')
+  assert.equal(inferRule('hit my protein'), 'nutrition')
+  assert.equal(inferRule('strength session'), 'strength')
+  assert.equal(inferRule('yoga stretch'), 'yoga')
+  assert.equal(inferRule('hiit intervals'), 'cardio')
 })
 
 test('numeric rules beat the generic workout catch-all', () => {
@@ -39,7 +48,12 @@ test('numeric rules beat the generic workout catch-all', () => {
   assert.equal(inferRule('workout for 45 minutes'), 'minutes')
   assert.equal(inferRule('burn 500 calories during workout'), 'calories')
   assert.equal(inferRule('3 workouts this week'), 'workout')
-  assert.deepEqual(RULE_PRIORITY, ['streak', 'minutes', 'calories', 'checkin', 'workout'])
+  assert.equal(inferRule('eat 500 kcal'), 'calories')
+  assert.equal(inferRule('strength workout'), 'strength')
+  assert.deepEqual(RULE_PRIORITY, [
+    'steps', 'water', 'sleep', 'streak', 'minutes', 'calories', 'nutrition',
+    'run', 'walk', 'strength', 'yoga', 'cardio', 'checkin', 'workout',
+  ])
 })
 
 test('inferRule is case-insensitive', () => {
@@ -49,8 +63,8 @@ test('inferRule is case-insensitive', () => {
 })
 
 test('inferRule returns null for non-matching text', () => {
-  assert.equal(inferRule('drink water'), null)
   assert.equal(inferRule('meditate'), null)
+  assert.equal(inferRule('read a book'), null)
   assert.equal(inferRule(''), null)
   assert.equal(inferRule('   '), null)
   assert.equal(inferRule(null), null)
@@ -59,7 +73,7 @@ test('inferRule returns null for non-matching text', () => {
 })
 
 test('rule hints exist for every rule', () => {
-  for (const rule of ['workout', 'checkin', 'streak', 'minutes', 'calories']) {
+  for (const rule of RULE_PRIORITY) {
     assert.ok(RULE_HINTS[rule]?.hint, `hint for ${rule}`)
     assert.ok(RULE_HINTS[rule].patterns.length > 0)
   }
@@ -70,18 +84,22 @@ test('rule hints exist for every rule', () => {
 const emptyCtx = {
   todayStr: localDateStr(new Date(2026, 10, 21)),
   todayLogged: false,
+  checkinToday: false,
   streak: 0,
   weekWorkouts: 0,
   weekMinutes: 0,
   weekCalories: 0,
+  activity: {},
 }
 const richCtx = {
   todayStr: localDateStr(new Date(2026, 10, 21)),
   todayLogged: true,
+  checkinToday: true,
   streak: 5,
   weekWorkouts: 4,
   weekMinutes: 160,
   weekCalories: 2200,
+  activity: {},
 }
 
 test('evaluateGoal: workout rule', () => {
@@ -93,10 +111,33 @@ test('evaluateGoal: workout rule', () => {
   assert.equal(evaluateGoal(four, { ...emptyCtx, weekWorkouts: 4 }), true)
 })
 
-test('evaluateGoal: checkin rule', () => {
+test('evaluateGoal: checkin rule follows the saved daily check-in', () => {
   const item = { id: '3', text: 'daily check-in' }
-  assert.equal(evaluateGoal(item, { ...emptyCtx, todayLogged: false }), false)
-  assert.equal(evaluateGoal(item, { ...emptyCtx, todayLogged: true }), true)
+  assert.equal(evaluateGoal(item, { ...emptyCtx, checkinToday: false, todayLogged: true }), false)
+  assert.equal(evaluateGoal(item, { ...emptyCtx, checkinToday: true, todayLogged: false }), true)
+})
+
+test('evaluateGoal: typed activity and daily goals auto-complete', () => {
+  const activityCtx = { ...emptyCtx, activity: { run: 1, walk: 2, strength: 1, yoga: 1, cardio: 1 } }
+  assert.equal(evaluateGoal({ text: 'go on a run' }, activityCtx), true)
+  assert.equal(evaluateGoal({ text: '2 walks this week' }, activityCtx), true)
+  assert.equal(evaluateGoal({ text: 'lift weights' }, activityCtx), true)
+  assert.equal(evaluateGoal({ text: 'do yoga' }, activityCtx), true)
+  assert.equal(evaluateGoal({ text: 'one HIIT session' }, activityCtx), true)
+  assert.equal(evaluateGoal({ text: 'go on a run' }, emptyCtx), false)
+
+  const dailyCtx = {
+    ...emptyCtx,
+    todaySteps: 10000, stepGoal: 10000,
+    todayWater: 8, waterGoal: 8,
+    todaySleepHours: 8, sleepGoal: 8,
+    nutritionOnTrack: true,
+  }
+  assert.equal(evaluateGoal({ text: '10k steps' }, dailyCtx), true)
+  assert.equal(evaluateGoal({ text: 'drink water' }, dailyCtx), true)
+  assert.equal(evaluateGoal({ text: 'sleep 8 hours' }, dailyCtx), true)
+  assert.equal(evaluateGoal({ text: 'hit my protein' }, dailyCtx), true)
+  assert.equal(evaluateGoal({ text: '10k steps' }, emptyCtx), false)
 })
 
 test('evaluateGoal: streak rule', () => {
@@ -216,6 +257,40 @@ test('computeContext handles Firestore Timestamp shape', () => {
   assert.equal(ctx.todayLogged, true)
   assert.equal(ctx.weekMinutes, 60)
   assert.equal(ctx.weekCalories, 500)
+})
+
+test('computeContext classifies workout types from saved logs', () => {
+  const logs = [
+    logAt(0, { workout_type: 'run' }),
+    logAt(1, { type: 'strength' }),
+    logAt(2, { title: 'Morning yoga' }),
+    logAt(3, { workout_type: 'hiit' }),
+    logAt(4, { name: 'Evening walk' }),
+    logAt(5),
+  ]
+  const ctx = computeContext(logs, now)
+  assert.equal(ctx.activity.run, 1)
+  assert.equal(ctx.activity.strength, 1)
+  assert.equal(ctx.activity.yoga, 1)
+  assert.equal(ctx.activity.cardio, 1)
+  assert.equal(ctx.activity.walk, 1)
+  assert.equal(ctx.activity.workout, 1) // the one log with no activity keyword
+  assert.equal(ctx.weekWorkouts, 6)
+})
+
+test('computeContext accepts local daily inputs for smart goals', () => {
+  const ctx = computeContext([], now, {
+    checkinToday: true,
+    steps: 9500, stepGoal: 10000,
+    water: 6, waterGoal: 8,
+    sleepHours: 7.5, sleepGoal: 8,
+    nutritionOnTrack: true,
+  })
+  assert.equal(ctx.checkinToday, true)
+  assert.equal(ctx.todaySteps, 9500)
+  assert.equal(ctx.waterGoal, 8)
+  assert.equal(ctx.todaySleepHours, 7.5)
+  assert.equal(ctx.nutritionOnTrack, true)
 })
 
 // ---- computeProgress -------------------------------------------------------
