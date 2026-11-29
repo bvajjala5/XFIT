@@ -408,8 +408,9 @@ html.theme-transition *::after {
 }
 
 /* ── Photo wallpapers ─────────────────────────────────────────────────────
-   Bundled 9:19.5 images sit behind the same theme tokens. CSS desaturation and
-   a small blur keep them quiet; the scrim guarantees readable foreground text.
+   Locally bundled artwork sits behind the same theme tokens. Images are kept
+   sharp: cover only crops/scales them, and per-image saturation softens the
+   palette without blurring. The scrim guarantees readable foreground text.
    Nothing here animates, so reduced-motion users need no special case. */
 .wallpaper-layer-scrim { display: none; }
 .wallpaper-photo .wallpaper-layer-base {
@@ -417,12 +418,32 @@ html.theme-transition *::after {
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
-  filter: saturate(0.58) blur(1.25px);
-  transform: scale(1.035);
+  transform: scale(1.015);
 }
-.wallpaper-forest .wallpaper-layer-base { background-image: url('/wallpapers/forest.webp'); }
-.wallpaper-track .wallpaper-layer-base { background-image: url('/wallpapers/track.webp'); }
-.wallpaper-gym .wallpaper-layer-base { background-image: url('/wallpapers/gym.webp'); }
+.wallpaper-forest .wallpaper-layer-base {
+  background-image: url('/wallpapers/forest.webp');
+  filter: saturate(0.92);
+}
+.wallpaper-track .wallpaper-layer-base {
+  background-image: url('/wallpapers/track.webp');
+  filter: saturate(0.68);
+}
+.wallpaper-gym .wallpaper-layer-base {
+  background-image: url('/wallpapers/gym.webp');
+  filter: saturate(0.88);
+}
+
+/* Wide screens crop mostly from the top/bottom of portrait artwork. Keep the
+   bright fog/sky and lane perspective in frame instead of a flat middle band. */
+@media (min-aspect-ratio: 1/1) {
+  .wallpaper-forest .wallpaper-layer-base { background-position: center 28%; }
+  .wallpaper-track .wallpaper-layer-base { background-position: center 30%; }
+  .wallpaper-gym .wallpaper-layer-base { background-position: center center; }
+}
+@media (min-aspect-ratio: 2/1) {
+  .wallpaper-forest .wallpaper-layer-base { background-position: center 22%; }
+  .wallpaper-track .wallpaper-layer-base { background-position: center 24%; }
+}
 
 .wallpaper-photo .wallpaper-layer-scrim {
   display: block;

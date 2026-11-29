@@ -120,10 +120,12 @@ local storage: theme in `xfit-theme`, backdrop in `xfit-wallpaper`. Every photo
 wallpaper follows the selected theme, including Auto, and the public `/`,
 `/demo`, and `/login` pages always stay on clean glass.
 
-Forest, Track, and Gym are locally bundled 1170 × 2535 WebP files under
-`public/wallpapers/`, with source credits in `docs/WALLPAPER_CREDITS.md`. CSS
-desaturation, a small blur, and a vertical scrim keep foreground text readable;
-photo backdrops opt cards and navigation into 16px frosted glass with a white
+Forest, Track, and Gym are locally bundled WebP files under
+`public/wallpapers/`, generated with Gemini from the app mockup; credits are in
+`docs/WALLPAPER_CREDITS.md`. CSS desaturation, a vertical scrim, and responsive
+crop positions keep foreground text readable on phones, tablets, and wide
+screens. No CSS blur is applied to the artwork, so it stays crisp. Photo
+backdrops opt cards and navigation into 16px frosted glass with a white
 hairline, while Default Clean keeps the opaque blur-free surfaces that avoid
 Safari text softening.
 
