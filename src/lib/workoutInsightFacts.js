@@ -29,11 +29,12 @@ export function thisWeekWorkoutLogs(logs = [], nowMs = Date.now()) {
 }
 
 export function previousWeekWorkoutLogs(logs = [], nowMs = Date.now()) {
-  const start = startOfLocalWeek(new Date(nowMs)).getTime();
-  const previousStart = start - 7 * 86400000;
+  const start = startOfLocalWeek(new Date(nowMs));
+  const previousStart = new Date(start);
+  previousStart.setDate(previousStart.getDate() - 7);
   return (Array.isArray(logs) ? logs : []).filter((log) => {
     const time = logTime(log);
-    return time >= previousStart && time < start;
+    return time >= previousStart.getTime() && time < start.getTime();
   });
 }
 

@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recentWorkoutLogs, thisWeekWorkoutLogs, workoutMinutes } from './workoutInsightFacts.js';
+import {
+  previousWeekWorkoutLogs,
+  recentWorkoutLogs,
+  thisWeekWorkoutLogs,
+  workoutMinutes,
+} from './workoutInsightFacts.js';
 import { startOfLocalWeek } from './utils.js';
 
 const NOW = new Date('2026-11-28T12:00:00Z').getTime();
@@ -21,6 +26,15 @@ test('this week starts on Sunday, not seven days back', () => {
     { id: 'this-week', completedAt: new Date(weekStart + 1000).toISOString(), duration_seconds: 600 },
   ];
   assert.deepEqual(thisWeekWorkoutLogs(logs, NOW).map((log) => log.id), ['this-week']);
+});
+
+test('previous week ends at this Sunday', () => {
+  const weekStart = startOfLocalWeek(new Date(NOW)).getTime();
+  const logs = [
+    { id: 'previous', completedAt: new Date(weekStart - 1000).toISOString() },
+    { id: 'this-week', completedAt: new Date(weekStart + 1000).toISOString() },
+  ];
+  assert.deepEqual(previousWeekWorkoutLogs(logs, NOW).map((log) => log.id), ['previous']);
 });
 
 test('missing or malformed logs are ignored', () => {
