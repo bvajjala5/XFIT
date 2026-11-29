@@ -10,6 +10,7 @@ import {
   hydrateProfileGoals,
   normalizeGoalValue,
   syncProfileGoalsToLocalStorage,
+  withDerivedWeeklyMinutes,
 } from '@/lib/profileGoals';
 
 const CATEGORY_ICONS = { workout: Dumbbell, nutrition: Utensils, sleep: Moon, activity: Footprints };
@@ -50,7 +51,18 @@ export default function GoalsCard() {
     const previous = goalDataRef.current;
     const prev = previous[id]?.current;
     const history = [...(previous[id]?.history||[]),{value:prev,updatedAt:new Date().toISOString()}];
-    const updated = {...previous,[id]:{current:normalizeGoalValue(id, newVal),history}};
+    const base = {...previous,[id]:{current:normalizeGoalValue(id, newVal),history}};
+    const derived = withDerivedWeeklyMinutes(base);
+    const updated = derived === base ? base : {
+      ...derived,
+      weekly_minutes: {
+        ...derived.weekly_minutes,
+        history: [...(derived.weekly_minutes?.history || []), {
+          value: previous.weekly_minutes?.current,
+          updatedAt: new Date().toISOString(),
+        }],
+      },
+    };
     goalDataRef.current = updated;
     setGoalData(updated);
     setEditingGoal(null);

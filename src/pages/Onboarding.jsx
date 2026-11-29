@@ -14,6 +14,7 @@ import {
   isValidGoalValue,
   normalizeGoalValue,
   syncProfileGoalsToLocalStorage,
+  withDerivedWeeklyMinutes,
 } from '@/lib/profileGoals';
 import { toast } from 'sonner';
 
@@ -46,16 +47,6 @@ const tour = [
 const GOAL_STEP_IDS = PROFILE_GOAL_CATEGORIES.map((category) => `goals-${category.key}`);
 const STEP_IDS = ['welcome', ...GOAL_STEP_IDS, 'level', 'types', 'time', 'tour'];
 const TIME_GOAL_IDS = new Set(['bedtime', 'wake_time']);
-
-function withDerivedWeeklyMinutes(data) {
-  const workouts = Number(data.workouts_per_week?.current);
-  const minutes = Number(data.mins_per_session?.current);
-  if (!Number.isFinite(workouts) || !Number.isFinite(minutes) || workouts <= 0 || minutes <= 0) return data;
-  return {
-    ...data,
-    weekly_minutes: { ...data.weekly_minutes, current: workouts * minutes },
-  };
-}
 
 export default function Onboarding({ onComplete }) {
   const { userData, updateUserData } = useAuth();

@@ -69,6 +69,12 @@ export function clampGoalValue(id, value) {
   return Math.min(limits[1], Math.max(limits[0], number));
 }
 
+function hydrateValue(id, value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (TIME_GOAL_IDS.has(id)) return String(value).trim();
+  return clampGoalValue(id, value);
+}
+
 export function goalCurrent(goals, id, fallback) {
   const entry = goals?.[id];
   if (entry === undefined || entry === null) return fallback;
@@ -91,11 +97,11 @@ export function hydrateProfileGoals(saved) {
     if (entry === undefined || entry === null) return;
     if (typeof entry === 'object') {
       result[goal.id] = {
-        current: entry.current === undefined || entry.current === null ? goal.default : entry.current,
+        current: hydrateValue(goal.id, entry.current, goal.default),
         history: Array.isArray(entry.history) ? entry.history : [],
       };
     } else {
-      result[goal.id] = { current: entry, history: [] };
+      result[goal.id] = { current: hydrateValue(goal.id, entry, goal.default), history: [] };
     }
   });
   return result;
@@ -185,6 +191,17 @@ export function syncProfileGoalsToLocalStorage(goals, storage, dispatchEvent) {
  * Goals for the Home summary. Firestore goals win; device-local values are a
  * fallback for signed-out/older accounts and are always clamped before use.
  */
+/** Keep total weekly minutes consistent with workouts per week and session length. */
+export function withDerivedWeeklyMinutes(goals) {
+  const workouts = Number(goalCurrent(goals, 'workouts_per_week', NaN));
+  const minutes = Number(goalCurrent(goals, 'mins_per_session', NaN));
+  if (!Number.isFinite(workouts) || !Number.isFinite(minutes) || workouts <= 0 || minutes <= 0) return goals;
+  return {
+    ...goals,
+    weekly_minutes: { ...goals.weekly_minutes, current: clampGoalValue('weekly_minutes', workouts * minutes) },
+  };
+}
+
 export function getHomeGoals(savedGoals, storage) {
   const goals = hydrateProfileGoals(savedGoals);
   const read = (id, key, fallback) => {

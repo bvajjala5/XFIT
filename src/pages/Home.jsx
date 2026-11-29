@@ -290,7 +290,7 @@ export default function Home() {
             {[
               ['Workouts', weekWorkouts, goalWorkouts],
               ['Minutes', weekMinutes, goalMinutes],
-              ['Calories', weekCalories, goalCalories],
+              ['Active cal', weekCalories, goalCalories],
             ].map(([label, val, goal], i) => (
               <div key={label} className={i === 0 ? 'pr-4' : 'px-4'}>
                 <p className="text-3xl font-bold tabular-nums leading-none">{fmt(val)}</p>

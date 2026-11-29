@@ -26,6 +26,8 @@ export default function AppShowreel({ compact = false }) {
   const holdRef = useRef(null);
   const pressRef = useRef({ x: 0 });
   const dragRef = useRef({ active: false, startX: 0, startLeft: 0 });
+  const inViewRef = useRef(true);
+  const pageVisibleRef = useRef(true);
   const reduceMotion = useReducedMotion();
 
   // A quick tap or swipe keeps the drift going. Only holding in place pauses it.
@@ -41,6 +43,25 @@ export default function AppShowreel({ compact = false }) {
 
   useEffect(() => () => window.clearTimeout(holdRef.current), []);
 
+  // Don't burn frames while the reel is scrolled away or the tab is hidden.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => { inViewRef.current = entry.isIntersecting; },
+      { threshold: 0.01 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const sync = () => { pageVisibleRef.current = !document.hidden; };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
+
   // Drift through the previews on a real scroll container so a swipe can take
   // over at any point. The duplicate set makes the loop seamless.
   useEffect(() => {
@@ -51,7 +72,7 @@ export default function AppShowreel({ compact = false }) {
     const step = (now) => {
       const delta = Math.min(64, now - last);
       last = now;
-      if (!pausedRef.current && !dragRef.current.active) {
+      if (inViewRef.current && pageVisibleRef.current && !pausedRef.current && !dragRef.current.active) {
         const loopWidth = el.firstElementChild?.offsetWidth || 0;
         el.scrollLeft += delta * 0.045;
         if (loopWidth && el.scrollLeft >= loopWidth - 1) el.scrollLeft -= loopWidth;

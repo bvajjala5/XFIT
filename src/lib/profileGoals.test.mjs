@@ -9,6 +9,7 @@ import {
   isValidGoalValue,
   normalizeGoalValue,
   syncProfileGoalsToLocalStorage,
+  withDerivedWeeklyMinutes,
 } from './profileGoals.js';
 
 function fakeStorage(initial = {}) {
@@ -63,6 +64,31 @@ test('goal values are clamped to a realistic range', () => {
   assert.equal(clampGoalValue('workouts_per_week', 0), 1);
   assert.equal(clampGoalValue('weekly_minutes', 100000), 10080);
   assert.equal(normalizeGoalValue('active_calories', '50000'), 5000);
+});
+
+test('saved goals are clamped when hydrated, not just when edited', () => {
+  const goals = hydrateProfileGoals({
+    active_calories: { current: 50000 },
+    workouts_per_week: { current: 0 },
+    daily_steps: { current: -5 },
+  });
+  assert.equal(goals.active_calories.current, 5000);
+  assert.equal(goals.workouts_per_week.current, 1);
+  assert.equal(goals.daily_steps.current, 100);
+});
+
+test('editing workouts or session length derives weekly minutes', () => {
+  const goals = {
+    workouts_per_week: { current: 4, history: [] },
+    mins_per_session: { current: 30, history: [] },
+    weekly_minutes: { current: 30, history: [] },
+  };
+  const next = withDerivedWeeklyMinutes({
+    ...goals,
+    workouts_per_week: { current: 5, history: [] },
+  });
+  assert.equal(next.weekly_minutes.current, 150);
+  assert.equal(withDerivedWeeklyMinutes(goals).weekly_minutes.current, 120);
 });
 
 test('home goals come from saved goals and ignore corrupt local values', () => {
