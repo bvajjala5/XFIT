@@ -431,6 +431,13 @@ html.theme-transition *::after {
   --safe-left: env(safe-area-inset-left, 0px);
 }
 
+/* Android apps target edge-to-edge, but some WebViews report a zero top inset.
+   Keep every screen below the battery/notification bar without changing the
+   public website or the already-correct iOS inset. */
+html.native-android {
+  --safe-top: max(env(safe-area-inset-top, 0px), 1.75rem);
+}
+
 /* A home-screen web app paints behind the status bar on iOS. Keeping the bar
    opaque and text antialiased avoids the soft top-edge text some users see. */
 @media (display-mode: standalone) {

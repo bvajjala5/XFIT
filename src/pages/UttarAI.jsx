@@ -623,7 +623,7 @@ export default function UttarAI({ onClose, prefill = null }) {
     <div className={isSheet
       ? 'flex min-h-0 flex-1 flex-col'
       : 'mx-auto flex h-[calc(100dvh-6rem)] max-w-2xl flex-col md:h-dvh'}>
-      <header className={`flex shrink-0 items-start justify-between gap-3 px-4 pb-3 ${isSheet ? 'pt-4' : 'pt-[calc(1.5rem+env(safe-area-inset-top))]'}`}>
+      <header className={`flex shrink-0 items-start justify-between gap-3 px-4 pb-3 ${isSheet ? 'pt-4' : 'pt-[calc(1.5rem+var(--safe-top))]'}`}>
         <div className="flex min-w-0 items-center gap-3">
           <BrandMark className="h-10 w-10 rounded-2xl shadow-lg shadow-black/20" emblemClassName="w-7" />
           <div className="min-w-0">

@@ -11,7 +11,12 @@ import { Toaster } from 'sonner'
 import { applyResolvedTheme, getThemeMode, resolveTheme } from '@/lib/theme'
 import { applyAccent, getAccent } from '@/lib/accent'
 import { getPublicWallpaper } from '@/lib/publicWallpaper'
+import { applyNativePlatformClass } from '@/lib/platform'
 import { registerSW } from 'virtual:pwa-register'
+
+// Android's WebView can report a zero top inset while still painting under the
+// status bar. Do this before React paints so the first frame is already spaced.
+applyNativePlatformClass()
 
 // Match the inline boot script: Login always paints Alabaster, the landing and
 // demo pages follow the shared preview mode (which may be Auto), and the

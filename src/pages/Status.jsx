@@ -27,7 +27,7 @@ export default function Status() {
 
   return (
     <div className="min-h-dvh-screen bg-background">
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/40 bg-background/80 pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/40 bg-background/80 pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(0.75rem+var(--safe-top))] backdrop-blur">
         <button onClick={() => navigate(-1)} aria-label="Go back" className="rounded-xl p-2 hover:bg-secondary/50 transition-colors"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
         <h1 className="text-lg font-bold">Status & reliability</h1>
       </div>

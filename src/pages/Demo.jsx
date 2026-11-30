@@ -227,7 +227,7 @@ export default function Demo() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-5xl px-4 pb-16 pt-[calc(7rem+env(safe-area-inset-top))] sm:px-6 sm:pt-[calc(8rem+env(safe-area-inset-top))]">
+      <main className="relative z-10 mx-auto max-w-5xl px-4 pb-16 pt-[calc(7rem+var(--safe-top))] sm:px-6 sm:pt-[calc(8rem+var(--safe-top))]">
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
             <Sparkles className="h-3 w-3 text-accent-ink" /> Live demo · nothing is saved

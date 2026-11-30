@@ -1192,7 +1192,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
   // ── ACTIVE WORKOUT ───────────────────────────────────────────────────────
   return (
-    <div className={`player-surface h-dvh-screen flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${showMedia ? '' : 'player--no-media'}`}>
+    <div className={`player-surface h-dvh-screen flex flex-col overflow-hidden bg-background pt-[var(--safe-top)] pb-[env(safe-area-inset-bottom)] ${showMedia ? '' : 'player--no-media'}`}>
       <AnimatePresence>
         {flash && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.3 }} exit={{ opacity: 0 }}

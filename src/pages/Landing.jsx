@@ -225,7 +225,7 @@ export default function Landing() {
     <div className="relative min-h-dvh-screen overflow-hidden">
       <Wallpaper />
 
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-[max(1rem,env(safe-area-inset-left))] focus:top-[max(1rem,env(safe-area-inset-top))] focus:z-[60] focus:rounded-xl focus:bg-[hsl(var(--accent-solid))] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-[max(1rem,env(safe-area-inset-left))] focus:top-[max(1rem,var(--safe-top))] focus:z-[60] focus:rounded-xl focus:bg-[hsl(var(--accent-solid))] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground">
         Skip to content
       </a>
 
@@ -258,7 +258,7 @@ export default function Landing() {
 
       <main id="main" className="relative z-10">
         {/* ── Hero ─────────────────────────────────────────────── */}
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-[calc(7rem+env(safe-area-inset-top))] sm:px-6 sm:pb-20 sm:pt-[calc(9rem+env(safe-area-inset-top))] lg:pb-28">
+        <section className="mx-auto max-w-6xl px-4 pb-16 pt-[calc(7rem+var(--safe-top))] sm:px-6 sm:pb-20 sm:pt-[calc(9rem+var(--safe-top))] lg:pb-28">
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />

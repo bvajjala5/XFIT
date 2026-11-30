@@ -17,7 +17,7 @@ export default function AgeGateDialog({ onConfirm, onClose }) {
   return createPortal(
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:items-center md:pt-[max(1.5rem,env(safe-area-inset-top))] md:pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+      className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 pt-[var(--safe-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:items-center md:pt-[max(1.5rem,var(--safe-top))] md:pb-[max(1.5rem,env(safe-area-inset-bottom))]"
       role="presentation"
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >

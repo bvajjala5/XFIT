@@ -4,6 +4,13 @@ import usePageMeta from '@/hooks/usePageMeta';
 
 const RELEASES = [
   {
+    date: '2026-11-30',
+    title: 'Android status-bar spacing',
+    items: [
+      'The packaged Android app now keeps screens below the status bar on edge-to-edge phones. Profile, Home and every sheet start under the battery and notification icons instead of overlapping them.',
+    ],
+  },
+  {
     date: '2026-11-28',
     title: 'Clearer controls and a calmer look',
     items: [
@@ -108,7 +115,7 @@ export default function Changelog() {
 
   return (
     <div className="min-h-dvh-screen bg-background">
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/40 bg-background/80 pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/40 bg-background/80 pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(0.75rem+var(--safe-top))] backdrop-blur">
         <button onClick={() => navigate(-1)} aria-label="Go back" className="rounded-xl p-2 hover:bg-secondary/50 transition-colors"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
         <h1 className="text-lg font-bold">Changelog</h1>
       </div>

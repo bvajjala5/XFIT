@@ -230,7 +230,7 @@ export default function WorkoutDetail() {
   return (
     <div className="relative z-10 min-h-dvh-screen">
       {/* Header: the back arrow sits beside a centred title above the stats. */}
-      <div className="relative z-10 max-w-4xl mx-auto pt-[calc(1.5rem+env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-[max(2rem,env(safe-area-inset-left))] md:pr-[max(2rem,env(safe-area-inset-right))]">
+      <div className="relative z-10 max-w-4xl mx-auto pt-[calc(1.5rem+var(--safe-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-[max(2rem,env(safe-area-inset-left))] md:pr-[max(2rem,env(safe-area-inset-right))]">
         <div className="flex items-start gap-3">
           <button onClick={() => navigate(-1)} aria-label="Back" className="glass icon-button rounded-full w-11 h-11 shrink-0 flex items-center justify-center text-foreground hover:text-foreground">
             <ArrowLeft className="w-5 h-5" />

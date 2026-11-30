@@ -29,14 +29,14 @@ export default function Login() {
       {!native && (
         <Link
           to="/"
-          className="absolute left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,env(safe-area-inset-top))] z-20 inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-neutral-500 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          className="absolute left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,var(--safe-top))] z-20 inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-neutral-500 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
           <ArrowLeft className="h-4 w-4" /> Back
         </Link>
       )}
 
       {/* Compact version of the original landing screen previews. */}
-      <section className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-2 pt-[calc(2.5rem+env(safe-area-inset-top))] text-center">
+      <section className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-2 pt-[calc(2.5rem+var(--safe-top))] text-center">
         <div className="shrink-0">
           <BrandMark className="mx-auto h-11 w-11 rounded-2xl shadow-lg sm:h-12 sm:w-12" emblemClassName="w-2/3" />
           <h1 className="mt-2 text-xl font-black tracking-tight text-neutral-900 sm:text-2xl">Uttar Fitness</h1>

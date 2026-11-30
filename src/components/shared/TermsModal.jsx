@@ -71,7 +71,7 @@ export default function TermsModal({ userId, onDismiss }) {
             initial={{ scale: 0.97, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.97, opacity: 0 }}
             className="relative mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-center px-6 text-center focus:outline-none"
             style={{
-              paddingTop: 'calc(2.5rem + env(safe-area-inset-top))',
+              paddingTop: 'calc(2.5rem + var(--safe-top))',
               paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom))',
               paddingLeft: 'max(1.5rem, env(safe-area-inset-left))',
               paddingRight: 'max(1.5rem, env(safe-area-inset-right))',

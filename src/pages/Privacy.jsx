@@ -5,7 +5,7 @@ export default function Privacy() {
   const navigate = useNavigate();
   return (
     <div className="min-h-dvh-screen bg-background">
-      <div className="sticky top-0 z-10 bg-background/80 backdrop-blur border-b border-border/40 pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] flex items-center gap-3">
+      <div className="sticky top-0 z-10 bg-background/80 backdrop-blur border-b border-border/40 pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(0.75rem+var(--safe-top))] flex items-center gap-3">
         <button onClick={() => navigate(-1)} aria-label="Go back" className="p-2 rounded-xl hover:bg-secondary/50 transition-colors"><ArrowLeft className="w-5 h-5" aria-hidden="true" /></button>
         <h1 className="font-bold text-lg">Privacy Policy</h1>
       </div>

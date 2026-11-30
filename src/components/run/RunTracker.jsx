@@ -261,7 +261,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   return (
     <div className={`relative flex flex-col ${fullScreen ? 'h-full w-full' : 'h-auto'}`}>
       {gpsError && (
-        <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[calc(0.75rem+env(safe-area-inset-top))] z-20 rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-2 text-xs text-red-200">
+        <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[calc(0.75rem+var(--safe-top))] z-20 rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-2 text-xs text-red-200">
           {gpsError}
         </div>
       )}
