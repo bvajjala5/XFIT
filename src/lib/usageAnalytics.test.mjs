@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   EVENT_ALLOWLIST,
+  appVersionBucket,
   buildAnalyticsPatch,
   localDateKey,
   mergeAnalyticsPatches,
@@ -17,6 +18,13 @@ test('sanitizeBucket keeps only small safe buckets', () => {
   assert.equal(sanitizeBucket(''), 'other')
   assert.equal(sanitizeBucket(null), 'other')
   assert.equal(sanitizeBucket('a'.repeat(100)).length, 40)
+})
+
+test('appVersionBucket separates web, Android and iOS builds', () => {
+  assert.equal(appVersionBucket('web', 'v1.2.3'), 'web-v1.2.3')
+  assert.equal(appVersionBucket('android', 'v1.2.3'), 'android-v1.2.3')
+  assert.equal(appVersionBucket('ios', 'v1.2.3'), 'ios-v1.2.3')
+  assert.equal(appVersionBucket('other', undefined), 'web-1-0-0')
 })
 
 test('buildAnalyticsPatch drops unknown events and raw values', () => {

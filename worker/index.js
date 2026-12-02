@@ -12,6 +12,10 @@ const MAX_MESSAGES = 20;
 const MAX_MESSAGE_CHARS = 6000;
 const MAX_SYSTEM_CHARS = 6000;
 const MAX_OUTPUT_TOKENS = 2000;
+// Bound every Gemini attempt so one slow model cannot consume the client's
+// 20s timeout. The loop also shares one deadline across model fallbacks.
+const GEMINI_ATTEMPT_TIMEOUT_MS = 9000;
+const GEMINI_TOTAL_TIMEOUT_MS = 16000;
 // Form checks send one compressed camera frame. 1.5 MB of base64 is roughly a
 // 1.1 MB image — far more than the app's 720px JPEGs ever produce.
 const MAX_IMAGE_BASE64 = 1_500_000;
@@ -127,42 +131,63 @@ async function handleGenerate(request, env, cors, uid) {
   const models = [...new Set([env.GEMINI_MODEL, 'gemini-3.5-flash', 'gemini-3.1-flash-lite'].filter(Boolean))];
   const contents = toGeminiContents(messages);
   if (imagePart) contents[0].parts.unshift(imagePart);
-  const callGemini = async (model, generationConfig) => {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-        body: JSON.stringify({
-          contents,
-          ...(system && { system_instruction: { parts: [{ text: system }] } }),
-          generationConfig,
-        }),
-      }
-    );
-    return { res, data: await res.json().catch(() => ({})) };
+  const deadline = Date.now() + GEMINI_TOTAL_TIMEOUT_MS;
+  const callGemini = async (model, generationConfig, timeoutMs) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(1000, timeoutMs));
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            contents,
+            ...(system && { system_instruction: { parts: [{ text: system }] } }),
+            generationConfig,
+          }),
+          signal: controller.signal,
+        }
+      );
+      return { res, data: await res.json().catch(() => ({})) };
+    } catch (error) {
+      const status = error?.name === 'AbortError' ? 408 : 0;
+      return { res: { ok: false, status }, data: { error: { message: error?.message || 'Request failed' } } };
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
-  let geminiRes;
+  let geminiRes = { ok: false, status: 0 };
   let data = {};
   for (const model of models) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 1000) break;
+    const timeoutMs = Math.min(GEMINI_ATTEMPT_TIMEOUT_MS, remaining);
     let attempt = await callGemini(model, {
       maxOutputTokens: outTokens,
       temperature: 0.7,
       thinkingConfig: { thinkingBudget: 0 },
-    });
+    }, timeoutMs);
     // Some models reject disabling thinking; retry once without the hint.
-    if (attempt.res.status === 400) {
-      attempt = await callGemini(model, { maxOutputTokens: outTokens, temperature: 0.7 });
+    if (attempt.res.status === 400 && Date.now() + 1000 < deadline) {
+      const retryRemaining = deadline - Date.now();
+      attempt = await callGemini(
+        model,
+        { maxOutputTokens: outTokens, temperature: 0.7 },
+        Math.min(GEMINI_ATTEMPT_TIMEOUT_MS, retryRemaining),
+      );
     }
     ({ res: geminiRes, data } = attempt);
     if (geminiRes.ok) break;
     console.error('Gemini error', model, geminiRes.status, JSON.stringify(data?.error || {}));
-    if (geminiRes.status !== 429 && geminiRes.status < 500) break;
+    // 408 is our own timeout: try the next model. Real client errors (4xx except
+    // 429) will not succeed on another model, so fail fast.
+    if (geminiRes.status !== 429 && geminiRes.status !== 408 && geminiRes.status < 500 && geminiRes.status !== 0) break;
   }
 
   if (!geminiRes.ok) {
-    return json({ error: 'The AI service had a problem. Try again shortly.' }, 502, cors);
+    return json({ error: 'The AI service had a problem. Try again shortly.', code: 'AI_PROVIDER_UNAVAILABLE' }, 502, cors);
   }
   const text = (data.candidates?.[0]?.content?.parts || [])
     .map((p) => p?.text || '')

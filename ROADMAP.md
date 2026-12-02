@@ -1,6 +1,6 @@
 # Uttar Fitness Roadmap
 
-_Last updated: 2026-11-28 (closed test live; global availability live; website polish and voice counting pushed; post-test release order confirmed; local iOS target created and simulator build passing)._
+_Last updated: 2026-12-01 (closed test live; global availability live; website polish, pre-workout, and Android status-bar spacing pushed; Play Console ownership transfer pending; post-test release order confirmed; v6 social/XP and Insights scope added; local iOS target created and simulator build passing)._
 
 ## Current gate: closed testing
 
@@ -288,6 +288,15 @@ passes and production access is approved, release in this order:
    - Keep a cooldown/emergency escape hatch so injury or urgency never traps the
      user.
 
+6. **v6 — opt-in XP, leaderboard, and richer Insights**
+   - Depends on Health Connect from the previous stage for any step/activity XP.
+   - Workout XP is awarded server-side from successful log writes only; manual
+     stats never earn XP.
+   - Friends first, then groups, then an opt-in/anonymous global or league board.
+   - Rank tab appears only after the user opts in; Profile moves to a Home avatar.
+   - Stats range filter and muscle-group body map ship in Insights.
+   - Full scope and safety rules are in the v6 section below.
+
 Google Health Connect and OS-level Focus Mode are deliberately **not** in v4.
 
 ## Queued fixes and additions — v4 / first release after closed testing
@@ -377,6 +386,95 @@ Ranked by impact, effort, and risk.
 9. **Monetization**
    - Last, after retention is proven.
    - No upfront gate, upgrade screens, quotas, or subscription pressure before value is clear.
+
+## v6 — opt-in leaderboard, XP, and richer Insights (planned, not started)
+
+Approved as a **v6** idea on 2026-12-01. Do not start it in v4, and do not ship
+the social layer in v5. v5 should only lay groundwork: Health Connect,
+server-side XP event model, a hidden opt-in flag, muscle-group aggregation, and
+the Insights range filter. The full feature below lands in v6 after Health
+Connect and Focus Mode V1 are stable.
+
+### Navigation change
+
+- Home top-right currently has the Goals tracker button. Replace that position
+  with the user's profile picture/avatar.
+- Move the Goals button to the **left** of the avatar. Both stay minimum 44px
+  tap targets with clear spacing and correct safe-area padding.
+- Tapping the avatar opens Profile as a **routed, full-screen section/sheet**
+  over Home, not a local-only modal. Keep the `/profile` route so deep links,
+  Android back, browser history, and Uttar AI actions such as “Update my goals”
+  continue to work.
+- The Profile view has an **X at the top-left** that returns to Home. Android
+  back must also return Home so behavior is consistent.
+- Remove Profile from the bottom nav. The nav becomes Home / Workouts / Insights
+  / AI, plus **Rank** only when the user has opted in.
+- Animate the nav pill when Rank appears/disappears so the width change is not
+  jarring. Do not leave an empty dead slot when Rank is off.
+- Keep Profile reachable from other tabs too: a small avatar in the Insights or
+  Workouts header, or a settings entry. Users must not be forced back to Home
+  just to change theme, account, legal, or data tools.
+
+### Opt-in and leaderboard scope
+
+- Leaderboard is **off by default**. No Rank tab, no prompts, no social proof
+  until the user explicitly turns it on from Profile.
+- When enabled, Rank appears in the bottom nav. When disabled, it disappears.
+- Two scopes: **Friends** and **Global**.
+  - Friends is the primary experience and ships first.
+  - Global is opt-in, uses display name/avatar only, and should use leagues or
+    percentile bands instead of a raw worldwide top-100 that discourages new
+    users.
+- Friend discovery must not use real names or email search. Use a unique
+  `@username` or friend code, opt-in discoverability, mutual accept, block, and
+  report.
+- Groups are a later sub-feature. If added, include creator controls, member
+  removal, invite codes, and moderation/reporting from day one.
+- No fake activity, seeded users, or fabricated social proof.
+
+### XP and anti-cheating
+
+- XP and levels are computed **server-side** from trusted events, never from
+  client-submitted totals.
+- Only successful workout log writes earn XP. Short fragments under 10 seconds
+  remain invalid, matching the existing completed-workout rule.
+- Full workout completion gets the most XP. Partial completion gets reduced XP
+  scaled by logged sets/time versus target. Abandoned sessions get little or
+  none.
+- Add server-side sanity rules: duration thresholds, exercise signature/mode
+  consistency, timestamp sanity, and per-user rate limits so spam cannot farm XP.
+- Manual step, calorie, weight, sleep, food, and check-in values **never** earn
+  leaderboard XP.
+- Step/activity XP becomes eligible only after Health Connect verifies it, with
+  explicit permission and aggregated/bucketed data. No raw health values go to
+  Firestore, admin analytics, or Uttar AI prompts.
+- Keep Uttar AI free: no paywall, quota, subscription, or upgrade UI tied to XP.
+
+### Insights upgrades
+
+- Add a Stats range filter with at least: **All time / Today / This week / This
+  month**. Keep the label explicit so users know what window they are viewing.
+  Home's “This week” continues to reset Sunday local midnight and must not be
+  relabelled as a rolling seven days.
+- Add a **body map** section: a clean human anatomy illustration that highlights
+  muscle groups trained in the selected range.
+- Body map data must come from exercise-level primary/secondary muscle metadata
+  already attached to logged workouts. Aggregate by muscle group and count only;
+  do not expose raw health values.
+- If an exercise lacks muscle metadata, show it as “Other” rather than guessing.
+
+### Privacy, safety, and release gates
+
+- COPPA age gate remains before signup/social features.
+- Profile visibility is opt-in; no public default profile.
+- Block/report and the ability to turn the whole leaderboard off must be present
+  before Friends ships.
+- Update Play Data Safety before shipping any social graph or Health Connect XP.
+- No Firestore rules changes or deploy without explicit approval.
+- No native build/upload, Play review, closed-testing change, or production
+  rollout for this work without explicit approval.
+- No raw health values, prompts, message content, food names, file contents,
+  dates, or document IDs in analytics or Uttar AI prompts.
 
 ## Activity Unlock / Focus Mode — future research notes
 

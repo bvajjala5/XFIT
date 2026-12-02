@@ -11,6 +11,7 @@ import { auth } from './firebase'
 import { db } from './firestore'
 import {
   ANALYTICS_COLLECTION,
+  appVersionBucket,
   buildAnalyticsPatch,
   localDateKey,
   sanitizeBucket,
@@ -41,11 +42,14 @@ function environmentProps() {
   if (typeof navigator === 'undefined') return {}
   const userAgent = navigator.userAgent || ''
   const native = typeof Capacitor?.isNativePlatform === 'function' && Capacitor.isNativePlatform()
+  const platform = native && typeof Capacitor.getPlatform === 'function'
+    ? Capacitor.getPlatform()
+    : native ? 'android' : 'web'
   return {
-    platform: native ? 'android' : 'web',
+    platform: sanitizeBucket(platform, 'web'),
     browser: native ? 'webview' : browserBucket(userAgent),
     os: osBucket(userAgent),
-    appVersion: sanitizeBucket(import.meta.env.VITE_APP_VERSION || 'web'),
+    appVersion: appVersionBucket(platform, import.meta.env.VITE_APP_VERSION),
   }
 }
 

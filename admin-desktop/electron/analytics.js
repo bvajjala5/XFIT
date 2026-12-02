@@ -9,6 +9,13 @@
 import { getAuth, getDb, getProjectId } from './firebase.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
+// Read-side hygiene only: skip obvious test/demo fragments and legacy rows so
+// top lists and averages are useful. No Firestore documents are changed.
+const MIN_WORKOUT_SECONDS = 10
+const MIN_RUN_METERS = 100
+const MIN_RUN_SECONDS = 30
+const LEGACY_WORKOUT_TITLES = new Set(['locked in'])
+const TINY_RUN_TITLE = /^run\s*[—-]?\s*0\.0\d\s*km$/i
 
 function envNumber(name, fallback, min, max) {
   const raw = process.env[name]
@@ -233,11 +240,16 @@ async function readWorkouts() {
   const titles = {}
   let durationSum = 0
   let durationCount = 0
+  let counted = 0
   snap.forEach((doc) => {
     const data = doc.data() || {}
-    const title = safeTitle(data.workout_title || data.title || data.name)
-    if (title) titles[title] = (titles[title] || 0) + 1
     const seconds = numeric(data.duration_seconds, { max: 24 * 3600 })
+    if (seconds !== null && seconds < MIN_WORKOUT_SECONDS) return
+    const title = safeTitle(data.workout_title || data.title || data.name)
+    if (title && !LEGACY_WORKOUT_TITLES.has(title.toLowerCase()) && !TINY_RUN_TITLE.test(title)) {
+      titles[title] = (titles[title] || 0) + 1
+    }
+    counted += 1
     if (seconds !== null && seconds > 0) {
       durationSum += seconds
       durationCount += 1
@@ -246,6 +258,7 @@ async function readWorkouts() {
 
   return {
     docs: snap.size,
+    counted,
     avgDurationSeconds: durationCount ? round(durationSum / durationCount, 0) : null,
     top: sortedBuckets(titles, 10).map((item) => ({ name: item.label, count: item.count })),
   }
@@ -265,11 +278,15 @@ async function readRuns() {
   let durationCount = 0
   let paceSum = 0
   let paceCount = 0
+  let counted = 0
 
   snap.forEach((doc) => {
     const data = doc.data() || {}
     const meters = numeric(data.distance, { max: 1_000_000 })
     const seconds = numeric(data.elapsed ?? data.duration_seconds, { max: 24 * 3600 })
+    if (meters !== null && meters < MIN_RUN_METERS) return
+    if (seconds !== null && seconds < MIN_RUN_SECONDS) return
+    counted += 1
     if (meters !== null && meters > 0) {
       distanceSum += meters
       distanceCount += 1
@@ -294,6 +311,7 @@ async function readRuns() {
 
   return {
     docs: snap.size,
+    counted,
     avgDistanceMeters: distanceCount ? round(distanceSum / distanceCount, 0) : null,
     avgDurationSeconds: durationCount ? round(durationSum / durationCount, 0) : null,
     avgPaceMinPerKm: paceCount ? round(paceSum / paceCount, 2) : null,

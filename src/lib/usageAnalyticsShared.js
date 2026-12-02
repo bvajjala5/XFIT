@@ -81,6 +81,13 @@ export function sanitizeBucket(value, fallback = 'other') {
   return text || fallback
 }
 
+/** Small version bucket so dashboards can separate web, Android and iOS builds. */
+export function appVersionBucket(platform, version) {
+  const base = sanitizeBucket(version, '1-0-0')
+  const prefix = platform === 'android' || platform === 'ios' ? platform : 'web'
+  return sanitizeBucket(`${prefix}-${base}`, 'web')
+}
+
 function incrementMap(target, key, amount = 1) {
   target[key] = (target[key] || 0) + amount
 }
