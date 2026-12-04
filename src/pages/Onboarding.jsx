@@ -1,17 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/lib/AuthContext';
 import {
   ArrowRight, ArrowLeft, Target, Gauge, Heart, Dumbbell,
   Flower2, Zap, HeartPulse, PersonStanding, Sparkles, Home, TrendingUp, User,
-  Clock,
+  Clock, CalendarDays,
 } from 'lucide-react';
 import {
-  PROFILE_GOAL_CATEGORIES,
   hydrateProfileGoals,
-  isValidGoalValue,
   normalizeGoalValue,
   syncProfileGoalsToLocalStorage,
   withDerivedWeeklyMinutes,
@@ -36,6 +33,13 @@ const timeOptions = [
   {id:45,label:'45 min',desc:'Room to go deeper'},
   {id:60,label:'60 min',desc:'Long, full sessions'},
 ];
+const dayOptions = [2, 3, 4, 5];
+const focusGoals = [
+  { id:'build', label:'Build muscle', desc:'Strength and size', icon:Dumbbell, fitnessGoal:'build_muscle', defaults:{ workouts_per_week:4, daily_calories:2500, daily_protein:160 } },
+  { id:'lose', label:'Lose weight', desc:'Fat loss and conditioning', icon:Target, fitnessGoal:'lose_weight', defaults:{ workouts_per_week:4, daily_calories:1900, daily_protein:140, active_calories:600 } },
+  { id:'fitness', label:'Get fitter', desc:'Endurance and energy', icon:HeartPulse, fitnessGoal:'improve_endurance', defaults:{ workouts_per_week:4, weekly_minutes:180 } },
+  { id:'mobility', label:'Move better', desc:'Mobility and flexibility', icon:Flower2, fitnessGoal:'flexibility', defaults:{ workouts_per_week:3, weekly_minutes:120 } },
+];
 const tour = [
   {icon:Home,title:'Home',desc:'Today’s workout, check-in and weekly progress.'},
   {icon:Dumbbell,title:'Workouts',desc:'Pick a session, follow a plan, or build your own.'},
@@ -44,14 +48,14 @@ const tour = [
   {icon:User,title:'Profile',desc:'Theme, accent, data tools and your account.'},
 ];
 
-const GOAL_STEP_IDS = PROFILE_GOAL_CATEGORIES.map((category) => `goals-${category.key}`);
-const STEP_IDS = ['welcome', ...GOAL_STEP_IDS, 'level', 'types', 'time', 'tour'];
-const TIME_GOAL_IDS = new Set(['bedtime', 'wake_time']);
+const STEP_IDS = ['welcome', 'focus', 'level', 'days', 'time', 'types', 'review', 'tour'];
 
 export default function Onboarding({ onComplete }) {
   const { userData, updateUserData } = useAuth();
   const [step, setStep] = useState(0);
+  const [focusGoal, setFocusGoal] = useState('');
   const [level, setLevel] = useState('');
+  const [daysPerWeek, setDaysPerWeek] = useState(3);
   const [types, setTypes] = useState([]);
   const [minutes, setMinutes] = useState(30);
   const [goalData, setGoalData] = useState(() => hydrateProfileGoals(userData?.goals));
@@ -65,7 +69,25 @@ export default function Onboarding({ onComplete }) {
 
   const currentStep = Math.min(step, STEP_IDS.length - 1);
   const current = STEP_IDS[currentStep];
-  const goalCategory = PROFILE_GOAL_CATEGORIES.find((category) => current === `goals-${category.key}`);
+
+  const chooseFocusGoal = (card) => {
+    setFocusGoal(card.id);
+    setGoalData((prev) => {
+      const next = { ...prev };
+      Object.entries(card.defaults).forEach(([id, value]) => {
+        next[id] = { ...next[id], current: value };
+      });
+      return withDerivedWeeklyMinutes(next);
+    });
+  };
+
+  const chooseDays = (value) => {
+    setDaysPerWeek(value);
+    setGoalData((prev) => withDerivedWeeklyMinutes({
+      ...prev,
+      workouts_per_week: { ...prev.workouts_per_week, current: value },
+    }));
+  };
 
   const toggleType = (id) => setTypes((prev) => prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]);
 
@@ -86,10 +108,11 @@ export default function Onboarding({ onComplete }) {
   };
 
   const canNext =
-    goalCategory ? goalCategory.goals.every((goal) => isValidGoalValue(goal.id, goalData[goal.id]?.current)) :
+    current === 'focus' ? !!focusGoal :
     current === 'level' ? !!level :
     current === 'types' ? types.length > 0 :
-    !!minutes;
+    current === 'welcome' || current === 'review' || current === 'tour' ? true :
+    !!daysPerWeek && !!minutes;
 
   const handleFinish = async () => {
     setSaving(true);
@@ -108,9 +131,11 @@ export default function Onboarding({ onComplete }) {
         );
       }
       await updateUserData({
+        fitness_goal: focusGoals.find((goal) => goal.id === focusGoal)?.fitnessGoal || userData?.fitness_goal || '',
         experience_level: level,
         preferred_types: types,
         session_minutes: minutes,
+        training_days: daysPerWeek,
         goals,
         onboarding_complete: true,
       });
@@ -140,45 +165,24 @@ export default function Onboarding({ onComplete }) {
       );
     }
 
-    if (goalCategory) {
+    if (current === 'focus') {
       return (
         <div className="space-y-4">
           <div className="mb-6 text-center">
             <Target className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
-            <h2 className="text-2xl font-bold">{goalCategory.label}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Saved to Insights → My Goals</p>
+            <h2 className="text-2xl font-bold">What brings you here?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Pick one — you can fine-tune numbers later.</p>
           </div>
-          <div className="space-y-2">
-            {goalCategory.goals.map((goal) => {
-              const value = goalData[goal.id]?.current ?? '';
-              const isTime = TIME_GOAL_IDS.has(goal.id);
-              const valid = isValidGoalValue(goal.id, value);
-              return (
-                <label key={goal.id} htmlFor={`onboarding-goal-${goal.id}`} className="glass flex items-center justify-between gap-3 rounded-2xl p-3 text-left">
-                  <span className="min-w-0 text-sm font-medium">{goal.label}</span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    <Input
-                      id={`onboarding-goal-${goal.id}`}
-                      type={isTime ? 'text' : 'number'}
-                      inputMode={isTime ? undefined : 'decimal'}
-                      value={value}
-                      onChange={(event) => updateGoal(
-                        goal.id,
-                        event.target.value,
-                        goal.id === 'workouts_per_week' || goal.id === 'mins_per_session',
-                      )}
-                      aria-invalid={!valid}
-                      className="h-10 w-24 rounded-xl bg-secondary/50 px-2 text-center text-sm font-bold"
-                    />
-                    <span className="text-[11px] font-medium text-muted-foreground">{goal.unit}</span>
-                  </span>
-                </label>
-              );
-            })}
+          <div className="grid grid-cols-2 gap-3">
+            {focusGoals.map(({ id, label, desc, icon: Icon }) => (
+              <button key={id} onClick={() => chooseFocusGoal(focusGoals.find((g) => g.id === id))}
+                className={`glass rounded-2xl p-4 text-center transition-all ${focusGoal === id ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-secondary/50'}`}>
+                <Icon className="mx-auto mb-2 h-6 w-6 text-accent-ink" strokeWidth={1.75} />
+                <div className="text-sm font-semibold">{label}</div>
+                <div className="text-[11px] text-muted-foreground">{desc}</div>
+              </button>
+            ))}
           </div>
-          {goalCategory.key === 'workout' && (
-            <p className="text-center text-xs text-muted-foreground">Weekly minutes update from your days and session length.</p>
-          )}
         </div>
       );
     }
@@ -223,6 +227,27 @@ export default function Onboarding({ onComplete }) {
       );
     }
 
+    if (current === 'days') {
+      return (
+        <div className="space-y-4">
+          <div className="mb-8 text-center">
+            <CalendarDays className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
+            <h2 className="text-2xl font-bold">How many days?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">We&rsquo;ll space sessions and add rest days</p>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {dayOptions.map((value) => (
+              <button key={value} onClick={() => chooseDays(value)}
+                className={`glass rounded-2xl p-4 text-center transition-all ${daysPerWeek === value ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-secondary/50'}`}>
+                <div className="text-lg font-black text-accent-ink">{value}</div>
+                <div className="text-[10px] text-muted-foreground">days</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
     if (current === 'time') {
       return (
         <div className="space-y-4">
@@ -239,6 +264,28 @@ export default function Onboarding({ onComplete }) {
               </button>
             ))}
           </div>
+        </div>
+      );
+    }
+
+    if (current === 'review') {
+      const goalLabel = focusGoals.find((goal) => goal.id === focusGoal)?.label || 'Your goal';
+      return (
+        <div className="space-y-4">
+          <div className="mb-6 text-center">
+            <Sparkles className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
+            <h2 className="text-2xl font-bold">Your starting point</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Nothing is saved until you tap Get Started</p>
+          </div>
+          <div className="glass space-y-3 rounded-2xl p-4 text-sm">
+            <p className="flex justify-between gap-3"><span className="text-muted-foreground">Goal</span><span className="font-semibold">{goalLabel}</span></p>
+            <p className="flex justify-between gap-3"><span className="text-muted-foreground">Days</span><span className="font-semibold">{daysPerWeek} per week</span></p>
+            <p className="flex justify-between gap-3"><span className="text-muted-foreground">Session</span><span className="font-semibold">{minutes} min</span></p>
+            <p className="flex justify-between gap-3"><span className="text-muted-foreground">Style</span><span className="font-semibold capitalize">{types.join(', ') || 'Mixed'}</span></p>
+          </div>
+          <p className="text-center text-xs leading-relaxed text-muted-foreground">
+            You&rsquo;ll land on Home with today&rsquo;s workout front and centre. Everything can be changed later.
+          </p>
         </div>
       );
     }
@@ -296,6 +343,10 @@ export default function Onboarding({ onComplete }) {
             {!saving && <ArrowRight className="ml-2 h-4 w-4" />}
           </Button>
         </div>
+        <button type="button" onClick={handleFinish} disabled={saving}
+          className="mx-auto mt-3 block rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50">
+          Set up later
+        </button>
       </div>
     </div>
   );
