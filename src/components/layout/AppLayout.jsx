@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Dumbbell, User, BarChart2, Sparkles } from 'lucide-react';
+import { Home, Dumbbell, BarChart2, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -14,13 +14,12 @@ import { applyResolvedTheme, getThemeMode, resolveTheme, THEME_KEY } from '@/lib
 import { applyAccent, getAccent, ACCENT_KEY } from '@/lib/accent';
 import useAutoTheme from '@/hooks/useAutoTheme';
 
-// Shared order for both shells. On mobile the four main tabs live in a floating
-// pill and Uttar AI sits beside it as a detached circular action.
+// Shared order for both shells. Profile opens from the avatar instead of a
+// tab, leaving a slot for an opt-in Rank tab later.
 const navItems = [
   { path: '/home',      icon: Home,           label: 'Home'     },
   { path: '/workouts',  icon: Dumbbell,       label: 'Workouts' },
   { path: '/insights',  icon: BarChart2,      label: 'Insights' },
-  { path: '/profile',   icon: User,           label: 'Profile'  },
 ];
 
 export default function AppLayout() {

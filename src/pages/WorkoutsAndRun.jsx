@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { shareCustomWorkout } from '@/lib/workoutShareLink';
 import { track } from '@/lib/usageAnalytics';
+import ProfileAvatarLink from '@/components/layout/ProfileAvatarLink';
 
 const TYPES = ['All','hiit','strength','cardio','yoga','mobility'];
 const DIFFICULTIES = ['All','beginner','intermediate','advanced'];
@@ -126,6 +127,7 @@ export default function WorkoutsAndRun() {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <ProfileAvatarLink />
           <Link to="/plan" className="soft-button min-h-[44px] text-xs">
             Plan
           </Link>

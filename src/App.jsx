@@ -1,9 +1,10 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
 import AppLayout from '@/components/layout/AppLayout'
 import ScrollToTop from '@/components/layout/ScrollToTop'
 import NotFound from '@/components/shared/NotFound'
+import ProfileSheet from '@/components/layout/ProfileSheet'
 import Login from '@/pages/Login'
 import Landing from '@/pages/Landing'
 import BrandLoader from '@/components/brand/BrandLoader'
@@ -89,10 +90,15 @@ function HealthRedirect() {
 
 export default function App() {
   const { user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  // Avatar links pass the current location so Profile can open as a sheet
+  // while the previous tab stays mounted underneath.
+  const backgroundLocation = location.state?.backgroundLocation
   return (
     <>
       <ScrollToTop />
-      <Routes>
+      <Routes location={backgroundLocation || location}>
         <Route path="/" element={<PublicHome />} />
         <Route path="/login" element={user ? <Navigate to="/home" replace /> : <Login />} />
         <Route path="/demo" element={<Suspense fallback={<LoadingScreen />}><Demo /></Suspense>} />
@@ -139,6 +145,14 @@ export default function App() {
         <Route path="*" element={<NotFound title="Page not found" message="That page doesn’t exist. It may have moved or been removed." />} />
         </Route>
       </Routes>
+
+      {backgroundLocation && (
+        <Routes>
+          <Route path="/profile" element={
+            <AuthGuard><ProfileSheet onClose={() => navigate(-1)} /></AuthGuard>
+          } />
+        </Routes>
+      )}
     </>
   )
 }
