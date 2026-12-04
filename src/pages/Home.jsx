@@ -58,7 +58,7 @@ function computeNextPopup(after, uid) {
 }
 
 export default function Home() {
-  const { user, userDoc, refreshUserDoc } = useAuth()
+  const { user, userDoc, refreshUserDoc, updateUserData } = useAuth()
   const openAI = useUttarAI()
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [sharingId, setSharingId] = useState(null)
@@ -271,7 +271,7 @@ export default function Home() {
             <div className="mt-3 flex flex-wrap gap-2">
               <Link to="/profile#health-data" className="soft-button min-h-[40px] text-xs">Choose health app</Link>
               <button type="button" className="min-h-[40px] rounded-xl px-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                onClick={() => { try { localStorage.setItem(HEALTH_PROMPT_DISMISSED_KEY, '1') } catch {} setHealthPromptDismissed(true) }}>
+                onClick={() => { try { localStorage.setItem(HEALTH_PROMPT_DISMISSED_KEY, '1') } catch {} setHealthPromptDismissed(true); updateUserData({ health_prompt_seen: true }).catch(() => {}) }}>
                 Not now
               </button>
             </div>
