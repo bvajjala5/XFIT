@@ -13,6 +13,7 @@ import TermsModal from '@/components/shared/TermsModal'
 import WeeklyRecap from '@/components/shared/WeeklyRecap'
 import NotificationSetup from '@/components/shared/NotificationSetup'
 import { shareCustomWorkout } from '@/lib/workoutShareLink'
+import { avatarImageUrl } from '@/lib/avatarUrl'
 import { seedWorkouts } from '@/lib/seedWorkouts'
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
@@ -248,8 +249,17 @@ export default function Home() {
             <blockquote className="min-w-0 truncate text-[11px] italic leading-snug text-muted-foreground">“{quote}”</blockquote>
           </figure>
         </div>
-        <div className="shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           <GoalsTrackerButton logs={logs} />
+          <Link to="/profile" aria-label="Open profile"
+            className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border/60 bg-primary/15 text-sm font-bold text-accent-ink transition-colors hover:bg-primary/25">
+            {(() => {
+              const picture = avatarImageUrl(userDoc?.profile_picture || user?.photoURL || '');
+              return picture
+                ? <img src={picture} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                : <span>{(firstName || 'U').charAt(0).toUpperCase()}</span>;
+            })()}
+          </Link>
         </div>
       </header>
 
