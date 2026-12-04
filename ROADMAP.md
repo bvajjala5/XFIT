@@ -1,6 +1,6 @@
 # Uttar Fitness Roadmap
 
-_Last updated: 2026-12-01 (closed test live; global availability live; website polish, pre-workout, and Android status-bar spacing pushed; Play Console ownership transfer pending; post-test release order confirmed; v6 social/XP and Insights scope added; local iOS target created and simulator build passing)._
+_Last updated: 2026-12-03 (closed test live; v4 published to testers; ownership transfer complete; v6 social/XP and Insights scope added; beginner first-run setup added as a v5 candidate; local iOS target created and simulator build passing)._
 
 ## Current gate: closed testing
 
@@ -386,6 +386,40 @@ Ranked by impact, effort, and risk.
 9. **Monetization**
    - Last, after retention is proven.
    - No upfront gate, upgrade screens, quotas, or subscription pressure before value is clear.
+
+## Beginner first-run setup — v5 candidate (closed-tester feedback, 2026-12-03)
+
+A closed tester confirmed that v4 looks and works better, but said a beginner
+does not know where to start or what to do. The current `Onboarding.jsx` already
+asks for numeric goals, experience level, preferred workout types, session
+length and shows a five-card tour. The gap is not missing questions — it is that
+the setup reads like a form and does not produce one obvious first action.
+
+Recommended guided flow:
+
+- Rename the experience **“Set up your plan” / “Get started”**. Make it skippable
+  and editable later from Profile / Insights.
+- **Step 1 — Goal in plain language:** visual cards such as “Get stronger,”
+  “Build muscle,” “Lose fat,” “Feel fitter,” “Move better,” mapped to the
+  existing `fitness_goal` and numeric goal fields.
+- **Step 2 — Experience level:** keep the existing beginner / intermediate /
+  advanced choice.
+- **Step 3 — Time and days:** ask how many days per week and session length.
+  Use a deterministic rule first: place sessions on sensible days, add rest
+  days, and size each session from saved session minutes.
+- **Step 4 — Personal fit:** optional equipment, injuries/limitations and
+  preferred training types. Uttar AI may propose a custom week, but the plan is
+  shown for **review and explicit Apply** only; nothing is saved automatically.
+- **Finish on Home:** land on a clear “Today” card plus a “Review your week”
+  prompt so the first action is obvious.
+- Keep Uttar AI free: no paywall, quota, subscription or upgrade UI.
+- Do not send raw health values, food names, prompts, message content, dates,
+  document IDs or file contents into AI calls or analytics. Use counts,
+  aggregates and buckets only.
+
+This can be designed and implemented as website-only work after v4 review, but
+it should ship in the native v5 bundle after production access approval. Do not
+add it to the already-published v4 release.
 
 ## v6 — opt-in leaderboard, XP, and richer Insights (planned, not started)
 
