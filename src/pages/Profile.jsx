@@ -12,10 +12,11 @@ import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } fro
 import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
 import { avatarImageUrl } from '@/lib/avatarUrl';
+import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel } from '@/lib/healthConnect';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import GlassCard from '@/components/shared/GlassCard';
-import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet } from 'lucide-react';
+import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { track } from '@/lib/usageAnalytics';
@@ -108,6 +109,11 @@ export default function Profile() {
   const [theme, setTheme] = useState(() => getThemeMode());
   const [accent, setAccentPreset] = useState(() => getAccent());
   const [hexDraft, setHexDraft] = useState(() => customColor(getAccent()));
+  const [healthSources, setHealthSources] = useState([]);
+  const toggleHealthSource = (key) => {
+    setHealthSources((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  };
+  const hasHealthSource = healthSources.length > 0;
 
   const handleTheme = (key) => {
     setThemeMode(key);
@@ -302,6 +308,23 @@ export default function Profile() {
           <span className={`absolute top-1 h-5 w-5 rounded-full bg-primary-foreground shadow transition-all ${userData?.leaderboard_opt_in === true ? 'left-6' : 'left-1'}`} />
         </button>
       </GlassCard>
+      {userData?.leaderboard_opt_in === true && !hasHealthSource && (
+        <GlassCard className="space-y-2">
+          <p className="text-xs font-semibold flex items-center gap-2"><Trophy className="w-4 h-4 text-accent-ink"/> Step-based XP needs a health source</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">{HEALTH_CONNECT_PROMPT}</p>
+          <Button variant="secondary" size="sm" className="h-10 rounded-xl text-xs" onClick={() => document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+            Connect Apple Health or Google Health
+          </Button>
+        </GlassCard>
+      )}
+      {userData?.leaderboard_opt_in === true && hasHealthSource && (
+        <GlassCard className="space-y-2">
+          <p className="text-xs font-semibold flex items-center gap-2"><Check className="w-4 h-4 text-accent-ink" /> Health sources chosen</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {healthSources.map((key) => getHealthSourceLabel(key)).join(', ')} are selected. Step-based XP will use them once native health sync ships.
+          </p>
+        </GlassCard>
+      )}
 
       <GlassCard id="app-theme" className={`scroll-mt-24 transition-shadow ${location.hash === '#app-theme' ? 'ring-2 ring-primary/60' : ''}`}>
         <button
@@ -427,7 +450,42 @@ export default function Profile() {
         </div>
         )}
       </GlassCard>
-          <GlassCard id="advanced-data" className="space-y-2 scroll-mt-24">
+          <GlassCard id="health-data" className="space-y-2 scroll-mt-24">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Health data</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Connect the health apps you already use. You can choose Apple Health, Google Health, or both — your pick.
+        </p>
+        <div className="space-y-2 pt-1">
+          {HEALTH_SOURCES.map(({ key, label, service, platform, description }) => {
+            const selected = healthSources.includes(key);
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggleHealthSource(key)}
+                aria-pressed={selected}
+                className={`flex min-h-[52px] w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors ${selected ? 'border-primary bg-primary/10' : 'border-border/50 bg-secondary/30 hover:bg-secondary/50'}`}
+              >
+                <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-primary/15 text-accent-ink' : 'bg-secondary/70 text-muted-foreground'}`}>
+                  <HeartPulse className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="text-sm font-semibold">{label}</span>
+                    <span className="rounded-full bg-secondary/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{platform} · {service}</span>
+                  </span>
+                  <span className="mt-0.5 block text-[10px] leading-relaxed text-muted-foreground">{description}</span>
+                </span>
+                <span className={`shrink-0 text-[10px] font-bold uppercase tracking-wider ${selected ? 'text-accent-ink' : 'text-muted-foreground'}`}>{selected ? 'Selected' : 'Connect'}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[10px] leading-relaxed text-muted-foreground">
+          Health sync is opt-in, read-only and on-device. It arrives with the native apps; nothing is read automatically or silently.
+        </p>
+      </GlassCard>
+      <GlassCard id="advanced-data" className="space-y-2 scroll-mt-24">
             <button
               type="button"
               onClick={() => setAdvancedOpen((open) => !open)}

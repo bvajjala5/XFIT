@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Trophy, Users, Globe2, ShieldCheck, ArrowLeft, Info } from 'lucide-react';
 import GlassCard from '@/components/shared/GlassCard';
+import { useAuth } from '@/lib/AuthContext';
+import { HEALTH_CONNECT_PROMPT } from '@/lib/healthConnect';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 
 const TABS = [
   { key: 'friends', label: 'Friends', icon: Users },
@@ -10,7 +14,24 @@ const TABS = [
 
 /** Local preview only. No XP, friend list, or public profile data is written. */
 export default function Ranks() {
+  const { userData, updateUserData } = useAuth();
+  const navigate = useNavigate();
   const [tab, setTab] = useState('friends');
+  const [joining, setJoining] = useState(false);
+  const joined = userData?.leaderboard_opt_in === true;
+
+  const joinLeaderboard = async () => {
+    if (joining) return;
+    setJoining(true);
+    try {
+      await updateUserData({ leaderboard_opt_in: true });
+      toast.success('You are in the leaderboard');
+    } catch {
+      toast.error('Could not save that setting. Please try again.');
+    } finally {
+      setJoining(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 p-4 pb-8 md:p-8">
@@ -47,6 +68,32 @@ export default function Ranks() {
           No leaderboard data yet
         </div>
       </GlassCard>
+
+      {joined ? (
+        <GlassCard className="space-y-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-accent-ink" />
+            <h2 className="text-sm font-bold">Step-based XP needs a health source</h2>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">{HEALTH_CONNECT_PROMPT}</p>
+          <Button className="h-12 w-full rounded-xl text-sm font-semibold" onClick={() => navigate('/profile')}>
+            Go to health settings
+          </Button>
+        </GlassCard>
+      ) : (
+        <GlassCard className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-accent-ink" />
+            <h2 className="text-sm font-bold">Join the leaderboard</h2>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Full workout completions earn XP; partial sessions earn reduced XP. Step and activity XP need a connected health source — manual entries never earn XP.
+          </p>
+          <Button className="h-12 w-full rounded-xl text-sm font-semibold" onClick={joinLeaderboard} disabled={joining}>
+            {joining ? 'Joining…' : 'Join the leaderboard'}
+          </Button>
+        </GlassCard>
+      )}
 
       <GlassCard className="space-y-3">
         <div className="flex items-center gap-2">

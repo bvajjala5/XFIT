@@ -4,6 +4,15 @@ import usePageMeta from '@/hooks/usePageMeta';
 
 const RELEASES = [
   {
+    date: '2026-12-04',
+    title: 'Health sources and the Rank preview',
+    items: [
+      'Profile now has a Health data card with separate Connect options for Apple Health and Google Health, so you can choose one or both.',
+      'First-run setup and the leaderboard join now point you to connect Apple Health or Google Health for step-based XP.',
+      'The Rank tab preview stays opt-in and local-only; nothing is shared publicly yet.',
+    ],
+  },
+  {
     date: '2026-11-30',
     title: 'Android status-bar spacing',
     items: [

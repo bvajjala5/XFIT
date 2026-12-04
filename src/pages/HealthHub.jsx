@@ -410,7 +410,7 @@ export default function HealthHub({ embedded = false } = {}) {
         <Activity className="text-accent-ink w-5 h-5 mt-0.5 shrink-0" />
         <div>
           <p className="text-sm font-semibold">Connect a Fitness Device</p>
-          <p className="text-xs text-muted-foreground mt-1">Health Connect and Apple Health support is planned but not available yet. For now, log your stats manually above, use the Run tracker for GPS-based step counting, or import a run file from CSV, GPX, or TCX.</p>
+          <p className="text-xs text-muted-foreground mt-1">Google Health on Android and Apple Health on iOS will sync with the native apps. Connect the one your phone uses — Google Health or Apple Health — for step-based XP. For now, log your stats manually above, use the Run tracker for GPS-based step counting, or import a run file from CSV, GPX, or TCX. It will ask for permission each time — Uttar never reads health data silently.</p>
         </div>
       </GlassCard>
     </>

@@ -431,23 +431,16 @@ Connect and Focus Mode V1 are stable.
 
 ### Navigation change
 
-- Home top-right currently has the Goals tracker button. Replace that position
-  with the user's profile picture/avatar.
-- Move the Goals button to the **left** of the avatar. Both stay minimum 44px
-  tap targets with clear spacing and correct safe-area padding.
-- Tapping the avatar opens Profile as a **routed, full-screen section/sheet**
-  over Home, not a local-only modal. Keep the `/profile` route so deep links,
-  Android back, browser history, and Uttar AI actions such as “Update my goals”
-  continue to work.
-- The Profile view has an **X at the top-left** that returns to Home. Android
-  back must also return Home so behavior is consistent.
-- Remove Profile from the bottom nav. The nav becomes Home / Workouts / Insights
-  / AI, plus **Rank** only when the user has opted in.
-- Animate the nav pill when Rank appears/disappears so the width change is not
-  jarring. Do not leave an empty dead slot when Rank is off.
-- Keep Profile reachable from other tabs too: a small avatar in the Insights or
-  Workouts header, or a settings entry. Users must not be forced back to Home
-  just to change theme, account, legal, or data tools.
+- Home top-right now has the user’s profile picture/avatar beside the Goals tracker
+  button. Tapping the avatar opens Profile as a full-screen sheet over the current
+  tab, with an X at the top-left that returns to the tab. The `/profile` route stays
+  real so deep links, Android back and AI actions keep working.
+- The Goals button sits to the left of the avatar; both are minimum 44px tap targets
+  with safe-area padding.
+- Profile was removed from the bottom nav and desktop sidebar, freeing a slot for the
+  opt-in Rank tab.
+- Rank tab appears only after the user opts in; Profile moves to a Home avatar.
+- Stats range filter and muscle-group body map ship in Insights.
 
 ### Opt-in and leaderboard scope
 
@@ -456,6 +449,13 @@ Connect and Focus Mode V1 are stable.
   real `/ranks` route, and a local Friends/Global preview that writes nothing.
 - Leaderboard is **off by default**. No Rank tab, no prompts, no social proof
   until the user explicitly turns it on from Profile.
+- Step-based XP (manual entries never earn XP) requires a connected health source:
+  Apple Health (HealthKit, iOS) or Google Health (Health Connect, Android).
+- Profile shows separate Connect options for Apple Health and Google Health so
+  users can choose one or both. First-run setup and the leaderboard join point
+  users to “Connect Apple Health or Google Health”.
+- Cross-source bridging (Apple Health on Android via a third-party bridge into
+  Google Health) is planned; manual health logging never earns leaderboard XP.
 - When enabled, Rank appears in the bottom nav. When disabled, it disappears.
 - Two scopes: **Friends** and **Global**.
   - Friends is the primary experience and ships first.

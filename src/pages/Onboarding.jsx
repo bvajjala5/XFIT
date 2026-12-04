@@ -14,6 +14,7 @@ import {
   withDerivedWeeklyMinutes,
 } from '@/lib/profileGoals';
 import { toast } from 'sonner';
+import { HEALTH_CONNECT_PROMPT } from '@/lib/healthConnect';
 
 const levels = [
   {id:'beginner',label:'Beginner',desc:'New to working out'},
@@ -159,6 +160,10 @@ export default function Onboarding({ onComplete }) {
             <p className="text-sm leading-relaxed text-muted-foreground">
               Training, nutrition, health and progress in one calm space. Set your goals, answer a few quick questions, then you&rsquo;re in.
             </p>
+          </div>
+          <div className="glass rounded-2xl p-4 text-left">
+            <p className="text-xs font-semibold text-accent-ink">Health data</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{HEALTH_CONNECT_PROMPT}</p>
           </div>
           <p className="text-xs text-muted-foreground">You can change everything later in Profile or Insights.</p>
         </div>

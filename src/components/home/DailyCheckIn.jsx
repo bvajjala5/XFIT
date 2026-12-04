@@ -150,7 +150,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
             ) : (
               <div className="space-y-5">
                 <div className="rounded-xl bg-secondary/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
-                  Manual check-in only. Health Connect and Apple Health are not connected, so Uttar Fitness never reads health data automatically.
+                  Manual check-in only. No health source is connected yet, so nothing is read automatically — connect Apple Health or Google Health when you want step-based XP.
                 </div>
                 <Row title="Sleep" hint={sleepTouched ? `${sleepHours} h` : 'Slide to set hours'}>
                   <input type="range" min="3" max="12" step="0.5" value={sleepHours} aria-label="Hours slept"
