@@ -60,6 +60,13 @@ export const APP_DESTINATIONS = [
     keywords: ['rank', 'ranks', 'leaderboard', 'friends leaderboard', 'global leaderboard'],
   },
   {
+    path: '/focus',
+    label: 'Open Focus Mode',
+    title: 'Focus Mode',
+    description: 'Manual in-app focus check-in. No other apps are locked; you can turn it off any time.',
+    keywords: ['focus', 'focus mode', 'lock in', 'check in', 'distraction'],
+  },
+  {
     path: '/run',
     label: 'Start the run tracker',
     title: 'Run tracker',

@@ -7,9 +7,11 @@ const RELEASES = [
     date: '2026-12-04',
     title: 'Health sources and the Rank preview',
     items: [
-      'Profile now has a Health data card with separate Connect options for Apple Health and Google Health, so you can choose one or both.',
-      'First-run setup and the leaderboard join now point you to connect Apple Health or Google Health for step-based XP.',
-      'The Rank tab preview stays opt-in and local-only; nothing is shared publicly yet.',
+      'Profile now has a Health data card with separate Connect options for Apple Health and Google Health, so you can choose one or both. Your choice is remembered on this device and in your profile.',
+      'First-run setup and the leaderboard join now point you to connect Apple Health or Google Health for step-based XP. Home shows a one-time nudge you can dismiss.',
+      'Profile now has Focus Mode (in-app only): a manual check-in gate with honest copy and an off switch. It does not lock other apps yet, and emergency calling is never blocked.',
+      'The Rank preview now explains friend codes, leagues instead of a raw top-100, and the block/report/profile-visibility controls that will arrive with the social layer. Nothing is shared publicly yet.',
+      'Health sync copy now says Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) explicitly, and repeats that access stays opt-in, read-only and on-device.',
     ],
   },
   {

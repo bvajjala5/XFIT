@@ -2,14 +2,16 @@
 
 **Do not run any step in this file without explicit approval.** Website changes deploy to Cloudflare Pages automatically from `main`; Android and iOS releases do not.
 
+> v5 preparation (2026-12-04): the website now has Apple Health / Google Health connect options, Focus Mode V1 (in-app only), the beginner first-run setup and the Rank preview. None of this reaches the installed app until a v5 native bundle is approved, built and reviewed.
+
 ## Current state
 
 - Package / bundle id: `com.uttar.fitness`
-- Android: `minSdkVersion = 24`, `targetSdkVersion = 36`, closed test is `versionCode = 3`
-- Next Android release is expected to be `versionCode = 4`, `versionName = "1.0"` unless you decide otherwise
-- Closed test started **Nov 27, 10:51 AM**; production access needs 12 testers opted in for 14 continuous days
-- Last known tester state was 12 testers opted in for 1 day, so the earliest realistic production-access date is around **Dec 11, 10:51 AM**
-- Testers on v3 do **not** have the current website fixes or Uttar AI features until a native bundle is rebuilt
+- Android: `minSdkVersion = 24`, `targetSdkVersion = 36`
+- Closed test **2.0 (v4)** is published: `versionCode = 4`, `versionName = "1.1.0"`
+- Next Android release is expected to be `versionCode = 5`, `versionName = "1.2.0"` unless you decide otherwise
+- Production access needs 12 testers opted in for 14 continuous days; the earliest realistic production-access date is around **Dec 11** (verification window started with v4 opt-ins)
+- Testers on any closed-test build only get new website work after a v5 native bundle is built, uploaded and reviewed — website deploys alone do not update the installed app
 
 ## Gate before anything native
 
@@ -52,3 +54,20 @@ npm run build
 ## iOS note
 
 iOS remains local-testing only for now. Signing team, trusted connected iPhone, Firebase iOS app registration, `GoogleService-Info.plist`, and `REVERSED_CLIENT_ID` are still prerequisites for native Google sign-in on device. TestFlight requires a paid Apple Developer Program and your explicit approval.
+
+## Android v5 sequence (plan only)
+
+Same sequence as v4, with these v5 specifics:
+
+1. Bump `versionCode` from `4` to `5`, `versionName` to `"1.2.0"` in `android/app/build.gradle` (and keep `package.json` in sync).
+2. Wire native health sync before the build: Google Health (Health Connect) on Android and Apple Health (HealthKit) on iOS. Keep both opt-in, read-only and on-device; ask for permission explicitly on first use.
+3. Do not ship the Rank/XP social layer in v5. v5 is groundwork only: health sync plus the server-side XP event model.
+4. Update `docs/PLAY_DATA_SAFETY_DRAFT.md` and the Play Data Safety form before uploading, since health data categories change.
+5. Build the signed AAB, record SHA-256, upload to **closed testing** first, and get explicit approval before any production rollout.
+6. Rollback: keep the previous v4 AAB and its SHA-256 on hand; if v5 crashes or fails a health permission flow, halt the rollout and re-upload the v4 bundle.
+
+## v5 tester notes (draft)
+
+- “Settings → Profile → Health data now lets you choose Apple Health or Google Health. Nothing is read until you connect and approve the permission.”
+- “Focus Mode is in-app only in this build. It never locks other apps, and emergency calling always works.”
+- “The Rank tab is an opt-in preview and stays local-only in v5.”

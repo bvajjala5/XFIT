@@ -21,6 +21,8 @@ import { track } from '@/lib/usageAnalytics'
 import DailyCheckIn from '@/components/home/DailyCheckIn'
 import DailyCoachCard from '@/components/home/DailyCoachCard'
 import GoalsTrackerButton from '@/components/home/GoalsTrackerButton'
+import GlassCard from '@/components/shared/GlassCard'
+import { HEALTH_CONNECT_PROMPT, HEALTH_PROMPT_DISMISSED_KEY, readHealthSources } from '@/lib/healthConnect'
 import { getDailyQuote } from '@/components/home/DailyQuote'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { useUttarAI } from '@/components/ai/UttarAIContext'
@@ -62,6 +64,12 @@ export default function Home() {
   const [sharingId, setSharingId] = useState(null)
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
+  const [healthPromptDismissed, setHealthPromptDismissed] = useState(() => {
+    try { return localStorage.getItem(HEALTH_PROMPT_DISMISSED_KEY) === '1' } catch { return false }
+  })
+  const healthSources = readHealthSources()
+  const profileHealthSources = Array.isArray(userDoc?.health_sources) ? userDoc.health_sources : []
+  const showHealthPrompt = !!userDoc?.onboarding_complete && !healthPromptDismissed && healthSources.length === 0 && profileHealthSources.length === 0 && !userDoc?.health_prompt_seen
   // Gentle one-time-per-day arrow pointing at the check-in button; fades after a few seconds.
   const [showHint, setShowHint] = useState(() => {
     if (!user?.uid) return false
@@ -254,6 +262,22 @@ export default function Home() {
           <ProfileAvatarLink />
         </div>
       </header>
+
+      {showHealthPrompt && (
+        <GlassCard className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Connect your health app</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{HEALTH_CONNECT_PROMPT}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link to="/profile#health-data" className="soft-button min-h-[40px] text-xs">Choose health app</Link>
+              <button type="button" className="min-h-[40px] rounded-xl px-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                onClick={() => { try { localStorage.setItem(HEALTH_PROMPT_DISMISSED_KEY, '1') } catch {} setHealthPromptDismissed(true) }}>
+                Not now
+              </button>
+            </div>
+          </div>
+        </GlassCard>
+      )}
 
       <div className="space-y-4">
         {/* Today */}

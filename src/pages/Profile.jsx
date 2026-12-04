@@ -12,11 +12,11 @@ import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } fro
 import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
 import { avatarImageUrl } from '@/lib/avatarUrl';
-import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel } from '@/lib/healthConnect';
+import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import GlassCard from '@/components/shared/GlassCard';
-import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse } from 'lucide-react';
+import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { track } from '@/lib/usageAnalytics';
@@ -109,11 +109,22 @@ export default function Profile() {
   const [theme, setTheme] = useState(() => getThemeMode());
   const [accent, setAccentPreset] = useState(() => getAccent());
   const [hexDraft, setHexDraft] = useState(() => customColor(getAccent()));
-  const [healthSources, setHealthSources] = useState([]);
-  const toggleHealthSource = (key) => {
-    setHealthSources((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  // Device choice wins; otherwise fall back to the profile copy so a new
+  // device still remembers what the user picked.
+  const [healthSources, setHealthSources] = useState(() => readHealthSources());
+  const profileHealthSources = normalizeHealthSources(userData?.health_sources);
+  const activeHealthSources = healthSources.length > 0 ? healthSources : profileHealthSources;
+  const toggleHealthSource = async (key) => {
+    const next = activeHealthSources.includes(key) ? activeHealthSources.filter((k) => k !== key) : [...activeHealthSources, key];
+    setHealthSources(next);
+    writeHealthSources(next);
+    try {
+      await updateUserData({ health_sources: next });
+    } catch {
+      toast.error('Could not save that health source. Please try again.');
+    }
   };
-  const hasHealthSource = healthSources.length > 0;
+  const hasHealthSource = activeHealthSources.length > 0;
 
   const handleTheme = (key) => {
     setThemeMode(key);
@@ -520,12 +531,14 @@ export default function Profile() {
                 </button>
                 <p className="text-[10px] leading-relaxed text-muted-foreground">CSV, GPX and TCX files are parsed on your device. Preview the runs first; re-importing the same activity won’t create duplicates.</p>
                 <div className="border-t border-border/30" />
-                <p className="text-[10px] leading-relaxed text-muted-foreground">Health Connect and HealthKit sync will arrive with the native apps. It will ask for permission each time — Uttar never reads health data silently in the background.</p>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) sync will arrive with the native apps. It stays opt-in, read-only and on-device, asks for permission explicitly, and is never read silently in the background.</p>
               </div>
             )}
           </GlassCard>
           <GlassCard className="space-y-2">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">My Fitness</p>
+            <Link to="/focus" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Shield className="w-4 h-4 text-accent-ink" /> Focus Mode</span><span className="flex items-center gap-2 text-[10px] text-muted-foreground">In-app only <ChevronRight className="w-4 h-4" /></span></Link>
+            <div className="border-t border-border/30" />
             <Link to="/history" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Dumbbell className="w-4 h-4 text-accent-ink" /> Workout History</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
             <Link to="/records" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Trophy className="w-4 h-4 text-accent-ink" /> Personal Records</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>

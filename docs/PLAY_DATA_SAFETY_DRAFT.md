@@ -13,7 +13,8 @@ This is a working draft grounded in the current code. It is **not** submitted an
 
 ## What is not collected automatically
 
-- No silent health reads. Health Connect / Apple Health integration is not shipped.
+- No silent health reads. Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) sync is **not shipped** yet. The website shows Connect options and stores the user's chosen sources, but no health data is read until the native v5 app asks for explicit permission.
+- When native health sync ships it stays opt-in, read-only, on-device, and limited to the source the user chose (Apple Health, Google Health, or both).
 - No raw health values, prompts, food names, file contents, dates, or document IDs in analytics.
 - No session replay, keystroke capture, advertising tracking, or marketing email list.
 - No automatic writes from Uttar AI suggestions. Suggestions are read-only until the user reviews and taps Apply/Accept/Add to Log.

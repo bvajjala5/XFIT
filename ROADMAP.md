@@ -1,6 +1,6 @@
 # Uttar Fitness Roadmap
 
-_Last updated: 2026-12-03 (closed test live; v4 published to testers; ownership transfer complete; v6 social/XP and Insights scope added; beginner first-run setup added as a v5 candidate; local iOS target created and simulator build passing)._
+_Last updated: 2026-12-04 (v4 published to closed testers; health-source choice, one-time health prompt, Focus Mode V1 in-app page, Rank preview safety/league copy, XP model spec and v5 release plan added as website-only groundwork)._
 
 ## Current gate: closed testing
 
@@ -429,6 +429,18 @@ server-side XP event model, a hidden opt-in flag, muscle-group aggregation, and
 the Insights range filter. The full feature below lands in v6 after Health
 Connect and Focus Mode V1 are stable.
 
+Website groundwork landed 2026-12-04 (surface only, no backend):
+- Profile health-source choice (Apple Health / Google Health / both) persists in
+  device storage and in the user's `health_sources` profile field.
+- One-time dismissible Home nudge plus the onboarding and leaderboard prompts
+  for connecting a health source.
+- Focus Mode V1 in-app page (`/focus`) with manual check-in, honest copy,
+  emergency note and an off switch. No OS-level locking.
+- Rank preview additions: friend-code placeholder, league/percentile framing,
+  and block/report/profile-visibility placeholders.
+- `docs/XP_MODEL_SPEC.md` server-side XP event spec and
+  `docs/NATIVE_RELEASE_CHECKLIST.md` v5 plan (code 5 / 1.2.0).
+
 ### Navigation change
 
 - Home top-right now has the user’s profile picture/avatar beside the Goals tracker
@@ -447,6 +459,9 @@ Connect and Focus Mode V1 are stable.
 - Website-only groundwork landed 2026-12-04: a default-off
   `leaderboard_opt_in` field in Profile, a conditional animated Rank tab, a
   real `/ranks` route, and a local Friends/Global preview that writes nothing.
+- The Rank preview now includes a friend-code placeholder, league/percentile
+  framing (no raw global top-100), and disabled block/report placeholders, all
+  local-only. No fake users, no seeded activity.
 - Leaderboard is **off by default**. No Rank tab, no prompts, no social proof
   until the user explicitly turns it on from Profile.
 - Step-based XP (manual entries never earn XP) requires a connected health source:

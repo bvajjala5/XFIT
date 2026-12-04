@@ -69,6 +69,45 @@ export default function Ranks() {
         </div>
       </GlassCard>
 
+      {tab === 'friends' ? (
+        <GlassCard className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-accent-ink" />
+            <h2 className="text-sm font-bold">Friend code</h2>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Friends will connect through a unique @username or friend code — never through real names or email search. Your code will be generated server-side when Friends ships; nothing is generated or shared yet.
+          </p>
+          <div className="flex min-h-[44px] items-center justify-center rounded-xl border border-dashed border-border/60 text-xs text-muted-foreground">
+            Friend code appears with v6
+          </div>
+        </GlassCard>
+      ) : (
+        <GlassCard className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Globe2 className="h-4 w-4 text-accent-ink" />
+            <h2 className="text-sm font-bold">Leagues, not a raw top-100</h2>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Global will use opt-in leagues or percentile bands instead of a worldwide top-100, so new members are not discouraged. Display name and avatar only — no real names, email, or public profile by default.
+          </p>
+        </GlassCard>
+      )}
+
+      <GlassCard className="space-y-2">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-accent-ink" />
+          <h2 className="text-sm font-bold">Safety controls</h2>
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Block, report and a full leaderboard off switch are required before Friends ships. Profile visibility stays opt-in, so nothing is public by default.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" disabled className="flex h-11 items-center justify-center rounded-xl border border-dashed border-border/60 text-xs font-semibold text-muted-foreground opacity-70">Block (soon)</button>
+          <button type="button" disabled className="flex h-11 items-center justify-center rounded-xl border border-dashed border-border/60 text-xs font-semibold text-muted-foreground opacity-70">Report (soon)</button>
+        </div>
+      </GlassCard>
+
       {joined ? (
         <GlassCard className="space-y-3">
           <div className="flex items-center gap-2">
