@@ -5,18 +5,17 @@ import { AreaChart, Area, BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tool
 import { Trophy, Flame, Calendar, Clock, TrendingUp, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { localDateStr, calcStreak } from '@/lib/utils';
-import { previousWeekWorkoutLogs } from '@/lib/workoutInsightFacts';
+import {
+  filterWorkoutLogsByRange,
+  previousWeekWorkoutLogs,
+  STATS_RANGES,
+} from '@/lib/workoutInsightFacts';
 import Badges from '@/components/shared/Badges';
 import GoalsCard from '@/components/stats/GoalsCard';
 import StatsInsight from '@/components/stats/StatsInsight';
+import MuscleBodyMap from '@/components/stats/MuscleBodyMap';
 
-// ── RANGE OPTIONS ─────────────────────────────────────────────────────────
-const RANGE_OPTIONS = [
-  { key: '1W', days: 7 },
-  { key: '1M', days: 30 },
-  { key: '3M', days: 90 },
-  { key: 'All', days: 365 },
-];
+const CHART_DAYS = { all: 365, today: 1, week: 7, month: 30 };
 
 const TYPE_COLORS = {
   strength: '#60a5fa', hiit: '#f87171', cardio: '#4ade80',
@@ -77,31 +76,49 @@ const CustomTooltip = ({ active, payload }) => {
 
 export default function Stats({ embedded = false } = {}) {
   const { userData } = useAuth();
-  const [range, setRange] = useState('1M');
+  const [range, setRange] = useState('week');
   const [metric, setMetric] = useState('workouts');
 
   const { logs, isError: logsError } = useWorkoutLogs();
 
+  const rangeLabel = STATS_RANGES.find(r => r.key === range)?.label || 'This week';
+  const rangeLogs = filterWorkoutLogsByRange(logs, range);
+  // Current streak is always live, not a range statistic.
   const streak = calcStreak(logs);
-  const days = RANGE_OPTIONS.find(r => r.key === range)?.days || 30;
-  const dailyData = buildDailyData(logs, days);
-  const allWeeklyData = buildWeeklyData(logs);
+  const days = CHART_DAYS[range] || 7;
+  const dailyData = buildDailyData(rangeLogs, days);
+  const allWeeklyData = buildWeeklyData(rangeLogs);
   const weeklyData = allWeeklyData.slice(-8);
-  const totalMins = Math.round(logs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60);
-  const totalCals = logs.reduce((s, l) => s + (l.calories_burned || 0), 0);
+  const totalMins = Math.round(rangeLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60);
+  const totalCals = rangeLogs.reduce((s, l) => s + (l.calories_burned || 0), 0);
   const bestWeek = Math.max(...allWeeklyData.map(w => w.workouts), 0);
-  const previousWeekWorkouts = previousWeekWorkoutLogs(logs).length;
+  const previousWeekWorkouts = previousWeekWorkoutLogs(rangeLogs).length;
 
   const typeCounts = {};
-  logs.forEach(l => { const t = l.workout_type || 'other'; typeCounts[t] = (typeCounts[t] || 0) + 1; });
+  rangeLogs.forEach(l => { const t = l.workout_type || 'other'; typeCounts[t] = (typeCounts[t] || 0) + 1; });
   const typeEntries = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
   const maxTypeCount = Math.max(...typeEntries.map(e => e[1]), 1);
 
   const content = (
     <>
       {logsError && <p role="alert" className="mb-4 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive">Couldn&rsquo;t load workouts. Refresh the page to try again.</p>}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Showing <span className="font-bold text-foreground">{rangeLabel}</span></p>
+        <div className="flex gap-1 rounded-xl bg-secondary/50 p-1" role="group" aria-label="Stats date range">
+          {STATS_RANGES.map(r => (
+            <button key={r.key} type="button" onClick={() => setRange(r.key)} aria-pressed={range === r.key}
+              className={`min-h-[36px] rounded-lg px-3 text-[11px] font-semibold transition-all ${range === r.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+              {r.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <StatsInsight
-        logs={logs}
+        logs={rangeLogs}
+        allLogs={logs}
+        rangeLabel={rangeLabel}
         userData={userData}
         bestWeek={bestWeek}
         previousWeekWorkouts={previousWeekWorkouts}
@@ -110,8 +127,8 @@ export default function Stats({ embedded = false } = {}) {
 
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: 'Workouts', value: logs.length,  color: 'text-accent-ink',    icon: Calendar },
-          { label: 'Streak',   value: streak,        color: 'text-orange-400', icon: Flame    },
+          { label: 'Workouts', value: rangeLogs.length, color: 'text-accent-ink',    icon: Calendar },
+          { label: 'Streak',   value: streak,           color: 'text-orange-400', icon: Flame    },
           { label: 'Best Week',value: bestWeek,      color: 'text-green-400',  icon: Trophy   },
         ].map(({ label, value, color, icon: Icon }) => (
           <div key={label} className="bg-card border border-border/60 rounded-2xl p-4 flex flex-col gap-1">
@@ -139,18 +156,10 @@ export default function Stats({ embedded = false } = {}) {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h3 className="font-bold text-sm">Activity</h3>
-            <p className="text-[11px] text-muted-foreground">Workouts per day</p>
-          </div>
-          <div className="flex gap-1 bg-secondary/50 rounded-xl p-1">
-            {RANGE_OPTIONS.map(r => (
-              <button key={r.key} onClick={() => setRange(r.key)}
-                className={`text-[11px] px-3 py-1.5 rounded-lg font-semibold transition-all ${range===r.key?'bg-primary text-primary-foreground':'text-muted-foreground hover:text-foreground'}`}>
-                {r.key}
-              </button>
-            ))}
+            <p className="text-[11px] text-muted-foreground">Workouts per day · {rangeLabel}</p>
           </div>
         </div>
-        {logs.length === 0 ? (
+        {rangeLogs.length === 0 ? (
           <div className="h-40 flex items-center justify-center text-muted-foreground text-sm">Complete a workout to see your activity here</div>
         ) : (
           <ResponsiveContainer width="100%" height={160}>
@@ -224,12 +233,15 @@ export default function Stats({ embedded = false } = {}) {
         </div>
       )}
 
+      {/* Muscle body map */}
+      <MuscleBodyMap logs={rangeLogs} rangeLabel={rangeLabel} />
+
       {/* Recent workouts */}
-      {logs.slice(0,5).length > 0 && (
+      {rangeLogs.slice(0,5).length > 0 && (
         <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-3">
           <h3 className="font-bold text-sm">Recent Workouts</h3>
           <div className="space-y-2">
-            {logs.slice(0,5).map(log => {
+            {rangeLogs.slice(0,5).map(log => {
               const date = log.completedAt?.toDate ? log.completedAt.toDate() : new Date(log.completedAt||0);
               return (
                 <div key={log.id} className="flex items-center gap-3 py-1">

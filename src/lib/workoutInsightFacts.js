@@ -42,3 +42,35 @@ export function workoutMinutes(logs = []) {
   return Math.round((Array.isArray(logs) ? logs : [])
     .reduce((sum, log) => sum + normalizeWorkoutLog(log).duration_seconds, 0) / 60);
 }
+
+/** Explicit windows used by the Stats range filter. */
+export const STATS_RANGES = Object.freeze([
+  { key: 'all', label: 'All time' },
+  { key: 'today', label: 'Today' },
+  { key: 'week', label: 'This week' },
+  { key: 'month', label: 'This month' },
+]);
+
+/**
+ * Filter workout logs for the Stats view.
+ * `week` is Sunday-local to now, matching Home's "This week". `all` means every
+ * valid log up to now, not a rolling 365-day window.
+ */
+export function filterWorkoutLogsByRange(logs = [], range = 'month', nowMs = Date.now()) {
+  const list = Array.isArray(logs) ? logs : [];
+  const now = new Date(nowMs);
+  let start = 0;
+
+  if (range === 'today') {
+    start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  } else if (range === 'week') {
+    start = startOfLocalWeek(now).getTime();
+  } else if (range === 'month') {
+    start = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  }
+
+  return list.filter((log) => {
+    const time = logTime(log);
+    return time > 0 && time <= nowMs && time >= start;
+  });
+}
