@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Trophy, Users, Globe2, ShieldCheck, ArrowLeft, Info } from 'lucide-react';
 import GlassCard from '@/components/shared/GlassCard';
 import { useAuth } from '@/lib/AuthContext';
-import { HEALTH_CONNECT_PROMPT } from '@/lib/healthConnect';
+import { HEALTH_CONNECT_PROMPT, readHealthSources } from '@/lib/healthConnect';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
@@ -19,6 +19,8 @@ export default function Ranks() {
   const [tab, setTab] = useState('friends');
   const [joining, setJoining] = useState(false);
   const joined = userData?.leaderboard_opt_in === true;
+  const profileHealthSources = Array.isArray(userData?.health_sources) ? userData.health_sources : [];
+  const hasHealthSource = readHealthSources().length > 0 || profileHealthSources.length > 0;
 
   const joinLeaderboard = async () => {
     if (joining) return;
@@ -61,7 +63,7 @@ export default function Ranks() {
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
           {tab === 'friends'
-            ? 'Friend search, friend codes and groups are planned. they are not active yet, so no names or accounts are shown here.'
+            ? 'Friend search, friend codes and groups are planned. They are not active yet, so no names or accounts are shown here.'
             : 'A global or league board is planned, but only after XP is verified server-side and enough testers opt in.'}
         </p>
         <div className="flex min-h-[120px] items-center justify-center rounded-2xl border border-dashed border-border/60 text-center text-xs text-muted-foreground">
@@ -108,7 +110,17 @@ export default function Ranks() {
         </div>
       </GlassCard>
 
-      {joined ? (
+      {joined && hasHealthSource ? (
+        <GlassCard className="flex items-start gap-3">
+          <ShieldCheck className="mt-0.5 h-4 w-4 text-green-500" />
+          <div>
+            <p className="text-sm font-semibold">Health source connected</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Step-based XP will use the source you picked once native health sync ships. You can change it any time in Profile.
+            </p>
+          </div>
+        </GlassCard>
+      ) : joined ? (
         <GlassCard className="space-y-3">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-accent-ink" />

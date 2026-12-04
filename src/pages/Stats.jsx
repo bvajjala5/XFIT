@@ -151,6 +151,10 @@ export default function Stats({ embedded = false } = {}) {
         ))}
       </div>
 
+      <p className="text-[10px] leading-relaxed text-muted-foreground">
+        Streak is always live. Workouts, Best Week, minutes and calories follow the selected range.
+      </p>
+
       {/* Activity chart */}
       <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
@@ -197,7 +201,10 @@ export default function Stats({ embedded = false } = {}) {
           </div>
         </div>
         {weeklyData.length === 0 ? (
-          <div className="h-36 flex items-center justify-center text-muted-foreground text-sm">No data yet!</div>
+          <div className="flex h-36 flex-col items-center justify-center gap-1 text-center text-muted-foreground">
+            <p className="text-sm">No workouts in this range yet</p>
+            <p className="text-[11px]">Try a wider date range to see your weekly volume.</p>
+          </div>
         ) : (
           <ResponsiveContainer width="100%" height={140}>
             <BarChart data={weeklyData} margin={{top:4,right:4,left:-20,bottom:0}}>

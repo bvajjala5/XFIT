@@ -12,6 +12,7 @@ const RELEASES = [
       'Profile now has Focus Mode (in-app only): a manual check-in gate with honest copy and an off switch. It does not lock other apps yet, and emergency calling is never blocked.',
       'The Rank preview now explains friend codes, leagues instead of a raw top-100, and the block/report/profile-visibility controls that will arrive with the social layer. Nothing is shared publicly yet.',
       'Health sync copy now says Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) explicitly, and repeats that access stays opt-in, read-only and on-device.',
+      'Stats empty states now explain that a wider date range may help, and a note clarifies that streak is always live while the other totals follow the selected range.',
     ],
   },
   {
