@@ -20,6 +20,12 @@ test('resolveNavActions keeps allowlisted paths and normalizes aliases', () => {
   assert.equal(actions[0].label, 'Go to settings')
 })
 
+test('Rank preview is an allowlisted destination', () => {
+  const actions = resolveNavActions([{ path: '/ranks', label: 'Open Rank' }])
+  assert.deepEqual(actions.map((action) => action.path), ['/ranks'])
+  assert.match(describeLocation('/ranks'), /Rank/i)
+})
+
 test('resolveNavActions drops unknown paths and duplicates', () => {
   const actions = resolveNavActions([
     { path: '/definitely-not-a-screen', label: 'Nope' },

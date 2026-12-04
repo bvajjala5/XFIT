@@ -53,6 +53,13 @@ export const APP_DESTINATIONS = [
     keywords: ['builder', 'build', 'create workout', 'custom workout', 'make a workout', 'new workout'],
   },
   {
+    path: '/ranks',
+    label: 'Open Rank preview',
+    title: 'Rank',
+    description: 'Opt-in leaderboard preview with Friends and Global tabs. No live XP or public profiles yet.',
+    keywords: ['rank', 'ranks', 'leaderboard', 'friends leaderboard', 'global leaderboard'],
+  },
+  {
     path: '/run',
     label: 'Start the run tracker',
     title: 'Run tracker',

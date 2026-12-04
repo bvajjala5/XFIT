@@ -451,6 +451,9 @@ Connect and Focus Mode V1 are stable.
 
 ### Opt-in and leaderboard scope
 
+- Website-only groundwork landed 2026-12-04: a default-off
+  `leaderboard_opt_in` field in Profile, a conditional animated Rank tab, a
+  real `/ranks` route, and a local Friends/Global preview that writes nothing.
 - Leaderboard is **off by default**. No Rank tab, no prompts, no social proof
   until the user explicitly turns it on from Profile.
 - When enabled, Rank appears in the bottom nav. When disabled, it disappears.

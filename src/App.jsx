@@ -26,6 +26,7 @@ const Status = lazy(() => import('@/pages/Status'))
 const PersonalRecords = lazy(() => import('@/pages/PersonalRecords'))
 const WorkoutHistory = lazy(() => import('@/pages/WorkoutHistory'))
 const Community = lazy(() => import('@/pages/Community'))
+const Ranks = lazy(() => import('@/pages/Ranks'))
 const Run = lazy(() => import('@/pages/Run'))
 const Demo = lazy(() => import('@/pages/Demo'))
 
@@ -134,7 +135,7 @@ export default function App() {
         <Route path="ai" element={<Navigate to="/home" replace state={{ openAI: true }} />} />
         <Route path="ai-upgrade" element={<Navigate to="/home" replace state={{ openAI: true }} />} />
         {/* Redirects for old routes */}
-        <Route path="ranks" element={<Navigate to="/home" replace />} />
+        <Route path="ranks" element={<Suspense fallback={<PageLoader />}><Ranks /></Suspense>} />
         <Route path="stats" element={<Navigate to="/insights?view=stats" replace />} />
         <Route path="leaderboard" element={<Navigate to="/home" replace />} />
         <Route path="friends" element={<Navigate to="/profile" replace />} />

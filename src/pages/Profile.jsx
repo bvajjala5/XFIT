@@ -274,6 +274,35 @@ export default function Profile() {
           </div>
         )}
       </GlassCard>
+      <GlassCard className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-accent-ink">
+            <Trophy className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Leaderboard</p>
+            <p className="text-[10px] leading-relaxed text-muted-foreground">
+              Off by default. Turn on to add the optional Rank tab. Nothing is shared publicly yet.
+            </p>
+          </div>
+        </div>
+        <button type="button" role="switch" aria-checked={userData?.leaderboard_opt_in === true}
+          aria-label="Turn leaderboard on or off"
+          disabled={saving}
+          onClick={async () => {
+            const next = userData?.leaderboard_opt_in !== true;
+            try {
+              await updateUserData({ leaderboard_opt_in: next });
+              toast.success(next ? 'Rank tab added' : 'Rank tab hidden');
+            } catch {
+              toast.error('Could not save that setting. Please try again.');
+            }
+          }}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${userData?.leaderboard_opt_in === true ? 'bg-primary' : 'bg-secondary'}`}>
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-primary-foreground shadow transition-all ${userData?.leaderboard_opt_in === true ? 'left-6' : 'left-1'}`} />
+        </button>
+      </GlassCard>
+
       <GlassCard id="app-theme" className={`scroll-mt-24 transition-shadow ${location.hash === '#app-theme' ? 'ring-2 ring-primary/60' : ''}`}>
         <button
           type="button"

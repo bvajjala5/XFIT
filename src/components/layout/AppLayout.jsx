@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Dumbbell, BarChart2, Sparkles } from 'lucide-react';
+import { Home, Dumbbell, BarChart2, Trophy, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -14,9 +14,9 @@ import { applyResolvedTheme, getThemeMode, resolveTheme, THEME_KEY } from '@/lib
 import { applyAccent, getAccent, ACCENT_KEY } from '@/lib/accent';
 import useAutoTheme from '@/hooks/useAutoTheme';
 
-// Shared order for both shells. Profile opens from the avatar instead of a
-// tab, leaving a slot for an opt-in Rank tab later.
-const navItems = [
+// Profile opens from the Home avatar instead of a tab. Rank is opt-in so
+// people who ignore the leaderboard never see a button they don't use.
+const BASE_NAV_ITEMS = [
   { path: '/home',      icon: Home,           label: 'Home'     },
   { path: '/workouts',  icon: Dumbbell,       label: 'Workouts' },
   { path: '/insights',  icon: BarChart2,      label: 'Insights' },
@@ -25,7 +25,10 @@ const navItems = [
 export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
+  const navItems = useMemo(() => userData?.leaderboard_opt_in === true
+    ? [...BASE_NAV_ITEMS, { path: '/ranks', icon: Trophy, label: 'Rank' }]
+    : BASE_NAV_ITEMS, [userData?.leaderboard_opt_in]);
   const queryClient = useQueryClient();
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrefill, setAiPrefill] = useState(null);
@@ -173,9 +176,9 @@ export default function AppLayout() {
       {/* Floating split navigation: a frosted capsule for the four main tabs
           and a detached accent circle for Uttar AI, above the home bar. */}
       <nav aria-label="Main navigation" className="fixed bottom-[calc(env(safe-area-inset-bottom)+8px)] left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] z-50 flex items-center gap-[11px] md:hidden">
-        <div className="nav-pill">
+        <motion.div layout className="nav-pill" transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
           {navItems.map(renderMobileNav)}
-        </div>
+        </motion.div>
         <button
           type="button"
           onClick={() => setAiOpen(true)}

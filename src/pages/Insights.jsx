@@ -2,7 +2,6 @@ import { useSearchParams } from 'react-router-dom';
 import { BarChart2, Heart } from 'lucide-react';
 import HealthHub from '@/pages/HealthHub';
 import Stats from '@/pages/Stats';
-import ProfileAvatarLink from '@/components/layout/ProfileAvatarLink';
 
 const VIEWS = [
   {
@@ -37,12 +36,9 @@ export default function Insights() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 pb-2 md:p-8">
-      <header className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold md:text-3xl">Insights</h1>
-          <p className="text-sm text-muted-foreground">Your health and training, in one place.</p>
-        </div>
-        <ProfileAvatarLink />
+      <header className="space-y-1">
+        <h1 className="text-2xl font-bold md:text-3xl">Insights</h1>
+        <p className="text-sm text-muted-foreground">Your health and training, in one place.</p>
       </header>
 
       <div

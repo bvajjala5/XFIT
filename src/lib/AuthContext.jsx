@@ -114,6 +114,7 @@ export const AuthProvider = ({ children }) => {
         goals: {},
         journal_entries: [],
         onboarding_complete: false,
+        leaderboard_opt_in: false,
         createdAt: serverTimestamp(),
       });
       trackEvent('signup_completed');
