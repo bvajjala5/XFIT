@@ -138,11 +138,19 @@ export default function Ranks() {
             <h2 className="text-sm font-bold">Join the leaderboard</h2>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Full workout completions earn XP; partial sessions earn reduced XP. Step and activity XP need a connected health source — manual entries never earn XP.
+            {hasHealthSource
+              ? 'Full workout completions earn XP; partial sessions earn reduced XP. Manual entries never earn XP.'
+              : 'Connect Apple Health or Google Health first — step-based XP and the Rank tab need a connected health app. Manual entries never earn XP.'}
           </p>
-          <Button className="h-12 w-full rounded-xl text-sm font-semibold" onClick={joinLeaderboard} disabled={joining}>
-            {joining ? 'Joining…' : 'Join the leaderboard'}
-          </Button>
+          {hasHealthSource ? (
+            <Button className="h-12 w-full rounded-xl text-sm font-semibold" onClick={joinLeaderboard} disabled={joining}>
+              {joining ? 'Joining…' : 'Join the leaderboard'}
+            </Button>
+          ) : (
+            <Button className="h-12 w-full rounded-xl text-sm font-semibold" onClick={() => navigate('/profile#health-data')}>
+              Connect a health app first
+            </Button>
+          )}
         </GlassCard>
       )}
 

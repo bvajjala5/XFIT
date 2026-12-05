@@ -432,8 +432,9 @@ Connect and Focus Mode V1 are stable.
 Website groundwork landed 2026-12-04 (surface only, no backend):
 - Profile health-source choice (Apple Health / Google Health / both) persists in
   device storage and in the user's `health_sources` profile field.
-- One-time dismissible Home nudge plus the onboarding and leaderboard prompts
-  for connecting a health source.
+- One-time health notification after onboarding (no permanent Home card) plus
+  the onboarding and leaderboard prompts. Turning the leaderboard on now
+  requires a connected health source, since step-based XP needs one.
 - Focus Mode V1 in-app page (`/focus`) with manual check-in, honest copy,
   emergency note and an off switch. No OS-level locking.
 - Rank preview additions: friend-code placeholder, league/percentile framing,

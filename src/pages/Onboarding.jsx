@@ -139,7 +139,6 @@ export default function Onboarding({ onComplete }) {
         training_days: daysPerWeek,
         goals,
         onboarding_complete: true,
-        health_prompt_seen: true,
       });
       onComplete();
     } catch {

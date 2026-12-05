@@ -299,7 +299,7 @@ export default function Profile() {
           <div className="min-w-0">
             <p className="text-sm font-semibold">Leaderboard</p>
             <p className="text-[10px] leading-relaxed text-muted-foreground">
-              Off by default. Turn on to add the optional Rank tab. Nothing is shared publicly yet.
+              Off by default. Connect a health app first, then turn this on to add the optional Rank tab. Nothing is shared publicly yet.
             </p>
           </div>
         </div>
@@ -308,6 +308,17 @@ export default function Profile() {
           disabled={saving}
           onClick={async () => {
             const next = userData?.leaderboard_opt_in !== true;
+            if (next && !hasHealthSource) {
+              toast('Connect a health app first', {
+                description: 'Step-based XP and the Rank tab need Apple Health or Google Health.',
+                action: {
+                  label: 'Choose health app',
+                  onClick: () => document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+                },
+              });
+              document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              return;
+            }
             try {
               await updateUserData({ leaderboard_opt_in: next });
               toast.success(next ? 'Rank tab added' : 'Rank tab hidden');
