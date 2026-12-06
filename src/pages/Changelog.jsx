@@ -12,6 +12,7 @@ const RELEASES = [
       'Focus Mode now uses dropdowns for the movement and the rep target. Only eligible movements are listed, so a future native build can match what you actually did instead of guessing from free text or a misspelling.',
       'Focus Mode now counts reps with the on-device camera and completes the check-in automatically at your target. The manual +/- buttons are gone for eligible movements, and no video or landmarks leave your phone.',
       'Focus Mode, Workout History and Personal Records now open as their own full-screen pages without the tab bar, with a back arrow that returns to the full-screen Profile.',
+      'Food logging has a new “Log from a photo” option for meals without a barcode. The photo is sent to Uttar AI (Google Gemini) to identify foods, then discarded; every item and gram amount is matched to the local food database and you review it before it is added. Barcode scanning and search are unchanged.',
     ],
   },
   {

@@ -8,7 +8,7 @@ This is a working draft grounded in the current code. It is **not** submitted an
 - **App content the user creates:** workout logs, custom workouts, nutrition logs and food corrections, goals, run imports, check-ins, and community reports.
 - **Age band:** a simple 13+ confirmation stored only in device `localStorage`; it is never sent to Firestore or analytics.
 - **AI text the user sends:** chat prompts and messages are sent to Google Gemini to generate a reply.
-- **Camera stills:** only when the user explicitly taps Capture in Form Check. The chosen still is sent to Google Gemini for tips and is not retained by Uttar Fitness. There is no automatic or periodic camera analysis.
+- **Camera stills and food photos:** only when the user explicitly taps Capture in Form Check or chooses/takes a photo in food logging. The image is sent to Google Gemini for form tips or food identification and is not retained by Uttar Fitness. There is no automatic or periodic camera analysis.
 - **Voice input:** optional browser speech recognition for rep counting. Uttar Fitness does not record, store, or transmit audio or transcripts. The microphone is off until the user taps the voice chip.
 
 ## What is not collected automatically
@@ -28,12 +28,12 @@ This is a working draft grounded in the current code. It is **not** submitted an
 
 ## Analytics wording
 
-Anonymous daily counts and small categorical buckets are stored for feature use, such as workout starts, AI request modes, check-ins, and form-check captures. They never include raw health values, message content, food names, file contents, or identifiers.
+Anonymous daily counts and small categorical buckets are stored for feature use, such as workout starts, AI request modes, check-ins, form-check captures, and food-photo parse success/failure (never the photo, food names, or amounts). They never include raw health values, message content, food names, file contents, or identifiers.
 
 ## Third parties
 
 - Google Firebase — authentication and app data storage
-- Google Gemini AI — chat, grounded insights, meal parsing, run-import note, and explicit form-check stills
+- Google Gemini AI — chat, grounded insights, meal parsing, food-photo identification, run-import note, and explicit form-check stills
 - USDA FoodData Central — bundled food database
 - Open Food Facts — only when the user searches packaged foods
 
@@ -45,7 +45,7 @@ Anonymous daily counts and small categorical buckets are stored for feature use,
 
 ## Suggested Play answers
 
-- **Data collected:** App activity, App info/performance, Account info, User content, Photos and videos (only explicit form-check stills), Voice or sound audio (only optional browser recognition, not retained).
+- **Data collected:** App activity, App info/performance, Account info, User content, Photos and videos (only explicit form-check stills and food photos the user chooses), Voice or sound audio (only optional browser recognition, not retained).
 - **Data shared:** User content and account info are processed by service providers (Firebase, Gemini) for core features.
 - **Data not collected:** precise location, contacts, SMS, call logs, browsing history, advertising identifiers.
 - **Encryption in transit:** Yes.

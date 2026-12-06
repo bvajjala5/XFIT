@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp } from 'firebase/firestore/lite'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Search, X, Plus, Trash2, Loader2, Apple, ChefHat, ChevronLeft, Globe, ScanBarcode, Pencil, RotateCcw, Sparkles } from 'lucide-react'
+import { Search, X, Plus, Trash2, Loader2, Apple, ChefHat, ChevronLeft, Globe, ScanBarcode, Pencil, RotateCcw, Sparkles, Camera } from 'lucide-react'
 import { toast } from 'sonner'
 import { db } from '@/lib/firestore'
 import GlassCard from '@/components/shared/GlassCard'
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createFoodSearch, calcNutrition, compositeFromItems, defaultGrams } from '@/lib/foodSearch'
 import { parseMealTextWithAI } from '@/lib/mealTextAI'
+import { analyzeFoodPhoto } from '@/lib/foodPhotoAI'
 import {
   applyFoodCorrection,
   foodSourceLabel,
@@ -137,6 +138,8 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
   const [onlineBusy, setOnlineBusy] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
   const [aiError, setAiError] = useState('')
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoError, setPhotoError] = useState('')
   const [custom, setCustom] = useState({ name: '', serving: '100', calories: '', protein: '', carbs: '', fat: '' })
   const [scanOpen, setScanOpen] = useState(false)
   const [corrections, setCorrections] = useState(() => loadFoodCorrections())
@@ -146,6 +149,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
   const contentRef = useRef(null)
   const searchRef = useRef(null)
   const customNameRef = useRef(null)
+  const photoInputRef = useRef(null)
 
   useEffect(() => {
     if (!open) return
@@ -164,7 +168,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     else {
       setView('search'); setText(''); setSelected(null); setSelectedBase(null); setDraft(null)
       setOnline(null); setScanOpen(false); setEditingCorrection(false); setCorrectionDraft(null)
-      setAiBusy(false); setAiError('')
+      setAiBusy(false); setAiError(''); setPhotoBusy(false); setPhotoError('')
     }
   }
   const [prevText, setPrevText] = useState(text)
@@ -243,7 +247,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     setCorrectionDraft(null)
     setView('detail')
   }
-  const startMeal = (m) => { setDraft({ title: m?.title || 'My meal', items: m?.items || [], save: true }); setText(''); setView('meal') }
+  const startMeal = (m) => { setDraft({ title: m?.title || 'My meal', items: m?.items || [], unmatched: m?.unmatched || [], photo: m?.photo || null, save: m?.save !== false }); setText(''); setView('meal') }
 
   const finish = (entry) => {
     // Recents keep the original data so resetting a correction works later.
@@ -368,6 +372,30 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     } finally { setAiBusy(false) }
   }
 
+  // A photo only proposes foods. Every item is matched against the local
+  // database, amounts stay editable, and nothing is logged until the user taps
+  // Add to Log. The image itself is dropped when the picker closes.
+  const runPhotoParse = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !engine || photoBusy) return
+    setPhotoBusy(true); setPhotoError('')
+    try {
+      const parsed = await analyzeFoodPhoto(file, engine)
+      startMeal({
+        ...parsed,
+        items: parsed.items.map((item) => ({ ...item, food: applyFoodCorrection(item.food, corrections) })),
+        save: parsed.unmatched.length === 0,
+      })
+      track('food_photo_parse_success')
+      if (parsed.unmatched.length > 0) toast.message('Some foods need a quick manual search')
+      else toast.success('Review the amounts, then add when you’re ready')
+    } catch {
+      setPhotoError('Uttar AI could not read that photo. You can still search or build the meal manually.')
+      track('food_photo_parse_failed')
+    } finally { setPhotoBusy(false) }
+  }
+
   // ── views ─────────────────────────────────────────────────────────────────
   const header = (
     <div className="sticky top-0 bg-card border-b border-border px-5 py-4 flex items-center justify-between rounded-t-3xl z-10">
@@ -465,6 +493,22 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
       <div className="space-y-4">
         <button onClick={() => { setDraft(null); setView('search') }} className="text-xs text-accent-ink inline-flex items-center gap-0.5"><ChevronLeft className="w-3 h-3" />Cancel</button>
         <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Meal name" className="bg-secondary/40 border-0 h-11 font-semibold" />
+        {draft.photo && (
+          <img src={draft.photo} alt="The meal you are reviewing" className="h-36 w-full rounded-xl object-cover" />
+        )}
+        {draft.unmatched?.length > 0 && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+            <p className="text-xs font-semibold text-amber-500">Not in the local food database</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Search and add these yourself so the totals stay accurate.</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {draft.unmatched.map((name) => (
+                <button key={name} type="button" onClick={() => { setText(name); setView('search') }} className="rounded-lg border border-border/60 bg-card/60 px-2.5 py-1.5 text-[11px] font-semibold hover:border-primary/40">
+                  Find “{name}”
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="space-y-2">
           {draft.items.length === 0 && <p className="text-sm text-muted-foreground text-center py-3">Add the ingredients that went into it</p>}
           {draft.items.map((it, i) => (
@@ -518,6 +562,32 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
           </button>
         </div>
         <p className="px-1 text-[10px] leading-relaxed text-muted-foreground">Every result shows its source. If a label looks wrong, you can correct it on this device without changing the shared database.</p>
+        {!draft && (
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              disabled={photoBusy || !engine}
+              className="flex w-full items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 text-left transition-colors hover:bg-primary/10 disabled:opacity-50"
+            >
+              {photoBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-ink" /> : <Camera className="h-3.5 w-3.5 text-accent-ink" />}
+              <span className="flex-1">
+                <span className="block text-xs font-semibold text-accent-ink">{photoBusy ? 'Reading your photo…' : 'Log from a photo'}</span>
+                <span className="mt-0.5 block text-[10px] text-muted-foreground">Snap a plate without a barcode. The photo is sent to Uttar AI (Google Gemini) to identify foods and is not stored by Uttar Fitness. You review every item and amount.</span>
+              </span>
+            </button>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              aria-label="Take or choose a food photo"
+              onChange={runPhotoParse}
+            />
+            {photoError && <p role="status" className="px-1 text-[11px] leading-relaxed text-amber-500">{photoError}</p>}
+          </div>
+        )}
         {has && !draft && (
           <button
             type="button"

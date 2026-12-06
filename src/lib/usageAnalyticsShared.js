@@ -35,6 +35,8 @@ export const EVENT_ALLOWLIST = Object.freeze({
   food_correction_reset: [],
   food_ai_parse_success: [],
   food_ai_parse_failed: [],
+  food_photo_parse_success: [],
+  food_photo_parse_failed: [],
   health_permission_prompted: ['provider'],
   health_permission_granted: ['provider'],
   health_permission_denied: ['provider'],

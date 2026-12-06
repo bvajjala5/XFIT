@@ -356,7 +356,11 @@ Ranked by impact, effort, and risk.
    - Reward effort, not vanity metrics.
 
 5. **Faster logging**
-   - Barcode scanner and quick photo food logging if not already solid.
+   - Barcode scanner and **photo food logging** are both shipped on the website.
+     Photo logging is free and ungated: the optional AI only names visible foods,
+     every item is matched to the local database, and the user reviews amounts
+     before logging. No photo is stored. A paid tier is **not** part of the
+     current product and must not be added without an explicit policy change.
    - Keep quick-add actions clean and secondary tools tucked away.
 
 6. **Focus Mode / app locker**
