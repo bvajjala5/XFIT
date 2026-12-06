@@ -81,6 +81,19 @@ function PageLoader() {
   )
 }
 
+/**
+ * Screens that belong to Profile (Focus Mode, Workout History, Personal
+ * Records) render without the app chrome: no bottom tab bar and no desktop
+ * sidebar. Their own back arrow returns to the full-screen Profile sheet.
+ */
+function ProfileSubPage({ children }) {
+  return (
+    <div className="min-h-dvh-screen bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <Suspense fallback={<PageLoader />}>{children}</Suspense>
+    </div>
+  )
+}
+
 /** Old /health deep links now live under Insights, keeping the Health section. */
 function HealthRedirect() {
   const { search } = useLocation()
@@ -124,6 +137,17 @@ export default function App() {
           <AuthGuard><Suspense fallback={<LoadingScreen />}><Run /></Suspense></AuthGuard>
         } />
 
+        {/* Profile sub-pages: full-screen, no tab bar, back arrow to Profile. */}
+        <Route path="/focus" element={
+          <AuthGuard><ProfileSubPage><FocusMode /></ProfileSubPage></AuthGuard>
+        } />
+        <Route path="/history" element={
+          <AuthGuard><ProfileSubPage><WorkoutHistory /></ProfileSubPage></AuthGuard>
+        } />
+        <Route path="/records" element={
+          <AuthGuard><ProfileSubPage><PersonalRecords /></ProfileSubPage></AuthGuard>
+        } />
+
         {/* App pages with layout */}
         <Route element={<AuthGuard><AppLayout /></AuthGuard>}>
         <Route path="home" element={<Suspense fallback={<PageLoader />}><Home /></Suspense>} />
@@ -138,13 +162,10 @@ export default function App() {
         <Route path="ai-upgrade" element={<Navigate to="/home" replace state={{ openAI: true }} />} />
         {/* Redirects for old routes */}
         <Route path="ranks" element={<Suspense fallback={<PageLoader />}><Ranks /></Suspense>} />
-        <Route path="focus" element={<Suspense fallback={<PageLoader />}><FocusMode /></Suspense>} />
         <Route path="stats" element={<Navigate to="/insights?view=stats" replace />} />
         <Route path="leaderboard" element={<Navigate to="/home" replace />} />
         <Route path="friends" element={<Navigate to="/profile" replace />} />
         <Route path="progress" element={<Navigate to="/home" replace />} />
-        <Route path="records" element={<Suspense fallback={<PageLoader />}><PersonalRecords /></Suspense>} />
-        <Route path="history" element={<Suspense fallback={<PageLoader />}><WorkoutHistory /></Suspense>} />
         <Route path="community" element={<Suspense fallback={<PageLoader />}><Community /></Suspense>} />
         <Route path="*" element={<NotFound title="Page not found" message="That page doesn’t exist. It may have moved or been removed." />} />
         </Route>
