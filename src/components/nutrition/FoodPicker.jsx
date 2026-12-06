@@ -150,9 +150,14 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
   const searchRef = useRef(null)
   const customNameRef = useRef(null)
   const photoInputRef = useRef(null)
+  const photoRequestRef = useRef(0)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      // Drop any photo analysis that is still in flight when the sheet closes.
+      photoRequestRef.current += 1
+      return
+    }
     loadEngine().then(setEngine).catch(() => setEngineError(true))
   }, [open])
   // Reset the sheet when it opens (or the default meal changes), and clear the
@@ -379,9 +384,12 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || !engine || photoBusy) return
+    const requestId = photoRequestRef.current + 1
+    photoRequestRef.current = requestId
     setPhotoBusy(true); setPhotoError('')
     try {
       const parsed = await analyzeFoodPhoto(file, engine)
+      if (requestId !== photoRequestRef.current) return
       startMeal({
         ...parsed,
         items: parsed.items.map((item) => ({ ...item, food: applyFoodCorrection(item.food, corrections) })),
@@ -391,9 +399,12 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
       if (parsed.unmatched.length > 0) toast.message('Some foods need a quick manual search')
       else toast.success('Review the amounts, then add when you’re ready')
     } catch {
+      if (requestId !== photoRequestRef.current) return
       setPhotoError('Uttar AI could not read that photo. You can still search or build the meal manually.')
       track('food_photo_parse_failed')
-    } finally { setPhotoBusy(false) }
+    } finally {
+      if (requestId === photoRequestRef.current) setPhotoBusy(false)
+    }
   }
 
   // ── views ─────────────────────────────────────────────────────────────────
