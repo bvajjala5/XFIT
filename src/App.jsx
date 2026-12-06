@@ -16,7 +16,6 @@ const WorkoutsAndRun = lazy(() => import('@/pages/WorkoutsAndRun'))
 const WeeklyPlan = lazy(() => import('@/pages/WeeklyPlan'))
 const WorkoutDetail = lazy(() => import('@/pages/WorkoutDetail'))
 const WorkoutPlayer = lazy(() => import('@/pages/WorkoutPlayer'))
-const Profile = lazy(() => import('@/pages/Profile'))
 const Insights = lazy(() => import('@/pages/Insights'))
 const CustomWorkoutBuilder = lazy(() => import('@/pages/CustomWorkoutBuilder'))
 const Privacy = lazy(() => import('@/pages/Privacy'))
@@ -111,6 +110,9 @@ export default function App() {
         <Route path="/changelog" element={<Suspense fallback={<LoadingScreen />}><Changelog /></Suspense>} />
         <Route path="/status" element={<Suspense fallback={<LoadingScreen />}><Status /></Suspense>} />
 
+        {/* Profile always opens as the full-screen sheet, wherever it is opened from. */}
+        <Route path="/profile" element={null} />
+
         {/* Full-screen pages */}
         <Route path="/player/:id" element={
           <AuthGuard><Suspense fallback={<LoadingScreen />}><WorkoutPlayer /></Suspense></AuthGuard>
@@ -128,7 +130,6 @@ export default function App() {
         <Route path="workouts" element={<Suspense fallback={<PageLoader />}><WorkoutsAndRun /></Suspense>} />
         <Route path="workouts/:id" element={<Suspense fallback={<PageLoader />}><WorkoutDetail /></Suspense>} />
         <Route path="plan" element={<Suspense fallback={<PageLoader />}><WeeklyPlan /></Suspense>} />
-        <Route path="profile" element={<Suspense fallback={<PageLoader />}><Profile /></Suspense>} />
         <Route path="insights" element={<Suspense fallback={<PageLoader />}><Insights /></Suspense>} />
         <Route path="health" element={<HealthRedirect />} />
         <Route path="builder" element={<Suspense fallback={<PageLoader />}><CustomWorkoutBuilder /></Suspense>} />
@@ -149,10 +150,12 @@ export default function App() {
         </Route>
       </Routes>
 
-      {backgroundLocation && (
+      {location.pathname === '/profile' && (
         <Routes>
           <Route path="/profile" element={
-            <AuthGuard><ProfileSheet onClose={() => navigate(-1)} /></AuthGuard>
+            <AuthGuard>
+              <ProfileSheet onClose={() => (backgroundLocation ? navigate(-1) : navigate('/home'))} />
+            </AuthGuard>
           } />
         </Routes>
       )}

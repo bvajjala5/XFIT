@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Trophy, Users, Globe2, ShieldCheck, ArrowLeft, Info } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Trophy, Users, Globe2, ShieldCheck, Info } from 'lucide-react';
 import GlassCard from '@/components/shared/GlassCard';
 import { useAuth } from '@/lib/AuthContext';
 import { HEALTH_CONNECT_PROMPT, readHealthSources } from '@/lib/healthConnect';
@@ -37,14 +37,9 @@ export default function Ranks() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 p-4 pb-8 md:p-8">
-      <header className="flex items-start gap-3">
-        <Link to="/home" aria-label="Back to Home" className="icon-button mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-black md:text-3xl">Rank</h1>
-          <p className="text-sm text-muted-foreground">Opt-in preview · nothing here is public yet</p>
-        </div>
+      <header>
+        <h1 className="text-2xl font-black md:text-3xl">Rank</h1>
+        <p className="text-sm text-muted-foreground">Opt-in preview · nothing here is public yet</p>
       </header>
 
       <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-border/60 bg-secondary/40 p-1.5" role="tablist" aria-label="Leaderboard scope">

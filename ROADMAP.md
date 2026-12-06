@@ -435,8 +435,10 @@ Website groundwork landed 2026-12-04 (surface only, no backend):
 - One-time health notification after onboarding (no permanent Home card) plus
   the onboarding and leaderboard prompts. Turning the leaderboard on now
   requires a connected health source, since step-based XP needs one.
-- Focus Mode V1 in-app page (`/focus`) with manual check-in, honest copy,
-  emergency note and an off switch. No OS-level locking.
+- Focus Mode V1 in-app page (`/focus`) with manual check-in, dropdowns for
+  eligible movements and rep targets, honest copy, emergency note and an off
+  switch. No OS-level locking yet; the fixed movement list is what a future
+  native build can match.
 - Rank preview additions: friend-code placeholder, league/percentile framing,
   and block/report/profile-visibility placeholders.
 - `docs/XP_MODEL_SPEC.md` server-side XP event spec and

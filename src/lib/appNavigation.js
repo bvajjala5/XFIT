@@ -63,7 +63,7 @@ export const APP_DESTINATIONS = [
     path: '/focus',
     label: 'Open Focus Mode',
     title: 'Focus Mode',
-    description: 'Manual in-app focus check-in. No other apps are locked; you can turn it off any time.',
+    description: 'Manual in-app focus check-in with eligible movements and rep targets. No other apps are locked; you can turn it off any time.',
     keywords: ['focus', 'focus mode', 'lock in', 'check in', 'distraction'],
   },
   {

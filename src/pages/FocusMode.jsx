@@ -3,28 +3,71 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Shield, CheckCircle2, AlertTriangle, PhoneCall } from 'lucide-react';
 import GlassCard from '@/components/shared/GlassCard';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  FOCUS_ACTIVITIES,
+  FOCUS_REP_OPTIONS,
+  DEFAULT_FOCUS_ACTIVITY,
+  getFocusActivity,
+  normalizeFocusActivity,
+  normalizeFocusReps,
+} from '@/lib/focusActivities';
 
 const KEY = 'xfit_focus_mode_v1';
+
 function readState() {
-  try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    const storedActivity = saved.activityKey ?? saved.activity;
+    const byLabel = FOCUS_ACTIVITIES.find(
+      (activity) => activity.label.toLowerCase() === String(storedActivity || '').toLowerCase(),
+    );
+    const activityKey = normalizeFocusActivity(byLabel?.key || storedActivity);
+    return {
+      active: !!saved.active,
+      activityKey,
+      targetReps: normalizeFocusReps(saved.targetReps, activityKey),
+      startedAt: saved.startedAt || null,
+      completed: !!saved.completed,
+      completedAt: saved.completedAt || null,
+    };
+  } catch {
+    return {
+      active: false,
+      activityKey: DEFAULT_FOCUS_ACTIVITY.key,
+      targetReps: DEFAULT_FOCUS_ACTIVITY.defaultReps,
+      startedAt: null,
+      completed: false,
+      completedAt: null,
+    };
+  }
 }
+
 function writeState(next) {
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
 }
 
 export default function FocusMode() {
-  const [state, setState] = useState(() => readState());
+  const [state, setState] = useState(readState);
   const [repsDone, setRepsDone] = useState(0);
 
   useEffect(() => { writeState(state); }, [state]);
 
   const active = !!state.active;
-  const target = Math.max(1, Number(state.targetReps || 10));
-  const activity = state.activity || 'Push-ups';
+  const activity = getFocusActivity(state.activityKey) || DEFAULT_FOCUS_ACTIVITY;
+  const target = state.targetReps;
 
   const start = () => setState({ ...state, active: true, startedAt: new Date().toISOString(), completed: false });
   const stop = () => { setState({ ...state, active: false, completed: false }); setRepsDone(0); };
-  const complete = () => { setState({ ...state, active: false, completed: true, completedAt: new Date().toISOString() }); setRepsDone(0); };
+  const complete = () => {
+    setState({ ...state, active: false, completed: true, completedAt: new Date().toISOString() });
+    setRepsDone(0);
+  };
+
+  const changeActivity = (key) => {
+    const next = getFocusActivity(key) || DEFAULT_FOCUS_ACTIVITY;
+    setState({ ...state, activityKey: next.key, targetReps: next.defaultReps, completed: false });
+  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 p-4 pb-8 md:p-8">
@@ -47,23 +90,40 @@ export default function FocusMode() {
           This is an in-app focus check-in. It does <span className="font-semibold text-foreground">not</span> lock other apps on your phone, block notifications, or control system settings. You can turn it off at any time.
         </p>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          OS-level app locking is planned for a later release after platform permission and safety review. Emergency calling is never blocked.
+          OS-level app unlocking is planned for a later release after platform permission and safety review. Emergency calling is never blocked.
         </p>
       </GlassCard>
 
       <GlassCard className="space-y-4">
-        <div>
-          <label htmlFor="focus-activity" className="text-sm font-semibold">Activity</label>
-          <input id="focus-activity" value={activity} onChange={(e) => setState({ ...state, activity: e.target.value.slice(0, 40) })}
-            disabled={active}
-            className="mt-2 h-11 w-full rounded-xl border border-border/60 bg-background px-3 text-sm" placeholder="Push-ups" />
+        <div className="space-y-2">
+          <label htmlFor="focus-activity" className="text-sm font-semibold">Movement</label>
+          <Select value={state.activityKey} onValueChange={changeActivity} disabled={active}>
+            <SelectTrigger id="focus-activity" className="h-11 rounded-xl border-border/60 bg-background">
+              <SelectValue placeholder="Choose a movement" />
+            </SelectTrigger>
+            <SelectContent>
+              {FOCUS_ACTIVITIES.map((item) => (
+                <SelectItem key={item.key} value={item.key}>{item.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-[10px] leading-relaxed text-muted-foreground">
+            Only these movements are eligible. Free text isn&rsquo;t accepted, so a future native build can match the movement you actually did instead of guessing from a name or misspelling.
+          </p>
         </div>
-        <div>
-          <label htmlFor="focus-reps" className="text-sm font-semibold">Target reps / count</label>
-          <input id="focus-reps" type="number" min="1" max="200" value={target}
-            onChange={(e) => setState({ ...state, targetReps: Math.max(1, Math.min(200, Number(e.target.value) || 1)) })}
-            disabled={active}
-            className="mt-2 h-11 w-full rounded-xl border border-border/60 bg-background px-3 text-sm" />
+
+        <div className="space-y-2">
+          <label htmlFor="focus-reps" className="text-sm font-semibold">Target reps</label>
+          <Select value={String(state.targetReps)} onValueChange={(value) => setState({ ...state, targetReps: Number(value), completed: false })} disabled={active}>
+            <SelectTrigger id="focus-reps" className="h-11 rounded-xl border-border/60 bg-background">
+              <SelectValue placeholder="Choose a rep target" />
+            </SelectTrigger>
+            <SelectContent>
+              {FOCUS_REP_OPTIONS.map((reps) => (
+                <SelectItem key={reps} value={String(reps)}>{reps} reps</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         {!active ? (
@@ -72,8 +132,8 @@ export default function FocusMode() {
           <div className="space-y-3">
             <div className="rounded-2xl border border-border/60 bg-secondary/30 p-4 text-center">
               <p className="text-xs text-muted-foreground">Progress</p>
-              <p className="mt-1 text-3xl font-black">{Math.min(repsDone, target)} <span className="text-base font-semibold text-muted-foreground">/ {target}</span></p>
-              <p className="mt-1 text-xs text-muted-foreground">{activity}</p>
+              <p className="mt-1 text-3xl font-black">{Math.min(repsDone, target)} <span className="text-base font-semibold text-muted-foreground">/ {target} reps</span></p>
+              <p className="mt-1 text-xs text-muted-foreground">{activity.label}</p>
             </div>
             <div className="flex gap-2">
               <Button variant="secondary" className="h-11 flex-1 rounded-xl" onClick={() => setRepsDone((n) => Math.max(0, n - 1))}>-1</Button>

@@ -4,6 +4,15 @@ import usePageMeta from '@/hooks/usePageMeta';
 
 const RELEASES = [
   {
+    date: '2026-12-06',
+    title: 'Full-screen Profile, cleaner Rank, stricter Focus Mode',
+    items: [
+      'Profile now opens as the full-screen sheet from every entry point — the avatar, health links, the Rank page and Focus Mode — instead of sometimes landing inside the tab layout.',
+      'Rank no longer shows a back arrow, since it already has its own tab.',
+      'Focus Mode now uses dropdowns for the movement and the rep target. Only eligible movements are listed, so a future native build can match what you actually did instead of guessing from free text or a misspelling.',
+    ],
+  },
+  {
     date: '2026-12-04',
     title: 'Health sources and the Rank preview',
     items: [
