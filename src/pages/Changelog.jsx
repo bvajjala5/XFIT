@@ -10,6 +10,8 @@ const RELEASES = [
       'Profile now opens as the full-screen sheet from every entry point — the avatar, health links, the Rank page and Focus Mode — instead of sometimes landing inside the tab layout.',
       'Rank no longer shows a back arrow, since it already has its own tab.',
       'Focus Mode now uses dropdowns for the movement and the rep target. Only eligible movements are listed, so a future native build can match what you actually did instead of guessing from free text or a misspelling.',
+      'Focus Mode now counts reps with the on-device camera and completes the check-in automatically at your target. The manual +/- buttons are gone for eligible movements, and no video or landmarks leave your phone.',
+      'Focus Mode, Workout History and Personal Records now have a back arrow to the full-screen Profile, instead of leaving you in the main tab layout.',
     ],
   },
   {

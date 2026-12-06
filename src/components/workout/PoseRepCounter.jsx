@@ -174,7 +174,7 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
           ? 'Camera access is blocked. Allow it in your browser settings, then try again.'
           : err?.message === 'unsupported'
             ? 'This browser cannot run on-device pose detection.'
-            : 'Could not start the camera counter. You can still log reps manually.')
+            : 'Could not start the camera counter. Allow camera access, then try again.')
         setStatus('error')
       }
     }
@@ -242,7 +242,7 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
             <span className={`w-10 text-right text-[10px] font-bold capitalize ${label === 'good' ? 'text-green-500' : label === 'fair' ? 'text-amber-500' : 'text-red-500'}`}>{label}</span>
           </div>
           <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-            {counter.reliable ? cfg.hint : 'Step back so your full body is visible. Manual +/- always works.'}
+            {counter.reliable ? cfg.hint : 'Step back so your full body is visible to the camera.'}
           </p>
         </>
       )}

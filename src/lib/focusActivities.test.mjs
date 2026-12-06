@@ -1,6 +1,7 @@
 // Run: node --test src/lib/focusActivities.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MOVEMENTS } from './poseCounter.js';
 import {
   FOCUS_ACTIVITIES,
   FOCUS_REP_OPTIONS,
@@ -18,6 +19,12 @@ test('every eligible activity has a unique key and a sensible default', () => {
     assert.ok(!keys.has(activity.key), `duplicate key ${activity.key}`);
     keys.add(activity.key);
     assert.ok(FOCUS_REP_OPTIONS.includes(activity.defaultReps), `${activity.key} default must be an option`);
+  }
+});
+
+test('every eligible activity is one the camera can actually count', () => {
+  for (const activity of FOCUS_ACTIVITIES) {
+    assert.ok(MOVEMENTS[activity.poseMovement], `${activity.key} needs a real pose movement`);
   }
 });
 

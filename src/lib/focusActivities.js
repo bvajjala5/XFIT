@@ -1,19 +1,13 @@
-// Eligible movements for Focus Mode. Focus Mode is a manual, in-app check-in
-// today; the fixed list means a future native build can match and count the
-// same movement instead of guessing from free text or misspellings.
+// Eligible movements for Focus Mode. Focus Mode uses the on-device camera
+// rep counter, so only movements that the pose engine can actually count are
+// listed. Free text is intentionally not accepted.
 //
-// Keep this list rep-based only. Holds, timed carsio and anything the app
-// cannot count reliably are intentionally excluded.
+// poseMovement must match a key in src/lib/poseCounter.js MOVEMENTS.
 
 export const FOCUS_ACTIVITIES = Object.freeze([
-  { key: 'pushups', label: 'Push-ups', defaultReps: 10 },
-  { key: 'squats', label: 'Bodyweight squats', defaultReps: 15 },
-  { key: 'situps', label: 'Sit-ups', defaultReps: 10 },
-  { key: 'glute-bridges', label: 'Glute bridges', defaultReps: 15 },
-  { key: 'jumping-jacks', label: 'Jumping jacks', defaultReps: 20 },
-  { key: 'burpees', label: 'Burpees', defaultReps: 10 },
-  { key: 'mountain-climbers', label: 'Mountain climbers', defaultReps: 20 },
-  { key: 'high-knees', label: 'High knees', defaultReps: 20 },
+  { key: 'pushups', label: 'Push-ups', defaultReps: 10, poseMovement: 'pushup' },
+  { key: 'squats', label: 'Bodyweight squats', defaultReps: 15, poseMovement: 'squat' },
+  { key: 'jumping-jacks', label: 'Jumping jacks', defaultReps: 20, poseMovement: 'jacks' },
 ]);
 
 export const FOCUS_REP_OPTIONS = Object.freeze([5, 10, 15, 20, 25, 30, 40, 50]);

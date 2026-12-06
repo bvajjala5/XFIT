@@ -1,6 +1,6 @@
 import { useState } from "react";
 import useWorkoutLogs from "@/hooks/useWorkoutLogs";
-import { Clock, Flame, Dumbbell } from "lucide-react";
+import { Clock, Flame, Dumbbell, ArrowLeft } from "lucide-react";
 import GlassCard from "@/components/shared/GlassCard";
 import CompareSessionRow from "@/components/workout/CompareSessionRow";
 import { Link } from "react-router-dom";
@@ -28,6 +28,7 @@ export default function WorkoutHistory() {
   return (
     <div className="max-w-2xl mx-auto pb-28 px-4 pt-6 space-y-4">
       <div className="flex items-center gap-3 mb-2">
+        <Link to="/profile" aria-label="Back to Profile" className="icon-button flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><ArrowLeft className="w-4 h-4" /></Link>
         <div className="w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center"><Dumbbell className="w-5 h-5 text-accent-ink" /></div>
         <div><h1 className="text-xl font-black">Workout History</h1><p className="text-xs text-muted-foreground">{isLoading ? 'Loading workouts…' : `${logs.length} workouts completed`}</p></div>
       </div>
