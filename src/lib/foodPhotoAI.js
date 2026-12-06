@@ -13,13 +13,13 @@ const JPEG_QUALITY = 0.82;
 
 const SYSTEM = `You identify foods in one meal photo. Reply with JSON only.
 Never estimate calories or macros, never name a restaurant or brand, and never comment on the person, plate, room, or image quality.
-Use only foods you can actually see. If no food is visible, return an empty list.`;
+Use only foods you can actually see. Prefer the most generic accurate name. If no food is visible, return an empty list.`;
 
 const PROMPT = `List the foods visible in this meal photo.
 Return exactly this JSON shape: {"items":[{"text":"generic food name","grams":120}]}
 Rules:
 - 1 to 6 items, largest component first.
-- Use simple, generic names, for example "cheese pizza", "grilled chicken", "white rice", "green salad", "french fries".
+- Use simple, generic names, for example "cheese pizza" (not "margherita pizza"), "grilled chicken", "white rice", "green salad", "french fries".
 - grams is the estimated edible weight for the portion shown. Use a normal serving if unsure.
 - No nutrition values, brands, recipes, or extra keys.
 - If there is no food in the photo, return {"items":[]}.`;
