@@ -21,6 +21,18 @@ test('short sessions are not completed workouts', () => {
   assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ type: 'run', distance: 2.4, elapsed: 8 })), true);
 });
 
+test('normalize caps a pre-fix inflated one-minute core session', () => {
+  const log = normalizeWorkoutLog({
+    id: 'inflated',
+    duration_seconds: 71,
+    calories_burned: 208,
+    workout_type: 'strength',
+    workout_category: 'core',
+  });
+  assert.equal(log.duration_seconds, 71);
+  assert.equal(log.calories_burned, 9);
+});
+
 test('serialized Firestore timestamps keep their original date', () => {
   const log = normalizeWorkoutLog({
     id: 'queued',

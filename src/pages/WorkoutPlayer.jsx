@@ -22,6 +22,7 @@ import {
   normalizeDurationOverrides, estimatedRepsSeconds,
 } from '@/lib/exerciseTiming';
 import { normalizePrepMode, parsePrepJson, prepareWorkoutExercises } from '@/lib/workoutPrep';
+import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 import { expectedWorkoutSeconds, isWorkoutTooFast, MIN_WORKOUT_DURATION_RATIO } from '@/lib/workoutValidation';
 import { savePR } from '@/lib/personalRecords';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
@@ -440,9 +441,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     return expectedWorkoutSeconds(workout, selectedSeconds);
   }, [workout, exercises, session]);
 
-  const caloriesFor = (seconds) => Math.round(
-    (workout?.calories_estimate || 200) * Math.min(seconds / (expectedSeconds || 1800), 1.2)
-  );
+  // Calories scale from the workout's catalog duration and the time actually
+  // spent. Using `expectedSeconds` here was the bug: after shortening the plan
+  // with the sliders, finishing the short plan still awarded the full estimate.
+  const caloriesFor = (seconds) => estimateWorkoutCalories(workout, seconds);
 
   // Build (or restore) the session as soon as the workout's exercise list
   // arrives. Adjusting state during render avoids a frame with no active set;

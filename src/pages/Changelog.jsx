@@ -14,6 +14,7 @@ const RELEASES = [
       'Focus Mode, Workout History and Personal Records now open as their own full-screen pages without the tab bar, with a back arrow that returns to the full-screen Profile.',
       'Food logging has a new “Log from a photo” option for meals without a barcode. The photo is sent to Uttar AI (Google Gemini) to identify foods, then discarded; every item and gram amount is matched to the local food database and you review it before it is added. Barcode scanning and search are unchanged.',
       'Home’s “Start a workout” list now shows three sessions at most, with the suggestion softly highlighted. The suggestion follows your goal, experience level, preferred training types, session length and recent history instead of always defaulting to the same workout.',
+      'Workout calories now follow the time you actually spend. Shortening a session no longer awards the full workout’s estimate — a one-minute version of Core Crusher now counts a few calories instead of 200+ — and the shortest duration per exercise is now 30 seconds instead of 15.',
     ],
   },
   {

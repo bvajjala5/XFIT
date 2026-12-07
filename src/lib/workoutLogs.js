@@ -1,5 +1,6 @@
 // Shared workout-log shape and validity rules. Every screen reads logs through
 // useWorkoutLogs, which normalizes with these helpers so totals cannot diverge.
+import { capLoggedCalories } from './workoutCalories.js'
 
 const MIN_COMPLETED_SECONDS = 10;
 
@@ -40,13 +41,16 @@ export function normalizeWorkoutLog(raw = {}) {
   const completedDate = coerceDate(completedAt);
   const duration = Number(raw.duration_seconds ?? raw.duration ?? raw.elapsed ?? 0);
   const calories = Number(raw.calories_burned ?? raw.calories ?? 0);
+  const safeDuration = Number.isFinite(duration) ? Math.max(0, duration) : 0;
   return {
     ...raw,
     id: raw.id,
     completedAt,
     completedDate,
-    duration_seconds: Number.isFinite(duration) ? Math.max(0, duration) : 0,
-    calories_burned: Number.isFinite(calories) ? Math.max(0, calories) : 0,
+    duration_seconds: safeDuration,
+    // Keep legacy/imported values but stop a pre-fix inflated session from
+    // skewing Home and Stats. See capLoggedCalories for the unknown-type rule.
+    calories_burned: capLoggedCalories(calories, safeDuration, raw),
   };
 }
 

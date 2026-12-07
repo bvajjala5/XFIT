@@ -1,6 +1,12 @@
 // One place that decides how long an exercise takes, shared by the player, the plan and the workout templates.
 import { parseQuantity } from './workoutTracking.js'
 
+// A workout player should not let every exercise be whittled down to a few
+// seconds. Thirty seconds is short enough for intervals and long enough that a
+// multi-move session still resembles a workout.
+export const MIN_EXERCISE_SECONDS = 30
+export const MAX_EXERCISE_SECONDS = 600
+
 export const firstNumber = (v) => { const m = String(v ?? '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null }
 
 /** Accepts library exercises ({duration, reps, sets}) and builder exercises ({duration_seconds, reps:"8-12", rest_seconds}). */

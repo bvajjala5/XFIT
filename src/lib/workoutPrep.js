@@ -1,6 +1,9 @@
 // Shared pre-workout settings: the detail page writes them, the player reads
 // them. Pure module so `node --test` can exercise it without a browser.
-import { normalizeExercise, normalizeDurationOverrides, firstNumber } from './exerciseTiming.js'
+import {
+  normalizeExercise, normalizeDurationOverrides, firstNumber,
+  MIN_EXERCISE_SECONDS, MAX_EXERCISE_SECONDS,
+} from './exerciseTiming.js'
 import {
   DEFAULT_REPS, MODE_REPS, detectMode, normalizeMode,
 } from './workoutTracking.js'
@@ -57,7 +60,13 @@ export function prepareWorkoutExercises(exercises = [], prep = {}) {
   return list.map((raw, i) => {
     const mode = modeOverride || detectMode(raw)
     const normalized = normalizeExercise(raw)
-    const duration = durations?.[i] ?? normalized.duration
+    // The player and the prep sliders share one floor so an old deep link or a
+    // saved 15-second override cannot bypass the minimum.
+    const requested = durations?.[i] ?? normalized.duration
+    const duration = Math.min(
+      MAX_EXERCISE_SECONDS,
+      Math.max(MIN_EXERCISE_SECONDS, Math.round(Number(requested) || MIN_EXERCISE_SECONDS)),
+    )
 
     if (mode === MODE_REPS) {
       return {

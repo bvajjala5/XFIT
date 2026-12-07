@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { Clock, Flame, MoreVertical, Share2, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
+import { plannedWorkoutSeconds } from '@/lib/exerciseTiming';
+import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 
 const label = (t = '') => t.replace(/_/g, ' ');
 
@@ -11,7 +12,9 @@ export default function WorkoutCard({ workout, isCustom = false, onDelete, onSha
   const [showMenu, setShowMenu] = useState(false);
   let savedTotal = null;
   try { savedTotal = localStorage.getItem('xfit_total_duration_' + workout.id); } catch {}
-  const minutes = Math.max(1, plannedWorkoutMinutes(workout, { totalOverride: savedTotal })) || '—';
+  const plannedSeconds = plannedWorkoutSeconds(workout, { totalOverride: savedTotal });
+  const minutes = Math.max(1, Math.round(plannedSeconds / 60)) || '—';
+  const calories = estimateWorkoutCalories(workout, plannedSeconds) || '—';
   return (
     <div className="relative">
       <Link to={`/workouts/${workout.id}`}
@@ -20,7 +23,7 @@ export default function WorkoutCard({ workout, isCustom = false, onDelete, onSha
         <h3 className="font-semibold leading-snug mt-1 line-clamp-2">{workout.title || workout.name}</h3>
         <div className="flex items-center gap-3 mt-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-1"><Clock className="w-3 h-3 text-accent-ink" />{minutes}m</span>
-          <span className="flex items-center gap-1"><Flame className="w-3 h-3 text-accent-ink" />{workout.calories_estimate || workout.estimated_calories || '—'}</span>
+          <span className="flex items-center gap-1"><Flame className="w-3 h-3 text-accent-ink" />{calories}</span>
           </div>
         {workout.difficulty && <p className="text-xs text-muted-foreground capitalize mt-1">{workout.difficulty}</p>}
       </Link>

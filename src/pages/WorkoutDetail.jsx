@@ -12,7 +12,8 @@ import GlassCard from '@/components/shared/GlassCard';
 import NotFound from '@/components/shared/NotFound';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
 import { cacheWorkout, findCachedWorkout } from '@/lib/workoutCache';
-import { firstNumber, normalizeExercise, plannedWorkoutSeconds, estimatedRepsSeconds } from '@/lib/exerciseTiming';
+import { firstNumber, normalizeExercise, plannedWorkoutSeconds, estimatedRepsSeconds, MIN_EXERCISE_SECONDS, MAX_EXERCISE_SECONDS } from '@/lib/exerciseTiming';
+import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 import { buildPrepQuery, normalizePrepMode } from '@/lib/workoutPrep';
 import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking';
 import FormCheck from '@/components/workout/FormCheck';
@@ -137,11 +138,15 @@ export default function WorkoutDetail() {
     }
   }
 
-  const getDefaultDuration = (ex, i) =>
-    isLockedIn ? getLockedInDefault(i) : getStandardDefault(ex);
+  const getDefaultDuration = (ex, i) => {
+    const raw = isLockedIn ? getLockedInDefault(i) : getStandardDefault(ex)
+    return Math.min(MAX_EXERCISE_SECONDS, Math.max(MIN_EXERCISE_SECONDS, Math.round(Number(raw) || MIN_EXERCISE_SECONDS)))
+  }
 
-  const getDuration = (ex, i) =>
-    customDurations[i] !== undefined ? customDurations[i] : getDefaultDuration(ex, i);
+  const getDuration = (ex, i) => {
+    const raw = customDurations[i] !== undefined ? customDurations[i] : getDefaultDuration(ex, i)
+    return Math.min(MAX_EXERCISE_SECONDS, Math.max(MIN_EXERCISE_SECONDS, Math.round(Number(raw) || MIN_EXERCISE_SECONDS)))
+  }
 
   const getReps = (ex, i) =>
     customReps[i] !== undefined ? clampReps(customReps[i]) : getDefaultReps(ex);
@@ -201,6 +206,10 @@ export default function WorkoutDetail() {
       });
   const plannedSeconds = workout ? (repsPlannedSeconds || timePlannedSeconds) : 0;
   const totalCustomMins = Math.max(1, Math.round(plannedSeconds / 60));
+  // Calories follow the duration currently on screen, not the fixed catalog
+  // number. A one-minute version of a five-minute routine should not promise
+  // the full workout's burn.
+  const estimatedCalories = workout ? estimateWorkoutCalories(workout, plannedSeconds) : 0;
 
   const buildPlayerUrl = () => {
     if (!workout) return '#';
@@ -251,7 +260,7 @@ export default function WorkoutDetail() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
             { icon: Clock,   label: 'Duration',  value: `${totalCustomMins} min` },
-            { icon: Flame,   label: 'Calories',  value: `${workout.calories_estimate || '—'}` },
+            { icon: Flame,   label: 'Calories',  value: `${estimatedCalories || '—'}` },
             { icon: Signal,  label: 'Level',     value: workout.difficulty },
             { icon: Dumbbell,label: 'Equipment', value: workout.equipment || 'None' },
           ].map(({ icon: Icon, label, value }) => (
@@ -377,10 +386,10 @@ export default function WorkoutDetail() {
                       </div>
                     ) : (
                       <div className="flex items-center gap-2 px-1">
-                        <span className="text-[10px] text-muted-foreground w-6">15s</span>
-                        <input type="range" min={15} max={600} step={15} value={dur}
+                        <span className="text-[10px] text-muted-foreground w-6">{MIN_EXERCISE_SECONDS}s</span>
+                        <input type="range" min={MIN_EXERCISE_SECONDS} max={MAX_EXERCISE_SECONDS} step={15} value={dur}
                           onChange={e => setCustomDurations(prev => ({ ...prev, [i]: Number(e.target.value) }))}
-                          style={{ '--range-progress': `${Math.min(100, Math.max(0, ((dur - 15) / 585) * 100))}%` }}
+                          style={{ '--range-progress': `${Math.min(100, Math.max(0, ((dur - MIN_EXERCISE_SECONDS) / (MAX_EXERCISE_SECONDS - MIN_EXERCISE_SECONDS)) * 100))}%` }}
                           className="accent-range flex-1 h-1.5 cursor-pointer" />
                         <span className="text-[10px] text-muted-foreground w-8 text-right">10m</span>
                       </div>
