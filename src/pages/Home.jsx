@@ -24,6 +24,7 @@ import GoalsTrackerButton from '@/components/home/GoalsTrackerButton'
 import { HEALTH_PROMPT_DISMISSED_KEY, readHealthSources } from '@/lib/healthConnect'
 import { getDailyQuote } from '@/components/home/DailyQuote'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
+import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation'
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
 
@@ -54,6 +55,55 @@ function computeNextPopup(after, uid) {
     }
   }
   return null;
+}
+
+// One row shape for every session in "Start a workout". The suggested row
+// keeps the accent glow; custom sessions use the same card, icon tile and
+// Start affordance so the list reads as one set instead of two styles.
+function StartWorkoutRow({ workout, suggested = false, meta, onShare, sharing = false }) {
+  const title = workout?.title || workout?.name || 'Workout'
+  const href = `/workouts/${workout.id}`
+  return (
+    <li>
+      <div className={`flex min-h-[64px] items-center gap-1.5 rounded-2xl border px-3 py-2.5 transition-colors duration-200 ${
+        suggested
+          ? 'suggested-glow border-primary/30 bg-secondary/50'
+          : 'border-border/60 bg-secondary/30 hover:bg-secondary/60'
+      }`}>
+        <Link to={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${suggested ? 'bg-primary/20' : 'bg-primary/10'}`}>
+            <Play className="h-4 w-4 fill-current text-accent-ink" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{title}</p>
+            <p className="truncate text-xs text-muted-foreground">{meta}</p>
+          </div>
+        </Link>
+        {onShare && (
+          <button
+            type="button"
+            onClick={() => onShare(workout)}
+            disabled={sharing}
+            aria-label={`Share ${title}`}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-accent-ink disabled:opacity-50"
+          >
+            <Share2 className="h-4 w-4" />
+          </button>
+        )}
+        <Link
+          to={href}
+          aria-label={`Start ${title}`}
+          className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-3 py-1.5 text-xs font-bold transition-transform duration-200 active:scale-95 ${
+            suggested
+              ? 'bg-primary text-primary-foreground shadow-sm hover:scale-[1.04]'
+              : 'border border-border/60 bg-card text-accent-ink hover:bg-secondary'
+          }`}
+        >
+          Start <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+    </li>
+  )
 }
 
 export default function Home() {
@@ -224,8 +274,15 @@ export default function Home() {
   })
 
   const startableCustom = (customWorkouts || []).filter((w) => !w.is_split_template && !plannedIds.has(w.id))
-  const recommended = workouts.find(w => !plannedIds.has(w.id) && userDoc?.preferred_types?.includes(w.type))
-    || workouts.find(w => !plannedIds.has(w.id))
+  const recommended = pickRecommendedWorkout(workouts, {
+    plannedIds: [...plannedIds],
+    profile: userDoc,
+    logs,
+    dayKey: todayStr,
+  })
+  // Keep the section to three rows total. The suggestion takes one slot so the
+  // list stays calm instead of growing into a second workout library.
+  const startCustom = startableCustom.slice(0, recommended ? 2 : 3)
 
   const quote = getDailyQuote()
   // Workouts and minutes are saved as weekly goals; only daily active calories
@@ -347,45 +404,29 @@ export default function Home() {
         />
 
         {/* Start */}
-        {(startableCustom.length > 0 || recommended) && (
+        {(startCustom.length > 0 || recommended) && (
           <section className={`${cardCls} overflow-hidden`}>
             <div className="flex items-center justify-between px-5 pt-4 pb-1">
               <h2 className="font-semibold">Start a workout</h2>
               <Link to="/workouts" className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
             </div>
-            <ul className="divide-y divide-border/40">
-              {startableCustom.slice(0, 3).map((w) => (
-                <li key={w.id} className="flex items-center gap-1 pr-3 hover:bg-secondary/40 transition-colors">
-                  <Link to={`/workouts/${w.id}`} className="flex-1 min-w-0 flex items-center gap-3 pl-5 py-3 min-h-[56px]">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate">{w.name}</p>
-                      <p className="text-xs text-muted-foreground">Mine · {durationOf(w)} min · {w.exercises?.length || 0} exercises</p>
-                    </div>
-                    <Play className="w-4 h-4 text-muted-foreground" />
-                  </Link>
-                  <button onClick={() => handleShare(w)} disabled={sharingId === w.id} aria-label="Share workout"
-                    className="icon-button w-11 h-11 rounded-full text-muted-foreground hover:text-accent-ink">
-                    <Share2 className="w-4 h-4" />
-                  </button>
-                </li>
-              ))}
+            <ul className="space-y-2 px-3 pb-3 pt-1">
               {recommended && (
-                <li className="px-3 pb-3 pt-1.5">
-                  <Link to={`/workouts/${recommended.id}`}
-                    className="group flex min-h-[64px] items-center gap-3 rounded-2xl border border-border/60 bg-secondary/40 px-3 py-2.5 transition-colors duration-200 hover:border-foreground/20 hover:bg-secondary/70 active:scale-[0.99]">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15">
-                      <Play className="h-4 w-4 fill-current text-accent-ink" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{recommended.title}</p>
-                      <p className="truncate text-xs capitalize text-muted-foreground">Suggested · {recommended.type?.replace('_', ' ')} · {durationOf(recommended)} min</p>
-                    </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-sm transition-transform duration-200 group-hover:scale-[1.04]">
-                      Start <ChevronRight className="h-3.5 w-3.5" />
-                    </span>
-                  </Link>
-                </li>
+                <StartWorkoutRow
+                  workout={recommended}
+                  suggested
+                  meta={`Suggested · ${workoutTypeLabel(recommended)} · ${durationOf(recommended)} min`}
+                />
               )}
+              {startCustom.map((w) => (
+                <StartWorkoutRow
+                  key={w.id}
+                  workout={w}
+                  meta={`Mine · ${durationOf(w)} min · ${w.exercises?.length || 0} exercises`}
+                  onShare={handleShare}
+                  sharing={sharingId === w.id}
+                />
+              ))}
             </ul>
           </section>
         )}

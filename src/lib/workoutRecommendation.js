@@ -1,0 +1,142 @@
+// Goal-aware workout recommendation for Home's "Start a workout" card.
+//
+// The library is intentionally small and ordered by convenience, not by what
+// suits the person. Picking the first unplanned workout therefore kept landing
+// on the same entry (usually Core Crusher). This helper scores the whole
+// library against the saved goal, preferred training types, experience level,
+// session length and recent history, then uses a stable daily tie-break so two
+// equally good sessions rotate instead of one always winning.
+
+import { plannedWorkoutMinutes } from './exerciseTiming.js'
+
+const GOAL_WEIGHTS = {
+  lose_weight: { hiit: 6, cardio: 6, strength: 2, mobility: 1, yoga: 1 },
+  build_muscle: { strength: 6, hiit: 2, cardio: 1.5, mobility: 1, yoga: 1 },
+  improve_endurance: { cardio: 6, hiit: 5, strength: 1.5, mobility: 1, yoga: 1 },
+  flexibility: { mobility: 6, yoga: 5, strength: 1.5, cardio: 1, hiit: 0.5 },
+}
+
+const DEFAULT_WEIGHTS = { strength: 3, cardio: 3, hiit: 2.5, mobility: 2, yoga: 2 }
+
+const LEVELS = { beginner: 0, intermediate: 1, advanced: 2 }
+
+const TYPE_LABELS = {
+  hiit: 'HIIT',
+  cardio: 'Cardio',
+  strength: 'Strength',
+  mobility: 'Mobility',
+  yoga: 'Yoga',
+}
+
+function normalizeType(value) {
+  const type = String(value || '').toLowerCase().replace(/\s+/g, '_')
+  // Runs are saved as `run`; they belong to the same conditioning bucket.
+  return type === 'run' || type === 'running' ? 'cardio' : type
+}
+
+export function workoutType(workout) {
+  return normalizeType(workout?.type || workout?.category)
+}
+
+export function workoutTypeLabel(workout) {
+  const type = workoutType(workout)
+  return TYPE_LABELS[type] || type.replace(/_/g, ' ') || 'Workout'
+}
+
+function workoutMinutes(workout) {
+  // The catalog duration is the intended session length and is stable even when
+  // exercise-level timing is being edited. Fall back to the player's planned
+  // duration only when an entry has no catalog value.
+  const catalog = Number(workout?.duration ?? workout?.estimated_duration)
+  if (Number.isFinite(catalog) && catalog > 0) return catalog
+  return Math.max(1, plannedWorkoutMinutes(workout) || 30)
+}
+
+function logType(log) {
+  return normalizeType(log?.workout_type || log?.workoutType || log?.type)
+}
+
+function recentLogs(logs) {
+  return Array.isArray(logs) ? logs.slice(0, 8) : []
+}
+
+// FNV-1a: a tiny stable hash for deterministic daily rotation. No randomness,
+// so the same workout does not jump around between renders on the same day.
+function stableHash(value) {
+  let hash = 2166136261
+  const text = String(value)
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+/** Score one workout against the person's saved profile and recent history. */
+export function scoreWorkout(workout, {
+  profile = {},
+  logs = [],
+} = {}) {
+  const type = workoutType(workout)
+  const weights = GOAL_WEIGHTS[profile?.fitness_goal] || DEFAULT_WEIGHTS
+  let score = weights[type] ?? 1
+
+  const preferred = Array.isArray(profile?.preferred_types)
+    ? profile.preferred_types.map(normalizeType)
+    : []
+  if (preferred.includes(type)) score += 3
+
+  const level = LEVELS[String(profile?.experience_level || '').toLowerCase()]
+  const workoutLevel = LEVELS[String(workout?.difficulty || '').toLowerCase()]
+  if (level != null && workoutLevel != null) {
+    const gap = Math.abs(level - workoutLevel)
+    score += gap === 0 ? 2 : gap === 1 ? 0.5 : -1.5
+  }
+
+  // Match the session length the person chose during onboarding. Very short
+  // sessions are fine when they asked for one, but not as a default suggestion.
+  const target = Number(profile?.session_minutes) || 30
+  const durationGap = Math.abs(workoutMinutes(workout) - target)
+  score += durationGap <= 10 ? 2 : durationGap <= 20 ? 0.75 : durationGap <= 30 ? 0 : -1
+
+  // Encourage variety: repeated types and the exact same session lose points.
+  const history = recentLogs(logs)
+  const sameType = history.slice(0, 5).filter((log) => logType(log) === type).length
+  score -= Math.min(2.4, sameType * 0.9)
+
+  const recentIds = new Set(
+    history.map((log) => log?.workout_id || log?.workoutId).filter(Boolean).map(String),
+  )
+  if (recentIds.has(String(workout?.id))) score -= 3
+
+  return score
+}
+
+/**
+ * Pick the best unplanned workout. Ties rotate by day so a small library does
+ * not show the same session every time. Returns null when nothing is available.
+ */
+export function pickRecommendedWorkout(workouts = [], {
+  plannedIds = [],
+  profile = {},
+  logs = [],
+  dayKey = '',
+} = {}) {
+  const planned = new Set((plannedIds || []).map(String))
+  const candidates = (Array.isArray(workouts) ? workouts : [])
+    .filter((workout) => workout?.id && !planned.has(String(workout.id)))
+  if (!candidates.length) return null
+
+  const scored = candidates.map((workout) => ({
+    workout,
+    score: scoreWorkout(workout, { profile, logs }),
+  }))
+  const best = Math.max(...scored.map((entry) => entry.score))
+  // Treat a near-tie as a tie. This keeps the chosen session stable while still
+  // allowing equally suitable sessions to rotate across days.
+  const leaders = scored.filter((entry) => best - entry.score < 0.25)
+  leaders.sort((a, b) => (
+    stableHash(`${dayKey}:${a.workout.id}`) - stableHash(`${dayKey}:${b.workout.id}`)
+  ))
+  return leaders[0].workout
+}
