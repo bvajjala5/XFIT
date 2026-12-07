@@ -1,6 +1,6 @@
 # Uttar Fitness Roadmap
 
-_Last updated: 2026-12-04 (v4 published to closed testers; health-source choice, one-time health prompt, Focus Mode V1 in-app page, Rank preview safety/league copy, XP model spec and v5 release plan added as website-only groundwork)._
+_Last updated: 2026-12-06 (v4 published to closed testers; health-source choice, one-time health prompt, Focus Mode V1 in-app page, Rank preview safety/league copy, XP model spec and v5 release plan added as website-only groundwork; post-launch freemium option noted, not approved)._
 
 ## Current gate: closed testing
 
@@ -390,6 +390,38 @@ Ranked by impact, effort, and risk.
 9. **Monetization**
    - Last, after retention is proven.
    - No upfront gate, upgrade screens, quotas, or subscription pressure before value is clear.
+
+### Post-launch freemium option — noted 2026-12-06 (not approved, not started)
+
+The current product promise remains free AI with no paywall, quota, subscription,
+or upgrade UI. The following is a future option only, to revisit after Play
+production access and retention data. Do not implement gates, checkout,
+entitlements, or wording changes from this note without explicit approval.
+
+- **Launch free first.** Keep Uttar AI free with a generous fair-use cap, caching,
+  and Google Cloud budget alerts. Enabling paid Google AI billing is an operating
+  cost, not a user-facing plan.
+- **Measure before pricing.** Collect D7/D30 retention, AI usage per active user,
+  failure/rate-limit rates, and willingness to pay before setting a price.
+- **Pro must offer real value.** If a Pro tier is added later (v6+), lead with
+  advanced coaching, deeper analytics, integrations, and priority features.
+  Higher AI limits are a bonus, not the only benefit.
+- **Keep the free tier useful.** Do not wall Focus Mode, food logging, or other
+  core flows behind an abrupt upgrade screen.
+- **Use soft limits.** Warn around 80% of the allowance, then slow or restrict AI
+  rather than hard-stopping someone mid-task.
+- **Grandfather early users.** Closed testers and launch supporters should not be
+  charged for the free promise they helped test.
+- **Per-user allowance is an app-level decision.** The current 10 requests/minute
+  limiter is not a durable quota. A real plan needs per-user counters, a
+  plan/entitlement field, server-side checks in the Worker, and restore, cancel,
+  and refund handling.
+- **Android subscriptions use Google Play Billing** with server-side receipt
+  validation. Account for Play's revenue share (roughly 15–30%) and payout lag.
+  Never promise unlimited AI; use a fair-use cap.
+- **Keep public wording accurate.** If this ever changes, update Privacy, Play
+  Data Safety, tester copy, and Changelog so they no longer claim there is no
+  paid plan.
 
 ## Beginner first-run setup — v5 candidate (closed-tester feedback, 2026-12-03)
 
