@@ -58,7 +58,7 @@ function computeNextPopup(after, uid) {
 }
 
 // One row shape for every session in "Start a workout". The suggested row
-// keeps the accent glow; custom sessions use the same card, icon tile and
+// keeps an accent border; custom sessions use the same card, icon tile and
 // Start affordance so the list reads as one set instead of two styles.
 function StartWorkoutRow({ workout, suggested = false, meta, onShare, sharing = false }) {
   const title = workout?.title || workout?.name || 'Workout'
@@ -67,7 +67,7 @@ function StartWorkoutRow({ workout, suggested = false, meta, onShare, sharing = 
     <li>
       <div className={`flex min-h-[64px] items-center gap-1.5 rounded-2xl border px-3 py-2.5 transition-colors duration-200 ${
         suggested
-          ? 'suggested-glow border-primary/30 bg-secondary/50'
+          ? 'border-primary/60 bg-secondary/50'
           : 'border-border/60 bg-secondary/30 hover:bg-secondary/60'
       }`}>
         <Link to={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
