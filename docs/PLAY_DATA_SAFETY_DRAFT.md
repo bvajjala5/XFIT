@@ -5,7 +5,7 @@ This is a working draft grounded in the current code. It is **not** submitted an
 ## What the app collects
 
 - **Account info:** Google account name, email address, and profile photo used for sign-in and display.
-- **App content the user creates:** workout logs, custom workouts, nutrition logs and food corrections, goals, run imports, check-ins, and community reports.
+- **App content the user creates:** workout logs, custom workouts, nutrition logs and food corrections, goals, run imports, and check-ins. A community report is sent only as an anonymous reason count (`community_report_submitted` with a fixed `reason` bucket); the reported workout and the reporting user are not stored.
 - **Age band:** a simple 13+ confirmation stored only in device `localStorage`; it is never sent to Firestore or analytics.
 - **AI text the user sends:** chat prompts and messages are sent to Google Gemini to generate a reply.
 - **Camera stills and food photos:** only when the user explicitly taps Capture in Form Check or chooses/takes a photo in food logging. The image is sent to Google Gemini for form tips or food identification and is not retained by Uttar Fitness. There is no automatic or periodic camera analysis.
