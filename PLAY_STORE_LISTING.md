@@ -17,7 +17,7 @@ Console account, store screenshots, and a reviewer test account. The 1024×500 f
 | Price | Free |
 | Ads | None |
 | Privacy policy | `https://xfit-bpe.pages.dev/privacy` |
-| App deletion instructions | Profile → Delete Account, or the privacy policy above |
+| App deletion instructions | Profile → Delete Account, or email `bhanu.charan.vajjala@gmail.com` (see the privacy policy) |
 
 ## Short description (80 character limit)
 

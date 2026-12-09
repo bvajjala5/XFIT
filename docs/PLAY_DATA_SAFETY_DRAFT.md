@@ -49,4 +49,4 @@ Anonymous daily counts and small categorical buckets are stored for feature use,
 - **Data shared:** User content and account info are processed by service providers (Firebase, Gemini) for core features.
 - **Data not collected:** precise location, contacts, SMS, call logs, browsing history, advertising identifiers.
 - **Encryption in transit:** Yes.
-- **Deletion:** User can delete the account and data from Profile.
+- **Deletion:** User can delete the account and data from Profile. If they cannot access the app, they can email `bhanu.charan.vajjala@gmail.com` from the account email; the privacy policy explains both paths.
