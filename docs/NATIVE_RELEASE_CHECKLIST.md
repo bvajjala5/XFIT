@@ -13,6 +13,25 @@
 - Production access needs 12 testers opted in for 14 continuous days; the earliest realistic production-access date is around **Dec 11** (verification window started with v4 opt-ins)
 - Testers on any closed-test build only get new website work after a v5 native bundle is built, uploaded and reviewed — website deploys alone do not update the installed app
 
+## Play declarations status (verified 2026-12-09)
+
+- **Health apps:** Actioned. Activity and fitness + Nutrition and weight management. No Health Connect data types declared (v4 requests none).
+- **Location permissions:** declaration submitted for review on 2026-12-09. v4 requests `ACCESS_FINE_LOCATION` (foreground only), used for live run tracking. Background question answered No. Compliance deadline: **2027-01-28**.
+- **Sign in details (App access):** Actioned. A dedicated reviewer Google account is configured with instructions; credentials live in Console only.
+- **Data safety, Content ratings, Target audience, Advertising ID, Privacy policy:** Actioned.
+- **Production access:** "Apply for production" is disabled as of 2026-12-09 — the 14-day closed-test window is not complete yet.
+- **Pending review:** the location declaration only. Google's dialog says reviews are typically completed within 7 days.
+
+## Health apps declaration (do now, no build)
+
+The Health apps declaration is required on **every track**, including closed testing, even when the app requests no Health Connect permissions.
+
+- v4 requests **no** health permissions — answer "No" to Health Connect use.
+- v5 will request **steps only**, read-only. Do not add other data types.
+- Full answers, per-type justification and rationale copy: `docs/HEALTH_APPS_DECLARATION.md`.
+- Reviewer account setup: `docs/PLAY_REVIEW_ACCESS.md`.
+- Privacy policy health-data section: `https://xfit-bpe.pages.dev/privacy`.
+
 ## Gate before anything native
 
 1. Confirm you approve an Android v4 build/upload.
@@ -60,7 +79,7 @@ iOS remains local-testing only for now. Signing team, trusted connected iPhone, 
 Same sequence as v4, with these v5 specifics:
 
 1. Bump `versionCode` from `4` to `5`, `versionName` to `"1.2.0"` in `android/app/build.gradle` (and keep `package.json` in sync).
-2. Wire native health sync before the build: Google Health (Health Connect) on Android and Apple Health (HealthKit) on iOS. Keep both opt-in, read-only and on-device; ask for permission explicitly on first use.
+2. Wire native health sync before the build: Google Health (Health Connect) on Android and Apple Health (HealthKit) on iOS. Keep both opt-in, read-only and on-device; ask for permission explicitly on first use. Request **steps only** in the first release (see `docs/HEALTH_APPS_DECLARATION.md`).
 3. Do not ship the Rank/XP social layer in v5. v5 is groundwork only: health sync plus the server-side XP event model.
 4. Update `docs/PLAY_DATA_SAFETY_DRAFT.md` and the Play Data Safety form before uploading, since health data categories change.
 5. Build the signed AAB, record SHA-256, upload to **closed testing** first, and get explicit approval before any production rollout.

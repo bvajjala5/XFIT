@@ -13,6 +13,8 @@ This is a working draft grounded in the current code. It is **not** submitted an
 
 ## What is not collected automatically
 
+- **Health apps declaration:** required on every track, including closed testing, even with no Health Connect permissions. The current build requests none. v5 will request **steps only**, read-only. See `docs/HEALTH_APPS_DECLARATION.md`.
+
 - No silent health reads. Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) sync is **not shipped** yet. The website shows Connect options and stores the user's chosen sources, but no health data is read until the native v5 app asks for explicit permission.
 - When native health sync ships it stays opt-in, read-only, on-device, and limited to the source the user chose (Apple Health, Google Health, or both).
 - No raw health values, prompts, food names, file contents, dates, or document IDs in analytics.
