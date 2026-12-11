@@ -22,6 +22,8 @@
 - **Production access:** "Apply for production" is disabled as of 2026-12-09 — the 14-day closed-test window is not complete yet.
 - **Pending review:** the location declaration only. Google's dialog says reviews are typically completed within 7 days.
 
+Rollout steps, monitoring thresholds, rollback and console hardening: `docs/LAUNCH_READINESS.md`.
+
 ## Health apps declaration (do now, no build)
 
 The Health apps declaration is required on **every track**, including closed testing, even when the app requests no Health Connect permissions.
@@ -76,7 +78,7 @@ iOS remains local-testing only for now. Signing team, trusted connected iPhone, 
 
 ## Android v5 sequence (plan only)
 
-Same sequence as v4, with these v5 specifics:
+Same sequence as v4, with these v5 specifics. Implementation detail, plugin choice, data contract and test matrix: `docs/V5_HEALTH_CONNECT_PLAN.md`.
 
 1. Bump `versionCode` from `4` to `5`, `versionName` to `"1.2.0"` in `android/app/build.gradle` (and keep `package.json` in sync).
 2. Wire native health sync before the build: Google Health (Health Connect) on Android and Apple Health (HealthKit) on iOS. Keep both opt-in, read-only and on-device; ask for permission explicitly on first use. Request **steps only** in the first release (see `docs/HEALTH_APPS_DECLARATION.md`).

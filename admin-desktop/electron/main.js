@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, shell } from 'electron'
 import { registerIpc } from './ipc.js'
+import { isTrustedUrl } from './security.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const devServerUrl = process.env.VITE_DEV_SERVER_URL
@@ -9,6 +10,10 @@ const devServerUrl = process.env.VITE_DEV_SERVER_URL
 // The admin app's icon is the inverted Uttar mark (black on white), so it is
 // easy to tell apart from the main app (white on black) in the dock/taskbar.
 const iconPath = path.join(__dirname, 'icon.png')
+
+function openExternal(url) {
+  if (/^https:\/\//i.test(url)) shell.openExternal(url)
+}
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -24,7 +29,10 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
+      webSecurity: true,
+      webviewTag: false,
+      allowRunningInsecureContent: false,
     },
   })
 
@@ -32,9 +40,27 @@ function createWindow() {
 
   // Open external links in the user's browser, never inside the app window.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http')) shell.openExternal(url)
+    openExternal(url)
     return { action: 'deny' }
   })
+
+  // The app window may only ever show its own bundled files (or the dev
+  // server). Anything else is a navigation hijack attempt.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (isTrustedUrl(url)) return
+    event.preventDefault()
+    openExternal(url)
+  })
+
+  // Never embed remote pages in the admin window.
+  win.webContents.on('will-attach-webview', (event) => event.preventDefault())
+
+  // The admin renderer needs no camera, microphone, notifications, geolocation
+  // or clipboard access from Electron; everything it shows comes through IPC.
+  win.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false)
+  })
+  win.webContents.session.setPermissionCheckHandler(() => false)
 
   if (devServerUrl) {
     win.loadURL(devServerUrl)

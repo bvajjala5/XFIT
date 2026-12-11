@@ -27,7 +27,7 @@ export default function Ranks() {
     setJoining(true);
     try {
       await updateUserData({ leaderboard_opt_in: true });
-      toast.success('You are in the leaderboard');
+      toast.success('Opt-in saved · leaderboards open with v6');
     } catch {
       toast.error('Could not save that setting. Please try again.');
     } finally {

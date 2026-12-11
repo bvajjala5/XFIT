@@ -10,14 +10,14 @@ export const HEALTH_SOURCES = [
     label: 'Google Health',
     service: 'Health Connect',
     platform: 'Android',
-    description: 'Reads steps, sleep, workouts and activity from Google Health through Health Connect.',
+    description: 'Reads your daily step count from Google Health through Health Connect. Steps only, read-only, after you approve.',
   },
   {
     key: 'apple',
     label: 'Apple Health',
     service: 'HealthKit',
     platform: 'iOS',
-    description: 'Reads steps, sleep, workouts and activity from Apple Health through HealthKit.',
+    description: 'Reads your daily step count from Apple Health through HealthKit. Steps only, and only once the iOS app ships.',
   },
 ];
 

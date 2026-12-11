@@ -60,6 +60,8 @@ This screen must appear **before** the Health Connect permission dialog, with th
 
 ## 6. Build requirements for v5 (do not add before approval)
 
+Implementation plan, plugin choice, data contract and test matrix: `docs/V5_HEALTH_CONNECT_PLAN.md`.
+
 When the v5 build is prepared:
 
 1. Add only `android.permission.health.READ_STEPS` to `AndroidManifest.xml`.

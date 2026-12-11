@@ -8,6 +8,7 @@ import {
   setRole,
   setSuspended,
 } from './data.js'
+import { isTrustedSender } from './security.js'
 
 function ok(data) {
   return { ok: true, data }
@@ -18,12 +19,17 @@ function fail(error) {
 }
 
 /**
- * Every renderer request goes through here. Handlers never throw across the
- * IPC boundary; they return `{ ok, data }` or `{ ok, error }` so the UI can
- * show a friendly message instead of a serialized stack trace.
+ * Every renderer request goes through here. Requests from any frame that is
+ * not the trusted top-level admin page are rejected, and handlers never throw
+ * across the IPC boundary: they return `{ ok, data }` or `{ ok, error }` so the
+ * UI can show a friendly message instead of a serialized stack trace.
  */
 function handle(channel, fn) {
-  ipcMain.handle(channel, async (_event, ...args) => {
+  ipcMain.handle(channel, async (event, ...args) => {
+    if (!isTrustedSender(event)) {
+      console.warn(`[ipc] blocked ${channel} from untrusted frame`)
+      return fail('Request blocked.')
+    }
     try {
       return ok(await fn(...args))
     } catch (error) {

@@ -52,3 +52,33 @@ Anonymous daily counts and small categorical buckets are stored for feature use,
 - **Data not collected:** precise location, contacts, SMS, call logs, browsing history, advertising identifiers.
 - **Encryption in transit:** Yes.
 - **Deletion:** User can delete the account and data from Profile. If they cannot access the app, they can email `bhanu.charan.vajjala@gmail.com` from the account email; the privacy policy explains both paths.
+
+---
+
+## v5 delta — steps from Health Connect (not shipped yet)
+
+Apply this only when the v5 build is actually uploaded. Until then the answers above stay correct.
+
+| Form item | v4 (now) | v5 (steps only) |
+| --- | --- | --- |
+| Health data collected | No | **Yes — step count, per day** |
+| Health data shared | No | **No** |
+| Purpose | — | App functionality: daily activity display and step-based XP eligibility |
+| Optional? | — | **Yes** — app works fully without connecting |
+| Read or write | — | **Read only** |
+| Other health types | None | None. No heart rate, sleep, weight, calories, distance, or exercise sessions |
+| Encrypted in transit | Yes | Yes |
+| Deletion | Account deletion | Account deletion; disconnecting removes synced step fields for the last 30 days |
+
+Wording to use if the form asks how health data is used:
+
+> Step count is read from Health Connect only after the user connects Google Health and grants
+> read-only permission. It is stored as one daily total, used to display activity and determine
+> step-based XP eligibility, and is never sold or shared. The app never writes to Health Connect and
+> never reads in the background. Users can disconnect at any time and delete their account in-app.
+
+Also update before upload:
+- [ ] `docs/HEALTH_APPS_DECLARATION.md` §3 answers changed to "uses Health Connect: Yes".
+- [ ] Privacy policy section 5 already covers step sync, read-only access, and disconnect.
+- [ ] Reviewer notes explain that health sync is optional and not needed to reach the app.
+

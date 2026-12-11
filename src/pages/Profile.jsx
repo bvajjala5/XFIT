@@ -11,6 +11,7 @@ import { getThemeMode, setThemeMode } from '@/lib/theme';
 import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
 import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
+import { USER_DATA_COLLECTIONS, nestedCollectionsFor } from '@/lib/userDataInventory';
 import { avatarImageUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
 import { Button } from '@/components/ui/button';
@@ -23,19 +24,23 @@ import { track } from '@/lib/usageAnalytics';
 
 const goalLabels = {lose_weight:'Lose Weight',build_muscle:'Build Muscle',improve_endurance:'Improve Endurance',flexibility:'Flexibility'};
 
-// One inventory for export and account deletion so the two stay in sync.
-const USER_DATA_COLLECTIONS = ['workouts','customWorkouts','goals','healthLogs','messages','schedule','foodLogs','runs','journal','preferences',
-  'personalRecords','fcmTokens','customFoods','weightLogs','checkins','followers','analyticsDays'];
+// One inventory for export and account deletion so the two stay in sync lives
+// in src/lib/userDataInventory.js, guarded by its test.
 
 async function readUserDataCollection(uid, name) {
-  if (name === 'foodLogs') {
-    const dates = await getDocs(collection(db, 'users', uid, 'foodLogs'))
-    const logs = []
-    for (const dateDoc of dates.docs) {
-      const entries = await getDocs(collection(db, 'users', uid, 'foodLogs', dateDoc.id, 'entries'))
-      logs.push({ ...serializeDocument(dateDoc), entries: entries.docs.map(serializeDocument) })
+  const nested = nestedCollectionsFor(name)
+  if (nested.length > 0) {
+    const parents = await getDocs(collection(db, 'users', uid, name))
+    const rows = []
+    for (const parentDoc of parents.docs) {
+      const row = serializeDocument(parentDoc)
+      for (const child of nested) {
+        const children = await getDocs(collection(db, 'users', uid, name, parentDoc.id, child))
+        row[child] = children.docs.map(serializeDocument)
+      }
+      rows.push(row)
     }
-    return logs
+    return rows
   }
   const snap = await getDocs(collection(db, 'users', uid, name))
   return snap.docs.map(serializeDocument)
@@ -190,7 +195,17 @@ export default function Profile() {
     if (!user) return;
     track('deletion_requested');
     try {
-      for (const c of USER_DATA_COLLECTIONS) { const snap = await getDocs(collection(db,'users',user.uid,c)); for (const d of snap.docs) await deleteDoc(d.ref); }
+      for (const c of USER_DATA_COLLECTIONS) {
+        const snap = await getDocs(collection(db,'users',user.uid,c));
+        for (const d of snap.docs) {
+          // Firestore keeps subcollections alive when a parent doc is deleted.
+          for (const child of nestedCollectionsFor(c)) {
+            const children = await getDocs(collection(db,'users',user.uid,c,d.id,child));
+            for (const entry of children.docs) await deleteDoc(entry.ref);
+          }
+          await deleteDoc(d.ref);
+        }
+      }
       // Remove public community workouts this user published, so deletion is complete.
       const shared = await getDocs(query(collection(db, 'sharedWorkouts'), where('sharedBy', '==', user.uid)));
       for (const d of shared.docs) await deleteDoc(d.ref);
