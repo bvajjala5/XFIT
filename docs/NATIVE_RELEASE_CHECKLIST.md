@@ -68,6 +68,11 @@ npm run build
 8. Record the AAB SHA-256, version code, and release notes.
 9. Keep "Prevent installs on risky devices" off during closed testing unless you decide otherwise.
 
+> **JDK note (hit during the 1.1.1 build):** Gradle 8.11.1 / AGP 8.9.1 reject Java 25, which is what
+> Android Studio's bundled JBR currently ships (`Unsupported class file major version 69`). Build with
+> JDK 21: `export JAVA_HOME="/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"`. In
+> Android Studio, set Gradle JDK to 21 under Settings → Build, Execution, Deployment → Build Tools → Gradle.
+
 ## 1.1.1 release notes (draft, under 500 chars)
 
 > Fixed an issue where the Delete Account and Export confirmations could open behind the Profile
