@@ -1,4 +1,4 @@
-# XP and leaderboard — server-side model spec (v6 groundwork)
+# XP and leaderboard — server-side model spec (1.3.0 groundwork)
 
 Status: **spec only**. Nothing here is built, deployed, or written by the website. Do not create
 Firestore collections, Cloud Functions, or rules for this until explicitly approved.

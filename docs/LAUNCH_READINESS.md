@@ -1,7 +1,18 @@
 # Launch readiness — production rollout runbook
 
 **Status: preparation only.** Nothing here runs without explicit approval. This is the checklist for
-promoting v4 (`versionCode 4`, `1.1.0`) to production, and it stays valid for v5/v6.
+promoting the launch build to production.
+
+**Which build.** The currently published build is `1.1.0` (`versionCode 4`), which has a real bug:
+the Delete Account and Export dialogs render behind the Profile sheet, so the page appears frozen.
+That is a Play data-deletion risk, not just a UX problem. The recommended launch build is therefore
+**`1.1.1` (`versionCode 5`)**, which is the `1.1.0` code plus the dialog stacking fix (`f38b8cc6`),
+already verified on the live site.
+
+Fallback: promote `1.1.0` only if you deliberately accept the deletion bug and rely on the email
+deletion path in the privacy policy. The runbook below works for either build; substitute the
+version numbers you actually promote.
+
 
 App: `com.uttar.fitness` — Play app ID `4974150035543646550`
 Site: `https://xfit-bpe.pages.dev` — Cloudflare Pages project `xfit`
@@ -13,13 +24,13 @@ Support: `bhanu.charan.vajjala@gmail.com`
 ## 1. Before you press anything
 
 - [ ] Production access is actually granted in Play Console.
-- [ ] v4 AAB in the closed track is the build you intend to ship; version code and name match.
+- [ ] The AAB in the closed track is the build you intend to ship; version code and name match.
 - [ ] 12+ testers still opted in and the 14-day window is satisfied.
 - [ ] Policy status shows **no issues** (health apps, location, sign-in all actioned).
 - [ ] App access reviewer account still signs in.
 - [ ] `docs/PLAY_DATA_SAFETY_DRAFT.md` still matches the build.
 - [ ] Latest site deploy is healthy and `/privacy` loads the Health and Fitness Data section.
-- [ ] v4 AAB SHA-256 and file location recorded somewhere you can find under pressure.
+- [ ] AAB SHA-256 and file location recorded somewhere you can find under pressure.
 
 ## 2. Recording the artifact
 
@@ -27,7 +38,7 @@ Write these down before rollout; you will need them if you roll back:
 
 | Field | Value |
 | --- | --- |
-| versionCode / versionName | 4 / 1.1.0 |
+| versionCode / versionName | 5 / 1.1.1 (recommended) or 4 / 1.1.0 |
 | AAB SHA-256 | (record at upload) |
 | AAB file location | (outside the repo) |
 | Upload date | |
@@ -85,8 +96,8 @@ Rules:
 
 ## 6. Rollback
 
-**Before 100% rollout (preferred):** halt the staged rollout in Play Console. Existing installs stay on
-v4; new installs stop receiving v5/v6. No rebuild needed.
+**Before 100% rollout (preferred):** halt the staged rollout in Play Console. Existing installs keep
+the build they have; new installs stop receiving the new version. No rebuild needed.
 
 **After 100%:** you cannot downgrade `versionCode`. Roll **forward** with a patch build
 (`versionCode +1`) that reverts the offending change. Keep the last known-good AAB and its SHA-256.
@@ -119,7 +130,7 @@ These are account-level protections, not app changes.
    to expire (decision needed by Dec 30).
 
 Optional, later: Firebase App Check for the web/Android app, Crashlytics for native crash visibility.
-Neither is required for v4.
+Neither is required for the launch build.
 
 ## 8. Comms templates
 
@@ -132,13 +143,13 @@ Neither is required for v4.
 > bhanu.charan.vajjala@gmail.com with your device model and I'll look into it directly.
 
 **Halt notice (internal):**
-> Rollout halted at X% on <date> because <signal>. Last known-good is v4 (versionCode 4). Next action:
-> <fix / roll forward> by <owner>.
+> Rollout halted at X% on <date> because <signal>. Last known-good is <versionCode/versionName>. Next
+> action: <fix / roll forward> by <owner>.
 
 ## 9. Launch-day checklist
 
 - [ ] Approve the promotion explicitly.
-- [ ] Promote v4 to production at 10%.
+- [ ] Promote the approved build (recommended: `1.1.1`, versionCode 5) to production at 10%.
 - [ ] Record rollout start time and percentage.
 - [ ] Verify the Play listing opens and the app installs from a clean device.
 - [ ] Sign in with a non-test account and complete one workout, one AI message, one food log.
@@ -152,5 +163,5 @@ Neither is required for v4.
 - Check the Firestore read/write trend against the pre-launch baseline.
 - Confirm account deletion works end to end on a real account (including `foodLogs/*/entries`, now
   covered by the inventory test).
-- Decide whether Crashlytics is worth adding for v5.
-- Do not start v5 native work until the rollout is stable and the v4 artifact is archived.
+- Decide whether Crashlytics is worth adding for 1.2.0.
+- Do not start 1.2.0 native work until the rollout is stable and the launch AAB is archived.

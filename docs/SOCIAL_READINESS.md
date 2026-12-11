@@ -1,26 +1,29 @@
-# v6 — social layer readiness plan
+# Social layer readiness plan — release 1.3.0
 
 **Status: plan only. No leaderboard, friend graph, XP ledger or public profile is built or written today.**
-v5 ships health sync groundwork; v6 is the first release allowed to make progress visible to other people.
+1.2.0 ships health sync groundwork; 1.3.0 is the first release allowed to make progress visible to other people.
 
-Companion spec: `docs/XP_MODEL_SPEC.md` (server-side trust rules) and `docs/V5_HEALTH_CONNECT_PLAN.md`
-(the data v6 will depend on).
+Companion spec: `docs/XP_MODEL_SPEC.md` (server-side trust rules) and `docs/HEALTH_CONNECT_PLAN.md`
+(the data 1.3.0 will depend on).
+
+Release numbering is by version code; see `docs/HEALTH_CONNECT_PLAN.md` §1.
+This release is `versionCode 7`, `versionName "1.3.0"`.
 
 ---
 
-## 1. Hard gates (all must be true before v6 work starts)
+## 1. Hard gates (all must be true before social work starts)
 
-1. **v4 is live and stable** in production for at least two weeks; crash/ANR rates below Google thresholds.
-2. **v5 is live** with step sync working on Android 13 and 14+, and permission/revocation flows tested.
+1. **1.1.1 is live and stable** in production for at least two weeks; crash/ANR rates below Google thresholds.
+2. **1.2.0 is live** with health sync working on Android 13 and 14+, and permission/revocation flows tested.
 3. **Server XP ledger exists** — not client totals. Idempotent, rate-limited, auditable.
 4. **Deletion and export cover every new collection.** The inventory test in
-   `src/lib/userDataInventory.test.mjs` must pass with the v6 collections added.
+   `src/lib/userDataInventory.test.mjs` must pass with the 1.3.0 collections added.
 5. **Moderation exists before the first public write.** Report, block, and a response path; otherwise
    Play's user-generated-content policy is a rejection risk.
 6. **Privacy policy updated** for public profiles, handles, and leaderboard visibility.
 7. **No AI writes** to social data. Suggestions stay read-only until the user acts.
 
-If any gate is false, v6 slips. None of them block v4 or v5.
+If any gate is false, 1.3.0 slips. None of them block 1.1.1 or 1.2.0.
 
 ## 2. Scope proposal
 
@@ -85,23 +88,23 @@ Leaderboard reads should be a single precomputed document per scope (`leaderboar
 - Profiles are opt-in and private by default. Joining the leaderboard is a separate explicit action.
 - Handle rules: 3–20 chars, letters/numbers/underscore, reserved-word blocklist, impersonation check.
 - Block hides both directions; report creates a queue entry with an enum reason only.
-- No free-text anywhere in v6 that other users can see. This keeps moderation tractable.
+- No free-text anywhere in 1.3.0 that other users can see. This keeps moderation tractable.
 - 13+ gate already exists; do not add features that assume under-13 use.
 - Never expose precise location, route geometry, health values, or email.
 - Rate-limit profile and handle changes.
 
 ## 6. Play policy work
 
-- **User-generated content policy:** requires reporting/blocking and moderation. v6 must ship both.
+- **User-generated content policy:** requires reporting/blocking and moderation. 1.3.0 must ship both.
 - **Data safety:** public profile fields become "collected" and visible to others; update the form.
-- **Health apps declaration:** unchanged from v5 as long as no new health type is added.
+- **Health apps declaration:** unchanged from 1.2.0 as long as no new health type is added.
 - **Content rating:** re-check after social features are added.
 - **Account deletion:** must cover the new collections and the public projection.
 
 ## 7. Release plan
 
 1. Build the server ledger and public projection behind a remote flag (`config/social`, default off).
-2. Ship v6 with the flag **off** in closed testing; verify nothing writes.
+2. Ship 1.3.0 with the flag **off** in closed testing; verify nothing writes.
 3. Internal accounts only: enable friends + leaderboard, verify XP math against a fixture.
 4. Closed test with 10–20 opted-in testers for one week. Check abuse paths: duplicate logs, clock
    changes, replayed requests, handle squatting.

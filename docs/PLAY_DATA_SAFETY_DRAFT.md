@@ -13,9 +13,9 @@ This is a working draft grounded in the current code. It is **not** submitted an
 
 ## What is not collected automatically
 
-- **Health apps declaration:** required on every track, including closed testing, even with no Health Connect permissions. The current build requests none. v5 will request **steps only**, read-only. See `docs/HEALTH_APPS_DECLARATION.md`.
+- **Health apps declaration:** required on every track, including closed testing, even with no Health Connect permissions. The current build requests none. The 1.2.0 build will request the seven Insights types, read only. See `docs/HEALTH_APPS_DECLARATION.md`.
 
-- No silent health reads. Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) sync is **not shipped** yet. The website shows Connect options and stores the user's chosen sources, but no health data is read until the native v5 app asks for explicit permission.
+- No silent health reads. Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) sync is **not shipped** yet. The website shows Connect options and stores the user's chosen sources, but no health data is read until the native 1.2.0 app asks for explicit permission.
 - When native health sync ships it stays opt-in, read-only, on-device, and limited to the source the user chose (Apple Health, Google Health, or both).
 - No raw health values, prompts, food names, file contents, dates, or document IDs in analytics.
 - No session replay, keystroke capture, advertising tracking, or marketing email list.
@@ -55,30 +55,31 @@ Anonymous daily counts and small categorical buckets are stored for feature use,
 
 ---
 
-## v5 delta — steps from Health Connect (not shipped yet)
+## 1.2.0 delta — Health Connect metrics (not shipped yet)
 
-Apply this only when the v5 build is actually uploaded. Until then the answers above stay correct.
+Apply this only when the 1.2.0 build is actually uploaded. Until then the answers above stay correct.
 
-| Form item | v4 (now) | v5 (steps only) |
+| Form item | Current (1.1.x) | 1.2.0 (Health Connect) |
 | --- | --- | --- |
-| Health data collected | No | **Yes — step count, per day** |
+| Health data collected | No | **Yes** — daily values for steps, active calories burned, distance, heart rate (latest), sleep duration, blood oxygen, weight |
 | Health data shared | No | **No** |
-| Purpose | — | App functionality: daily activity display and step-based XP eligibility |
-| Optional? | — | **Yes** — app works fully without connecting |
+| Purpose | — | App functionality: Insights display and XP eligibility |
+| Optional? | — | **Yes** — app works fully without connecting; each type can be declined |
 | Read or write | — | **Read only** |
-| Other health types | None | None. No heart rate, sleep, weight, calories, distance, or exercise sessions |
+| Not requested | — | Resting heart rate, sleep quality, blood pressure, blood glucose, body temperature, height, body fat %, basal metabolic rate, exercise sessions |
 | Encrypted in transit | Yes | Yes |
-| Deletion | Account deletion | Account deletion; disconnecting removes synced step fields for the last 30 days |
+| Deletion | Account deletion | Account deletion; disconnecting removes health-sourced values for the last 30 days |
 
 Wording to use if the form asks how health data is used:
 
-> Step count is read from Health Connect only after the user connects Google Health and grants
-> read-only permission. It is stored as one daily total, used to display activity and determine
-> step-based XP eligibility, and is never sold or shared. The app never writes to Health Connect and
-> never reads in the background. Users can disconnect at any time and delete their account in-app.
+> Health data is read from Health Connect only after the user connects Google Health and grants
+> read-only permission, and only for the types they allow. It is stored as one value per type per
+> day, used to display Insights and determine XP eligibility, and is never sold or shared. The app
+> never writes to Health Connect and never reads in the background. Users can disconnect at any time
+> and delete their account in-app.
 
 Also update before upload:
-- [ ] `docs/HEALTH_APPS_DECLARATION.md` §3 answers changed to "uses Health Connect: Yes".
-- [ ] Privacy policy section 5 already covers step sync, read-only access, and disconnect.
+- [ ] `docs/HEALTH_APPS_DECLARATION.md` §3 answers changed to "uses Health Connect: Yes" with all seven types.
+- [ ] Privacy policy section 5 already covers health sync, read-only access, and disconnect.
 - [ ] Reviewer notes explain that health sync is optional and not needed to reach the app.
 
