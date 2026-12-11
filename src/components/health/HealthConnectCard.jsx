@@ -1,0 +1,414 @@
+import { useState, useEffect } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  HeartPulse,
+  Link2Off,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
+import GlassCard from '@/components/shared/GlassCard';
+import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useAuth } from '@/lib/AuthContext';
+import { HEALTH_METRICS, MANUAL_SOURCE, metricByKey, syncableMetrics } from '@/lib/healthMetrics';
+import { HEALTH_STATUS_COPY, localDateKey } from '@/lib/healthSync';
+import {
+  HEALTH_CONNECT_STORE_URL,
+  isHealthConnectSupported,
+  openHealthConnectSettings,
+} from '@/lib/nativeHealth';
+import {
+  connectHealth,
+  disconnectHealthForUser,
+  loadHealthLog,
+  replaceManualMetric,
+  syncHealthForUser,
+} from '@/lib/healthSyncRunner';
+import { track } from '@/lib/usageAnalytics';
+import { toast } from 'sonner';
+
+const PRIVACY_URL = 'https://xfit-bpe.pages.dev/privacy';
+
+function StatusChip({ state }) {
+  if (!state) {
+    return <span className="text-[10px] font-semibold text-muted-foreground">—</span>;
+  }
+  const ok = state === 'granted';
+  const warn = state === 'denied' || state === 'unavailable';
+  const className = ok
+    ? 'bg-green-500/10 text-green-500'
+    : warn
+      ? 'bg-amber-500/10 text-amber-500'
+      : 'bg-secondary/70 text-muted-foreground';
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${className}`}>
+      {HEALTH_STATUS_COPY[state] || state}
+    </span>
+  );
+}
+
+/**
+ * Native Android connect/disconnect UI for Health Connect.
+ *
+ * Renders nothing on the web and on iOS: the website keeps the existing
+ * preference toggle, and HealthKit is a separate release.
+ */
+export default function HealthConnectCard({ className = '' } = {}) {
+  const { user, userData, updateUserData, refreshUserData } = useAuth();
+  const [rationaleOpen, setRationaleOpen] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [todayLog, setTodayLog] = useState(null);
+  const [replaceConfirm, setReplaceConfirm] = useState(null);
+
+  // Manual entries for today that the next sync would otherwise leave alone.
+  // Each one gets a one-tap "Use Health Connect for this?" choice.
+  useEffect(() => {
+    let cancelled = false;
+    loadHealthLog(user?.uid || '', localDateKey())
+      .then((log) => { if (!cancelled) setTodayLog(log || null); })
+      .catch(() => { if (!cancelled) setTodayLog(null); });
+    return () => { cancelled = true; };
+  }, [user?.uid]);
+
+  if (!isHealthConnectSupported()) return null;
+
+  const metricStates = userData?.health_metrics || {};
+  const anyGranted = Object.values(metricStates).some((state) => state === 'granted');
+  const connected = Boolean(userData?.health_connected_at) || anyGranted;
+  const metrics = syncableMetrics();
+  const manualConflictFields = metrics
+    .filter((metric) => (todayLog?.sources || {})[metric.field] === MANUAL_SOURCE)
+    .map((metric) => metric);
+  const replaceLabel = replaceConfirm
+    ? metricByKey(replaceConfirm.field)?.label
+    : null;
+
+  const connect = async () => {
+    if (!user) return;
+    setWorking(true);
+    track('health_permission_prompted', { provider: 'google' });
+    try {
+      const result = await connectHealth({
+        uid: user.uid,
+        userData,
+        updateUser: updateUserData,
+      });
+
+      if (result.ok) {
+        track('health_permission_granted', { provider: 'google' });
+        track('health_sync_completed', { provider: 'google' });
+        toast.success('Google Health connected');
+      } else if (result.reason === 'denied') {
+        track('health_permission_denied', { provider: 'google' });
+        toast('No access granted', {
+          description: 'You can allow individual metrics in Health Connect settings.',
+        });
+      } else if (result.reason === 'unavailable' || result.reason === 'unsupported') {
+        toast.error('Health Connect is not available', {
+          description: 'Install Health Connect from the Play Store, then try again.',
+        });
+      } else {
+        toast.error('Could not connect Health Connect');
+      }
+    } catch (error) {
+      console.error('Health connect failed:', error);
+      toast.error('Could not connect Health Connect');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const syncNow = async () => {
+    if (!user) return;
+    setWorking(true);
+    try {
+      const existingLog = await loadHealthLog(user.uid, localDateKey());
+      const result = await syncHealthForUser({
+        uid: user.uid,
+        existingLog,
+        reason: 'manual',
+        updateUser: updateUserData,
+      });
+
+      if (result.status === 'written') {
+        track('health_sync_completed', { provider: 'google' });
+        toast.success('Health data synced');
+      } else if (result.status === 'empty') {
+        toast('Nothing new to sync');
+      } else {
+        toast.error('Sync skipped');
+      }
+    } catch (error) {
+      console.error('Health sync failed:', error);
+      toast.error('Could not sync health data');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const confirmReplace = async () => {
+    if (!user || !replaceConfirm) return;
+    const field = replaceConfirm.field;
+    setReplaceConfirm(null);
+    try {
+      const result = await replaceManualMetric({
+        uid: user.uid,
+        date: localDateKey(),
+        field,
+      });
+      if (result.ok) {
+        toast.success(
+          replaceLabel
+            ? `Replaced your manual ${replaceLabel} entry — the next sync writes the Health Connect value.`
+            : 'Replaced your manual entry.',
+        );
+        const log = await loadHealthLog(user.uid, localDateKey());
+        setTodayLog(log || null);
+      } else {
+        toast.error('Nothing to replace');
+      }
+    } catch (error) {
+      console.error('Could not replace manual entry:', error);
+      toast.error('Could not replace the manual entry');
+    }
+  };
+
+  const disconnect = async () => {
+    if (!user) return;
+    setWorking(true);
+    try {
+      const result = await disconnectHealthForUser({
+        uid: user.uid,
+        userData,
+        refreshUser: refreshUserData,
+      });
+      toast.success(
+        result.healthLogsCleaned > 0
+          ? `Disconnected. Removed health data from ${result.healthLogsCleaned} day(s).`
+          : 'Disconnected from Health Connect',
+      );
+    } catch (error) {
+      console.error('Health disconnect failed:', error);
+      toast.error('Could not disconnect');
+    } finally {
+      setWorking(false);
+      setConfirmDisconnect(false);
+    }
+  };
+
+  return (
+    <GlassCard className={`space-y-3 ${className}`}>
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-accent-ink">
+          <HeartPulse className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            Google Health
+            <span className="rounded-full bg-secondary/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+              Health Connect
+            </span>
+          </p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+            {connected
+              ? 'Connected. Sync today’s metrics whenever you open the app.'
+              : 'Read-only, on-device, and only after you allow it. Your choice per metric.'}
+          </p>
+        </div>
+      </div>
+
+      {!connected && (
+        <>
+          <button
+            type="button"
+            onClick={() => setRationaleOpen((open) => !open)}
+            aria-expanded={rationaleOpen}
+            className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-border/50 bg-secondary/30 px-3 text-left text-xs font-semibold transition-colors hover:bg-secondary/50"
+          >
+            <span>What Uttar reads</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink">
+              {rationaleOpen ? 'Hide' : 'Show'}
+            </span>
+          </button>
+
+          {rationaleOpen && (
+            <ul className="space-y-1.5 rounded-xl border border-border/40 bg-secondary/20 p-3">
+              {metrics.map((metric) => (
+                <li key={metric.key} className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                  <Check className="h-3 w-3 shrink-0 text-green-500" />
+                  <span className="font-semibold text-foreground">{metric.label}</span>
+                  <span className="ml-auto text-[10px] uppercase tracking-wider">read only</span>
+                </li>
+              ))}
+              <li className="flex items-start gap-2 pt-1 text-[10px] leading-relaxed text-muted-foreground">
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-500" />
+                Active calories, resting heart rate and sleep quality are not synced yet and stay manual.
+              </li>
+            </ul>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={connect}
+              disabled={working}
+              className="h-10 rounded-xl px-4 text-xs"
+            >
+              {working ? 'Connecting…' : 'Connect Google Health'}
+            </Button>
+            <a
+              href={PRIVACY_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" /> Privacy policy
+            </a>
+            <a
+              href={HEALTH_CONNECT_STORE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-10 items-center px-2 text-[10px] font-semibold text-muted-foreground underline-offset-2 hover:underline"
+            >
+              Health Connect not installed?
+            </a>
+          </div>
+        </>
+      )}
+
+      {connected && (
+        <>
+          <ul className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/40 bg-secondary/20">
+            {metrics.map((metric) => (
+              <li key={metric.key} className="flex items-center justify-between gap-2 px-3 py-2">
+                <span className="text-[11px] font-semibold">{metric.label}</span>
+                <StatusChip state={metricStates[metric.key]} />
+              </li>
+            ))}
+          </ul>
+
+          {manualConflictFields.length > 0 && (
+            <div className="space-y-1.5 rounded-xl border border-border/40 bg-secondary/20 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Manual entries for today
+              </p>
+              {manualConflictFields.map((metric) => (
+                <div key={metric.key} className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold">{metric.label}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 shrink-0 px-2 text-[10px]"
+                    onClick={() => setReplaceConfirm({ field: metric.field })}
+                  >
+                    Use Health Connect for this?
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {HEALTH_METRICS.some((metric) => metric.enabled === false) && (
+            <p className="text-[10px] leading-relaxed text-muted-foreground">
+              Active calories are not available yet, so that card stays manual.
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={syncNow}
+              disabled={working}
+              className="h-10 gap-1.5 rounded-xl px-4 text-xs"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${working ? 'animate-spin' : ''}`} />
+              {working ? 'Syncing…' : 'Sync now'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => openHealthConnectSettings()}
+              className="h-10 rounded-xl px-3 text-xs text-muted-foreground"
+            >
+              Manage access
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setConfirmDisconnect(true)}
+              disabled={working}
+              className="h-10 gap-1.5 rounded-xl px-3 text-xs text-destructive/70 hover:text-destructive"
+            >
+              <Link2Off className="h-3.5 w-3.5" /> Disconnect
+            </Button>
+          </div>
+        </>
+      )}
+
+      <AlertDialog
+        open={replaceConfirm != null}
+        onOpenChange={(open) => { if (!open) setReplaceConfirm(null); }}
+      >
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Use Health Connect for this?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {replaceLabel
+                ? `The Health Connect reading for ${replaceLabel} will replace your manual entry for today. The old value is removed, and the next sync writes the Health Connect value.`
+                : 'This metric will be replaced by its Health Connect reading on the next sync.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl" disabled={working}>
+              Keep my entry
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={working}
+              onClick={confirmReplace}
+            >
+              Use Health Connect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmDisconnect} onOpenChange={setConfirmDisconnect}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Disconnect Google Health?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Uttar will stop reading Health Connect, revoke its access, and delete the health values it
+              synced in the last 30 days. Anything you entered yourself stays.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl" disabled={working}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={working}
+              onClick={disconnect}
+            >
+              {working ? 'Disconnecting…' : 'Disconnect'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </GlassCard>
+  );
+}

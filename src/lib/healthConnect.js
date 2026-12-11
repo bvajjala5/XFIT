@@ -1,8 +1,8 @@
 // Health source definitions for XP-eligible data (step/activity based).
 // The native v5 release wires Google Health (Health Connect) on Android and
-// Apple Health (HealthKit) on iOS. Cross-source bridging — for example Apple
-// Health flowing into Google Health on Android — is planned for later. Manual
-// logging still never earns leaderboard XP.
+// Apple Health (HealthKit) on iOS. 1.2.0 reads steps, distance, heart rate,
+// sleep, blood oxygen and weight from Health Connect when the user grants each
+// type. Manual logging still never earns leaderboard XP.
 
 export const HEALTH_SOURCES = [
   {
@@ -10,14 +10,14 @@ export const HEALTH_SOURCES = [
     label: 'Google Health',
     service: 'Health Connect',
     platform: 'Android',
-    description: 'Reads your daily step count from Google Health through Health Connect. Steps only, read-only, after you approve.',
+    description: 'Reads your daily steps, distance, heart rate, sleep, blood oxygen and weight from Google Health through Health Connect. Read-only, and only after you allow each type.',
   },
   {
     key: 'apple',
     label: 'Apple Health',
     service: 'HealthKit',
     platform: 'iOS',
-    description: 'Reads your daily step count from Apple Health through HealthKit. Steps only, and only once the iOS app ships.',
+    description: 'Reads your daily health data from Apple Health through HealthKit, once the iOS app ships.',
   },
 ];
 

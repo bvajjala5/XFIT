@@ -35,7 +35,7 @@ Rollout steps, monitoring thresholds, rollback and console hardening: `docs/LAUN
 The Health apps declaration is required on **every track**, including closed testing, even when the app requests no Health Connect permissions.
 
 - The current build requests **no** health permissions — answer "No" to Health Connect use.
-- **1.2.0** will request seven Insights types, all read-only: steps, heart rate, sleep, calories burned, oxygen saturation, weight, distance. Resting heart rate and sleep quality stay manual.
+- **1.2.0** will request six Insights types, all read-only: steps, heart rate, sleep, oxygen saturation, weight, distance. Active calories are omitted because the plugin only exposes total energy; active calories, resting heart rate and sleep quality stay manual.
 - Full answers, per-type justification and rationale copy: `docs/HEALTH_APPS_DECLARATION.md`.
 - Reviewer account setup: `docs/PLAY_REVIEW_ACCESS.md`.
 - Privacy policy health-data section: `https://xfit-bpe.pages.dev/privacy`.

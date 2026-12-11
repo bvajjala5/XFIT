@@ -13,7 +13,7 @@ This is a working draft grounded in the current code. It is **not** submitted an
 
 ## What is not collected automatically
 
-- **Health apps declaration:** required on every track, including closed testing, even with no Health Connect permissions. The current build requests none. The 1.2.0 build will request the seven Insights types, read only. See `docs/HEALTH_APPS_DECLARATION.md`.
+- **Health apps declaration:** required on every track, including closed testing, even with no Health Connect permissions. The current build requests none. The 1.2.0 build will request six Insights types, read only. Active calories stay manual. See `docs/HEALTH_APPS_DECLARATION.md`.
 
 - No silent health reads. Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) sync is **not shipped** yet. The website shows Connect options and stores the user's chosen sources, but no health data is read until the native 1.2.0 app asks for explicit permission.
 - When native health sync ships it stays opt-in, read-only, on-device, and limited to the source the user chose (Apple Health, Google Health, or both).
@@ -61,7 +61,7 @@ Apply this only when the 1.2.0 build is actually uploaded. Until then the answer
 
 | Form item | Current (1.1.x) | 1.2.0 (Health Connect) |
 | --- | --- | --- |
-| Health data collected | No | **Yes** — daily values for steps, active calories burned, distance, heart rate (latest), sleep duration, blood oxygen, weight |
+| Health data collected | No | **Yes** — daily values for steps, distance, heart rate (latest), sleep duration, blood oxygen, weight |
 | Health data shared | No | **No** |
 | Purpose | — | App functionality: Insights display and XP eligibility |
 | Optional? | — | **Yes** — app works fully without connecting; each type can be declined |
@@ -79,7 +79,7 @@ Wording to use if the form asks how health data is used:
 > and delete their account in-app.
 
 Also update before upload:
-- [ ] `docs/HEALTH_APPS_DECLARATION.md` §3 answers changed to "uses Health Connect: Yes" with all seven types.
+- [ ] `docs/HEALTH_APPS_DECLARATION.md` §3 answers changed to "uses Health Connect: Yes" with all six types.
 - [ ] Privacy policy section 5 already covers health sync, read-only access, and disconnect.
 - [ ] Reviewer notes explain that health sync is optional and not needed to reach the app.
 

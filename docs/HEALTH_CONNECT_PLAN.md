@@ -34,12 +34,13 @@ Rules:
 
 ### In
 
-- Read **seven** metrics from Health Connect, read-only, only after an explicit connect action:
-  steps, active calories burned, distance, heart rate (latest sample), sleep duration, blood oxygen
-  saturation, weight.
+- Read **six** metrics from Health Connect, read-only, only after an explicit connect action:
+  steps, distance, heart rate (latest sample), sleep duration, blood oxygen saturation, weight.
+  Active calories are **not** synced in 1.2.0 — see §4.1.
 - Per-metric permission state, so a user can allow steps and deny sleep.
 - Write each synced value into the existing Insights document shape, tagged with its source.
 - Local XP **preview** across four sections (steps, distance, active calories, sleep consistency).
+  The calorie section contributes 0 until an active-calories source exists.
 - Disconnect that removes only health-sourced values.
 - Play Health apps declaration + Data safety update covering every declared type.
 
@@ -71,8 +72,8 @@ collection.
 | Heart Rate (subtitle) | `heart_rate_resting` | — | — | **Manual only** (see §2) |
 | Sleep | `sleep_duration_hours` | `SLEEP` | Health | Sum of asleep time for sessions ending in the local day |
 | Sleep (subtitle) | `sleep_quality` | — | — | **Manual only** |
-| Cal Burned | `calories_burned` | `CALORIES_BURNED` | Fitness | Active calories only, summed over the local day |
-| Blood Oxygen | `spo` | `OXYGEN_SATURATION` | Health | Most recent reading in the local day, percent |
+| Cal Burned | `calories_burned` | `CALORIES_BURNED` | Fitness | **Not synced in 1.2.0**: the plugin reads total energy, not active calories (§4.1). Stays manual. |
+| Blood Oxygen | `spo2` | `OXYGEN_SATURATION` | Health | Most recent reading in the local day, percent |
 | Weight tab | `weightLogs/{date}` | `WEIGHT` | Profile | Latest weight record of the local day, stored in **kg** |
 | *(new)* Distance | `distance_km` | `DISTANCE` | Fitness | Sum of distance records in the local day, km |
 
@@ -81,7 +82,7 @@ the cheapest additional XP section: it comes from the same "fitness" grant group
 calories, needs no new permission family, and is a real-effort signal. 1.2.0 adds a Distance card to
 the Overview row.
 
-Result: **7 synced metrics, 2 that stay manual.**
+Result: **6 synced metrics, 3 that stay manual** (active calories, resting heart rate, sleep quality).
 
 ---
 
@@ -95,9 +96,9 @@ tested against. 1.0.4 is the last Cap-8-compatible release.
 
 | Option | Version | Capacitor | Verdict |
 | --- | --- | --- | --- |
-| **A. `@capacitor/health-fitness`** | 1.0.4 | `>=8` | **Chosen.** Ionic-maintained, one API for Android now and iOS later, supports all seven metrics |
+| **A. `@capacitor/health-fitness`** | 1.0.4 | `>=8` | **Chosen.** Ionic-maintained, one API for Android now and iOS later, supports every in-scope metric |
 | B. `@devmaxime/capacitor-health-connect` | 1.1.0 | `>=7` | Fallback only if the Cap 8 upgrade regresses the shell |
-| C. In-repo Kotlin plugin | — | 7 or 8 | Rejected for 1.2.0: we would own seven record types and their edge cases |
+| C. In-repo Kotlin plugin | — | 7 or 8 | Rejected for 1.2.0: we would own six record types and their edge cases |
 
 Upgrade set:
 - `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` → 8.x
@@ -119,7 +120,6 @@ Create `android/healthfitness.config.json` and commit it:
 {
   "permissions": {
     "STEPS": "Read",
-    "CALORIES_BURNED": "Read",
     "DISTANCE": "Read",
     "HEART_RATE": "Read",
     "SLEEP": "Read",
@@ -127,7 +127,8 @@ Create `android/healthfitness.config.json` and commit it:
     "WEIGHT": "Read"
   },
   "disableBackgroundJobs": true,
-  "disableReadHealthDataHistory": true
+  "disableReadHealthDataHistory": true,
+  "privacyPolicyUrl": "https://xfit-bpe.pages.dev/privacy"
 }
 ```
 
@@ -142,7 +143,7 @@ neither feature.
 `android.permission.health.*` entries is **exactly**:
 
 ```
-READ_STEPS, READ_CALORIES_BURNED, READ_DISTANCE, READ_HEART_RATE,
+READ_STEPS, READ_DISTANCE, READ_HEART_RATE,
 READ_SLEEP, READ_OXYGEN_SATURATION, READ_WEIGHT
 ```
 
@@ -158,7 +159,6 @@ explicit and we never ask for a group:
 await HealthFitness.requestHealthPermissions({
   customPermissions: JSON.stringify([
     { Variable: 'STEPS', AccessType: 'READ' },
-    { Variable: 'CALORIES_BURNED', AccessType: 'READ' },
     { Variable: 'DISTANCE', AccessType: 'READ' },
     { Variable: 'HEART_RATE', AccessType: 'READ' },
     { Variable: 'SLEEP', AccessType: 'READ' },
@@ -175,18 +175,33 @@ await HealthFitness.requestHealthPermissions({
 The plugin rejects the request outright if a privacy policy URL is not supplied, so the URL must be
 configured before the first call. Keep `https://xfit-bpe.pages.dev/privacy`.
 
+### 4.1 Active calories: not synced in 1.2.0 (decided 2026-12-11)
+
+`@capacitor/health-fitness` 1.0.4 maps `CALORIES_BURNED` to `TotalCaloriesBurnedRecord`, which is
+basal + active energy. Health Connect keeps active energy in a separate `ActiveCaloriesBurnedRecord`
+that the plugin does not expose. Syncing total energy as "Cal Burned" would overstate effort and
+contradict the app's own workout estimates, and giving XP for basal burn would be wrong.
+
+Decision: keep the Cal Burned card **manual**, do not request the calories permission, and ship the
+other six metrics. No `READ_TOTAL_CALORIES_BURNED` in the manifest, no calorie XP in the preview.
+Revisit in 1.2.1 with a plugin that exposes active energy, or by contributing the mapping upstream.
+This keeps the Play health declaration smaller and removes the only misleading metric.
+
 ---
 
 ## 5. Architecture
 
 ```
-Profile "Health data" card
-        │ tap Connect → rationale screen → per-type system grant
+Profile "Health data" card (HealthConnectCard.jsx)
+        │ tap Connect → rationale → per-type system grant
         ▼
 src/lib/healthMetrics.js     metric table: variable, aggregation, field, clamp, unit
         │
-src/lib/healthSync.js        orchestration: local-day window, throttle, partial grants,
-        │                    manual-vs-source precedence, disconnect cleanup
+src/lib/healthSync.js        pure orchestration: local-day window, throttle, merge,
+        │                    manual-vs-source precedence, error classification
+        │
+src/lib/healthSyncRunner.js  Firestore reads/writes + native wiring: connect, sync,
+        │                    disconnect cleanup
         ├── native ──► src/lib/nativeHealth.js ──► @capacitor/health-fitness
         │                                            └─ Android: Health Connect client
         └── web ─────► preference only, no reads (unchanged)
@@ -200,10 +215,12 @@ src/lib/xpPreview.js          pure functions, local preview only
 
 | File | Responsibility |
 | --- | --- |
-| `src/lib/healthMetrics.js` | Declarative table of the seven metrics. No plugin import, no Firestore |
-| `src/lib/nativeHealth.js` | Thin plugin wrapper: `available()`, `request()`, `readMetric()`, `openSettings()`, `revoke()`. Normalises plugin errors into `{ ok, reason }`. Never imports Firestore |
-| `src/lib/healthSync.js` | Root-orchestration: which metrics to read, day boundaries, 15-minute throttle, payload shaping, disconnect cleanup. Pure functions split out for tests |
-| `src/lib/healthSync.test.mjs` | Day boundaries, DST, timezone change, throttle, partial grants, manual precedence, disconnect, clamping |
+| `src/lib/healthMetrics.js` | Declarative table of the Insights metrics (calories kept disabled). No plugin import, no Firestore |
+| `src/lib/nativeHealth.js` | Thin plugin wrapper: `isHealthConnectSupported()`, `requestHealthPermissions()`, `readMetric()`, `openHealthConnectSettings()`, `revokeHealthPermissions()`. Normalises plugin errors into `{ ok, reason }`. Never imports Firestore |
+| `src/lib/healthSync.js` | Pure orchestration: day boundaries, plugin payload parsing, 15-minute throttle, payload shaping, manual precedence, error classification |
+| `src/lib/healthSyncRunner.js` | Firestore + native wiring: load today's log, connect, sync, disconnect cleanup |
+| `src/lib/healthSyncRunner.js` | Firestore + native wiring: load today's log, connect, sync, replace a manual entry, disconnect cleanup |
+| `src/lib/healthSync.test.mjs` | Day boundaries, DST, throttle, partial grants, manual precedence, clamping, payload parsing |
 | `src/lib/xpPreview.js` | Pure XP preview functions and caps |
 | `src/lib/xpPreview.test.mjs` | Deterministic rounding, caps, source gating, manual = 0 |
 | `src/lib/healthPermissions.test.mjs` | Manifest permission allowlist guard (see §4) |
@@ -239,7 +256,7 @@ value per metric per day.
 | `distance_km` | number | 0–500 | New field |
 | `heart_rate_current` | number | 30–250 | Latest sample, bpm |
 | `sleep_duration_hours` | number | 0–24 | Sum of asleep time |
-| `spo` | number | 50–100 | Percent |
+| `spo2` | number | 50–100 | Percent |
 | `heart_rate_resting` | number | 30–200 | Manual only |
 | `sleep_quality` | number | 1–5 | Manual only |
 | `sources` | map | — | `{ steps: 'health_connect', calories_burned: 'health_connect', … }` |
@@ -293,7 +310,7 @@ Per-metric state, not one global boolean:
 1. **Entry point:** Profile → Health data → Google Health → Connect.
 2. **Rationale screen first**, listing every metric and why, with the privacy policy link. Never show
    the system sheet before this.
-3. **System grant.** Request all seven with `customPermissions`. The user may allow some and deny
+3. **System grant.** Request the six enabled metrics with `customPermissions`. The user may allow some and deny
    others.
 4. **Partial grant is normal.** Show each metric as connected or not. XP counts only granted,
    health-sourced metrics.
@@ -303,8 +320,9 @@ Per-metric state, not one global boolean:
    `revoked`, keep the last value but label it stale, offer Reconnect.
 7. **Disconnect in app.** Stop syncing, remove `health_metrics`, then delete health-sourced values
    for every metric in the last 30 days (`sources[metric] === 'health_connect'`), delete
-   `weightLogs` docs with `source === 'health_connect'` in the last 30 days, and tell the user that
-   revoking in Health Connect settings is a separate step.
+   `weightLogs` docs with `source === 'health_connect'` in the last 30 days, and call
+   `disconnectFromHealthConnect()` to revoke the app's platform access (a second revoke in
+   Health Connect settings is redundant). Manual values are kept.
 8. **Android 13 and below.** `not_installed` with a Play Store link to Health Connect.
 
 Rules:
@@ -366,6 +384,8 @@ formula before 1.3.0's server ledger recomputes it.
 | Sleep consistency | `sleep_duration_hours` | `5` if within ±1 h of the sleep goal, else `0` | 5 | health-sourced |
 
 Total cap: **60 XP/day**. All integers, all deterministic, no floating-point accumulation.
+In 1.2.0 the Active calories row always computes 0 because no active-calorie source is synced
+(§4.1); the effective ceiling is 45 from steps, distance and sleep.
 
 Permanent rules:
 - Manual entries earn **zero** XP, in every section, with no exception.
@@ -400,9 +420,8 @@ a metric value, a device id, or a timestamp finer than the day.
 ## 12. Play Console updates (after approval, before upload)
 
 1. **Health apps declaration:** "Uses Health Connect" = **Yes**. Data types =
-   **Steps, Heart rate, Sleep, Calories burned, Oxygen saturation, Weight, Distance**, all
-   **read only**. Use case: Fitness and coaching. Use the justification in
-   `docs/HEALTH_APPS_DECLARATION.md` §4.
+   **Steps, Heart rate, Sleep, Oxygen saturation, Weight, Distance**, all **read only**. Use case:
+   Fitness and coaching. Use the justification in `docs/HEALTH_APPS_DECLARATION.md` §4.
 2. **Data safety:** every type is *collected* (stored in Firestore), *not shared*, encrypted in
    transit, deletable in-app. Update `docs/PLAY_DATA_SAFETY_DRAFT.md` first.
 3. **App access:** reviewer account unchanged; note that health sync is optional and not needed to
@@ -414,10 +433,10 @@ a metric value, a device id, or a timestamp finer than the day.
 
 ### Review risk, stated plainly
 
-Seven data types is materially more scrutiny than seven separate small releases would get, and one
+Six data types is materially more scrutiny than six separate small releases would get, and one
 rejection delays the whole release. The mitigation is coherence: every type is visible on the
 Insights screen, the rationale screen explains each one, partial grants are supported, and the app
-never writes. If the reviewer pushes back, the fallback is to ship the activity set (steps, calories,
+never writes. If the reviewer pushes back, the fallback is to ship the activity set (steps and
 distance) first and biometrics in 1.2.1 — same code, gated permission list.
 
 ---
@@ -426,10 +445,10 @@ distance) first and biometrics in 1.2.1 — same code, gated permission list.
 
 | Case | Expected |
 | --- | --- |
-| Android 14+, Health Connect built in | Rationale → per-type grant → all seven written, badges shown |
+| Android 14+, Health Connect built in | Rationale → per-type grant → all six written, badges shown |
 | Android 13 + Health Connect from Play | Same, after install prompt resolves |
 | Android 13 without Health Connect | `not_installed`, Play link, no crash |
-| All seven granted | Seven values written, `sources` map complete |
+| All six granted | Six values written, `sources` map complete |
 | Steps allowed, sleep denied | Steps written; sleep untouched; XP excludes sleep |
 | All denied | No reads, neutral copy, no auto re-prompt |
 | Revoked for one metric in settings | Only that metric flips to `revoked`, stale label, others keep syncing |
@@ -445,7 +464,7 @@ distance) first and biometrics in 1.2.1 — same code, gated permission list.
 | Offline sync | Read ok, write retries, no duplicates |
 | Disconnect | Health-sourced fields and `_hc` weight docs gone for 30 days; manual values kept |
 | Account deletion | All health docs removed by the existing deletion path |
-| Manifest after `cap:sync` | Exactly seven health permissions (guard test) |
+| Manifest after `cap:sync` | Exactly six health permissions (guard test) |
 | Web build (no native) | Preference-only, unchanged copy, no errors |
 | 1.1.1 → 1.2.0 upgrade | No data loss; 1.1.1 docs read normally |
 
@@ -486,8 +505,8 @@ an orphaned grant.
 
 ## 16. Open decisions
 
-1. **Biometrics in the first upload:** all seven types together (approved direction) vs. activity set
-   first, biometrics in 1.2.1 if the reviewer pushes back. Keep the fallback gated, not rebuilt.
+1. **Biometrics in the first upload:** resolved — six types (calories omitted, §4.1). If the reviewer
+   pushes back, activity set first, biometrics in 1.2.1. Keep the fallback gated, not rebuilt.
 2. **Backfill:** today-only (recommended) vs. last 7 days on first connect. Backfill adds review and
    privacy questions for little product value.
 3. **Weight sync:** write `_hc` docs into `weightLogs` (recommended) vs. a separate

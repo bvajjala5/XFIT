@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "STEPS": "Read",
+    "DISTANCE": "Read",
+    "HEART_RATE": "Read",
+    "SLEEP": "Read",
+    "OXYGEN_SATURATION": "Read",
+    "WEIGHT": "Read"
+  },
+  "disableBackgroundJobs": true,
+  "disableReadHealthDataHistory": true,
+  "privacyPolicyUrl": "https://xfit-bpe.pages.dev/privacy"
+}

@@ -36,7 +36,7 @@ The app does let users *choose* Apple Health or Google Health as a future source
 | Item | Answer |
 | --- | --- |
 | Health Connect | **Yes** |
-| Data types requested | **Steps, Heart rate, Sleep, Calories burned, Oxygen saturation, Weight, Distance — all read only** |
+| Data types requested | **Steps, Heart rate, Sleep, Oxygen saturation, Weight, Distance — all read only** |
 | Write access | **No** |
 | Other data types | **None** — do not request blood pressure, blood glucose, body temperature, height, body fat percentage, basal metabolic rate, or walking speed |
 | Exercise sessions | **Not requested** (the plugin's workout query is iOS-only; Android has no equivalent in this release) |
@@ -46,16 +46,16 @@ Every requested type is visible on the Insights screen, so each one has a direct
 Resting heart rate and sleep quality are **not** declared because they are not requested — they stay
 manual.
 
-If the reviewer pushes back on seven types, fall back to the activity set (Steps, Calories burned,
-Distance) in 1.2.0 and ship biometrics in 1.2.1. Same code, shorter permission list; see
+Active calories are not requested: the plugin can only read total energy (basal + active), so the
+Cal Burned card stays manual. If the reviewer pushes back on six types, fall back to the activity set
+(Steps, Distance) in 1.2.0 and ship biometrics in 1.2.1. Same code, shorter permission list; see
 `docs/HEALTH_CONNECT_PLAN.md` §12.
 
 ## 4. Justification text — copy/paste
 
 > Uttar Fitness reads the user's daily health and activity data from Health Connect to show it on
 > their Insights screen and to calculate XP in the opt-in Rank preview. We request read-only access
-> to seven types: steps, heart rate, sleep, active calories burned, oxygen saturation, weight, and
-> distance. Each one is displayed in the app. Data is read only after the user explicitly connects
+> to six types: steps, heart rate, sleep, oxygen saturation, weight, and distance. Each one is displayed in the app. Data is read only after the user explicitly connects
 > Google Health and grants permission, and the user may decline any individual type. The app never
 > writes to Health Connect, never reads in the background, and never sells or shares this data. Users
 > can disconnect at any time in Profile → Health data, and deleting the account removes synced health
@@ -67,11 +67,10 @@ This screen must appear **before** the Health Connect permission dialog, with th
 
 > **Connect Google Health**
 >
-> Uttar Fitness reads these from Health Connect to show them on your Insights screen and to count
-> activity XP:
+> Uttar Fitness reads these from Health Connect to show them on your Insights screen and to power the
+> XP preview (nothing is saved until the leaderboard opens in 1.3.0):
 >
 > - Steps and distance
-> - Active calories burned
 > - Sleep duration
 > - Heart rate
 > - Blood oxygen
@@ -90,7 +89,7 @@ Implementation plan, plugin choice, data contract and test matrix: `docs/HEALTH_
 
 When the 1.2.0 build is prepared:
 
-1. Commit `android/healthfitness.config.json` with exactly the seven types, plus
+1. Commit `android/healthfitness.config.json` with exactly the six types, plus
    `disableBackgroundJobs: true` and `disableReadHealthDataHistory: true`. Without this file the
    plugin hook declares **every** Health Connect permission at `cap:sync`.
 2. Add the manifest guard test so the permission set cannot drift from this declaration.

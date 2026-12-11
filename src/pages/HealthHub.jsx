@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import GlassCard from '@/components/shared/GlassCard';
 import MealTracker from '@/components/nutrition/MealTracker';
-import { Footprints, Heart, Moon, Flame, Wind, Plus, Activity, Scale, TrendingDown, TrendingUp, Minus, BarChart3, Utensils } from 'lucide-react';
+import { Footprints, Heart, Moon, Flame, Wind, Plus, Activity, Scale, TrendingDown, TrendingUp, Minus, BarChart3, Utensils, Route, RefreshCw, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,10 +15,26 @@ import { Slider } from '@/components/ui/slider';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { localDateStr } from '@/lib/utils';
+import { computeXpPreview } from '@/lib/xpPreview';
+import { isHealthConnectSupported } from '@/lib/nativeHealth';
+import { loadHealthLog, syncHealthForUser } from '@/lib/healthSyncRunner';
 import { toast } from 'sonner';
 import useFocusTrap from '@/hooks/useFocusTrap';
 
 const today = () => localDateStr();
+
+// Fields the health sync may write. Editing one by hand marks it manual for
+// the rest of the day, so the next sync leaves it alone.
+const MANUAL_TRACKED_FIELDS = [
+  'steps',
+  'distance_km',
+  'calories_burned',
+  'heart_rate_current',
+  'heart_rate_resting',
+  'heart_rate_max',
+  'sleep_duration_hours',
+  'spo2',
+];
 
 // ── WEIGHT TRACKER ────────────────────────────────────────────────────────
 function WeightTracker({ userId }) {
@@ -141,7 +157,7 @@ function WeightTracker({ userId }) {
 
 // ── METRIC CARD — bigger ring, better visual ──────────────────────────────
 function HealthMetricCard({ metric, onClick }) {
-  const { label, icon: Icon, color, colorClass, value, target, format, subtitle } = metric;
+  const { label, icon: Icon, color, colorClass, value, target, format, subtitle, source } = metric;
   const progress = target ? Math.min((value / target) * 100, 100) : 0;
   const size = 56, strokeW = 6, r = (size - strokeW) / 2, circ = 2 * Math.PI * r;
 
@@ -171,7 +187,7 @@ function HealthMetricCard({ metric, onClick }) {
           </svg>
           {/* Percentage inside ring */}
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-[10px] font-bold" style={{ color }}>{Math.round(progress)}%</span>
+            <span className="text-[10px] font-bold" style={{ color }}>{target ? `${Math.round(progress)}%` : '—'}</span>
           </div>
         </div>
 
@@ -179,10 +195,52 @@ function HealthMetricCard({ metric, onClick }) {
         <div className="flex-1 min-w-0">
           <p className={`text-2xl font-black leading-none ${colorClass}`}>{format(value)}</p>
           {subtitle && <p className="text-[10px] text-muted-foreground mt-1 leading-tight">{subtitle}</p>}
+          {source && (
+            <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${source === 'health_connect' ? 'bg-green-500/10 text-green-500' : 'bg-secondary/70 text-muted-foreground'}`}>
+              {source === 'health_connect' ? 'Health Connect' : 'Manual'}
+            </span>
+          )}
           {target && <p className="text-[10px] text-muted-foreground mt-0.5">of {target.toLocaleString()} goal</p>}
         </div>
       </div>
     </button>
+  );
+}
+
+// ── XP PREVIEW ────────────────────────────────────────────────────────────
+// Local arithmetic only. Nothing here is written; 1.3.0's server ledger will
+// recompute the same formula before anything is awarded.
+function XpPreviewCard({ preview }) {
+  return (
+    <GlassCard className="space-y-3">
+      <div className="flex items-center gap-2">
+        <Trophy className="h-4 w-4 text-accent-ink" />
+        <p className="text-sm font-semibold">XP preview</p>
+        <span className="ml-auto rounded-full bg-secondary/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+          Not saved
+        </span>
+      </div>
+      <ul className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/40 bg-secondary/20">
+        {preview.sections.map((section) => (
+          <li key={section.key} className="flex items-center justify-between gap-2 px-3 py-2">
+            <span className="text-[11px] font-semibold">{section.label}</span>
+            <span className="flex items-center gap-1.5 text-[11px]">
+              <span className={`font-bold ${section.xp > 0 ? 'text-green-500' : 'text-muted-foreground'}`}>
+                {section.xp}
+              </span>
+              <span className="text-[10px] text-muted-foreground">/ {section.cap} XP</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="text-muted-foreground">Today</span>
+        <span className="font-bold">{preview.total} / {preview.cap} XP</span>
+      </div>
+      <p className="text-[10px] leading-relaxed text-muted-foreground">
+        Only values read from Google Health earn XP — manual entries never do. {preview.note}
+      </p>
+    </GlassCard>
   );
 }
 
@@ -232,7 +290,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
 
             <TabsContent value="activity" className="space-y-4 mt-4">
               <div className="grid grid-cols-2 gap-3">
-                {[['steps','Steps','8500'],['distance_miles','Distance (mi)','3.5'],['floors','Floors Climbed','10'],['spo2','SpO2 (%)','98']].map(([k,l,p]) => (
+                {[['steps','Steps','8500'],['distance_km','Distance (km)','3.5'],['floors','Floors Climbed','10'],['spo2','SpO2 (%)','98']].map(([k,l,p]) => (
                   <div key={k} className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground">{l}</label>
                     <Input type="number" value={num(k)} onChange={e => set(k, +e.target.value)} placeholder={p}
@@ -307,9 +365,10 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
 const HEALTH_TABS = ['overview', 'weight', 'nutrition'];
 
 export default function HealthHub({ embedded = false } = {}) {
-  const { user } = useAuth();
+  const { user, userData, updateUserData } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [logModalOpen, setLogModalOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const tabFromUrl = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
     HEALTH_TABS.includes(tabFromUrl) ? tabFromUrl : 'overview'
@@ -349,7 +408,20 @@ export default function HealthHub({ embedded = false } = {}) {
   const saveMutation = useMutation({
     mutationFn: async (data) => {
       if (!user) return;
-      await setDoc(doc(db, 'users', user.uid, 'healthLogs', today()), { ...data, date: today() }, { merge: true });
+      // Editing a health-synced value makes it the user's own entry: stamp
+      // `manual` so later syncs never overwrite it. Unchanged pre-filled values
+      // keep their existing source.
+      const sources = { ...(todayLog.sources || {}) };
+      for (const field of MANUAL_TRACKED_FIELDS) {
+        const after = data[field];
+        if (after == null) continue;
+        const before = todayLog[field];
+        if (before != null && Number(after) === Number(before)) continue;
+        sources[field] = 'manual';
+      }
+      const payload = { ...data, date: today() };
+      if (Object.keys(sources).length) payload.sources = sources;
+      await setDoc(doc(db, 'users', user.uid, 'healthLogs', today()), payload, { merge: true });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['health-log-today', user?.uid] });
@@ -358,13 +430,63 @@ export default function HealthHub({ embedded = false } = {}) {
     }
   });
 
+  const syncNow = async () => {
+    if (!user || syncing) return;
+    setSyncing(true);
+    try {
+      const existingLog = await loadHealthLog(user.uid, today());
+      const result = await syncHealthForUser({
+        uid: user.uid,
+        existingLog,
+        reason: 'manual',
+        updateUser: updateUserData,
+      });
+
+      if (result.status === 'written') {
+        toast.success('Health data synced');
+        queryClient.invalidateQueries({ queryKey: ['health-log-today', user.uid] });
+      } else if (result.status === 'empty') {
+        toast('Nothing new to sync');
+      } else {
+        toast.error('Sync skipped');
+      }
+    } catch (error) {
+      console.error('Health sync failed:', error);
+      toast.error('Could not sync health data');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  // Health-synced values carry a `sources` entry per field; manual entries do
+  // not. Older builds wrote steps_source on the document itself.
+  const sources = todayLog.sources || {};
+  const sourceFor = (field) =>
+    sources[field] ?? (field === 'steps' ? todayLog.steps_source : undefined);
+
+  // Distance moved from miles to km with the 1.2.0 health sync; keep reading
+  // the old field so historic manual entries still show up.
+  const distanceKm =
+    todayLog.distance_km ??
+    (todayLog.distance_miles ? todayLog.distance_miles * 1.609344 : 0);
+
   const metrics = [
-    { key:'steps',   label:'Steps',        icon:Footprints, color:'hsl(211,100%,52%)', colorClass:'text-blue-400',   value:todayLog.steps||0,                                       target:Number(localStorage.getItem('xfit_steps_goal')||10000), format:v=>v?.toLocaleString()||'0' },
-    { key:'heart',   label:'Heart Rate',   icon:Heart,      color:'hsl(0,84%,60%)',    colorClass:'text-red-400',    value:todayLog.heart_rate_current||todayLog.heart_rate_resting||0, target:100,   format:v=>v?`${v} bpm`:'—', subtitle:todayLog.heart_rate_resting?`Resting: ${todayLog.heart_rate_resting} bpm`:null },
-    { key:'sleep',   label:'Sleep',        icon:Moon,       color:'hsl(270,65%,60%)',  colorClass:'text-purple-400', value:todayLog.sleep_duration_hours||0,                         target:Number(localStorage.getItem('xfit_sleep_goal')||8),     format:v=>v?`${v}h`:'—', subtitle:todayLog.sleep_quality?`Quality: ${todayLog.sleep_quality}/5 ★\uFE0E`:null },
-    { key:'calories',label:'Cal Burned',   icon:Flame,      color:'hsl(35,100%,55%)',  colorClass:'text-orange-400', value:todayLog.calories_burned||0,                              target:Number(localStorage.getItem('xfit_calories_goal')||500), format:v=>v?.toLocaleString()||'0' },
-    { key:'spo2',    label:'Blood Oxygen', icon:Wind,       color:'hsl(175,70%,45%)',  colorClass:'text-teal-400',   value:todayLog.spo2||0,                                         target:100,   format:v=>v?`${v}%`:'—' },
+    { key:'steps',   label:'Steps',        icon:Footprints, color:'hsl(211,100%,52%)', colorClass:'text-blue-400',   value:todayLog.steps||0,                                       target:Number(localStorage.getItem('xfit_steps_goal')||10000), format:v=>v?.toLocaleString()||'0', source:sourceFor('steps') },
+    { key:'heart',   label:'Heart Rate',   icon:Heart,      color:'hsl(0,84%,60%)',    colorClass:'text-red-400',    value:todayLog.heart_rate_current||todayLog.heart_rate_resting||0, target:100,   format:v=>v?`${v} bpm`:'—', subtitle:todayLog.heart_rate_resting?`Resting: ${todayLog.heart_rate_resting} bpm`:null, source:sourceFor('heart_rate_current') },
+    { key:'sleep',   label:'Sleep',        icon:Moon,       color:'hsl(270,65%,60%)',  colorClass:'text-purple-400', value:todayLog.sleep_duration_hours||0,                         target:Number(localStorage.getItem('xfit_sleep_goal')||8),     format:v=>v?`${v}h`:'—', subtitle:todayLog.sleep_quality?`Quality: ${todayLog.sleep_quality}/5 ★\uFE0E`:null, source:sourceFor('sleep_duration_hours') },
+    { key:'distance',label:'Distance',     icon:Route,      color:'hsl(150,60%,45%)',  colorClass:'text-emerald-400', value:distanceKm,                                              target:5,      format:v=>v?`${v.toFixed(1)} km`:'—', source:sourceFor('distance_km') },
+    { key:'calories',label:'Cal Burned',   icon:Flame,      color:'hsl(35,100%,55%)',  colorClass:'text-orange-400', value:todayLog.calories_burned||0,                              target:Number(localStorage.getItem('xfit_calories_goal')||500), format:v=>v?.toLocaleString()||'0', source:sourceFor('calories_burned') },
+    { key:'spo2',    label:'Blood Oxygen', icon:Wind,       color:'hsl(175,70%,45%)',  colorClass:'text-teal-400',   value:todayLog.spo2||0,                                         target:100,   format:v=>v?`${v}%`:'—', source:sourceFor('spo2') },
   ];
+
+  const xpPreview = computeXpPreview({
+    log: todayLog,
+    sleepGoalHours: Number(localStorage.getItem('xfit_sleep_goal') || 8),
+  });
+
+  const healthConnected =
+    Boolean(userData?.health_connected_at) ||
+    Object.values(userData?.health_metrics || {}).some((state) => state === 'granted');
 
   const healthTabs = [
     { key: 'overview', label: 'Overview', blurb: 'Daily metrics', Icon: BarChart3 },
@@ -398,7 +520,7 @@ export default function HealthHub({ embedded = false } = {}) {
     <>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {isLoading
-          ? Array(5).fill(0).map((_,i) => <Skeleton key={i} className="h-36 rounded-2xl"/>)
+          ? Array(7).fill(0).map((_,i) => <Skeleton key={i} className="h-36 rounded-2xl"/>)
           : metrics.map((m) => (
             <div key={m.key}>
               <HealthMetricCard metric={m} onClick={() => setLogModalOpen(true)} />
@@ -406,11 +528,31 @@ export default function HealthHub({ embedded = false } = {}) {
           ))
         }
       </div>
+      <XpPreviewCard preview={xpPreview} />
       <GlassCard className="flex items-start gap-3">
         <Activity className="text-accent-ink w-5 h-5 mt-0.5 shrink-0" />
         <div>
           <p className="text-sm font-semibold">Connect a Fitness Device</p>
-          <p className="text-xs text-muted-foreground mt-1">Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) will sync with the native apps. You can choose one or both for step-based XP. For now, log your stats manually above, use the Run tracker for GPS-based step counting, or import a run file from CSV, GPX, or TCX. It will ask for permission each time — Uttar never reads health data silently.</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            {isHealthConnectSupported()
+              ? healthConnected
+                ? 'Google Health (Health Connect) is connected. Sync today’s metrics here, or manage access in your profile under Health data. Read-only, per metric, and never silent.'
+                : 'Connect Google Health (Health Connect) in your profile under Health data. Read-only, per metric, and never silent.'
+              : 'Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) sync with the native apps. Until then, log your stats manually above, use the Run tracker for GPS-based step counting, or import a run file from CSV, GPX, or TCX.'}
+          </p>
+          {isHealthConnectSupported() && healthConnected && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={syncNow}
+              disabled={syncing}
+              className="mt-3 h-9 gap-1.5 rounded-xl px-3 text-xs"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? 'Syncing…' : 'Sync now'}
+            </Button>
+          )}
         </div>
       </GlassCard>
     </>
