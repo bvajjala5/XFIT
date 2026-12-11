@@ -13,7 +13,9 @@
 - Closed test **2.0** is published: `versionCode = 4`, `versionName = "1.1.0"`
 - Next Android release should be **1.1.1**, `versionCode = 5` — the delete/export dialog stacking fix. It carries the current website assets and **no** health permissions
 - After that: **1.2.0**, `versionCode = 6` — Health Connect (`docs/HEALTH_CONNECT_PLAN.md`)
-- Production access needs 12 testers opted in for 14 continuous days; the window started with the `versionCode 4` opt-ins
+- Closed-test eligibility is **met** (verified 2026-12-11): release published, 12+ testers opted in, 14+ continuous days
+- **Production access: applied 2026-12-11 17:02, under review.** Google says it usually takes 7 days or less. The Production track stays *Inactive* until the application is approved, so there is nothing to upload to production yet
+- Uploading a new closed-test build does **not** reset the tester window or affect the production-access review
 - Testers on any closed-test build only get new website work after a new native bundle is built, uploaded and reviewed — website deploys alone do not update the installed app
 
 ## Play declarations status (verified 2026-12-09)
@@ -65,6 +67,12 @@ npm run build
 7. Upload to the **closed test** track. Do not move to production or change the tester list without approval.
 8. Record the AAB SHA-256, version code, and release notes.
 9. Keep "Prevent installs on risky devices" off during closed testing unless you decide otherwise.
+
+## 1.1.1 release notes (draft, under 500 chars)
+
+> Fixed an issue where the Delete Account and Export confirmations could open behind the Profile
+> screen and make the page look frozen. Account deletion now also removes nested food-log entries.
+> No other changes.
 
 ## Do not do implicitly
 

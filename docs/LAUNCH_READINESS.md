@@ -23,7 +23,8 @@ Support: `bhanu.charan.vajjala@gmail.com`
 
 ## 1. Before you press anything
 
-- [ ] Production access is actually granted in Play Console.
+- [ ] Production access is actually granted in Play Console. (Application submitted 2026-12-11 17:02;
+  under review, usually 7 days or less. "Production: Inactive" means it is not granted yet.)
 - [ ] The AAB in the closed track is the build you intend to ship; version code and name match.
 - [ ] 12+ testers still opted in and the 14-day window is satisfied.
 - [ ] Policy status shows **no issues** (health apps, location, sign-in all actioned).
