@@ -14,6 +14,7 @@
 - Next Android release should be **1.1.1**, `versionCode = 5` — the delete/export dialog stacking fix. It carries the current website assets and **no** health permissions
 - After that: **1.2.0**, `versionCode = 6` — Health Connect (`docs/HEALTH_CONNECT_PLAN.md`)
 - Closed-test eligibility is **met** (verified 2026-12-11): release published, 12+ testers opted in, 14+ continuous days
+- **1.1.1 uploaded to closed testing 2026-12-11** as "Closed test 1.1.1 (dialog fix)" (`versionCode 5`), in review. v4 stays available to testers until 1.1.1 is approved and published
 - **Production access: applied 2026-12-11 17:02, under review.** Google says it usually takes 7 days or less. The Production track stays *Inactive* until the application is approved, so there is nothing to upload to production yet
 - Uploading a new closed-test build does **not** reset the tester window or affect the production-access review
 - Testers on any closed-test build only get new website work after a new native bundle is built, uploaded and reviewed — website deploys alone do not update the installed app
