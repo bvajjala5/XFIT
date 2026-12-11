@@ -40,8 +40,8 @@ Write these down before rollout; you will need them if you roll back:
 | Field | Value |
 | --- | --- |
 | versionCode / versionName | 5 / 1.1.1 (recommended) or 4 / 1.1.0 |
-| AAB SHA-256 | (record at upload) |
-| AAB file location | (outside the repo) |
+| AAB SHA-256 | `f1c946500a4253ed20424037dafd9cffca2ec796cda36e8942c310a9b78ef12e` (1.1.1, built 2026-12-11) |
+| AAB file location | `~/Desktop/xfit-builds/1.1.1/uttar-fitness-1.1.1-vc5.aab` (build output is git-ignored) |
 | Upload date | |
 | Track | closed → production |
 | Rollout % | |
