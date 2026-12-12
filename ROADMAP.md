@@ -475,6 +475,12 @@ add it to the already-published v4 release.
 
 ## v6 — opt-in leaderboard, XP, and richer Insights (planned, not started)
 
+**Implementation plan drafted 2026-12-12:** `docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md`
+renumbers this work to 1.4.0 social (versionCode 10) + 1.5.0 Focus Mode V2 Android
+(versionCode 11), sequenced behind the `config/social` kill switch with the
+`SOCIAL_READINESS.md` gates retained as production-shipping gates. No backend,
+rules deploy, or native upload is authorized by the plan alone.
+
 Approved as a **v6** idea on 2026-12-01. Do not start it in v4, and do not ship
 the social layer in v5. v5 should only lay groundwork: Health Connect,
 server-side XP event model, a hidden opt-in flag, muscle-group aggregation, and

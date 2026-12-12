@@ -2,6 +2,8 @@
 
 Status: **spec only**. Nothing here is built, deployed, or written by the website. Do not create
 Firestore collections, Cloud Functions, or rules for this until explicitly approved.
+Implementation sequencing and approval gates: `docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md`
+(deploy remains gated there as "Gate A" even once the plan is approved).
 
 ## Goal
 

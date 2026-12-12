@@ -1,13 +1,22 @@
 # Social layer readiness plan — release 1.3.0
 
-**Status: plan only. No leaderboard, friend graph, XP ledger or public profile is built or written today.**
-1.2.0 ships health sync groundwork; 1.3.0 is the first release allowed to make progress visible to other people.
+**Status: implementation planned 2026-12-12 — see `docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md`.**
+No leaderboard, friend graph, XP ledger or public profile is built or written today.
+1.2.0 shipped health sync groundwork; the social layer is the first release allowed to make
+progress visible to other people.
 
 Companion spec: `docs/XP_MODEL_SPEC.md` (server-side trust rules) and `docs/HEALTH_CONNECT_PLAN.md`
-(the data 1.3.0 will depend on).
+(the data the social layer depends on).
 
 Release numbering is by version code; see `docs/HEALTH_CONNECT_PLAN.md` §1.
-This release is `versionCode 7`, `versionName "1.3.0"`.
+Shipped since this doc was written: `versionCode 7` / `1.3.0` (closed-testing R8 build) and
+`versionCode 9` / `1.3.2` (first production release, submitted 2026-12-12). The social layer is
+proposed as `versionCode 10` / `1.4.0` in the implementation plan.
+
+Gate interpretation (2026-12-12): gates 1–2 below are production-shipping gates.
+Coding behind the `config/social` kill switch (default off) starts in parallel with the
+production review; no social write reaches users until gates 3–7 are built and the
+production-promotion gate (date reached or recorded waiver) is satisfied.
 
 ---
 
