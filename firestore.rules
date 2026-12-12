@@ -9,12 +9,38 @@ service cloud.firestore {
     function isAdmin() { return signedIn() && request.auth.token.admin == true; }
 
     // Everything under a user's own document is private to that user
-    // (profile, workouts, schedule, health logs, photos, goals, tokens, etc.).
+    // (profile, workouts, schedule, health logs, photos, goals, tokens, etc.),
+    // except the server-owned XP fields/collections below: clients can never
+    // write xpTotal/level/streakDays/weekXp/weekKey/lastXpDate on their own
+    // document, and can never write the XP ledger at all. All other fields
+    // keep today's unrestricted owner access.
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && !request.resource.data.keys().hasAny(
+             ['xpTotal', 'level', 'streakDays', 'weekXp', 'weekKey', 'lastXpDate']);
+      allow update: if isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(
+             ['xpTotal', 'level', 'streakDays', 'weekXp', 'weekKey', 'lastXpDate']);
+      allow delete: if isOwner(uid);
+    }
+    match /users/{uid}/xpEvents/{eventId} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+    match /users/{uid}/xpHealthDaily/{date} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+    match /users/{uid}/xpDaily/{date} {
+      allow read: if isOwner(uid);
+      allow write: if false;
     }
     match /users/{uid}/{document=**} {
-      allow read, write: if isOwner(uid);
+      allow read, write: if isOwner(uid)
+        && !document.matches('xpEvents/.*')
+        && !document.matches('xpHealthDaily/.*')
+        && !document.matches('xpDaily/.*');
     }
 
     // Following someone writes a doc into THEIR followers list, keyed by your uid.
@@ -53,9 +79,52 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.sharedBy == request.auth.uid;
     }
 
-    // Leaderboard is intentionally disabled until the product ships. Remove this
-    // lock to implement the feature with an authenticated write path.
-    // The default-deny rule below rejects all reads/writes.
+    // --- Social graph (1.4.0, behind config/social kill switch) ---
+    // Public projection: counts + handle only, written by server functions.
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /handles/{handle} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /friendCodes/{code} {
+      allow read, write: if false;
+    }
+    match /friendships/{pairId} {
+      allow read: if signedIn() && resource.data.members.hasAny([request.auth.uid]);
+      allow create: if signedIn()
+        && request.resource.data.requester == request.auth.uid
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members.hasAny([request.auth.uid])
+        && request.resource.data.status == 'pending';
+      allow update: if signedIn()
+        && resource.data.members.hasAny([request.auth.uid])
+        && request.resource.data.members == resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+             ['status', 'updatedAt', 'acceptedAt', 'blockedBy'])
+        && request.resource.data.status in ['accepted', 'declined', 'removed', 'blocked'];
+      allow delete: if false;
+    }
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.reporter == request.auth.uid
+        && request.resource.data.reason in [
+             'spam', 'harassment', 'impersonation',
+             'inappropriate_handle', 'inappropriate_avatar', 'other']
+        && request.resource.data.keys().hasOnly(
+             ['reporter', 'targetUid', 'targetKind', 'reason', 'status', 'createdAt']);
+      allow read, update, delete: if isAdmin();
+    }
+    match /leaderboards/{document=**} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /config/social {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
 
     // Anything not listed above is locked.
   }

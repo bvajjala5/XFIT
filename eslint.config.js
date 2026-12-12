@@ -102,6 +102,17 @@ export default [
     },
   },
 
+  // Firebase Cloud Functions: deployed as CommonJS (functions/package.json
+  // has no "type": "module"), so require/module/exports are real globals.
+  {
+    files: ['functions/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'commonjs',
+      globals: { ...globals.node },
+    },
+  },
+
   // Root config files (Vite/PostCSS/Tailwind) run in a Node context.
   {
     files: ['*.config.js', 'postcss.config.js', 'tailwind.config.js'],

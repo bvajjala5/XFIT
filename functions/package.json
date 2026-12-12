@@ -1,0 +1,16 @@
+{
+  "name": "uttar-fitness-functions",
+  "description": "Uttar Fitness server XP ledger, public profiles, and weekly leagues. Deploys only behind the config/social kill switch (see docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md Gate A).",
+  "private": true,
+  "main": "src/index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^5.1.0"
+  }
+}
