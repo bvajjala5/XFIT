@@ -19,3 +19,13 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Capacitor bridge: keep the runtime and all subclasses.
+-keep class com.getcapacitor.** { *; }
+-keep class * extends com.getcapacitor.** { *; }
+
+# Optional provider SDKs referenced by @capacitor-firebase/authentication but not used.
+-dontwarn com.facebook.CallbackManager$Factory
+-dontwarn com.facebook.CallbackManager
+-dontwarn com.facebook.FacebookCallback
+-dontwarn com.facebook.login.LoginManager
