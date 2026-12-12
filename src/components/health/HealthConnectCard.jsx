@@ -230,7 +230,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
           </p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
             {connected
-              ? 'Connected. Sync today’s metrics whenever you open the app.'
+              ? 'Connected. Tap “Sync now” to refresh today’s metrics.'
               : 'Read-only, on-device, and only after you allow it. Your choice per metric.'}
           </p>
         </div>
