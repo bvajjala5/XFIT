@@ -128,6 +128,29 @@ test('commit builder emits preconditions, masks, and server-time transforms', ()
   assert.equal(update.currentDocument.updateTime, '2026-01-01T00:00:00Z');
 });
 
+test('commit posts to the :commit endpoint URL (no trailing slash)', async () => {
+  const { createFirestoreRestClient } = await import('./social/firestoreRest.js');
+  let capturedUrl = '';
+  const client = createFirestoreRestClient({
+    env: {
+      FIREBASE_PROJECT_ID: 'demo-proj',
+      FIRESTORE_API_BASE: 'http://127.0.0.1:8080',
+    },
+    fetchImpl: async (url) => {
+      capturedUrl = url;
+      return { ok: true, status: 200, json: async () => ({}) };
+    },
+  });
+  await client.commit([{
+    op: 'create', path: 'handles/alice_fit', precondition: { exists: false },
+    fields: { uid: 'alice' },
+  }]);
+  assert.equal(
+    capturedUrl,
+    'http://127.0.0.1:8080/v1/projects/demo-proj/databases/(default)/documents:commit',
+  );
+});
+
 test('service-account JWT is correctly signed and token is cached', async () => {
   _resetTokenCache();
   const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });

@@ -268,7 +268,11 @@ export function createFirestoreRestClient({ env, fetchImpl = fetch }) {
 
     async commit(writes) {
       const body = buildCommitBody(writes, projectId);
-      const { res, parsed } = await request('POST', docUrl('') + ':commit', body);
+      const { res, parsed } = await request(
+        'POST',
+        `/v1/projects/${projectId}/databases/(default)/documents:commit`,
+        body,
+      );
       if (!res.ok) {
         throw new FirestoreRestError(parsed?.error?.message || `commit failed (${res.status})`, {
           rpcStatus: parsed?.error?.status || null,
