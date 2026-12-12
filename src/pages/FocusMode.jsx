@@ -108,7 +108,7 @@ export default function FocusMode() {
         </Link>
         <div>
           <h1 className="text-2xl font-black md:text-3xl">Focus Mode</h1>
-          <p className="text-sm text-muted-foreground">Camera-counted check-in · locks other apps while active</p>
+          <p className="text-sm text-muted-foreground">Camera-counted check-in · no app locking yet</p>
         </div>
       </header>
 
@@ -118,13 +118,13 @@ export default function FocusMode() {
           <h2 className="text-sm font-bold">What this does right now</h2>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          While a check-in is active, Focus Mode locks other apps on your phone and blocks notifications. You can turn it off at any time.
+          This is an in-app focus check-in. It does <span className="font-semibold text-foreground">not</span> lock other apps on your phone, block notifications, or control system settings. You can turn it off at any time.
         </p>
         <p className="text-xs leading-relaxed text-muted-foreground">
           The camera counts your reps on-device and finishes the check-in when you reach the target. Nothing is recorded or uploaded, and the camera stops as soon as you finish or turn it off.
         </p>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Emergency calling is never blocked.
+          OS-level app unlocking is planned for a later release after platform permission and safety review. Emergency calling is never blocked.
         </p>
       </GlassCard>
 
@@ -199,7 +199,7 @@ export default function FocusMode() {
           <CheckCircle2 className="mt-0.5 h-4 w-4 text-green-500" />
           <div>
             <p className="text-sm font-semibold">Check-in complete</p>
-            <p className="text-xs text-muted-foreground">The camera counted {target} {activity.label.toLowerCase()}. Other apps were locked while the check-in ran.</p>
+            <p className="text-xs text-muted-foreground">The camera counted {target} {activity.label.toLowerCase()}. This was an in-app check-in only — no apps are locked yet.</p>
           </div>
         </GlassCard>
       )}
