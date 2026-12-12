@@ -47,8 +47,11 @@ export default function UttarAILauncher({ open, onOpenChange, activeTab = 'Home'
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
         >
+          {/* No backdrop blur: blurring the full-screen WebView every frame
+              of the sheet animation is the main source of jank on low-end
+              GPUs. A plain scrim reads the same behind the opaque panel. */}
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60"
             onClick={close}
             aria-hidden="true"
           />
@@ -61,9 +64,11 @@ export default function UttarAILauncher({ open, onOpenChange, activeTab = 'Home'
             tabIndex={-1}
             data-active-tab={activeTab}
             data-ai-active={aiActive ? 'true' : undefined}
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 48, scale: 0.985 }}
-            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 32, scale: 0.99 }}
+            // Transform + opacity only: scaling the 92dvh panel repaints its
+            // shadow and contents every frame, which low-end GPUs hate.
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 48 }}
+            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 32 }}
             transition={{ type: 'spring', bounce: 0, duration: 0.34 }}
             className="relative flex h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[1.75rem] border border-border/60 bg-background shadow-[0_-20px_80px_-20px_rgba(0,0,0,0.8)] outline-none md:h-[min(86dvh,54rem)] md:rounded-[1.75rem]"
           >

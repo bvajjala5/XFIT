@@ -47,6 +47,18 @@ export default function AppLayout() {
   // Auto mode only schedules work when it is the saved preference.
   useAutoTheme();
 
+  // Warm the Uttar AI chunk during idle time after mount. Hover/focus
+  // preload cannot help a touch tap, and parsing the lazy chunk on the
+  // tap itself made the first AI open visibly lag on low-end phones.
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => preloadUttarAI(), { timeout: 2_500 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(preloadUttarAI, 2_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // Completed workouts are queued locally when the network is unavailable.
   // Flush them on launch, when the browser comes back online, and periodically
   // while the app stays open (signal in a gym basement comes and goes).
