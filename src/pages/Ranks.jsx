@@ -4,7 +4,7 @@ import {
   collection, doc, query, where, getDocs, getDoc, setDoc, updateDoc, addDoc,
   serverTimestamp, documentId,
 } from 'firebase/firestore/lite';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { joinLeaderboardViaWorker, leaveLeaderboardViaWorker, resolveFriendViaWorker } from '@/lib/socialAward';
 import { Trophy, Users, Globe2, ShieldCheck, Info, Copy, Check, UserPlus } from 'lucide-react';
 import GlassCard from '@/components/shared/GlassCard';
 import { useAuth } from '@/lib/AuthContext';
@@ -210,8 +210,6 @@ export default function Ranks() {
   const pendingOutgoing = pairs.filter((p) => p.status === 'pending' && p.requester === uid);
   const friendCode = userData?.friend_code || null;
 
-  const callFunction = (name) => httpsCallable(getFunctions(), name);
-
   const joinLeaderboard = async () => {
     if (joining) return;
     setJoining(true);
@@ -222,9 +220,10 @@ export default function Ranks() {
         return;
       }
       if (!joined) await updateUserData({ leaderboard_opt_in: true });
-      const result = await callFunction('joinLeaderboard')({ handle });
+      const result = await joinLeaderboardViaWorker(handle);
+      if (!result.ok) throw new Error(result.error || 'Could not join the leaderboard. Please try again.');
       await refreshUserData?.();
-      toast.success(`Welcome to Rank, @${result.data?.handle || handle}`);
+      toast.success(`Welcome to Rank, @${result.handle || handle}`);
     } catch (error) {
       toast.error(error?.message || 'Could not join the leaderboard. Please try again.');
       await refreshUserData?.();
@@ -237,7 +236,8 @@ export default function Ranks() {
     if (leaving) return;
     setLeaving(true);
     try {
-      await callFunction('leaveLeaderboard')({});
+      const left = await leaveLeaderboardViaWorker();
+      if (!left.ok) throw new Error(left.error || 'Could not leave the leaderboard. Please try again.');
       await updateUserData({ leaderboard_opt_in: false });
       await refreshUserData?.();
       toast.success('You left the leaderboard. Your profile is no longer visible.');
@@ -268,8 +268,9 @@ export default function Ranks() {
     try {
       const value = addValue.trim();
       if (!value) return;
-      const resolved = await callFunction('resolveFriend')({ by: addMode, value });
-      const targetUid = resolved.data?.uid;
+      const resolved = await resolveFriendViaWorker(addMode, value);
+      if (!resolved.ok) throw new Error(resolved.error || 'No user found.');
+      const targetUid = resolved.uid;
       if (!targetUid) throw new Error('No user found.');
       const id = pairId(uid, targetUid);
       const existing = await getDoc(doc(db, 'friendships', id));

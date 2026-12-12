@@ -35,6 +35,7 @@ import {
   requestHealthPermissions,
   revokeHealthPermissions,
 } from './nativeHealth';
+import { awardAfterWrite } from './socialAward';
 
 const DISCONNECT_WINDOW_DAYS = 30;
 
@@ -99,7 +100,7 @@ export async function syncHealthForUser({
     return { status: 'skipped', reason: 'unsupported' };
   }
 
-  return syncHealth({
+  const result = await syncHealth({
     now,
     reason,
     lastSyncAtMs,
@@ -120,6 +121,13 @@ export async function syncHealthForUser({
     },
     updateUser,
   });
+
+  if (result.status === 'written') {
+    // Server re-reads the health log and awards only the delta since the
+    // last sync (idempotent by tracker doc). Fire-and-forget.
+    void awardAfterWrite({ kind: 'health', date: result.date });
+  }
+  return result;
 }
 
 /**

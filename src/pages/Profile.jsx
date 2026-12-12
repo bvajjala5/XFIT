@@ -361,8 +361,9 @@ export default function Profile() {
               if (!next && userData?.handle) {
                 // Leaving deletes the public projection, handle claim, and
                 // friend code server-side (ledger stays private to the user).
-                const { getFunctions, httpsCallable } = await import('firebase/functions');
-                await httpsCallable(getFunctions(), 'leaveLeaderboard')({});
+                const { leaveLeaderboardViaWorker } = await import('@/lib/socialAward');
+                const left = await leaveLeaderboardViaWorker();
+                if (!left.ok) throw new Error(left.error || 'leave failed');
               }
               await updateUserData({ leaderboard_opt_in: next });
               toast.success(next ? 'Rank tab added' : 'Rank tab hidden');

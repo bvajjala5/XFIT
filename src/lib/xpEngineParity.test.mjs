@@ -1,19 +1,18 @@
-// Parity guard: the server XP engine (functions/src/xpEngine.js) must
-// produce exactly the web preview arithmetic (src/lib/xpPreview.js) for
-// health sections. If these drift, leaderboard XP would differ from the
-// preview users already see. Workout XP exists only server-side.
+// Parity guard: the server XP engine (worker/social/xpEngine.js, Option B
+// Worker runtime) must produce exactly the web preview arithmetic
+// (src/lib/xpPreview.js) for health sections. If these drift, leaderboard
+// XP would differ from the preview users already see. Workout XP exists
+// only server-side and is covered by worker/social.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import {
   stepsXp,
   distanceXp,
   caloriesXp,
   sleepXp,
 } from './xpPreview.js';
+import * as engine from '../../worker/social/xpEngine.js';
 
-const require = createRequire(import.meta.url);
-const engine = require('../../functions/src/xpEngine.js');
 const HEALTH = 'health_connect';
 
 test('steps parity across ranges and caps', () => {

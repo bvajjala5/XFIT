@@ -2,6 +2,7 @@ import { db } from './firestore'
 import { doc, setDoc, Timestamp } from 'firebase/firestore/lite'
 import { track } from './usageAnalytics'
 import { coerceDate, isValidCompletedWorkout } from './workoutLogs'
+import { awardAfterWrite } from './socialAward'
 
 // Firestore's lite SDK does not keep an offline write queue, so completed
 // sessions get a durable local entry first. Writes use a client-generated id,
@@ -89,7 +90,11 @@ function writeEntry(entry) {
       firestoreData(entry.mirror.data || {}, when),
     ))
   }
-  return Promise.all(writes)
+  return Promise.all(writes).then(() => {
+    // Server XP accrual is a separate idempotent endpoint call; the
+    // Worker re-reads this log doc before awarding anything.
+    void awardAfterWrite({ kind: 'workout', logId: entry.id });
+  })
 }
 
 function withTimeout(promise, ms) {
