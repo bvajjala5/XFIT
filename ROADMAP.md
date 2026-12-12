@@ -423,6 +423,22 @@ entitlements, or wording changes from this note without explicit approval.
   Data Safety, tester copy, and Changelog so they no longer claim there is no
   paid plan.
 
+### Planned Pro scope (added 2026-12-12, not approved, not started)
+
+If a Pro tier is ever added, the planned scope is:
+
+- **Higher AI usage.** Pro includes higher AI usage: each user gets their
+  share of AI features for free with a small limit.
+- **Pro-only AI features.**
+  - Food logging with a picture (photo analysis).
+  - More AI cards on the screens: some cards are on the current/free set,
+    more are Pro-only.
+  - Anything that uses up AI (any feature that consumes AI usage beyond the
+    free share) is Pro-only.
+- The free/current tier keeps the core AI features (chat, Form Check AI tips,
+  meal-text AI parsing, and the current set of AI cards) and still has no
+  paywall, quota, ads, IAP, or subscription UI.
+
 ## Beginner first-run setup — v5 candidate (closed-tester feedback, 2026-12-03)
 
 A closed tester confirmed that v4 looks and works better, but said a beginner
