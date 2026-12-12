@@ -13,6 +13,7 @@ import BrandMark, { BrandEmblem } from '@/components/brand/BrandMark';
 import { applyResolvedTheme, getThemeMode, resolveTheme, THEME_KEY } from '@/lib/theme';
 import { applyAccent, getAccent, ACCENT_KEY } from '@/lib/accent';
 import useAutoTheme from '@/hooks/useAutoTheme';
+import { useSocialEnabled } from '@/lib/socialConfig';
 
 // Profile opens from the Home avatar instead of a tab. Rank is opt-in so
 // people who ignore the leaderboard never see a button they don't use.
@@ -26,9 +27,12 @@ export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, userData } = useAuth();
-  const navItems = useMemo(() => userData?.leaderboard_opt_in === true
+  // Kill switch (config/social): missing/off hides Rank entirely, even for
+  // opted-in users, without affecting any other tab.
+  const socialEnabled = useSocialEnabled(user?.uid);
+  const navItems = useMemo(() => (userData?.leaderboard_opt_in === true && socialEnabled)
     ? [...BASE_NAV_ITEMS, { path: '/ranks', icon: Trophy, label: 'Rank' }]
-    : BASE_NAV_ITEMS, [userData?.leaderboard_opt_in]);
+    : BASE_NAV_ITEMS, [userData?.leaderboard_opt_in, socialEnabled]);
   const queryClient = useQueryClient();
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrefill, setAiPrefill] = useState(null);

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { auth } from '@/lib/firebase';
 import { db } from '@/lib/firestore';
 import { deleteUser } from 'firebase/auth';
-import { collection, getDocs, getDoc, deleteDoc, doc, query, where } from 'firebase/firestore/lite';
+import { collection, getDocs, getDoc, deleteDoc, updateDoc, doc, query, where } from 'firebase/firestore/lite';
 import { useAuth } from '@/lib/AuthContext';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { clearAppCaches } from '@/lib/cache';
@@ -198,16 +198,37 @@ export default function Profile() {
     track('deletion_requested');
     try {
       for (const c of USER_DATA_COLLECTIONS) {
-        const snap = await getDocs(collection(db,'users',user.uid,c));
-        for (const d of snap.docs) {
-          // Firestore keeps subcollections alive when a parent doc is deleted.
-          for (const child of nestedCollectionsFor(c)) {
-            const children = await getDocs(collection(db,'users',user.uid,c,d.id,child));
-            for (const entry of children.docs) await deleteDoc(entry.ref);
+        // Per-collection isolation: server-owned XP collections (1.4.0) deny
+        // client deletes by design. A denied collection must not abort the
+        // whole deletion — the server orphan sweep removes leftovers.
+        try {
+          const snap = await getDocs(collection(db,'users',user.uid,c));
+          for (const d of snap.docs) {
+            // Firestore keeps subcollections alive when a parent doc is deleted.
+            for (const child of nestedCollectionsFor(c)) {
+              const children = await getDocs(collection(db,'users',user.uid,c,d.id,child));
+              for (const entry of children.docs) await deleteDoc(entry.ref);
+            }
+            await deleteDoc(d.ref);
           }
-          await deleteDoc(d.ref);
+        } catch (collectionError) {
+          console.warn(`Deletion skipped collection ${c} (server sweep will finish it):`, collectionError?.code);
         }
       }
+      // Top-level social docs (1.4.0): best-effort here, server sweep is the
+      // backstop for anything rules deny to the client.
+      const safeSocialDelete = async (promise) => { try { await promise; } catch { /* sweep handles */ } };
+      await safeSocialDelete(deleteDoc(doc(db, 'profiles', user.uid)));
+      if (userData?.handle) await safeSocialDelete(deleteDoc(doc(db, 'handles', userData.handle)));
+      if (userData?.friend_code) await safeSocialDelete(deleteDoc(doc(db, 'friendCodes', userData.friend_code)));
+      await safeSocialDelete((async () => {
+        const pairs = await getDocs(query(collection(db, 'friendships'), where('members', 'array-contains', user.uid)));
+        for (const d of pairs.docs) await deleteDoc(d.ref);
+      })());
+      await safeSocialDelete((async () => {
+        const mine = await getDocs(query(collection(db, 'reports'), where('reporter', '==', user.uid)));
+        for (const d of mine.docs) await updateDoc(d.ref, { reporter: 'deleted-user' });
+      })());
       // Remove public community workouts this user published, so deletion is complete.
       const shared = await getDocs(query(collection(db, 'sharedWorkouts'), where('sharedBy', '==', user.uid)));
       for (const d of shared.docs) await deleteDoc(d.ref);
@@ -316,7 +337,7 @@ export default function Profile() {
           <div className="min-w-0">
             <p className="text-sm font-semibold">Leaderboard</p>
             <p className="text-[10px] leading-relaxed text-muted-foreground">
-              Off by default. Connect a health app first, then turn this on to add the optional Rank tab. Nothing is shared publicly yet.
+              Off by default. Connect a health app first, then turn this on to join the optional leaderboard. Your profile is visible only to other opted-in users, and only while you stay joined.
             </p>
           </div>
         </div>
@@ -337,6 +358,12 @@ export default function Profile() {
               return;
             }
             try {
+              if (!next && userData?.handle) {
+                // Leaving deletes the public projection, handle claim, and
+                // friend code server-side (ledger stays private to the user).
+                const { getFunctions, httpsCallable } = await import('firebase/functions');
+                await httpsCallable(getFunctions(), 'leaveLeaderboard')({});
+              }
               await updateUserData({ leaderboard_opt_in: next });
               toast.success(next ? 'Rank tab added' : 'Rank tab hidden');
             } catch {

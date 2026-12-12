@@ -862,6 +862,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         workout_category: workout?.category||'',
         completedAt: new Date().toISOString(),
         duration_seconds: totalTime,
+        // Server XP validation inputs (1.4.0): target is re-sanitized and
+        // capped server-side; never trust these without the engine checks.
+        target_seconds: Math.round(expectedSeconds),
+        planned_sets: sessionProgress(session).total,
         calories_burned: caloriesFor(totalTime),
         exercises_completed: completedExerciseCount(session),
         sets: flattenSets(session),

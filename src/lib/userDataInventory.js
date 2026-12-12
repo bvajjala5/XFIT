@@ -19,6 +19,12 @@ export const USER_DATA_COLLECTIONS = Object.freeze([
   'checkins',
   'followers',
   'analyticsDays',
+  // Social/XP (1.4.0, server-written; see docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md).
+  // blocks entries are `users/{uid}/blocks/{targetUid}` owned by the user.
+  'xpEvents',
+  'xpHealthDaily',
+  'xpDaily',
+  'blocks',
 ])
 
 // Firestore does not delete subcollections when their parent document is
