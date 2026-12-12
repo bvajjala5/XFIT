@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   collection, doc, query, where, getDocs, getDoc, setDoc, updateDoc, addDoc,
-  serverTimestamp, onSnapshot, documentId,
+  serverTimestamp, documentId,
 } from 'firebase/firestore/lite';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Trophy, Users, Globe2, ShieldCheck, Info, Copy, Check, UserPlus } from 'lucide-react';
@@ -45,6 +45,25 @@ async function fetchProfiles(uids) {
     snap.docs.forEach((d) => map.set(d.id, d.data()));
   }
   return map;
+}
+
+async function fetchSocialData(uid) {
+  const [profileRes, pairRes, blockRes] = await Promise.allSettled([
+    getDoc(doc(db, 'profiles', uid)),
+    getDocs(query(collection(db, 'friendships'), where('members', 'array-contains', uid))),
+    getDocs(collection(db, 'users', uid, 'blocks')),
+  ]);
+  return {
+    profile: profileRes.status === 'fulfilled'
+      ? (profileRes.value.exists() ? profileRes.value.data() : null)
+      : undefined,
+    pairs: pairRes.status === 'fulfilled'
+      ? pairRes.value.docs.map((d) => ({ id: d.id, ...d.data() }))
+      : undefined,
+    blocks: blockRes.status === 'fulfilled'
+      ? new Set(blockRes.value.docs.map((d) => d.id))
+      : undefined,
+  };
 }
 
 function Avatar({ url, handle }) {
@@ -96,30 +115,40 @@ export default function Ranks() {
   );
   const hasClaimedProfile = !!profile;
 
-  useEffect(() => {
-    if (!uid || !joined) return undefined;
-    return onSnapshot(doc(db, 'profiles', uid), (snap) => {
-      setProfileState({ uid, data: snap.exists() ? snap.data() : null });
-    }, () => setProfileState({ uid, data: null }));
-  }, [uid, joined]);
+  // Lite SDK has no listeners: load on mount/foreground/minute poll, and
+  // re-load after every mutation handler below.
+  const applySocialData = useCallback((data) => {
+    if (!data) return;
+    if (data.profile !== undefined) setProfileState({ uid, data: data.profile });
+    if (data.pairs !== undefined) setPairsState({ uid, rows: data.pairs });
+    if (data.blocks !== undefined) setBlockedState({ uid, set: data.blocks });
+  }, [uid]);
+
+  const refreshAfterMutation = async () => {
+    if (!uid || !joined || !socialEnabled) return;
+    applySocialData(await fetchSocialData(uid));
+  };
 
   useEffect(() => {
     if (!uid || !joined || !socialEnabled) return undefined;
-    return onSnapshot(
-      query(collection(db, 'friendships'), where('members', 'array-contains', uid)),
-      (snap) => setPairsState({ uid, rows: snap.docs.map((d) => ({ id: d.id, ...d.data() })) }),
-      () => setPairsState({ uid, rows: [] }),
-    );
-  }, [uid, joined, socialEnabled]);
-
-  useEffect(() => {
-    if (!uid || !joined || !socialEnabled) return undefined;
-    return onSnapshot(
-      collection(db, 'users', uid, 'blocks'),
-      (snap) => setBlockedState({ uid, set: new Set(snap.docs.map((d) => d.id)) }),
-      () => setBlockedState({ uid, set: new Set() }),
-    );
-  }, [uid, joined, socialEnabled]);
+    let cancelled = false;
+    const apply = () => {
+      fetchSocialData(uid).then((data) => {
+        if (!cancelled) applySocialData(data);
+      });
+    };
+    apply();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') apply();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(apply, 60_000);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
+  }, [uid, joined, socialEnabled, applySocialData]);
 
   const acceptedPairs = useMemo(
     () => pairs.filter((p) => p.status === 'accepted'),
@@ -143,9 +172,22 @@ export default function Ranks() {
   );
   useEffect(() => {
     if (!myLeagueDocId || !socialEnabled) return undefined;
-    return onSnapshot(doc(db, 'leaderboards', myLeagueDocId), (snap) => {
-      setLeagueState({ docId: myLeagueDocId, rows: snap.exists() ? (snap.data().rows || []) : [] });
-    }, () => setLeagueState({ docId: myLeagueDocId, rows: [] }));
+    let cancelled = false;
+    const loadLeague = () => {
+      getDoc(doc(db, 'leaderboards', myLeagueDocId))
+        .then((snap) => {
+          if (!cancelled) setLeagueState({ docId: myLeagueDocId, rows: snap.exists() ? (snap.data().rows || []) : [] });
+        })
+        .catch(() => {
+          if (!cancelled) setLeagueState({ docId: myLeagueDocId, rows: [] });
+        });
+    };
+    loadLeague();
+    const timer = window.setInterval(loadLeague, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, [myLeagueDocId, socialEnabled]);
 
   useEffect(() => {
@@ -214,6 +256,7 @@ export default function Ranks() {
         ...(status === 'accepted' ? { acceptedAt: serverTimestamp() } : {}),
         ...extra,
       });
+      await refreshAfterMutation();
     } catch {
       toast.error('Could not update that request. Please try again.');
     }
@@ -244,6 +287,7 @@ export default function Ranks() {
       });
       setAddValue('');
       toast.success('Friend request sent');
+      await refreshAfterMutation();
     } catch (error) {
       toast.error(error?.message || 'Could not send that request.');
     } finally {
@@ -265,6 +309,7 @@ export default function Ranks() {
         }).catch(() => {});
       }
       toast.success('User blocked. They will not appear in your leaderboards.');
+      await refreshAfterMutation();
     } catch {
       toast.error('Could not block that user.');
     }
@@ -282,6 +327,7 @@ export default function Ranks() {
       });
       setReportFor(null);
       toast.success('Report received. We review reports within 7 days.');
+      await refreshAfterMutation();
     } catch {
       toast.error('Could not send that report. Please try again.');
     }
