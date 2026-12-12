@@ -143,7 +143,7 @@ export default function Ranks() {
   );
   useEffect(() => {
     if (!myLeagueDocId || !socialEnabled) return undefined;
-    return onSnapshot(doc(db, 'leaderboards', 'global', myLeagueDocId), (snap) => {
+    return onSnapshot(doc(db, 'leaderboards', myLeagueDocId), (snap) => {
       setLeagueState({ docId: myLeagueDocId, rows: snap.exists() ? (snap.data().rows || []) : [] });
     }, () => setLeagueState({ docId: myLeagueDocId, rows: [] }));
   }, [myLeagueDocId, socialEnabled]);
