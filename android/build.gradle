@@ -10,6 +10,9 @@ buildscript {
         // AGP 8.9.1+ is required to compile against Android 16 (API 36).
         classpath 'com.android.tools.build:gradle:8.9.1'
         classpath 'com.google.gms:google-services:4.4.2'
+        // App-module Kotlin (Focus guard plugin), aligned with
+        // @capacitor/health-fitness's Kotlin 2.2.20 default.
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20"
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files

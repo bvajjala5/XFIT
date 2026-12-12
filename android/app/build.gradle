@@ -1,4 +1,9 @@
 apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+kotlin {
+    jvmToolchain(21)
+}
 
 // Release signing is optional until a Play Console upload key is created.
 // Copy android/keystore.properties.example to android/keystore.properties and
