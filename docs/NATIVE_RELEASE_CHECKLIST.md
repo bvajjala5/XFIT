@@ -110,6 +110,8 @@ Same sequence as 1.1.1, with these specifics. Implementation detail, plugin choi
 
 ## 1.2.0 tester notes (draft)
 
+Paste-ready Play "What's new", tester message and listing insert: `docs/PLAY_RELEASE_NOTES_1.2.0.md`.
+
 - "Settings → Profile → Health data now lets you choose Apple Health or Google Health. Nothing is read until you connect and approve the permission, and you can allow some metrics and decline others."
 - "Insights shows where each number came from: Health Connect or a manual entry."
 - "Focus Mode is in-app only in this build. It never locks other apps, and emergency calling always works."

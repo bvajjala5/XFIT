@@ -21,7 +21,7 @@
     "@capacitor/android": "^8.7.1",
     "@capacitor/core": "^8.7.1",
     "@capacitor/health-fitness": "^1.0.4",
-    "@capacitor/ios": "^7.6.10",
+    "@capacitor/ios": "^8.7.1",
     "@mediapipe/tasks-vision": "^1.2.3",
     "@radix-ui/react-alert-dialog": "^1.1.6",
     "@radix-ui/react-progress": "^1.1.2",
