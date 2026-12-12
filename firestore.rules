@@ -36,11 +36,13 @@ service cloud.firestore {
       allow read: if isOwner(uid);
       allow write: if false;
     }
-    match /users/{uid}/{document=**} {
+    match /users/{uid}/{collection}/{docId} {
       allow read, write: if isOwner(uid)
-        && !document.matches('xpEvents/.*')
-        && !document.matches('xpHealthDaily/.*')
-        && !document.matches('xpDaily/.*');
+        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily']);
+    }
+    match /users/{uid}/{collection}/{docId}/{rest=**} {
+      allow read, write: if isOwner(uid)
+        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily']);
     }
 
     // Following someone writes a doc into THEIR followers list, keyed by your uid.
@@ -104,7 +106,9 @@ service cloud.firestore {
         && request.resource.data.members == resource.data.members
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
              ['status', 'updatedAt', 'acceptedAt', 'blockedBy'])
-        && request.resource.data.status in ['accepted', 'declined', 'removed', 'blocked'];
+        && ((request.auth.uid != resource.data.requester
+             && request.resource.data.status in ['accepted', 'declined'])
+            || request.resource.data.status in ['removed', 'blocked']);
       allow delete: if false;
     }
     match /reports/{id} {

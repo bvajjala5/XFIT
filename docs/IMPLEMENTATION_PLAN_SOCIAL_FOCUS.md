@@ -87,7 +87,7 @@ Firestore REST + a service-account key secret. More code, same trust model.
 | `friendships/{pairId}` | Client create as `pending` (rules-limited), status transitions by member rules | Members |
 | `users/{uid}/blocks/{targetUid}` (or `blocks/{uid}/blocked/{targetUid}` per spec) | Owner | Owner only |
 | `reports/{reportId}` | Client create-only, enum reason, no free text | Admin claim only (queue worked via admin-desktop service account) |
-| `leaderboards/global/{league}` | Server (scheduled) | Signed-in opted-in users |
+| `leaderboards/{weekKey}_{league}` | Server (scheduled) | Signed-in opted-in users |
 | `config/social` | Admin/server | All signed-in (kill switch + test allowlist) |
 
 `pairId` is the sorted `${uidA}_${uidB}` so both sides address one document.
@@ -130,7 +130,7 @@ ledger timestamps (local day from the log's own date fields, sanity-checked).
   docs only if friend counts/read costs demand it.
 - **Global: weekly leagues.** Scheduled function (weekly rollover) buckets
   opted-in users by prior-week XP percentile into leagues (e.g. Bronze →
-  Diamond bands); `leaderboards/global/{leagueId}` stores `uid + weeklyXp`
+  Diamond bands); `leaderboards/{weekKey}_{league}` stores `uid + weeklyXp`
   rows only, read joins `profiles` for display. No raw worldwide top-100.
   **Decision (D4): weekly leagues (recommended) vs all-time board.**
 

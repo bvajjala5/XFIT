@@ -424,7 +424,7 @@ exports.weeklyLeagueRollover = onSchedule(
     }
     for (const [league, rows] of leagueRows.entries()) {
       rows.sort((a, b) => b.weeklyXp - a.weeklyXp);
-      await db.doc(`leaderboards/global/${monday}_${league}`).set({
+      await db.doc(`leaderboards/${monday}_${league}`).set({
         weekKey: monday,
         league,
         rows: rows.slice(0, 1000),
