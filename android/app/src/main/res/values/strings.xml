@@ -4,4 +4,6 @@
     <string name="title_activity_main">Uttar Fitness</string>
     <string name="package_name">com.uttar.fitness</string>
     <string name="custom_url_scheme">com.uttar.fitness</string>
+    <string name="privacy_policy_url">https://xfit-bpe.pages.dev/privacy</string>
 </resources>
+
