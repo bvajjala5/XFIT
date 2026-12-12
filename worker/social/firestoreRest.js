@@ -188,9 +188,11 @@ export function buildCommitBody(writes, projectId) {
         });
       }
       const update = { name, fields };
-      if (write.mask?.length) update.updateMask = { fieldPaths: write.mask };
       return {
         update,
+        // updateMask is a sibling of `update` in the REST Write message,
+        // not a field of the Document inside it.
+        ...(write.mask?.length ? { updateMask: { fieldPaths: write.mask } } : {}),
         ...(transforms.length ? { updateTransforms: transforms } : {}),
         ...(currentDocument ? { currentDocument } : {}),
       };

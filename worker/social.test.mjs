@@ -124,7 +124,8 @@ test('commit builder emits preconditions, masks, and server-time transforms', ()
   const [create, update] = body.writes;
   assert.equal(create.currentDocument.exists, false);
   assert.equal(create.updateTransforms[0].setToServerValue, 'REQUEST_TIME');
-  assert.deepEqual(update.update.updateMask.fieldPaths, ['xpTotal', 'handle']);
+  assert.deepEqual(update.updateMask.fieldPaths, ['xpTotal', 'handle']);
+  assert.equal(update.update.updateMask, undefined);
   assert.equal(update.currentDocument.updateTime, '2026-01-01T00:00:00Z');
 });
 
