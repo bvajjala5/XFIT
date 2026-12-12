@@ -304,6 +304,16 @@ export async function syncHealth({
 
   // Manual precedence can swallow every metric for the day.
   if (!payload && weight == null) {
+    // No successful read at all (every metric denied/unavailable/error)
+    // is not "nothing new": Health Connect is missing, unconfigured, or
+    // access was revoked. Report it distinctly so the UI does not present
+    // a failed sync as an empty-but-fine one.
+    const anySuccessfulRead = Object.values(metricStates).some(
+      (state) => state === 'no_data' || state === 'manual_kept',
+    );
+    if (!anySuccessfulRead) {
+      return { status: 'unavailable', date, metricStates, applied, weight: null };
+    }
     return { status: 'empty', date, metricStates, applied, weight: null };
   }
 

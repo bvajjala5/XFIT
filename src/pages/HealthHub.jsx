@@ -447,6 +447,8 @@ export default function HealthHub({ embedded = false } = {}) {
         queryClient.invalidateQueries({ queryKey: ['health-log-today', user.uid] });
       } else if (result.status === 'empty') {
         toast('Nothing new to sync');
+      } else if (result.status === 'unavailable') {
+        toast.error('Health Connect is not available');
       } else {
         toast.error('Sync skipped');
       }

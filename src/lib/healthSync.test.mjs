@@ -332,8 +332,22 @@ test('a rejected read is classified, not thrown', async () => {
     updateUser: async () => assert.fail('must not update'),
   });
 
-  assert.equal(result.status, 'empty');
+  // No read succeeded, so this is not an empty sync: access is unavailable.
+  assert.equal(result.status, 'unavailable');
   assert.ok(Object.values(result.metricStates).every((state) => state === 'denied'));
+});
+
+test('missing Health Connect on every metric reports unavailable, not empty', async () => {
+  const result = await syncHealth({
+    reason: 'manual',
+    readMetric: async () => ({ ok: false, code: 'OS-PLUG-HLFT-0301' }),
+    writeHealthLog: async () => assert.fail('must not write'),
+    writeWeight: async () => assert.fail('must not write'),
+    updateUser: async () => assert.fail('must not update'),
+  });
+
+  assert.equal(result.status, 'unavailable');
+  assert.ok(Object.values(result.metricStates).every((state) => state === 'unavailable'));
 });
 
 test('no data today leaves fields untouched instead of writing 0', async () => {

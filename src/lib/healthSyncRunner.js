@@ -152,6 +152,10 @@ export async function connectHealth({
     return { ok: false, reason: sync.reason };
   }
 
+  if (sync.status === 'unavailable') {
+    return { ok: false, reason: 'unavailable', metricStates: sync.metricStates };
+  }
+
   const metricStates = mapPermissionStates(sync.metricStates);
   const granted = Object.values(metricStates).some((state) => state === 'granted');
   if (!granted) {

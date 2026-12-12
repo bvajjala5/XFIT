@@ -107,8 +107,14 @@ export default function HealthConnectCard({ className = '' } = {}) {
 
       if (result.ok) {
         track('health_permission_granted', { provider: 'google' });
-        track('health_sync_completed', { provider: 'google' });
-        toast.success('Google Health connected');
+        if (result.sync?.status === 'written') {
+          track('health_sync_completed', { provider: 'google' });
+          toast.success('Google Health connected');
+        } else {
+          // Permission granted, but the store returned no readings yet.
+          // Say so plainly instead of implying a sync happened.
+          toast.success('Google Health connected — no health data yet');
+        }
       } else if (result.reason === 'denied') {
         track('health_permission_denied', { provider: 'google' });
         toast('No access granted', {
@@ -146,6 +152,8 @@ export default function HealthConnectCard({ className = '' } = {}) {
         toast.success('Health data synced');
       } else if (result.status === 'empty') {
         toast('Nothing new to sync');
+      } else if (result.status === 'unavailable') {
+        toast.error('Health Connect is not available');
       } else {
         toast.error('Sync skipped');
       }
