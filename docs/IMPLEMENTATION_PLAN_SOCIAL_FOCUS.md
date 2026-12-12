@@ -63,16 +63,20 @@ by them. Closed-testing builds may carry the feature earlier.
 
 ## 3. Track A — Social backend (1.4.0)
 
-### 3.1 Server runtime: recommendation
+### 3.1 Server runtime: decision (2026-12-12)
 
-**Cloud Functions (2nd gen) on Firestore triggers**, per `XP_MODEL_SPEC.md`
-preference order. Reasons: triggers on workout/health-log writes are
-authoritative (no client call to forge/replay), no new hosting surface, Blaze
-already enabled, Firebase emulator tests cover rules+functions locally.
+**Cloud Functions were the first choice and are implemented locally, but the
+Gate A deploy proved the project is on the Spark plan (no Blaze), which
+Cloud Functions require.** The user elected the fallback instead of upgrading:
 
-Fallback if Functions prove undesirable: extend the existing Worker with
-Firestore REST + a service-account key secret. More code, same trust model.
-**Decision requested at approval (D1).**
+**Worker + Firestore REST (Option B, implemented in `worker/social/`).**
+The client calls `/social/award-after-write` after log writes; the Worker
+re-reads the log document server-side and computes XP itself, so the trust
+model is unchanged (the client supplies only a log ID/date, never amounts).
+Transactions become REST commits with exists/updateTime preconditions and
+retry-on-conflict. The Functions code was removed to avoid two drifting
+server implementations (git history retains it; the XP engine moved to
+`worker/social/xpEngine.js`, parity-tested against `xpPreview.js`).
 
 ### 3.2 Data model
 

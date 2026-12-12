@@ -14,6 +14,13 @@ GEMINI_MODEL = "gemini-3.5-flash"
 ALLOWED_ORIGINS = "https://xfit-bpe.pages.dev,https://xfit-723dd.web.app,https://localhost,capacitor://localhost"
 # GEMINI_MODEL = "gemini-2.0-flash"
 
-# Secret (NOT stored in this file) — set with:  npx wrangler secret put GEMINI_API_KEY
+[triggers]
+# Social league rollover (Mon 05:00 UTC) + orphan sweep (daily 06:00 UTC).
+# Both no-op while config/social is disabled (see worker/social/handlers.js).
+crons = ["0 5 * * 1", "0 6 * * *"]
+
+# Secrets (NOT stored in this file) — set with:  npx wrangler secret put GEMINI_API_KEY
+#   FIREBASE_SERVICE_ACCOUNT_JSON (service-account key JSON for Firestore REST;
+#   set via `npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON < key.json`)
 # Uttar AI is included free with every account. The only limit is the best-effort
 # abuse guard in index.js (10 requests/min per user); no KV or billing is required.

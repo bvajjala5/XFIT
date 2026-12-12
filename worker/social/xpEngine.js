@@ -1,3 +1,7 @@
+// ESM port of functions/src/xpEngine.js for the Cloudflare Worker runtime
+// (Option B: no Blaze plan). The two implementations are kept identical by
+// src/lib/xpEngineParity.test.mjs — if you change arithmetic here, change
+// functions/src/xpEngine.js too and keep parity green.
 // Pure XP arithmetic for the server ledger (no Firebase imports, so it is
 // unit-testable in plain Node and importable from the repo parity test).
 //
@@ -274,7 +278,7 @@ function leagueForWeeklyXp(weeklyXp) {
   return 'Bronze';
 }
 
-module.exports = {
+export {
   HEALTH_CONNECT_SOURCE,
   XP_SECTION_CAPS,
   HEALTH_DAILY_CAP,

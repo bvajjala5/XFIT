@@ -1,0 +1,264 @@
+// Worker social unit tests: REST codec/JWT minting + handler flows over an
+// in-memory fake Firestore client (precondition + updateMask semantics).
+// Run in the root suite: node --test worker/social.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import {
+  SERVER_TIMESTAMP,
+  FirestoreRestError,
+  encodeValue,
+  decodeValue,
+  buildCommitBody,
+  parseServiceAccount,
+  mintAccessToken,
+  _resetTokenCache,
+} from './social/firestoreRest.js';
+import { createSocialHandlers } from './social/handlers.js';
+
+function preconditionError() {
+  return new FirestoreRestError('precondition failed', { rpcStatus: 'FAILED_PRECONDITION', httpStatus: 400 });
+}
+
+class FakeFirestore {
+  constructor() {
+    this.docs = new Map();
+    this.counter = 0;
+    this.commitCount = 0;
+  }
+
+  seed(path, data) {
+    this.docs.set(path, { data: structuredClone(data), updateTime: String(++this.counter) });
+  }
+
+  async getDoc(path) {
+    const entry = this.docs.get(path);
+    if (!entry) return { exists: false, data: null, updateTime: null, name: null, path };
+    return {
+      exists: true,
+      data: structuredClone(entry.data),
+      updateTime: entry.updateTime,
+      name: `projects/test/databases/(default)/documents/${path}`,
+      path,
+    };
+  }
+
+  async commit(writes) {
+    this.commitCount += 1;
+    for (const write of writes) {
+      const current = this.docs.get(write.path);
+      const pre = write.precondition;
+      if (pre?.exists === false && current) throw preconditionError();
+      if (pre?.exists === true && !current) throw preconditionError();
+      if (pre?.updateTime && (!current || current.updateTime !== pre.updateTime)) throw preconditionError();
+    }
+    for (const write of writes) {
+      if (write.op === 'delete') {
+        this.docs.delete(write.path);
+        continue;
+      }
+      const current = this.docs.get(write.path);
+      const next = structuredClone(current?.data || {});
+      const fields = write.fields || {};
+      const applyFields = (obj) => {
+        for (const [key, value] of Object.entries(obj)) {
+          next[key] = value === SERVER_TIMESTAMP ? new Date().toISOString() : structuredClone(value);
+        }
+      };
+      if (write.mask?.length) {
+        for (const key of write.mask) {
+          if (!(key in fields)) delete next[key];
+        }
+        applyFields(fields);
+      } else {
+        for (const key of Object.keys(next)) delete next[key];
+        applyFields(fields);
+      }
+      this.docs.set(write.path, { data: next, updateTime: String(++this.counter) });
+    }
+  }
+
+  async runQuery(collectionId, { filters = [], limit = 500, startAfterName = null, parentPath = null } = {}) {
+    const prefix = parentPath ? `${parentPath}/${collectionId}/` : `${collectionId}/`;
+    let entries = [...this.docs.entries()]
+      .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
+      .map(([path, entry]) => ({
+        path,
+        name: `projects/test/databases/(default)/documents/${path}`,
+        data: structuredClone(entry.data),
+        updateTime: entry.updateTime,
+      }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    for (const filter of filters) {
+      entries = entries.filter((entry) => {
+        const value = entry.data[filter.field];
+        if (filter.op === 'array-contains') return Array.isArray(value) && value.includes(filter.value);
+        return value === filter.value;
+      });
+    }
+    if (startAfterName) entries = entries.filter((entry) => entry.name > startAfterName);
+    return entries.slice(0, limit);
+  }
+}
+
+test('REST codec round-trips typed values', () => {
+  const original = {
+    s: 'hello', i: 42, f: 1.5, b: true, n: null,
+    arr: [1, 'two'], map: { nested: 'x' },
+  };
+  assert.deepEqual(decodeValue(encodeValue(original)), original);
+});
+
+test('commit builder emits preconditions, masks, and server-time transforms', () => {
+  const body = buildCommitBody([
+    {
+      op: 'create', path: 'handles/alice_fit', precondition: { exists: false },
+      fields: { uid: 'alice', createdAt: SERVER_TIMESTAMP },
+    },
+    {
+      op: 'update', path: 'users/alice', precondition: { updateTime: '2026-01-01T00:00:00Z' },
+      mask: ['xpTotal', 'handle'],
+      fields: { xpTotal: 20 },
+    },
+  ], 'demo-proj');
+  const [create, update] = body.writes;
+  assert.equal(create.currentDocument.exists, false);
+  assert.equal(create.updateTransforms[0].setToServerValue, 'REQUEST_TIME');
+  assert.deepEqual(update.update.updateMask.fieldPaths, ['xpTotal', 'handle']);
+  assert.equal(update.currentDocument.updateTime, '2026-01-01T00:00:00Z');
+});
+
+test('service-account JWT is correctly signed and token is cached', async () => {
+  _resetTokenCache();
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const publicPem = publicKey.export({ type: 'spki', format: 'pem' });
+  const sa = parseServiceAccount(JSON.stringify({
+    type: 'service_account',
+    project_id: 'demo-proj',
+    client_email: 'worker@demo-proj.iam.gserviceaccount.com',
+    private_key: privatePem,
+    token_uri: 'https://oauth2.googleapis.com/token',
+  }));
+
+  let calls = 0;
+  let capturedAssertion = '';
+  const fetchImpl = async (url, init) => {
+    calls += 1;
+    assert.equal(url, 'https://oauth2.googleapis.com/token');
+    capturedAssertion = new URLSearchParams(init.body).get('assertion');
+    return {
+      ok: true,
+      json: async () => ({ access_token: 'tok-123', expires_in: 3600 }),
+    };
+  };
+
+  const token = await mintAccessToken(sa, { fetchImpl, nowMs: 1_700_000_000_000 });
+  assert.equal(token, 'tok-123');
+  const [h, p, s] = capturedAssertion.split('.');
+  const verifier = crypto.createVerify('RSA-SHA256');
+  verifier.update(`${h}.${p}`);
+  assert.equal(verifier.verify(publicPem, Buffer.from(s, 'base64url')), true);
+  const claims = JSON.parse(Buffer.from(p, 'base64url').toString());
+  assert.equal(claims.iss, 'worker@demo-proj.iam.gserviceaccount.com');
+  assert.equal(claims.scope, 'https://www.googleapis.com/auth/datastore');
+
+  const cached = await mintAccessToken(sa, { fetchImpl, nowMs: 1_700_000_000_000 });
+  assert.equal(cached, 'tok-123');
+  assert.equal(calls, 1);
+});
+
+test('social handlers end-to-end over fake Firestore', async (t) => {
+  const fake = new FakeFirestore();
+  const handlers = createSocialHandlers(fake);
+  const alice = 'alice';
+  const bob = 'bob';
+  const todayKey = new Date().toISOString().slice(0, 10);
+
+  fake.seed('config/social', { enabled: false, allowlistUids: [alice, bob] });
+  fake.seed(`users/${alice}`, { leaderboard_opt_in: true, profile_picture: null });
+  fake.seed(`users/${bob}`, { leaderboard_opt_in: true, profile_picture: null });
+
+  await t.test('join claims handle/profile/code; taken handle rejected', async () => {
+    const joined = await handlers.handleSocial('/social/join', { handle: 'alice_fit' }, alice);
+    assert.equal(joined.status, 200, JSON.stringify(joined.body));
+    assert.equal(joined.body.handle, 'alice_fit');
+    assert.equal(joined.body.friendCode.length, 8);
+    assert.equal(fake.docs.get(`profiles/${alice}`).data.handle, 'alice_fit');
+    assert.equal(fake.docs.get('handles/alice_fit').data.uid, alice);
+
+    const again = await handlers.handleSocial('/social/join', { handle: 'alice_two' }, alice);
+    assert.equal(again.status, 409);
+
+    const bobJoin = await handlers.handleSocial('/social/join', { handle: 'bob_fit' }, bob);
+    assert.equal(bobJoin.status, 200, JSON.stringify(bobJoin.body));
+
+    const taken = await handlers.handleSocial('/social/join', { handle: 'alice_fit' }, 'carol');
+    assert.equal(taken.status, 403); // carol is not allowlisted while flag is off
+
+    const resolved = await handlers.handleSocial(
+      '/social/resolve-friend', { by: 'code', value: joined.body.friendCode }, bob,
+    );
+    assert.equal(resolved.status, 200);
+    assert.equal(resolved.body.uid, alice);
+  });
+
+  await t.test('workout award is idempotent across replays', async () => {
+    fake.seed(`users/${alice}/workouts/w1`, {
+      duration_seconds: 600, target_seconds: 600, planned_sets: 10,
+      sets: Array.from({ length: 10 }, () => ({})),
+      workout_type: 'strength',
+      completedAt: new Date().toISOString(),
+    });
+    const first = await handlers.handleSocial('/social/award-after-write', { kind: 'workout', logId: 'w1' }, alice);
+    assert.equal(first.body.awarded, 20, JSON.stringify(first.body));
+    const replay = await handlers.handleSocial('/social/award-after-write', { kind: 'workout', logId: 'w1' }, alice);
+    assert.equal(replay.body.awarded, 0);
+    assert.equal(fake.docs.get(`users/${alice}`).data.xpTotal, 20);
+  });
+
+  await t.test('health delta awards increments only, manual ignored', async () => {
+    fake.seed(`users/${alice}/healthLogs/${todayKey}`, { steps: 5000, sources: { steps: 'health_connect' } });
+    const first = await handlers.handleSocial('/social/award-after-write', { kind: 'health', date: todayKey }, alice);
+    assert.equal(first.body.awarded, 5, JSON.stringify(first.body));
+
+    fake.seed(`users/${alice}/healthLogs/${todayKey}`, { steps: 12500, sources: { steps: 'health_connect' } });
+    const second = await handlers.handleSocial('/social/award-after-write', { kind: 'health', date: todayKey }, alice);
+    assert.equal(second.body.awarded, 7, JSON.stringify(second.body));
+    assert.equal(fake.docs.get(`users/${alice}`).data.xpTotal, 32);
+
+    fake.seed(`users/${alice}/healthLogs/${todayKey}`, { steps: 99999, sources: { steps: 'manual' } });
+    const manual = await handlers.handleSocial('/social/award-after-write', { kind: 'health', date: todayKey }, alice);
+    assert.equal(manual.body.awarded, 0);
+    assert.equal(fake.docs.get(`users/${alice}`).data.xpTotal, 32);
+  });
+
+  await t.test('kill switch off blocks awards with zero writes', async () => {
+    fake.seed('config/social', { enabled: false, allowlistUids: [] });
+    fake.seed(`users/${alice}/workouts/w2`, {
+      duration_seconds: 600, target_seconds: 600, planned_sets: 10,
+      sets: Array.from({ length: 10 }, () => ({})),
+      workout_type: 'strength', completedAt: new Date().toISOString(),
+    });
+    const before = fake.commitCount;
+    const gated = await handlers.handleSocial('/social/award-after-write', { kind: 'workout', logId: 'w2' }, alice);
+    assert.equal(gated.body.awarded, 0);
+    assert.equal(gated.body.reason, 'disabled');
+    assert.equal(fake.commitCount, before);
+  });
+});
+
+test('weekly rollover assigns leagues and resets week XP', async () => {
+  const fake = new FakeFirestore();
+  const handlers = createSocialHandlers(fake);
+  fake.seed('profiles/alice', { handle: 'alice_fit', public: true, weekXp: 310, weekKey: '2026-12-07' });
+  fake.seed('profiles/bob', { handle: 'bob_fit', public: true, weekXp: 10, weekKey: '2026-12-07' });
+  const result = await handlers.weeklyRollover(Date.now());
+  assert.ok(result.monday);
+  assert.equal(fake.docs.get('profiles/alice').data.league, 'Diamond');
+  assert.equal(fake.docs.get('profiles/alice').data.weekXp, 0);
+  assert.equal(fake.docs.get('profiles/bob').data.league, 'Bronze');
+  const leagueDoc = fake.docs.get(`leaderboards/${result.monday}_Diamond`);
+  assert.ok(leagueDoc);
+  assert.equal(leagueDoc.data.rows[0].uid, 'alice');
+});

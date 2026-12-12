@@ -6,6 +6,8 @@
 //   GEMINI_MODEL        (var, optional) defaults to gemini-3.5-flash
 
 import { verifyFirebaseToken } from './auth.js';
+import { createFirestoreRestClient } from './social/firestoreRest.js';
+import { createSocialHandlers } from './social/handlers.js';
 
 const MAX_BODY_CHARS = 2_000_000;
 const MAX_MESSAGES = 20;
@@ -213,6 +215,39 @@ export default {
       return json({ error: 'Please sign in again.' }, 401, cors);
     }
 
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/social/')) {
+      const raw = await request.text();
+      if (raw.length > MAX_BODY_CHARS) return json({ error: 'Request too large' }, 413, cors);
+      let body = {};
+      if (raw) {
+        try { body = JSON.parse(raw); } catch { return json({ error: 'Invalid JSON' }, 400, cors); }
+      }
+      try {
+        const client = createFirestoreRestClient({ env });
+        const handlers = createSocialHandlers(client);
+        const result = await handlers.handleSocial(url.pathname, body, uid);
+        return json(result.body, result.status, cors);
+      } catch (error) {
+        console.error('Social error', error?.message || 'unknown');
+        return json({ error: 'Social service error', code: 'unavailable' }, 500, cors);
+      }
+    }
+
     return handleGenerate(request, env, cors, uid);
+  },
+
+  async scheduled(event, env) {
+    const client = createFirestoreRestClient({ env });
+    const handlers = createSocialHandlers(client);
+    try {
+      if (String(event.cron || '').includes('* * 1') || String(event.cron || '').startsWith('0 5')) {
+        await handlers.weeklyRollover();
+      } else {
+        await handlers.orphanSweep();
+      }
+    } catch (error) {
+      console.error('Social scheduled error', error?.message || 'unknown');
+    }
   },
 };
