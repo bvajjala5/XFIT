@@ -1,8 +1,12 @@
 # 1.2.0 Play copy — release notes and listing text
 
-Paste-ready drafts for `versionCode 6` / `1.2.0` (Health Connect). Do not publish any of this until
-production access is approved and the Play health apps declaration and Data safety form are updated
-per `docs/HEALTH_APPS_DECLARATION.md` and `docs/PLAY_DATA_SAFETY_DRAFT.md`.
+Paste-ready drafts for `versionCode 6` / `1.2.0` (Health Connect).
+
+**Status 2026-12-12:** production access is approved; the Health apps declaration covers the six
+read-only types; Data safety already declares Health info as collected, optional and not shared;
+`versionCode 6` / `1.2.0` is committed; the signed AAB was uploaded to closed testing as
+"Closed test 1.2.0 (Health Connect)" with the "What's new" copy below and submitted for review.
+Do **not** promote to production without explicit approval.
 
 Example data in these drafts is illustrative; keep claims limited to the six synced types (steps,
 distance, heart rate, sleep, blood oxygen, weight). Active calories, resting heart rate and sleep

@@ -9,26 +9,28 @@
 ## Current state
 
 - Package / bundle id: `com.uttar.fitness`
-- Android: `minSdkVersion = 24`, `targetSdkVersion = 36`
-- Closed test **2.0** is published: `versionCode = 4`, `versionName = "1.1.0"`
-- **1.1.1** (`versionCode 5`) is uploaded to closed testing as "Closed test 1.1.1 (dialog fix)"; v4 stays available to testers until it is approved and published
-- Next native release: **1.2.0**, `versionCode = 6` — Health Connect (`docs/HEALTH_CONNECT_PLAN.md`); the Capacitor 8 + plugin work is done, the versionCode bump is still gated pending the production access approval
+- Android: `minSdkVersion = 26` (raised from 24 for `@capacitor/health-fitness` 1.0.4), `targetSdkVersion = 36`
+- **1.1.1** (`versionCode 5`) is **live in closed testing**: "Available to selected testers", released Dec 11, 100% rollout, 178/178 countries
+- **Production access: approved 2026-12-12.** The Production track now offers "Create new release"; nothing is uploaded to production yet
+- **1.2.0** (`versionCode 6`, Health Connect) is built, signed, uploaded to closed testing as "Closed test 1.2.0 (Health Connect)", and **submitted for review on 2026-12-12** together with the updated Health apps declaration. AAB SHA-256 `f6cf5cc01e67b3069ad4d02cd740d5cb1eee65709324fdff5ba72e8b9859516f`
 - Closed-test eligibility is **met** (verified 2026-12-11): release published, 12+ testers opted in, 14+ continuous days
-- **Production access: applied 2026-12-11 17:02, under review.** Google says it usually takes 7 days or less. The Production track stays *Inactive* until the application is approved, so there is nothing to upload to production yet
+- Data safety already declares Health info and Fitness info as collected, optional and not shared, so no Data safety edit was needed for 1.2.0
+- **Do not promote 1.2.0 to production without explicit approval.**
 - Uploading a new closed-test build does **not** reset the tester window or affect the production-access review
 - Testers on any closed-test build only get new website work after a new native bundle is built, uploaded and reviewed — website deploys alone do not update the installed app
 - **1.2.0 dependency work is done (2026-12-12):** Capacitor packages upgraded to the 8.x line, `@capacitor/health-fitness` 1.0.4 added, and `cap:sync` run. `android/app/src/main/AndroidManifest.xml` now declares exactly the six enabled metric read permissions (steps, distance, heart rate, sleep, blood oxygen, weight); no total-calories permission (see `docs/HEALTH_CONNECT_PLAN.md` §4.1). The manifest guard test passes.
 - The Cap 8 CLI requires Node >= 22 (installed at `/private/var/folders/_1/1vw3tqmx7g55v68dbt2f1bsr0000gp/T/opencode/node22/node-v22.24.0-darwin-arm64/bin` for this machine).
-- `versionCode` is still `5` / `versionName "1.1.1"`; the `versionCode 6` / `1.2.0` bump is still gated pending the production access approval.
+- `versionCode` is `6` / `versionName "1.2.0"` in `android/app/build.gradle` and `package.json`, committed with the build.
 
-## Play declarations status (verified 2026-12-09)
+## Play declarations status (updated 2026-12-12)
 
-- **Health apps:** Actioned. Activity and fitness + Nutrition and weight management. No Health Connect data types declared (the current build requests none).
+- **Health apps:** Activity and fitness, Nutrition and weight management, and Sleep management selected; all six Health Connect read permissions (steps, distance, heart rate, sleep, oxygen saturation, weight) justified in Step 2. Saved and submitted with the 1.2.0 release for review.
 - **Location permissions:** declaration submitted for review on 2026-12-09. The current build requests `ACCESS_FINE_LOCATION` (foreground only), used for live run tracking. Background question answered No. Compliance deadline: **2027-01-28**.
 - **Sign in details (App access):** Actioned. A dedicated reviewer Google account is configured with instructions; credentials live in Console only.
-- **Data safety, Content ratings, Target audience, Advertising ID, Privacy policy:** Actioned.
-- **Production access:** "Apply for production" is disabled as of 2026-12-09 — the 14-day closed-test window is not complete yet.
-- **Pending review:** the location declaration only. Google's dialog says reviews are typically completed within 7 days.
+- **Data safety:** Actioned. Already declares Health info and Fitness info (optional, app functionality/personalization, not shared), which matches 1.2.0, so no edit was required.
+- **Content ratings, Target audience, Advertising ID, Privacy policy:** Actioned.
+- **Production access:** approved 2026-12-12. Production track is active for a first release.
+- **In review (submitted 2026-12-12):** 1.2.0 closed-testing release + Health apps declaration. Quick checks took up to ~14 minutes before review; Google review is typically 7 days or less.
 
 Rollout steps, monitoring thresholds, rollback and console hardening: `docs/LAUNCH_READINESS.md`.
 
@@ -36,8 +38,7 @@ Rollout steps, monitoring thresholds, rollback and console hardening: `docs/LAUN
 
 The Health apps declaration is required on **every track**, including closed testing, even when the app requests no Health Connect permissions.
 
-- The current build requests **no** health permissions — answer "No" to Health Connect use.
-- **1.2.0** will request six Insights types, all read-only: steps, heart rate, sleep, oxygen saturation, weight, distance. Active calories are omitted because the plugin only exposes total energy; active calories, resting heart rate and sleep quality stay manual.
+- **1.2.0** requests six Insights types, all read-only: steps, distance, heart rate, sleep, oxygen saturation, weight. Each has a per-permission justification in the Console form. Active calories are omitted because the plugin only exposes total energy; active calories, resting heart rate and sleep quality stay manual.
 - Full answers, per-type justification and rationale copy: `docs/HEALTH_APPS_DECLARATION.md`.
 - Reviewer account setup: `docs/PLAY_REVIEW_ACCESS.md`.
 - Privacy policy health-data section: `https://xfit-bpe.pages.dev/privacy`.

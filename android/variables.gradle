@@ -1,6 +1,8 @@
 ext {
-    // Play automatic protection requires minSdkVersion 24 or higher.
-    minSdkVersion = 24
+    // Raise from 24 to 26 for @capacitor/health-fitness 1.0.4: its native
+    // library (io.ionic.libs:ionhealthfitness-android) declares minSdk 26, which
+    // matches Health Connect's own Android 8.0+ requirement.
+    minSdkVersion = 26
     // Google Play requires new apps and updates to target API 36 (Android 16).
     compileSdkVersion = 36
     targetSdkVersion = 36

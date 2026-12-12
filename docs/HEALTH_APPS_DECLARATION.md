@@ -1,18 +1,24 @@
 # Health apps declaration — submission pack
 
-**Status: COMPLETED in Play Console and marked Actioned (verified 2026-12-09).**
+**Status: 1.2.0 declaration SUBMITTED 2026-12-12** (with the `versionCode 6` closed-testing release).
+The earlier 1.1.x declaration was Actioned on 2026-12-09.
 
-The existing declaration selects **Activity and fitness** and **Nutrition and weight management**. No Health Connect data types are declared because v4 requests no health permissions.
+**Submitted 2026-12-12:**
 
-Keep this file as the **1.2.0** preparation pack. When the 1.2.0 build adds Health Connect, update the declaration using the answers and justification below, and list every data type still used.
+- Categories: **Activity and fitness**, **Nutrition and weight management**, **Sleep management**.
+- Health Connect: **Yes**.
+- Six read-only permissions, each with its own justification in Console: steps, distance, heart rate,
+  sleep, oxygen saturation, weight.
+- Regional requirements: none required.
 
-The Health apps declaration is required on **every track**, including closed testing, even for apps that request no Health Connect permissions. It is separate from Data safety and is reviewed on its own timeline.
-
-> The current build requests **no** health permissions. `android/app/src/main/AndroidManifest.xml` contains only camera, fine/coarse location, and internet. Do not request Health Connect access until the 1.2.0 build actually reads it.
->
-> Release names are version codes now: **1.1.1** (`versionCode 5`) is the dialog fix, **1.2.0**
-> (`versionCode 6`) is Health Connect, **1.3.0** (`versionCode 7`) is social. See
+> Release names are version codes now: **1.1.1** (`versionCode 5`, live in closed testing),
+> **1.2.0** (`versionCode 6`, Health Connect), **1.3.0** (`versionCode 7`, social). See
 > `docs/HEALTH_CONNECT_PLAN.md` §1.
+
+The Health apps declaration is required on **every track**, including closed testing. It is separate from Data safety and is reviewed on its own timeline.
+
+> §2 below is the **historical** 1.1.x answer ("uses Health Connect: No"). Do not reuse it for a build
+> that requests the six permissions. Use §3 and §4 instead.
 
 ## 1. Where to submit
 
@@ -20,7 +26,7 @@ Play Console → **Policy and programs → App content → Health apps**.
 
 Answer the form for the build you are shipping, not for a future plan.
 
-## 2. Answers for v4 (ship this now)
+## 2. Answers for 1.1.x (historical — superseded by §3)
 
 | Question | Answer |
 | --- | --- |
@@ -51,7 +57,27 @@ Cal Burned card stays manual. If the reviewer pushes back on six types, fall bac
 (Steps, Distance) in 1.2.0 and ship biometrics in 1.2.1. Same code, shorter permission list; see
 `docs/HEALTH_CONNECT_PLAN.md` §12.
 
-## 4. Justification text — copy/paste
+## 4. Justification text — as submitted 2026-12-12
+
+One text box per permission. Template used (the `<metric>` phrase differs per type):
+
+> Uttar Fitness displays the user's daily `<metric>` on the Insights screen inside the app. Access is
+> read-only, requested only after the user taps Connect Google Health and grants this permission, and
+> the user can decline it per metric. The app never writes to Health Connect, never reads in the
+> background, and never sells or shares this data.
+
+`<metric>` values entered:
+
+| Permission | Metric phrase |
+| --- | --- |
+| `READ_STEPS` | `step count` |
+| `READ_DISTANCE` | `distance` |
+| `READ_WEIGHT` | `weight (shown in the user's chosen unit; stored in kg)` |
+| `READ_SLEEP` | `sleep duration (total of the sleep sessions for the day)` |
+| `READ_HEART_RATE` | `latest heart rate reading` |
+| `READ_OXYGEN_SATURATION` | `latest blood oxygen (SpO2) reading` |
+
+Longer rationale copy (also usable in reviewer notes):
 
 > Uttar Fitness reads the user's daily health and activity data from Health Connect to show it on
 > their Insights screen and to calculate XP in the opt-in Rank preview. We request read-only access
@@ -104,11 +130,11 @@ Do not add these permissions to a build that is going to the production track be
 
 ## 7. Alignment checklist
 
-- [ ] Privacy policy at `https://xfit-bpe.pages.dev/privacy` now has a **Health and Fitness Data** section.
-- [ ] Data safety form matches the build: no health data collected automatically today; the declared types are read after permission in 1.2.0.
-- [ ] No medical, diagnostic, treatment, or cure claims in the listing or app.
-- [ ] App access instructions completed (see `docs/PLAY_REVIEW_ACCESS.md`).
-- [ ] Health apps declaration submitted for the build actually being released.
+- [x] Privacy policy at `https://xfit-bpe.pages.dev/privacy` has a **Health and Fitness Data** section.
+- [x] Data safety form matches the build: Health info and Fitness info declared collected, optional, not shared.
+- [x] No medical, diagnostic, treatment, or cure claims in the listing or app.
+- [x] App access instructions completed (see `docs/PLAY_REVIEW_ACCESS.md`).
+- [x] Health apps declaration submitted for the 1.2.0 build (2026-12-12).
 - [ ] If a later release adds a data type, update the declaration and list every type still used.
 
 ## 8. Do not

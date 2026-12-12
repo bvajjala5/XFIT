@@ -55,9 +55,12 @@ Anonymous daily counts and small categorical buckets are stored for feature use,
 
 ---
 
-## 1.2.0 delta — Health Connect metrics (not shipped yet)
+## 1.2.0 delta — Health Connect metrics (applied 2026-12-12)
 
-Apply this only when the 1.2.0 build is actually uploaded. Until then the answers above stay correct.
+Verified in Play Console on 2026-12-12: the live Data safety declaration already lists **Health info**
+and **Fitness info** as **collected, optional, not shared**, purpose **app functionality /
+personalization**. That matches the 1.2.0 build, so **no Data safety edit was needed**; the form was
+left as-is and the 1.2.0 release was submitted with it. The table below remains the reference.
 
 | Form item | Current (1.1.x) | 1.2.0 (Health Connect) |
 | --- | --- | --- |
