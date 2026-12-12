@@ -17,9 +17,10 @@
     "test": "node --test src/lib/utils.test.mjs src/lib/workoutLogs.test.mjs src/lib/workoutTracking.test.mjs src/lib/poseCounter.test.mjs src/lib/goalsTracker.test.mjs src/lib/checkinInsight.test.mjs src/lib/profileGoals.test.mjs src/lib/healthConnect.test.mjs src/lib/focusActivities.test.mjs src/lib/appNavigation.test.mjs src/lib/theme.test.mjs src/lib/publicWallpaper.test.mjs src/lib/distanceUnits.test.mjs src/lib/workoutValidation.test.mjs src/lib/workoutCalories.test.mjs src/lib/barcode.test.mjs src/lib/foodSearch.test.mjs src/lib/foodPhotoParse.test.mjs src/lib/foodCorrections.test.mjs src/lib/dataExport.test.mjs src/lib/csvImport.test.mjs src/lib/activityFiles.test.mjs src/lib/workoutShareLink.test.mjs src/lib/avatarUrl.test.mjs src/lib/exerciseLookup.test.mjs src/lib/exerciseTiming.test.mjs src/lib/workoutPrep.test.mjs src/lib/voiceCounting.test.mjs src/lib/accent.test.mjs src/lib/ageGate.test.mjs src/lib/aiPlanParse.test.mjs src/lib/aiInsightText.test.mjs src/lib/workoutInsightFacts.test.mjs src/lib/muscleAggregation.test.mjs src/lib/mealTextAI.test.mjs src/lib/runImportFacts.test.mjs src/lib/usageAnalytics.test.mjs src/lib/workoutRecommendation.test.mjs worker/auth.test.mjs src/lib/userDataInventory.test.mjs src/lib/overlayStacking.test.mjs src/lib/healthMetrics.test.mjs src/lib/xpPreview.test.mjs src/lib/healthSync.test.mjs src/lib/healthPermissions.test.mjs"
   },
   "dependencies": {
-    "@capacitor-firebase/authentication": "^7.5.0",
-    "@capacitor/android": "^7.6.10",
-    "@capacitor/core": "^7.6.10",
+    "@capacitor-firebase/authentication": "^8.7.0",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/health-fitness": "^1.0.4",
     "@capacitor/ios": "^7.6.10",
     "@mediapipe/tasks-vision": "^1.2.3",
     "@radix-ui/react-alert-dialog": "^1.1.6",
@@ -30,6 +31,7 @@
     "@radix-ui/react-tabs": "^1.1.3",
     "@tanstack/react-query": "^5.84.1",
     "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "firebase": "^11.0.0",
@@ -47,7 +49,7 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.6.10",
+    "@capacitor/cli": "^8.7.1",
     "@eslint/js": "^9.39.5",
     "@types/leaflet": "^1.9.8",
     "@types/react": "^18.2.66",
