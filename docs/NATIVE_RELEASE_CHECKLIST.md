@@ -11,13 +11,15 @@
 - Package / bundle id: `com.uttar.fitness`
 - Android: `minSdkVersion = 24`, `targetSdkVersion = 36`
 - Closed test **2.0** is published: `versionCode = 4`, `versionName = "1.1.0"`
-- Next Android release should be **1.1.1**, `versionCode = 5` — the delete/export dialog stacking fix. It carries the current website assets and **no** health permissions
-- After that: **1.2.0**, `versionCode = 6` — Health Connect (`docs/HEALTH_CONNECT_PLAN.md`)
+- **1.1.1** (`versionCode 5`) is uploaded to closed testing as "Closed test 1.1.1 (dialog fix)"; v4 stays available to testers until it is approved and published
+- Next native release: **1.2.0**, `versionCode = 6` — Health Connect (`docs/HEALTH_CONNECT_PLAN.md`); the Capacitor 8 + plugin work is done, the versionCode bump is still gated pending the production access approval
 - Closed-test eligibility is **met** (verified 2026-12-11): release published, 12+ testers opted in, 14+ continuous days
-- **1.1.1 uploaded to closed testing 2026-12-11** as "Closed test 1.1.1 (dialog fix)" (`versionCode 5`), in review. v4 stays available to testers until 1.1.1 is approved and published
 - **Production access: applied 2026-12-11 17:02, under review.** Google says it usually takes 7 days or less. The Production track stays *Inactive* until the application is approved, so there is nothing to upload to production yet
 - Uploading a new closed-test build does **not** reset the tester window or affect the production-access review
 - Testers on any closed-test build only get new website work after a new native bundle is built, uploaded and reviewed — website deploys alone do not update the installed app
+- **1.2.0 dependency work is done (2026-12-12):** Capacitor packages upgraded to the 8.x line, `@capacitor/health-fitness` 1.0.4 added, and `cap:sync` run. `android/app/src/main/AndroidManifest.xml` now declares exactly the six enabled metric read permissions (steps, distance, heart rate, sleep, blood oxygen, weight); no total-calories permission (see `docs/HEALTH_CONNECT_PLAN.md` §4.1). The manifest guard test passes.
+- The Cap 8 CLI requires Node >= 22 (installed at `/private/var/folders/_1/1vw3tqmx7g55v68dbt2f1bsr0000gp/T/opencode/node22/node-v22.24.0-darwin-arm64/bin` for this machine).
+- `versionCode` is still `5` / `versionName "1.1.1"`; the `versionCode 6` / `1.2.0` bump is still gated pending the production access approval.
 
 ## Play declarations status (verified 2026-12-09)
 
