@@ -340,7 +340,10 @@ export default function HealthConnectCard({ className = '' } = {}) {
             <Button
               type="button"
               variant="ghost"
-              onClick={() => openHealthConnectSettings()}
+              onClick={async () => {
+                const result = await openHealthConnectSettings();
+                if (!result.ok) toast.error("Couldn't open Health Connect settings");
+              }}
               className="h-10 rounded-xl px-3 text-xs text-muted-foreground"
             >
               Manage access

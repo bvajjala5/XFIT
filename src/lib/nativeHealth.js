@@ -78,6 +78,29 @@ export async function requestHealthPermissions() {
   }
 }
 
+// A Health Connect read must never hang the sync: on emulators and devices
+// where the Play services health module is still loading, a plugin read can
+// stay pending indefinitely, which left "Sync now" spinning forever (seen on
+// the API 36 emulator, Dec 2026). Time out per metric; the sync then records
+// that metric as an error and completes the rest.
+export const HEALTH_READ_TIMEOUT_MS = 10_000;
+
+function healthReadTimeout() {
+  const error = new Error('Health Connect read timed out');
+  error.code = 'TIMEOUT';
+  return error;
+}
+
+function withHealthTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(healthReadTimeout()), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 /** Read one metric over the local-day window. */
 export async function readMetric(metric, window) {
   if (!isHealthConnectSupported()) {
@@ -85,9 +108,12 @@ export async function readMetric(metric, window) {
   }
 
   try {
-    const response = await HealthFitness.getData({
-      parameters: JSON.stringify(healthQueryParameters(metric, window)),
-    });
+    const response = await withHealthTimeout(
+      HealthFitness.getData({
+        parameters: JSON.stringify(healthQueryParameters(metric, window)),
+      }),
+      HEALTH_READ_TIMEOUT_MS,
+    );
 
     const payloadError = pluginPayloadError(response);
     if (payloadError) {
