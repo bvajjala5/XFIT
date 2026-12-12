@@ -12,7 +12,7 @@ const TABS = [
   { key: 'global', label: 'Global', icon: Globe2 },
 ];
 
-/** Rank tab: Friends and Global scopes, opt-in, with safety controls. */
+/** Local preview only. No XP, friend list, or public profile data is written. */
 export default function Ranks() {
   const { userData, updateUserData } = useAuth();
   const navigate = useNavigate();
@@ -39,7 +39,7 @@ export default function Ranks() {
     <div className="mx-auto max-w-2xl space-y-5 p-4 pb-8 md:p-8">
       <header>
         <h1 className="text-2xl font-black md:text-3xl">Rank</h1>
-        <p className="text-sm text-muted-foreground">Opt-in · Friends and Global</p>
+        <p className="text-sm text-muted-foreground">Opt-in preview · nothing here is public yet</p>
       </header>
 
       <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-border/60 bg-secondary/40 p-1.5" role="tablist" aria-label="Leaderboard scope">
@@ -58,8 +58,8 @@ export default function Ranks() {
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
           {tab === 'friends'
-            ? 'Friend discovery uses a unique @username or friend code — never real names or email search. Mutual accept is required.'
-            : 'Global uses opt-in leagues or percentile bands instead of a worldwide top-100, so new members are not discouraged.'}
+            ? 'Friend search, friend codes and groups are planned. They are not active yet, so no names or accounts are shown here.'
+            : 'A global or league board is planned, but only after XP is verified server-side and enough testers opt in.'}
         </p>
         <div className="flex min-h-[120px] items-center justify-center rounded-2xl border border-dashed border-border/60 text-center text-xs text-muted-foreground">
           No leaderboard data yet
@@ -73,10 +73,10 @@ export default function Ranks() {
             <h2 className="text-sm font-bold">Friend code</h2>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Friends connect through a unique @username or friend code — never through real names or email search.
+            Friends will connect through a unique @username or friend code — never through real names or email search. Your code will be generated server-side when Friends ships; nothing is generated or shared yet.
           </p>
           <div className="flex min-h-[44px] items-center justify-center rounded-xl border border-dashed border-border/60 text-xs text-muted-foreground">
-            Friend code
+            Friend code appears with v6
           </div>
         </GlassCard>
       ) : (
@@ -97,11 +97,11 @@ export default function Ranks() {
           <h2 className="text-sm font-bold">Safety controls</h2>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Block, report and a full leaderboard off switch are available. Profile visibility stays opt-in, so nothing is public by default.
+          Block, report and a full leaderboard off switch are required before Friends ships. Profile visibility stays opt-in, so nothing is public by default.
         </p>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" disabled className="flex h-11 items-center justify-center rounded-xl border border-dashed border-border/60 text-xs font-semibold text-muted-foreground opacity-70">Block</button>
-          <button type="button" disabled className="flex h-11 items-center justify-center rounded-xl border border-dashed border-border/60 text-xs font-semibold text-muted-foreground opacity-70">Report</button>
+          <button type="button" disabled className="flex h-11 items-center justify-center rounded-xl border border-dashed border-border/60 text-xs font-semibold text-muted-foreground opacity-70">Block (soon)</button>
+          <button type="button" disabled className="flex h-11 items-center justify-center rounded-xl border border-dashed border-border/60 text-xs font-semibold text-muted-foreground opacity-70">Report (soon)</button>
         </div>
       </GlassCard>
 
@@ -111,7 +111,7 @@ export default function Ranks() {
           <div>
             <p className="text-sm font-semibold">Health source connected</p>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Step-based XP uses the source you picked. You can change it any time in Profile.
+              Step-based XP will use the source you picked once native health sync ships. You can change it any time in Profile.
             </p>
           </div>
         </GlassCard>
@@ -164,7 +164,7 @@ export default function Ranks() {
 
       <p className="flex items-start gap-2 text-[10px] leading-relaxed text-muted-foreground">
         <Info className="mt-0.5 h-3 w-3 shrink-0" />
-        Nothing is shared publicly unless you opt in.
+        This page is a local preview. It does not write anything, read anyone else’s data, or share your progress.
       </p>
     </div>
   );
