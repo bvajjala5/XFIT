@@ -425,17 +425,20 @@ html.theme-transition *::after {
    gesture bars. Every fixed control below needs one of these helpers so text
    and tap targets stay inside the visible, unobstructed area. */
 :root {
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
+  /* Capacitor's SystemBars plugin injects --safe-area-inset-* (real Android
+     window insets, in dp) for WebViews whose env() reads 0. Take the larger
+     of the two so either source alone is enough. */
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
 }
 
 /* Android apps target edge-to-edge, but some WebViews report a zero top inset.
    Keep every screen below the battery/notification bar without changing the
    public website or the already-correct iOS inset. */
 html.native-android {
-  --safe-top: max(env(safe-area-inset-top, 0px), 1.75rem);
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px), 1.75rem);
 }
 
 /* A home-screen web app paints behind the status bar on iOS. Keeping the bar

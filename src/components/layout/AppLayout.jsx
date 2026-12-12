@@ -134,7 +134,7 @@ export default function AppLayout() {
       <InstallBanner />
       <UttarAILauncher open={aiOpen} onOpenChange={onAIOpenChange} activeTab={activeTab} aiActive={aiOpen} prefill={aiPrefill} />
       {/* Desktop sidebar */}
-      <nav aria-label="Main navigation" className="hidden md:flex fixed left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,var(--safe-top))] bottom-[max(1rem,env(safe-area-inset-bottom))] w-[76px] flex-col items-center gap-2 overflow-y-auto scrollbar-none rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
+      <nav aria-label="Main navigation" className="hidden md:flex fixed left-[max(1rem,var(--safe-left))] top-[max(1rem,var(--safe-top))] bottom-[max(1rem,var(--safe-bottom))] w-[76px] flex-col items-center gap-2 overflow-y-auto scrollbar-none rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
         <button
           type="button"
           onClick={() => setAiOpen(true)}
@@ -167,7 +167,7 @@ export default function AppLayout() {
       </nav>
 
       {/* Main content */}
-      <main className="pt-[var(--safe-top)] pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-[calc(7rem+env(safe-area-inset-left))]">
+      <main className="pt-[var(--safe-top)] pb-[calc(5.5rem+var(--safe-bottom))] md:pb-0 md:pl-[calc(7rem+var(--safe-left))]">
         <UttarAIProvider onOpen={openAI}>
           <Outlet />
         </UttarAIProvider>
@@ -175,7 +175,7 @@ export default function AppLayout() {
 
       {/* Floating split navigation: a frosted capsule for the four main tabs
           and a detached accent circle for Uttar AI, above the home bar. */}
-      <nav aria-label="Main navigation" className="fixed bottom-[calc(env(safe-area-inset-bottom)+8px)] left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] z-50 flex items-center gap-[11px] md:hidden">
+      <nav aria-label="Main navigation" className="fixed bottom-[calc(var(--safe-bottom)+8px)] left-[max(1rem,var(--safe-left))] right-[max(1rem,var(--safe-right))] z-50 flex items-center gap-[11px] md:hidden">
         <motion.div layout className="nav-pill" transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
           {navItems.map(renderMobileNav)}
         </motion.div>
