@@ -106,3 +106,30 @@ declarations).
 - Rollback stays one write away: set `config/social.enabled` back to
   `false` (Worker checks it on every social call; clients re-poll within
   60 s).
+
+## Update: production held; alpha-only resubmitted (2026-12-13)
+
+Owner decision: 1.3.2 has placeholder-level features (no social, Focus
+locking absent), so production stays **unsubmitted** until both features
+are proven in closed testing. Sequence: leaderboard closed-test week
+(1.4.0/vc10) → Focus closed-test week (1.5.0/vc11) → promote to production.
+
+- Removed all of Submission 12's changes from review (Play's
+  “Remove changes” is all-or-nothing), then used **Save for later** on the
+  Production group so the 1.3.2 production release + both Countries/regions
+  changes are held out, and resubmitted **only** the closed-testing alpha
+  change (`Closed test 1.4.0 (Social)`, 100% rollout). Publishing overview
+  now shows exactly 1 change in review (alpha) and the 3 production changes
+  saved for later / not submitted.
+- The held production draft will be discarded rather than submitted when
+  vc11 is ready to promote — public users jump straight to 1.5.0.
+- **Website parity verified on the live site** (`xfit-bpe.pages.dev`
+  serves the current `main` build; index hash matches local `dist`):
+  - Leaderboard: signed-in web user sees the live Join flow on `/ranks`
+    (same Worker backend; pages origin is CORS-allowed).
+  - Focus Mode: `/focus` renders the compact in-app camera check-in
+    (movement/reps + camera counting). App locking (overlay/usage access)
+    is Android-only by platform necessity; the web copy says so honestly.
+  - Returning visitors may briefly see the old cached pages until the
+    service worker updates (server headers already revalidate `sw.js`
+    and index).
