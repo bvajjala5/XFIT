@@ -278,8 +278,18 @@ export default function Ranks() {
       const targetUid = resolved.uid;
       if (!targetUid) throw new Error('No user found.');
       const id = pairId(uid, targetUid);
-      const existing = await getDoc(doc(db, 'friendships', id));
-      if (existing.exists) {
+      let existing = null;
+      try {
+        existing = await getDoc(doc(db, 'friendships', id));
+      } catch (getError) {
+        // A missing friendship doc trips the resource-based read rule and
+        // surfaces as permission-denied instead of not-exists. Treat that
+        // as "no pair yet" and fall through to the create below.
+        const denied = getError?.code === 'permission-denied'
+          || /permission/i.test(getError?.message || '');
+        if (!denied) throw getError;
+      }
+      if (existing?.exists) {
         const status = existing.data()?.status;
         toast(status === 'accepted' ? 'You are already friends.' : 'A request already exists for this user.');
         return;

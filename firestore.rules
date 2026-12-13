@@ -95,7 +95,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /friendships/{pairId} {
-      allow read: if signedIn() && resource.data.members.hasAny([request.auth.uid]);
+      // get on a missing doc must return not-exists, not permission-denied:
+      // the client probes pair docs before creating them.
+      allow get: if signedIn()
+        && (!exists(/databases/$(database)/documents/friendships/$(pairId))
+            || resource.data.members.hasAny([request.auth.uid]));
+      allow list: if signedIn() && resource.data.members.hasAny([request.auth.uid]);
       allow create: if signedIn()
         && request.resource.data.requester == request.auth.uid
         && request.resource.data.members.size() == 2
