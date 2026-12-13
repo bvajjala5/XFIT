@@ -250,8 +250,9 @@ Usage Access detection + `specialUse` foreground service + **full-screen
   so an app that was already in front when the session armed is still caught.
 - On locked-app foreground: add a full-screen overlay (needs **Display over
   other apps** / `SYSTEM_ALERT_WINDOW`) with “Complete your activity in
-  Uttar to unlock”, **Open Uttar check-in**, and **Emergency unlock**
-  (press-and-hold 10 s with countdown).
+  Uttar to unlock”, **Open focus check-in** (starts `MainActivity` with an
+  extra that loads `/focus`, so it lands on the check-in page, not Home),
+  and **Emergency unlock** (press-and-hold 10 s with countdown).
 - **Why not an activity:** the original skeleton launched
   `FocusLockActivity`; on API 36 this is rejected with
   `BAL_BLOCK / Abort background activity starts` while the app is a
@@ -309,16 +310,18 @@ counts if added later — none in v1).
 ### 4.4 Testing matrix
 
 Emulator API 36 verified 2026-12-12 (debug build, seeded session):
-locked-app overlay raises; **Open Uttar** opens the app and removes the
-overlay; Home → locked app re-raises; Settings and dialer (`tel:911`) are
-never covered; returning from either re-raises; 13 s hold on the emergency
-control ends the session, stops the service, removes the overlay, and the
-app is no longer locked afterward. Back is consumed while the gate is up;
-Home and the emergency hold remain the exits (both verified).
-Still to do on the friend device: the **in-call screen** (the emulator's
-simulated call kept the clock in front, so the in-call UI was not actually
-exercised), OEM battery behaviour after the process is backgrounded, plus
-Android 13/14 spot-check (FGS type rules differ pre-34). iOS V2 stays
+locked-app overlay raises; the overlay button started the app and removed
+the overlay; Home → locked app re-raises; Settings and dialer (`tel:911`)
+are never covered; returning from either re-raises; 13 s hold on the
+emergency control ends the session, stops the service, removes the overlay,
+and the app is no longer locked afterward. Back is consumed while the gate
+is up; Home and the emergency hold remain the exits (both verified).
+Still to do on the friend device: the button now targets `/focus` via a
+`MainActivity` extra (verify with a signed-in account), the **in-call
+screen** (the emulator's simulated call kept the clock in front, so the
+in-call UI was not actually exercised), OEM battery behaviour after the
+process is backgrounded, plus Android 13/14 spot-check (FGS type rules
+differ pre-34). iOS V2 stays
 deferred (Family Controls entitlement path already documented in
 `ROADMAP.md`).
 

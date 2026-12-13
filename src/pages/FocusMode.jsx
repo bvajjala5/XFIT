@@ -33,9 +33,10 @@ async function fetchGuardStatus() {
   const status = await getFocusGuardStatus();
   const usageGranted = !!status.usageAccessGranted;
   const overlayGranted = !!status.overlayAccessGranted;
-  if (!usageGranted) return { usageGranted: false, overlayGranted, apps: [] };
+  const locking = !!status.locking;
+  if (!usageGranted) return { usageGranted: false, overlayGranted, locking, apps: [] };
   const listed = await listLaunchableApps();
-  return { usageGranted: true, overlayGranted, apps: listed.ok ? (listed.apps || []) : [] };
+  return { usageGranted: true, overlayGranted, locking, apps: listed.ok ? (listed.apps || []) : [] };
 }
 
 function readLockedApps() {
@@ -87,8 +88,11 @@ export default function FocusMode() {
   const [launchableApps, setLaunchableApps] = useState([]);
   const [selectedApps, setSelectedApps] = useState(readLockedApps);
   const [appSearch, setAppSearch] = useState('');
-  const [lockWasArmed, setLockWasArmed] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [nativeLocking, setNativeLocking] = useState(false);
+  const [completedUnlocked, setCompletedUnlocked] = useState(false);
   const lockArmedRef = useRef(false);
+  const nativeLockingRef = useRef(false);
 
   useEffect(() => { writeState(state); }, [state]);
 
@@ -99,20 +103,26 @@ export default function FocusMode() {
   useEffect(() => {
     if (!guardSupported) return undefined;
     let cancelled = false;
-    fetchGuardStatus().then(({ usageGranted: usage, overlayGranted: overlay, apps }) => {
+    fetchGuardStatus().then(({ usageGranted: usage, overlayGranted: overlay, locking, apps }) => {
       if (cancelled) return;
       setUsageGranted(usage);
       setOverlayGranted(overlay);
+      setNativeLocking(locking);
+      nativeLockingRef.current = locking;
       if (usage) setLaunchableApps(apps);
     });
     return () => { cancelled = true; };
   }, [guardSupported]);
+
   const lockingAvailable = guardSupported && usageGranted && overlayGranted;
   const filteredApps = launchableApps.filter((app) => {
     const query = appSearch.trim().toLowerCase();
     if (!query) return true;
     return app.label.toLowerCase().includes(query) || app.packageName.toLowerCase().includes(query);
   });
+  const selectedLabels = selectedApps.map(
+    (pkg) => launchableApps.find((app) => app.packageName === pkg)?.label || pkg.split('.').pop(),
+  );
 
   const activity = getFocusActivity(state.activityKey) || DEFAULT_FOCUS_ACTIVITY;
   const target = state.targetReps;
@@ -124,13 +134,20 @@ export default function FocusMode() {
     repsRef.current = next;
     setRepsDone(next);
     if (next >= target) {
+      // The native session can outlive a page reload, so check both the
+      // in-memory arm flag and the guard status.
+      const wasLocked = lockArmedRef.current || nativeLockingRef.current;
       setActive(false);
       setState((current) => ({
         ...current,
         completed: true,
         completedAt: new Date().toISOString(),
       }));
-      if (lockArmedRef.current) {
+      setCompletedUnlocked(wasLocked);
+      lockArmedRef.current = false;
+      nativeLockingRef.current = false;
+      setNativeLocking(false);
+      if (wasLocked) {
         void completeFocusSession({ unlockWindowMinutes: FOCUS_UNLOCK_WINDOW_MINUTES });
       }
     }
@@ -143,6 +160,7 @@ export default function FocusMode() {
 
   const start = async () => {
     resetCount();
+    setCompletedUnlocked(false);
     setState((current) => ({ ...current, completed: false, completedAt: null }));
     if (guardSupported && usageGranted && overlayGranted && selectedApps.length > 0) {
       const armed = await startFocusLock({
@@ -151,13 +169,15 @@ export default function FocusMode() {
         unlockWindowMinutes: FOCUS_UNLOCK_WINDOW_MINUTES,
       });
       lockArmedRef.current = armed.started === true;
-      setLockWasArmed(lockArmedRef.current);
+      if (lockArmedRef.current) {
+        nativeLockingRef.current = true;
+        setNativeLocking(true);
+      }
       if (!lockArmedRef.current) {
         toast.error('App locking could not start — the check-in will run without it.');
       }
     } else {
       lockArmedRef.current = false;
-      setLockWasArmed(false);
     }
     setActive(true);
   };
@@ -165,11 +185,12 @@ export default function FocusMode() {
   const stop = () => {
     setActive(false);
     resetCount();
-    if (lockArmedRef.current) {
-      lockArmedRef.current = false;
-      setLockWasArmed(false);
+    if (lockArmedRef.current || nativeLockingRef.current) {
       void stopFocusLock();
     }
+    lockArmedRef.current = false;
+    nativeLockingRef.current = false;
+    setNativeLocking(false);
   };
 
   const changeActivity = (key) => {
@@ -184,93 +205,122 @@ export default function FocusMode() {
     resetCount();
   };
 
+  const recheckPermissions = async () => {
+    const { usageGranted: usage, overlayGranted: overlay, locking, apps } = await fetchGuardStatus();
+    setUsageGranted(usage);
+    setOverlayGranted(overlay);
+    setNativeLocking(locking);
+    nativeLockingRef.current = locking;
+    if (usage) setLaunchableApps(apps);
+  };
+
   return (
-    <div className="mx-auto max-w-2xl space-y-5 p-4 pb-8 md:p-8">
-      <header className="flex items-start gap-3">
-        <Link to="/profile" aria-label="Back to Profile" className="icon-button mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+    <div className="mx-auto w-full max-w-xl space-y-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-6">
+      <header className="flex items-center gap-3">
+        <Link to="/profile" aria-label="Back to Profile" className="icon-button flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <div>
-          <h1 className="text-2xl font-black md:text-3xl">Focus Mode</h1>
-          <p className="text-sm text-muted-foreground">
-            {lockingAvailable
-              ? 'Camera-counted check-in · locks chosen apps while active'
-              : 'Camera-counted check-in · no app locking yet'}
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-black leading-tight md:text-2xl">Focus Mode</h1>
+          <p className="truncate text-xs text-muted-foreground">
+            {active
+              ? `${Math.min(repsDone, target)} / ${target} ${activity.label.toLowerCase()}`
+              : lockingAvailable
+                ? 'Camera check-in · locks chosen apps'
+                : 'Camera check-in · in-app only'}
           </p>
         </div>
+        {lockingAvailable && !active && selectedApps.length > 0 && (
+          <span className="shrink-0 rounded-full bg-secondary/70 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
+            {selectedApps.length} app{selectedApps.length === 1 ? '' : 's'}
+          </span>
+        )}
       </header>
 
-      <GlassCard className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-accent-ink" />
-          <h2 className="text-sm font-bold">What this does right now</h2>
-        </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {lockingAvailable ? (
-            <>While a check-in is active, Focus Mode locks the apps you choose below. Completing your reps unlocks them for {FOCUS_UNLOCK_WINDOW_MINUTES} minutes. Emergency calling is never blocked, and you can turn it off at any time.</>
-          ) : (
-            <>This is an in-app focus check-in. It does <span className="font-semibold text-foreground">not</span> lock other apps on your phone, block notifications, or control system settings. You can turn it off at any time.</>
-          )}
-        </p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          The camera counts your reps on-device and finishes the check-in when you reach the target. Nothing is recorded or uploaded, and the camera stops as soon as you finish or turn it off.
-        </p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {lockingAvailable
-            ? 'Notifications can still arrive — Focus Mode gates opening chosen apps, it does not silence your phone. Emergency calling is never blocked.'
-            : 'OS-level app unlocking is planned for a later release after platform permission and safety review. Emergency calling is never blocked.'}
-        </p>
-      </GlassCard>
-
-      {guardSupported && (
-        <GlassCard className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-accent-ink" />
-            <h2 className="text-sm font-bold">App locking (Android)</h2>
-          </div>
-          {!usageGranted ? (
-            <>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Focus Mode needs Android Usage Access to see which app is in front. It is used only on this device to gate your chosen apps during a check-in — your app list is never uploaded.
+      {!active && (
+        <GlassCard className="space-y-2 p-3.5">
+          <div className="flex items-start gap-2">
+            <Shield className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold leading-snug">
+                {lockingAvailable ? 'Finish your reps to unlock your apps.' : 'An in-app camera check-in.'}
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Button className="h-11 rounded-xl px-4 text-sm font-semibold" onClick={() => { void openUsageAccessSettings(); }}>
+              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                {lockingAvailable
+                  ? `Apps unlock for ${FOCUS_UNLOCK_WINDOW_MINUTES} min. Emergency calls and the dialer are never blocked.`
+                  : 'This does not lock other apps on your phone. Emergency calling is never blocked.'}
+              </p>
+            </div>
+          </div>
+          <details className="group">
+            <summary className="cursor-pointer list-none text-[11px] font-semibold text-accent-ink [&::-webkit-details-marker]:hidden">
+              How it works
+            </summary>
+            <div className="mt-1.5 space-y-1.5 text-[11px] leading-relaxed text-muted-foreground">
+              {lockingAvailable ? (
+                <>
+                  <p>While a check-in is active, Focus Mode locks the apps you choose. Completing your reps unlocks them for {FOCUS_UNLOCK_WINDOW_MINUTES} minutes. You can turn it off at any time.</p>
+                  <p>Notifications can still arrive — Focus Mode gates opening chosen apps, it does not silence your phone. The camera counts reps on-device; nothing is recorded or uploaded.</p>
+                </>
+              ) : (
+                <>
+                  <p>This is an in-app focus check-in. It does <span className="font-semibold text-foreground">not</span> lock other apps on your phone, block notifications, or control system settings.</p>
+                  <p>OS-level app unlocking is planned for a later release after platform permission and safety review. The camera counts reps on-device; nothing is recorded or uploaded.</p>
+                </>
+              )}
+            </div>
+          </details>
+        </GlassCard>
+      )}
+
+      {!active && guardSupported && (
+        <GlassCard className="space-y-2.5 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-accent-ink" />
+              <h2 className="text-xs font-bold">App locking</h2>
+            </div>
+            {lockingAvailable && (
+              <button
+                type="button"
+                onClick={() => setPickerOpen((open) => !open)}
+                className="rounded-lg px-2 py-1 text-[11px] font-semibold text-accent-ink"
+              >
+                {pickerOpen ? 'Done' : selectedApps.length > 0 ? `Choose apps (${selectedApps.length})` : 'Choose apps'}
+              </button>
+            )}
+          </div>
+
+          {!usageGranted ? (
+            <div className="space-y-2">
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                Allow Usage Access so Focus can see which app is in front. It is used only on this device and never uploaded.
+              </p>
+              <div className="flex gap-2">
+                <Button className="h-9 rounded-lg px-3 text-xs font-semibold" onClick={() => { void openUsageAccessSettings(); }}>
                   Allow usage access
                 </Button>
-                <Button variant="secondary" className="h-11 rounded-xl px-4 text-sm" onClick={async () => {
-                  const { usageGranted: usage, overlayGranted: overlay, apps } = await fetchGuardStatus();
-                  setUsageGranted(usage);
-                  setOverlayGranted(overlay);
-                  if (usage) setLaunchableApps(apps);
-                }}>
-                  I&apos;ve allowed it — recheck
+                <Button variant="secondary" className="h-9 rounded-lg px-3 text-xs" onClick={() => { void recheckPermissions(); }}>
+                  Recheck
                 </Button>
               </div>
-            </>
+            </div>
           ) : !overlayGranted ? (
-            <>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                One more Android permission: <span className="font-semibold text-foreground">Display over other apps</span>. Android 10+ blocks apps from opening a screen over another app, so the lock is drawn as an overlay instead. It is used only while a check-in is active, over the apps you choose, and you can revoke it in Settings at any time.
+            <div className="space-y-2">
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                Allow <span className="font-semibold text-foreground">Display over other apps</span> so the lock can cover your chosen apps. It is used only during a check-in.
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Button className="h-11 rounded-xl px-4 text-sm font-semibold" onClick={() => { void openOverlaySettings(); }}>
+              <div className="flex gap-2">
+                <Button className="h-9 rounded-lg px-3 text-xs font-semibold" onClick={() => { void openOverlaySettings(); }}>
                   Allow display over apps
                 </Button>
-                <Button variant="secondary" className="h-11 rounded-xl px-4 text-sm" onClick={async () => {
-                  const { usageGranted: usage, overlayGranted: overlay, apps } = await fetchGuardStatus();
-                  setUsageGranted(usage);
-                  setOverlayGranted(overlay);
-                  if (usage) setLaunchableApps(apps);
-                }}>
-                  I&apos;ve allowed it — recheck
+                <Button variant="secondary" className="h-9 rounded-lg px-3 text-xs" onClick={() => { void recheckPermissions(); }}>
+                  Recheck
                 </Button>
               </div>
-            </>
-          ) : (
-            <>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Choose apps to lock while your check-in is running. They unlock for {FOCUS_UNLOCK_WINDOW_MINUTES} minutes when you finish.
-              </p>
+            </div>
+          ) : pickerOpen ? (
+            <div className="space-y-2">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
@@ -278,14 +328,14 @@ export default function FocusMode() {
                   onChange={(e) => setAppSearch(e.target.value)}
                   placeholder="Search apps"
                   aria-label="Search apps to lock"
-                  className="h-11 w-full rounded-xl border border-border/60 bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary/60"
+                  className="h-9 w-full rounded-lg border border-border/60 bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary/60"
                 />
               </div>
-              <div className="max-h-64 space-y-1 overflow-y-auto">
+              <div className="max-h-52 space-y-0.5 overflow-y-auto">
                 {filteredApps.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-muted-foreground">No apps match your search.</p>
+                  <p className="py-3 text-center text-[11px] text-muted-foreground">No apps match your search.</p>
                 ) : filteredApps.map((app) => (
-                  <div key={app.packageName} className="flex min-h-[44px] items-center gap-3 rounded-xl px-2 py-2 hover:bg-secondary/40">
+                  <label key={app.packageName} className="flex min-h-[40px] cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-secondary/40">
                     <input
                       type="checkbox"
                       aria-label={app.label}
@@ -296,107 +346,124 @@ export default function FocusMode() {
                           ? [...new Set([...current, pkg])]
                           : current.filter((p) => p !== pkg)));
                       }}
-                      className="h-5 w-5 shrink-0 accent-primary"
+                      className="h-4 w-4 shrink-0 accent-primary"
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{app.label}</span>
                       <span className="block truncate text-[10px] text-muted-foreground">{app.packageName}</span>
                     </span>
-                  </div>
+                  </label>
                 ))}
               </div>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                {selectedApps.length} selected. Phone/emergency calls, the home screen, Settings and Uttar Fitness itself are never locked. Your selection stays on this device.
+              <p className="text-[10px] leading-snug text-muted-foreground">
+                Calls, home, Settings and Uttar Fitness are never locked. Your selection stays on this device.
               </p>
-            </>
+            </div>
+          ) : selectedApps.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {selectedLabels.slice(0, 4).map((label, index) => (
+                <span key={`${label}-${index}`} className="max-w-[45%] truncate rounded-full bg-secondary/70 px-2 py-0.5 text-[10px] font-medium">
+                  {label}
+                </span>
+              ))}
+              {selectedLabels.length > 4 && (
+                <span className="rounded-full bg-secondary/70 px-2 py-0.5 text-[10px] font-medium">+{selectedLabels.length - 4}</span>
+              )}
+            </div>
+          ) : (
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              Pick at least one app to lock, or start without locking.
+            </p>
           )}
         </GlassCard>
       )}
 
-      <GlassCard className="space-y-4">
-        <div className="space-y-2">
-          <label htmlFor="focus-activity" className="text-sm font-semibold">Movement</label>
-          <Select value={state.activityKey} onValueChange={changeActivity} disabled={active}>
-            <SelectTrigger id="focus-activity" className="h-11 rounded-xl border-border/60 bg-background">
-              <SelectValue placeholder="Choose a movement" />
-            </SelectTrigger>
-            <SelectContent>
-              {FOCUS_ACTIVITIES.map((item) => (
-                <SelectItem key={item.key} value={item.key}>{item.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-[10px] leading-relaxed text-muted-foreground">
-            Only movements the camera can count are listed. More will be added as the pose engine learns them.
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="focus-reps" className="text-sm font-semibold">Target reps</label>
-          <Select value={String(state.targetReps)} onValueChange={(value) => setState((current) => ({ ...current, targetReps: Number(value), completed: false, completedAt: null }))} disabled={active}>
-            <SelectTrigger id="focus-reps" className="h-11 rounded-xl border-border/60 bg-background">
-              <SelectValue placeholder="Choose a rep target" />
-            </SelectTrigger>
-            <SelectContent>
-              {FOCUS_REP_OPTIONS.map((reps) => (
-                <SelectItem key={reps} value={String(reps)}>{reps} reps</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
+      <GlassCard className="space-y-3 p-3.5">
         {!active ? (
-          <Button className="h-12 w-full rounded-xl text-sm font-semibold" onClick={start}>
-            <Camera className="mr-2 h-4 w-4" /> Start camera check-in
-          </Button>
-        ) : (
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-border/60 bg-secondary/30 p-4 text-center">
-              <p className="text-xs text-muted-foreground">Camera progress</p>
-              <p className="mt-1 text-3xl font-black">{Math.min(repsDone, target)} <span className="text-base font-semibold text-muted-foreground">/ {target} reps</span></p>
-              <p className="mt-1 text-xs text-muted-foreground">{activity.label}</p>
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label htmlFor="focus-activity" className="text-[11px] font-semibold">Movement</label>
+                <Select value={state.activityKey} onValueChange={changeActivity}>
+                  <SelectTrigger id="focus-activity" className="h-10 rounded-lg border-border/60 bg-background">
+                    <SelectValue placeholder="Choose a movement" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FOCUS_ACTIVITIES.map((item) => (
+                      <SelectItem key={item.key} value={item.key}>{item.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="focus-reps" className="text-[11px] font-semibold">Target reps</label>
+                <Select value={String(state.targetReps)} onValueChange={(value) => setState((current) => ({ ...current, targetReps: Number(value), completed: false, completedAt: null }))}>
+                  <SelectTrigger id="focus-reps" className="h-10 rounded-lg border-border/60 bg-background">
+                    <SelectValue placeholder="Choose a rep target" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FOCUS_REP_OPTIONS.map((reps) => (
+                      <SelectItem key={reps} value={String(reps)}>{reps} reps</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-
+            {nativeLocking && (
+              <p className="rounded-lg bg-primary/10 px-3 py-2 text-[11px] font-semibold text-accent-ink">
+                Your apps are locked — start the camera to finish.
+              </p>
+            )}
+            <Button className="h-12 w-full rounded-xl text-sm font-semibold" onClick={start}>
+              <Camera className="mr-2 h-4 w-4" />
+              {nativeLocking ? 'Start camera to unlock' : 'Start camera check-in'}
+            </Button>
+          </>
+        ) : (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between rounded-xl border border-border/60 bg-secondary/30 px-3 py-2">
+              <span className="text-xs text-muted-foreground">Camera progress</span>
+              <span className="text-xl font-black leading-none">
+                {Math.min(repsDone, target)}
+                <span className="text-sm font-semibold text-muted-foreground"> / {target} reps</span>
+              </span>
+            </div>
             <PoseRepCounter
               active={active}
               movement={activity.poseMovement}
               onRep={handleCameraRep}
               onClose={stop}
             />
-
             <div className="flex gap-2">
-              <Button variant="secondary" className="h-11 flex-1 rounded-xl" onClick={resetCount}>
-                <RotateCcw className="mr-2 h-4 w-4" /> Restart count
+              <Button variant="secondary" className="h-10 flex-1 rounded-lg text-xs" onClick={resetCount}>
+                <RotateCcw className="mr-1.5 h-4 w-4" /> Restart
               </Button>
-              <Button variant="ghost" className="h-11 flex-1 rounded-xl text-destructive hover:text-destructive" onClick={stop}>
-                <CameraOff className="mr-2 h-4 w-4" /> Turn off camera
+              <Button variant="ghost" className="h-10 flex-1 rounded-lg text-xs text-destructive hover:text-destructive" onClick={stop}>
+                <CameraOff className="mr-1.5 h-4 w-4" /> Turn off
               </Button>
             </div>
             <p className="text-center text-[10px] text-muted-foreground">
-              The check-in completes automatically at {target} reps.
+              Completes automatically at {target} reps.
             </p>
           </div>
         )}
       </GlassCard>
 
       {state.completed && !active && (
-        <GlassCard className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 text-green-500" />
-          <div>
-            <p className="text-sm font-semibold">Check-in complete</p>
-            <p className="text-xs text-muted-foreground">
-              The camera counted {target} {activity.label.toLowerCase()}.
-              {lockWasArmed
-                ? ` Your locked apps are unlocked for the next ${FOCUS_UNLOCK_WINDOW_MINUTES} minutes.`
-                : ' This was an in-app check-in only — no apps are locked yet.'}
-            </p>
-          </div>
-        </GlassCard>
+        <div className="flex items-start gap-2 rounded-xl border border-green-500/30 bg-green-500/10 px-3 py-2.5">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
+          <p className="text-[11px] leading-snug">
+            <span className="font-semibold">Check-in complete.</span>{' '}
+            {completedUnlocked
+              ? `Your apps are unlocked for ${FOCUS_UNLOCK_WINDOW_MINUTES} minutes.`
+              : 'This was an in-app check-in only — no apps were locked.'}
+          </p>
+        </div>
       )}
 
-      <p className="flex items-start gap-2 text-[10px] leading-relaxed text-muted-foreground">
+      <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-foreground">
         <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-        <span><span className="font-semibold">Safety:</span> Focus Mode never blocks emergency calls. If you need to stop, use “Turn off camera” or leave the page. <PhoneCall className="inline h-3 w-3" /> Emergency access stays available.</span>
+        <span><span className="font-semibold">Safety:</span> Focus Mode never blocks emergency calls. To stop, turn off the camera or leave this page. <PhoneCall className="inline h-3 w-3" /> Emergency access stays available.</span>
       </p>
     </div>
   );

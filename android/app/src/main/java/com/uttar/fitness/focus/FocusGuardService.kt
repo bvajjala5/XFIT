@@ -277,11 +277,12 @@ class FocusGuardService : Service() {
             setPadding(0, dp(12), 0, dp(28))
         }
         val openButton = Button(this).apply {
-            text = "Open Uttar to complete activity"
+            text = "Open focus check-in"
             setOnClickListener {
                 hideOverlay()
                 val open = Intent(this@FocusGuardService, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    putExtra(MainActivity.EXTRA_OPEN_FOCUS, true)
                 }
                 try {
                     startActivity(open)
