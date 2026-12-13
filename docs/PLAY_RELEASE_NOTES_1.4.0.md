@@ -41,3 +41,28 @@ declarations).
   until the policy pack and production flip are approved.
 - Focus vc11 is built from `main` (which keeps the verified overlay guard)
   after this release's closed-test week.
+
+## Status: uploaded and submitted (2026-12-12)
+
+- Uploaded through Play Console (developer account **Uttar**, app
+  `com.uttar.fitness`) to **Testing → Closed testing → alpha**.
+- Release name: `Closed test 1.4.0 (Social)`; version code **10**,
+  versionName **1.4.0**; 178 countries/regions; staged roll-out **100%**.
+- Bundle accepted; Play reported 4.37 MB for new installs (931 KB update).
+- **Submitted for review**; track summary shows
+  “Release Closed test 1.4.0 (Social) — in review”.
+- Submitting restarted the in-progress review (the 1.3.2 production review
+  was still open), as Play warned — approved by the owner before sending.
+- vc9 (1.3.2) is deactivated on the alpha track once vc10 is live; that is
+  expected because only the new bundle was included.
+- Tester list unchanged; production was **not** promoted.
+
+### Notes for future uploads
+
+- Release notes must be wrapped in a language tag, e.g.
+  `<en-US>…</en-US>`, or Play rejects them (“text outside language tags”).
+- Play warns “contains native code, and you've not uploaded debug symbols”
+  even with `ndk { debugSymbolLevel 'FULL' }`. Capacitor ships prebuilt
+  `.so` libraries, so the AGP option only covers project-built code; the
+  warning is non-blocking and can be ignored (or native symbols uploaded
+  separately from a symbols zip).
