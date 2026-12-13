@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   collection, doc, query, where, getDocs, getDoc, setDoc, updateDoc, addDoc,
-  serverTimestamp, documentId,
+  serverTimestamp, documentId, limit,
 } from 'firebase/firestore/lite';
 import { joinLeaderboardViaWorker, leaveLeaderboardViaWorker, requestFriendViaWorker } from '@/lib/socialAward';
 import { Trophy, Users, Globe2, ShieldCheck, Info, Copy, Check, UserPlus } from 'lucide-react';
@@ -30,6 +30,28 @@ const REPORT_REASONS = [
 
 const EMPTY_ROWS = [];
 const EMPTY_SET = new Set();
+
+function finitePositive(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+function currentMondayKey() {
+  const now = new Date();
+  const diff = (now.getUTCDay() + 6) % 7;
+  const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - diff));
+  return monday.toISOString().slice(0, 10);
+}
+
+// Mirror of leagueForWeeklyXp in worker/social/xpEngine.js — keep in sync.
+function leagueBandForWeeklyXp(weeklyXp) {
+  const xp = finitePositive(weeklyXp);
+  if (xp >= 300) return 'Diamond';
+  if (xp >= 150) return 'Platinum';
+  if (xp >= 75) return 'Gold';
+  if (xp >= 25) return 'Silver';
+  return 'Bronze';
+}
 
 async function fetchProfiles(uids) {
   const unique = [...new Set(uids.filter(Boolean))];
@@ -94,8 +116,7 @@ export default function Ranks() {
   const [reportFor, setReportFor] = useState(null);
   const [reportReason, setReportReason] = useState('spam');
   const [copied, setCopied] = useState(false);
-  const [leagueState, setLeagueState] = useState({ docId: null, rows: [] });
-  const [leagueProfiles, setLeagueProfiles] = useState(new Map());
+  const [globalState, setGlobalState] = useState({ uid: null, rows: [] });
 
   const joined = userData?.leaderboard_opt_in === true;
   const profileHealthSources = Array.isArray(userData?.health_sources) ? userData.health_sources : [];
@@ -163,37 +184,60 @@ export default function Ranks() {
     return () => { cancelled = true; };
   }, [pairs, uid]);
 
-  const myLeagueDocId = profile?.league && profile?.weekKey ? `${profile.weekKey}_${profile.league}` : null;
-  const leagueRows = useMemo(
-    () => (socialEnabled && myLeagueDocId && leagueState.docId === myLeagueDocId ? leagueState.rows : EMPTY_ROWS),
-    [socialEnabled, myLeagueDocId, leagueState],
-  );
+  // Live current-week global table, computed from public profiles. The
+  // previous design read the Monday rollover's leaderboards doc, which
+  // left mid-week joiners with an empty tab and froze the table at last
+  // week's standings all week. Profiles' weekXp/weekKey are mirrored by
+  // the Worker on every award, so this stays current.
   useEffect(() => {
-    if (!myLeagueDocId || !socialEnabled) return undefined;
+    if (!uid || !joined || !socialEnabled) return undefined;
     let cancelled = false;
-    const loadLeague = () => {
-      getDoc(doc(db, 'leaderboards', myLeagueDocId))
+    const loadGlobal = () => {
+      getDocs(query(collection(db, 'profiles'), where('public', '==', true), limit(1000)))
         .then((snap) => {
-          if (!cancelled) setLeagueState({ docId: myLeagueDocId, rows: snap.exists() ? (snap.data().rows || []) : [] });
+          if (cancelled) return;
+          const monday = currentMondayKey();
+          const rows = snap.docs.map((d) => {
+            const p = d.data() || {};
+            const weekXp = p.weekKey === monday ? Math.floor(finitePositive(p.weekXp)) : 0;
+            return {
+              uid: d.id,
+              handle: p.handle || 'user',
+              avatarUrl: p.avatarUrl || null,
+              xpTotal: finitePositive(p.xpTotal),
+              weekXp,
+              league: leagueBandForWeeklyXp(weekXp),
+            };
+          });
+          setGlobalState({ uid, rows });
         })
-        .catch(() => {
-          if (!cancelled) setLeagueState({ docId: myLeagueDocId, rows: [] });
-        });
+        .catch(() => { if (!cancelled) setGlobalState({ uid, rows: [] }); });
     };
-    loadLeague();
-    const timer = window.setInterval(loadLeague, 60_000);
+    loadGlobal();
+    const onVisible = () => { if (document.visibilityState === 'visible') loadGlobal(); };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(loadGlobal, 60_000);
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
       window.clearInterval(timer);
     };
-  }, [myLeagueDocId, socialEnabled]);
+  }, [uid, joined, socialEnabled]);
 
-  useEffect(() => {
-    if (!leagueRows.length) return undefined;
-    let cancelled = false;
-    fetchProfiles(leagueRows.map((r) => r.uid)).then((map) => { if (!cancelled) setLeagueProfiles(map); }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [leagueRows]);
+  const globalRows = useMemo(
+    () => (joined && socialEnabled && globalState.uid === uid ? globalState.rows : EMPTY_ROWS),
+    [joined, socialEnabled, globalState, uid],
+  );
+  const myWeekXp = profile?.weekKey === currentMondayKey() ? Math.floor(finitePositive(profile?.weekXp)) : 0;
+  const myBand = leagueBandForWeeklyXp(myWeekXp);
+  const bandRows = useMemo(
+    () => [...globalRows]
+      .filter((row) => row.league === myBand)
+      .sort((a, b) => (b.weekXp - a.weekXp)
+        || (b.xpTotal - a.xpTotal)
+        || String(a.handle).localeCompare(String(b.handle))),
+    [globalRows, myBand],
+  );
 
   const friendsList = useMemo(() => acceptedPairs
     .map((pair) => {
@@ -427,7 +471,7 @@ export default function Ranks() {
     );
   }
 
-  const myGlobalRank = leagueRows.findIndex((r) => r.uid === uid);
+  const myGlobalRank = bandRows.findIndex((r) => r.uid === uid);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 p-4 pb-8 md:p-8">
@@ -572,37 +616,33 @@ export default function Ranks() {
           <div className="flex items-center gap-2 pb-2">
             <Globe2 className="h-4 w-4 text-accent-ink" />
             <h2 className="text-sm font-bold">
-              {profile?.league ? `${profile.league} league` : 'Global league'}
+              {myBand} league <span className="font-semibold text-muted-foreground">· this week</span>
             </h2>
           </div>
-          {!profile?.league ? (
+          {bandRows.length === 0 ? (
             <div className="flex min-h-[100px] items-center justify-center rounded-2xl border border-dashed border-border/60 px-4 text-center text-xs text-muted-foreground">
-              Your league for this week is assigned at the weekly rollover. Keep training — weekly XP decides your band.
-            </div>
-          ) : leagueRows.length === 0 ? (
-            <div className="flex min-h-[100px] items-center justify-center rounded-2xl border border-dashed border-border/60 px-4 text-center text-xs text-muted-foreground">
-              This week’s league table is being prepared. Check back soon.
+              {globalRows.length === 0
+                ? 'Loading this week’s league table…'
+                : 'No one in this league yet — earn XP this week to appear here.'}
             </div>
           ) : (
-            leagueRows.map((row, index) => {
-              const rowProfile = leagueProfiles.get(row.uid);
+            bandRows.map((row, index) => {
               const isMe = row.uid === uid;
-              if (!rowProfile && !isMe) return null;
               return (
                 <div key={row.uid} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${isMe ? 'bg-primary/10' : ''}`}>
                   <span className="w-6 text-center text-xs font-bold text-muted-foreground">{index + 1}</span>
-                  <Avatar url={isMe ? profile?.avatarUrl : rowProfile?.avatarUrl} handle={isMe ? profile?.handle : rowProfile?.handle} />
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">@{isMe ? profile?.handle : rowProfile?.handle}{isMe ? ' (you)' : ''}</span>
-                  <span className="text-sm font-bold">{row.weeklyXp} XP</span>
+                  <Avatar url={row.avatarUrl} handle={row.handle} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">@{row.handle}{isMe ? ' (you)' : ''}</span>
+                  <span className="text-sm font-bold">{row.weekXp} XP</span>
                 </div>
               );
             })
           )}
           {myGlobalRank >= 0 && (
-            <p className="pt-2 text-[11px] text-muted-foreground">You are #{myGlobalRank + 1} in the {profile?.league} league this week.</p>
+            <p className="pt-2 text-[11px] text-muted-foreground">You are #{myGlobalRank + 1} in the {myBand} league this week · {myWeekXp} weekly XP.</p>
           )}
           <p className="pt-1 text-[11px] leading-relaxed text-muted-foreground">
-            Weekly leagues by XP earned Monday–Sunday. Handles and avatars only — no real names, email, or health values.
+            Live table for this week (Monday–Sunday), ranked by weekly XP. Everyone who joined the leaderboard is included — 0 XP sits in Bronze. Handles and avatars only — no real names, email, or health values.
           </p>
         </GlassCard>
       )}

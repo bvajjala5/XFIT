@@ -115,7 +115,7 @@ export function createSocialHandlers(client) {
     throw lastError;
   }
 
-  function awardWrites({ uid, dateKey, events, userSnap, dailySnap, ledgerSnaps }) {
+  function awardWrites({ uid, dateKey, events, userSnap, dailySnap, ledgerSnaps, profileSnap }) {
     const user = userSnap.exists ? userSnap.data || {} : {};
     let xpToday = dailySnap.exists ? finitePositive(dailySnap.data.xp) : 0;
     let deltaTotal = 0;
@@ -161,6 +161,10 @@ export function createSocialHandlers(client) {
         fields: { xp: xpToday, updatedAt: SERVER_TIMESTAMP },
         mask: ['xp', 'updatedAt'],
       });
+      const streakDays = nextStreakDays(
+        { streakDays: user.streakDays || 0, lastXpDate: user.lastXpDate || null },
+        dateKey,
+      );
       writes.push({
         op: 'update',
         path: `users/${uid}`,
@@ -169,15 +173,30 @@ export function createSocialHandlers(client) {
         fields: {
           xpTotal: newTotal,
           level: levelForXp(newTotal),
-          streakDays: nextStreakDays(
-            { streakDays: user.streakDays || 0, lastXpDate: user.lastXpDate || null },
-            dateKey,
-          ),
+          streakDays,
           lastXpDate: dateKey,
           weekKey: weekly.weekKey,
           weekXp: weekly.weekXp,
         },
       });
+      // Mirror the headline totals onto the public profile so friends/
+      // global views (which read profiles) stay live instead of showing
+      // join-time snapshots forever.
+      if (profileSnap?.exists) {
+        writes.push({
+          op: 'update',
+          path: `profiles/${uid}`,
+          precondition: { updateTime: profileSnap.updateTime },
+          mask: ['xpTotal', 'level', 'streakDays', 'weekXp', 'weekKey'],
+          fields: {
+            xpTotal: newTotal,
+            level: levelForXp(newTotal),
+            streakDays,
+            weekXp: weekly.weekXp,
+            weekKey: weekly.weekKey,
+          },
+        });
+      }
     }
     return { writes, deltaTotal };
   }
@@ -200,10 +219,11 @@ export function createSocialHandlers(client) {
       if (result.xp <= 0) return { result: { status: 200, body: { awarded: 0, reason: result.reason } } };
       const dateKey = logDateKey(log, Date.now());
       const eventId = `workout:${logId}`;
-      const [userSnap, dailySnap, ledgerSnap] = await Promise.all([
+      const [userSnap, dailySnap, ledgerSnap, profileSnap] = await Promise.all([
         client.getDoc(`users/${uid}`),
         client.getDoc(`users/${uid}/xpDaily/${dateKey}`),
         client.getDoc(`users/${uid}/xpEvents/${eventId}`),
+        client.getDoc(`profiles/${uid}`),
       ]);
       if (ledgerSnap.exists) return { result: { status: 200, body: { awarded: 0, reason: 'already_awarded' } } };
       const { writes, deltaTotal } = awardWrites({
@@ -219,6 +239,7 @@ export function createSocialHandlers(client) {
         userSnap,
         dailySnap,
         ledgerSnaps: [ledgerSnap],
+        profileSnap,
       });
       return { writes, result: { status: 200, body: { awarded: deltaTotal } } };
     });
@@ -244,9 +265,10 @@ export function createSocialHandlers(client) {
       const delta = computeHealthDelta({ tracker, log: logSnap.data || {} });
       const trackerChanged =
         JSON.stringify(delta.tracker) !== JSON.stringify(tracker);
-      const [userSnap, dailySnap] = await Promise.all([
+      const [userSnap, dailySnap, profileSnap] = await Promise.all([
         client.getDoc(`users/${uid}`),
         client.getDoc(`users/${uid}/xpDaily/${date}`),
+        client.getDoc(`profiles/${uid}`),
       ]);
       const events = delta.events.map((ev) => ({
         ...ev,
@@ -266,6 +288,7 @@ export function createSocialHandlers(client) {
         userSnap,
         dailySnap,
         ledgerSnaps,
+        profileSnap,
       });
       if (trackerChanged) {
         writes.push({
@@ -567,7 +590,18 @@ export function createSocialHandlers(client) {
         // rolled (or earned XP since 00:00 UTC). Re-running the cron must not
         // zero the new week's XP or drop everyone back to Bronze.
         if (profile.weekKey === monday) continue;
-        const weeklyXp = Math.floor(finitePositive(profile.weekXp));
+        // Live XP lives on users/{uid}; older profiles only hold a
+        // join-time snapshot. Prefer the users doc total when it carries
+        // a weekKey, and sync headline totals back onto the profile.
+        const uid = doc.path.split('/').pop();
+        const userSnap = await client.getDoc(`users/${uid}`);
+        const userData = userSnap.exists ? (userSnap.data || {}) : {};
+        const weeklyXp = Math.floor(
+          typeof userData.weekKey === 'string' && userData.weekKey !== monday
+            ? finitePositive(userData.weekXp)
+            : finitePositive(profile.weekXp),
+        );
+        const xpTotal = finitePositive(userData.xpTotal ?? profile.xpTotal);
         const league = leagueForWeeklyXp(weeklyXp);
         if (!leagueRows.has(league)) leagueRows.set(league, []);
         leagueRows.get(league).push({ uid: doc.path.split('/').pop(), weeklyXp });
@@ -575,12 +609,15 @@ export function createSocialHandlers(client) {
           op: 'update',
           path: doc.path,
           precondition: { updateTime: doc.updateTime },
-          mask: ['league', 'prevWeekXp', 'weekXp', 'weekKey', 'updatedAt'],
+          mask: ['league', 'prevWeekXp', 'weekXp', 'weekKey', 'xpTotal', 'level', 'streakDays', 'updatedAt'],
           fields: {
             league,
             prevWeekXp: weeklyXp,
             weekXp: 0,
             weekKey: monday,
+            xpTotal,
+            level: levelForXp(xpTotal),
+            streakDays: Math.floor(finitePositive(userData.streakDays ?? profile.streakDays)),
             updatedAt: SERVER_TIMESTAMP,
           },
         });

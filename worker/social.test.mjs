@@ -307,6 +307,45 @@ test('weekly rollover is idempotent within the same week', async () => {
   assert.equal(fake.docs.get('profiles/alice').data.league, 'Diamond');
 });
 
+test('award mirrors XP totals onto the public profile', async () => {
+  const fake = new FakeFirestore();
+  const handlers = createSocialHandlers(fake);
+  fake.seed('config/social', { enabled: true, allowlistUids: [] });
+  fake.seed('users/alice', { leaderboard_opt_in: true, xpTotal: 0, streakDays: 0, weekXp: 0 });
+  fake.seed('profiles/alice', {
+    handle: 'alice_fit', public: true, xpTotal: 0, level: 1, streakDays: 0, weekXp: 0, weekKey: null,
+  });
+  fake.seed('users/alice/workouts/run1', {
+    type: 'run', source: 'gps', duration_seconds: 1800, distance: 5,
+    completedAt: new Date().toISOString(),
+  });
+  const res = await handlers.handleSocial('/social/award-after-write', { kind: 'workout', logId: 'run1' }, 'alice');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.awarded, 20);
+  const profile = fake.docs.get('profiles/alice').data;
+  assert.equal(profile.xpTotal, 20);
+  assert.equal(profile.weekXp, 20);
+  assert.ok(profile.weekKey);
+  assert.equal(fake.docs.get('users/alice').data.xpTotal, 20);
+});
+
+test('weekly rollover reads live week XP from users doc for stale profiles', async () => {
+  const fake = new FakeFirestore();
+  const handlers = createSocialHandlers(fake);
+  // Profile is a stale join-time snapshot; the live totals sit on users/.
+  fake.seed('profiles/alice', {
+    handle: 'alice_fit', public: true, weekXp: 0, weekKey: '2026-12-07', xpTotal: 999, streakDays: 9,
+  });
+  fake.seed('users/alice', { weekXp: 200, weekKey: '2026-12-07', xpTotal: 1234, streakDays: 3 });
+  const result = await handlers.weeklyRollover(Date.parse('2026-12-14T00:05:00Z'));
+  assert.equal(result.monday, '2026-12-14');
+  const profile = fake.docs.get('profiles/alice').data;
+  assert.equal(profile.league, 'Platinum');
+  assert.equal(profile.prevWeekXp, 200);
+  assert.equal(profile.xpTotal, 1234);
+  assert.equal(profile.streakDays, 3);
+});
+
 test('resolve-friend rejects path-like handles and malformed codes', async () => {
   const fake = new FakeFirestore();
   const handlers = createSocialHandlers(fake);

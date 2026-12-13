@@ -388,7 +388,7 @@ export default function Profile() {
         <GlassCard className="space-y-2">
           <p className="text-xs font-semibold flex items-center gap-2"><Check className="w-4 h-4 text-accent-ink" /> Health sources chosen</p>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            {healthSources.map((key) => getHealthSourceLabel(key)).join(', ')} are selected. Step-based XP will use them once native health sync ships.
+            {healthSources.map((key) => getHealthSourceLabel(key)).join(', ')} are selected. Step-based XP uses them in the Android app after you connect and sync there — manual entries never earn XP.
           </p>
         </GlassCard>
       )}
