@@ -239,39 +239,51 @@ deploy — new dev dependency, called out at approval.
 
 ## 4. Track B — Focus Mode V2 Android locking (1.5.0)
 
-### 4.1 Approach
+### 4.1 Approach (revised after API 36 device verification)
 
 **Chosen:** custom Capacitor plugin `UttarFocusGuard` (Kotlin) =
-Usage Access detection + foreground service + native lock Activity.
+Usage Access detection + `specialUse` foreground service + **full-screen
+`TYPE_APPLICATION_OVERLAY` window**.
 
 - Service polls `UsageStatsManager` events (~750 ms cadence, handler thread)
-  for `ACTIVITY_RESUMED` of locked packages.
-- On locked-app foreground: launch `FocusLockActivity` (separate task,
-  `excludeFromRecents`, full-screen theme) with “Complete your activity in
-  Uttar to unlock” + buttons: **Open Uttar check-in** (deep link to existing
-  `/focus` camera/manual flow) and **Emergency unlock** (press-and-hold 10 s
-  with countdown + warning copy).
-- Completion via existing V1 flow (camera rep counting or manual check-in
-  fallback) calls plugin `completeSession()` → service stops, lock activity
-  finishes, optional **unlock window** (default 60 min, D6) before re-lock.
+  for `ACTIVITY_RESUMED` of locked packages, with an interval-stats fallback
+  so an app that was already in front when the session armed is still caught.
+- On locked-app foreground: add a full-screen overlay (needs **Display over
+  other apps** / `SYSTEM_ALERT_WINDOW`) with “Complete your activity in
+  Uttar to unlock”, **Open Uttar check-in**, and **Emergency unlock**
+  (press-and-hold 10 s with countdown).
+- **Why not an activity:** the original skeleton launched
+  `FocusLockActivity`; on API 36 this is rejected with
+  `BAL_BLOCK / Abort background activity starts` while the app is a
+  foreground service with no visible activity — the locked app stayed fully
+  usable. Overlays are the supported background surface and were verified.
+  The activity, its theme and manifest entry were removed.
+- Completion via existing V1 flow (camera rep counting) calls plugin
+  `completeSession()` → session state clears, service stops, overlay is
+  removed. The guard never re-locks after the session ended (fix verified:
+  clearing `session_active` is what prevents the 60-minute unlock window
+  from turning into a silent re-lock).
 - **Explicitly rejected:** AccessibilityService interception — Play’s
   Accessibility API policy restricts it to genuine accessibility purposes;
-  app-locking use risks rejection/removal. Also rejected: overlay-only
-  (no reliable foreground detection without Usage Access anyway).
+  app-locking use risks rejection/removal.
 
 Always allowed (never locked, hardcoded server-independent allowlist):
-Uttar itself, default dialer + any in-call/emergency UI (service checks
-telephony call state and stands down while a call is active / emergency
-number dialed), Android SystemUI, current launcher/home, Settings app
-(needed to revoke permissions). Honest limitation, stated in UI copy:
-this is a deterrent gate, not DRM — notifications can still arrive and a
-determined user can clear the app data; we do not claim otherwise.
+Uttar itself, default dialer + resolved dialer, in-call UI packages
+(`com.android.incallui`, `com.google.android.incallui`, telecom, Google
+Dialer), emergency app, Android SystemUI, current launcher/home, Settings
+app (needed to revoke permissions). Call-state reads need
+`READ_PHONE_STATE`, which this app deliberately does not hold, so the
+allowlist — not telephony state — is the call-safety mechanism. Honest
+limitation, stated in UI copy: this is a deterrent gate, not DRM —
+notifications can still arrive and a determined user can clear the app
+data; we do not claim otherwise.
 
 ### 4.2 Permissions & Play declarations
 
 | Item | Handling |
 | --- | --- |
 | Usage Access (`PACKAGE_USAGE_STATS`) | Special-access Settings intent via plugin; in-app rationale screen first; status check before session start |
+| Display over other apps (`SYSTEM_ALERT_WINDOW`) | Special-access Settings intent via plugin, requested second (after usage access); draws the full-screen gate because Android 10+ blocks background activity starts; revocable in Settings |
 | Foreground service | `specialUse` type with Play Console declaration form (justification: user-initiated focus sessions blocking distracting apps at user request) — **approval gate C** before submission |
 | Notifications (Android 13+) | Runtime request only if FGS notification needs it; session-start explanation |
 | Battery optimization | Optional exemption prompt with rationale; never required to start a session |
@@ -296,11 +308,17 @@ counts if added later — none in v1).
 
 ### 4.4 Testing matrix
 
-Emulator API 36 (usage-access grant flow, lock activity over a sample app,
-back/home/recents escape attempts), BLU friend device (OEM battery behaviour),
-plus Android 13/14 spot-check if a device is available (foreground-service
-type rules differ pre-14). iOS V2 stays deferred (Family Controls entitlement
-path already documented in `ROADMAP.md`).
+Emulator API 36 verified 2026-12-13 (debug build, seeded session):
+locked-app overlay raises; **Open Uttar** opens the app and removes the
+overlay; Home → locked app re-raises; Settings and dialer (`tel:911`) are
+never covered; returning from either re-raises; 13 s hold on the emergency
+control ends the session, stops the service, removes the overlay, and the
+app is no longer locked afterward. Back is consumed while the gate is up;
+Home and the emergency hold remain the exits (both verified).
+Still to do on the friend device: OEM battery behaviour after the process
+is backgrounded, plus Android 13/14 spot-check (FGS type rules differ
+pre-34). iOS V2 stays deferred (Family Controls entitlement path already
+documented in `ROADMAP.md`).
 
 ## 5. Track C — Insights upgrades (optional, same train if capacity)
 

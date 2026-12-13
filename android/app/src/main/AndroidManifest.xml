@@ -25,15 +25,6 @@
 
         </activity>
 
-        <!-- Focus Mode lock gate: shown over locked apps during a session. -->
-        <activity
-            android:name=".focus.FocusLockActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:taskAffinity="com.uttar.fitness.focuslock"
-            android:theme="@style/Theme.UttarFocusLock" />
-
         <!-- Focus guard watcher (Play declaration required: specialUse). -->
         <service
             android:name=".focus.FocusGuardService"
@@ -70,6 +61,7 @@
     <!-- Focus Mode locking (special-access permissions, granted by the user in Settings). -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

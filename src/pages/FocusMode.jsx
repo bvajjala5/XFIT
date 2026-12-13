@@ -6,6 +6,7 @@ import {
   isFocusGuardSupported,
   getFocusGuardStatus,
   openUsageAccessSettings,
+  openOverlaySettings,
   listLaunchableApps,
   startFocusLock,
   stopFocusLock,
@@ -30,9 +31,11 @@ const FOCUS_UNLOCK_WINDOW_MINUTES = 60;
 
 async function fetchGuardStatus() {
   const status = await getFocusGuardStatus();
-  if (!status.usageAccessGranted) return { granted: false, apps: [] };
+  const usageGranted = !!status.usageAccessGranted;
+  const overlayGranted = !!status.overlayAccessGranted;
+  if (!usageGranted) return { usageGranted: false, overlayGranted, apps: [] };
   const listed = await listLaunchableApps();
-  return { granted: true, apps: listed.ok ? (listed.apps || []) : [] };
+  return { usageGranted: true, overlayGranted, apps: listed.ok ? (listed.apps || []) : [] };
 }
 
 function readLockedApps() {
@@ -80,6 +83,7 @@ export default function FocusMode() {
   const repsRef = useRef(0);
   const [guardSupported] = useState(() => isFocusGuardSupported());
   const [usageGranted, setUsageGranted] = useState(false);
+  const [overlayGranted, setOverlayGranted] = useState(false);
   const [launchableApps, setLaunchableApps] = useState([]);
   const [selectedApps, setSelectedApps] = useState(readLockedApps);
   const [appSearch, setAppSearch] = useState('');
@@ -95,14 +99,15 @@ export default function FocusMode() {
   useEffect(() => {
     if (!guardSupported) return undefined;
     let cancelled = false;
-    fetchGuardStatus().then(({ granted, apps }) => {
+    fetchGuardStatus().then(({ usageGranted: usage, overlayGranted: overlay, apps }) => {
       if (cancelled) return;
-      setUsageGranted(granted);
-      if (granted) setLaunchableApps(apps);
+      setUsageGranted(usage);
+      setOverlayGranted(overlay);
+      if (usage) setLaunchableApps(apps);
     });
     return () => { cancelled = true; };
   }, [guardSupported]);
-  const lockingAvailable = guardSupported && usageGranted;
+  const lockingAvailable = guardSupported && usageGranted && overlayGranted;
   const filteredApps = launchableApps.filter((app) => {
     const query = appSearch.trim().toLowerCase();
     if (!query) return true;
@@ -139,7 +144,7 @@ export default function FocusMode() {
   const start = async () => {
     resetCount();
     setState((current) => ({ ...current, completed: false, completedAt: null }));
-    if (guardSupported && usageGranted && selectedApps.length > 0) {
+    if (guardSupported && usageGranted && overlayGranted && selectedApps.length > 0) {
       const armed = await startFocusLock({
         packages: selectedApps,
         label: `${target} ${activity.label.toLowerCase()}`,
@@ -233,9 +238,29 @@ export default function FocusMode() {
                   Allow usage access
                 </Button>
                 <Button variant="secondary" className="h-11 rounded-xl px-4 text-sm" onClick={async () => {
-                  const { granted, apps } = await fetchGuardStatus();
-                  setUsageGranted(granted);
-                  if (granted) setLaunchableApps(apps);
+                  const { usageGranted: usage, overlayGranted: overlay, apps } = await fetchGuardStatus();
+                  setUsageGranted(usage);
+                  setOverlayGranted(overlay);
+                  if (usage) setLaunchableApps(apps);
+                }}>
+                  I&apos;ve allowed it — recheck
+                </Button>
+              </div>
+            </>
+          ) : !overlayGranted ? (
+            <>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                One more Android permission: <span className="font-semibold text-foreground">Display over other apps</span>. Android 10+ blocks apps from opening a screen over another app, so the lock is drawn as an overlay instead. It is used only while a check-in is active, over the apps you choose, and you can revoke it in Settings at any time.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button className="h-11 rounded-xl px-4 text-sm font-semibold" onClick={() => { void openOverlaySettings(); }}>
+                  Allow display over apps
+                </Button>
+                <Button variant="secondary" className="h-11 rounded-xl px-4 text-sm" onClick={async () => {
+                  const { usageGranted: usage, overlayGranted: overlay, apps } = await fetchGuardStatus();
+                  setUsageGranted(usage);
+                  setOverlayGranted(overlay);
+                  if (usage) setLaunchableApps(apps);
                 }}>
                   I&apos;ve allowed it — recheck
                 </Button>

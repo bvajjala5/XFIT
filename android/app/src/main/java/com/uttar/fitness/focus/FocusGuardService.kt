@@ -10,31 +10,44 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Color
+import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
-import android.telephony.TelephonyManager
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.uttar.fitness.MainActivity
 
 /**
  * Foreground service that watches the foreground app (UsageStats) while a
- * Focus session is armed and raises the lock screen over chosen apps.
+ * Focus session is armed and shows a full-screen overlay over chosen apps.
  *
- * Skeleton notes (Gate C device testing will refine):
- * - Launching FocusLockActivity from a service is subject to Android 10+
- *   background-activity-start restrictions. The service is started from the
- *   foreground app at session start, which covers the common path; if the
- *   platform blocks the launch on some OEMs, the fallback is a
- *   SYSTEM_ALERT_WINDOW overlay (needs its own permission + Play review).
- * - Polling at 750 ms is a battery/UX compromise; UsageEvents compaction
- *   on some OEMs can delay detection by a few seconds.
+ * The overlay is used instead of an activity because Android 10+ blocks
+ * background activity starts (verified on API 36: BAL_BLOCK). A
+ * TYPE_APPLICATION_OVERLAY window is the supported way to gate another app
+ * from a service; it needs the "Display over other apps" permission.
+ *
+ * Safety: the default dialer, the launcher, Settings, system UI, the active
+ * call screen and Uttar Fitness itself are never gated. A 10-second hold on
+ * the overlay ends the session (secondary escape hatch; emergency calling is
+ * already reachable through the un-gated dialer).
  */
 class FocusGuardService : Service() {
     private var workerThread: HandlerThread? = null
     private var handler: Handler? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var alwaysAllowed: Set<String> = emptySet()
+    private var overlay: View? = null
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -51,8 +64,17 @@ class FocusGuardService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        alwaysAllowed = computeAlwaysAllowed()
+        // Always go foreground first: the service may be started with
+        // startForegroundService(), and skipping this crashes the system
+        // with ForegroundServiceDidNotStartInTime if a precondition is missing.
         startForegroundCompat(buildNotification())
+        if (!Settings.canDrawOverlays(this)) {
+            // Without overlay access the gate cannot be shown; do not leave a
+            // pointless foreground notification running.
+            stopSelf()
+            return
+        }
+        alwaysAllowed = computeAlwaysAllowed()
         workerThread = HandlerThread("focus-guard").also { it.start() }
         handler = Handler(workerThread!!.looper)
         handler?.post(pollRunnable)
@@ -65,11 +87,14 @@ class FocusGuardService : Service() {
     override fun onDestroy() {
         handler?.removeCallbacks(pollRunnable)
         workerThread?.quitSafely()
+        hideOverlay()
         super.onDestroy()
     }
 
     private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= 29) {
+        // SPECIAL_USE exists from API 34; older platforms ignore the manifest
+        // subtype, so pass the explicit type only where it is defined.
+        if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIFICATION_ID, notification)
@@ -108,6 +133,15 @@ class FocusGuardService : Service() {
             "android",
             "com.android.systemui",
             "com.android.settings",
+            "com.android.phone",
+            // In-call UI must never be covered (callState reads need
+            // READ_PHONE_STATE, which this app intentionally does not hold).
+            "com.android.incallui",
+            "com.google.android.incallui",
+            "com.android.server.telecom",
+            "com.google.android.dialer",
+            "com.android.dialer",
+            "com.android.emergency",
         )
         // Default dialer (emergency calling must never be gated).
         try {
@@ -124,52 +158,196 @@ class FocusGuardService : Service() {
         return allowed
     }
 
-    private fun isCallActive(): Boolean {
-        return try {
-            val telephony = getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-            telephony?.callState != TelephonyManager.CALL_STATE_IDLE
-        } catch (_: Exception) {
-            false
-        }
-    }
-
     private fun foregroundPackage(): String? {
         val stats = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
         val now = System.currentTimeMillis()
-        val events = stats.queryEvents(now - POLL_WINDOW_MS, now) ?: return null
-        val event = UsageEvents.Event()
-        var lastResumed: String? = null
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
-                lastResumed = event.packageName
+        val events = stats.queryEvents(now - POLL_WINDOW_MS, now)
+        if (events != null) {
+            val event = UsageEvents.Event()
+            var lastResumed: String? = null
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+                    lastResumed = event.packageName
+                }
             }
+            if (lastResumed != null) return lastResumed
         }
-        return lastResumed
+        // No resume event in the window (e.g. the locked app was already in
+        // front when the session armed). Fall back to the most recently used
+        // package from the interval stats.
+        return try {
+            @Suppress("DEPRECATION")
+            stats.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - FALLBACK_WINDOW_MS, now)
+                ?.filter { it.lastTimeUsed in 1..now }
+                ?.maxByOrNull { it.lastTimeUsed }
+                ?.packageName
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun pollOnce() {
-        if (!FocusGuardPrefs.isLockedNow(this)) return
-        if (isCallActive()) return
+        if (!FocusGuardPrefs.isLockedNow(this)) {
+            hideOverlay()
+            return
+        }
         val foreground = foregroundPackage() ?: return
-        if (foreground in alwaysAllowed) return
-        if (foreground !in FocusGuardPrefs.lockedPackages(this)) return
+        if (foreground in alwaysAllowed || foreground !in FocusGuardPrefs.lockedPackages(this)) {
+            hideOverlay()
+            return
+        }
+        showOverlay()
+    }
 
-        val intent = Intent(this, FocusLockActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            putExtra(FocusLockActivity.EXTRA_LABEL, FocusGuardPrefs.sessionLabel(this@FocusGuardService))
+    @Suppress("DEPRECATION")
+    private fun showOverlay() {
+        if (overlay != null) return
+        mainHandler.post {
+            if (overlay != null || !FocusGuardPrefs.isLockedNow(this)) return@post
+            val windowManager = getSystemService(WINDOW_SERVICE) as? WindowManager ?: return@post
+            val view = buildOverlayView()
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                type,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+            }
+            try {
+                windowManager.addView(view, params)
+                overlay = view
+            } catch (_: Exception) {
+                // Permission revoked or window rejected: fail open, never trap.
+                overlay = null
+            }
         }
-        try {
-            startActivity(intent)
-        } catch (_: Exception) {
-            // Background-start blocked on this OEM/build: the next poll
-            // retries for as long as the locked app stays in front.
+    }
+
+    private fun hideOverlay() {
+        val view = overlay ?: return
+        overlay = null
+        mainHandler.post {
+            try {
+                (getSystemService(WINDOW_SERVICE) as? WindowManager)?.removeViewImmediate(view)
+            } catch (_: Exception) {
+            }
         }
+    }
+
+    private fun buildOverlayView(): View {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#141414"))
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+            // Consume touches so the gated app cannot be used underneath.
+            isClickable = true
+            setOnTouchListener { _, _ -> true }
+        }
+
+        val title = TextView(this).apply {
+            text = "Focus Mode is on"
+            textSize = 26f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+        val label = FocusGuardPrefs.sessionLabel(this)
+        val message = TextView(this).apply {
+            text = if (label.isNotBlank()) {
+                "Complete $label in Uttar to unlock your apps."
+            } else {
+                "Complete your activity in Uttar to unlock your apps."
+            }
+            textSize = 16f
+            setTextColor(Color.parseColor("#C9C9C9"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(28))
+        }
+        val openButton = Button(this).apply {
+            text = "Open Uttar to complete activity"
+            setOnClickListener {
+                hideOverlay()
+                val open = Intent(this@FocusGuardService, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                try {
+                    startActivity(open)
+                } catch (_: Exception) {
+                    // The next poll re-raises the overlay.
+                }
+            }
+        }
+        val emergencyText = TextView(this).apply {
+            text = "Emergency? Hold for 10 seconds to unlock"
+            textSize = 13f
+            setTextColor(Color.parseColor("#9A9A9A"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(20), 0, 0)
+        }
+        var holdStart = 0L
+        var holding = false
+        val holdTicker = object : Runnable {
+            override fun run() {
+                if (!holding) return
+                val remaining = EMERGENCY_HOLD_MS - (System.currentTimeMillis() - holdStart)
+                if (remaining <= 0) {
+                    holding = false
+                    emergencyUnlock()
+                    return
+                }
+                emergencyText.text = "Emergency unlock — keep holding (${(remaining + 999) / 1000}s)"
+                mainHandler.postDelayed(this, 120)
+            }
+        }
+        emergencyText.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    holding = true
+                    holdStart = System.currentTimeMillis()
+                    mainHandler.post(holdTicker)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    holding = false
+                    mainHandler.removeCallbacks(holdTicker)
+                    emergencyText.text = "Emergency? Hold for 10 seconds to unlock"
+                    true
+                }
+                else -> false
+            }
+        }
+
+        root.addView(title)
+        root.addView(message)
+        root.addView(openButton)
+        root.addView(emergencyText)
+        return root
+    }
+
+    private fun emergencyUnlock() {
+        FocusGuardPrefs.stopSession(this)
+        hideOverlay()
+        stopSelf()
     }
 
     companion object {
         private const val NOTIFICATION_ID = 4201
         private const val POLL_MS = 750L
         private const val POLL_WINDOW_MS = 3000L
+        private const val FALLBACK_WINDOW_MS = 120_000L
+        private const val EMERGENCY_HOLD_MS = 10_000L
     }
 }

@@ -2,6 +2,7 @@ package com.uttar.fitness.focus
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.getcapacitor.JSArray
@@ -22,6 +23,7 @@ class UttarFocusGuardPlugin : Plugin() {
     fun getStatus(call: PluginCall) {
         val ret = JSObject()
         ret.put("usageAccessGranted", FocusGuardPrefs.hasUsageAccess(context))
+        ret.put("overlayAccessGranted", FocusGuardPrefs.hasOverlayAccess(context))
         ret.put("locking", FocusGuardPrefs.isSessionActive(context))
         val packages = JSArray()
         FocusGuardPrefs.lockedPackages(context).forEach { packages.put(it) }
@@ -37,6 +39,25 @@ class UttarFocusGuardPlugin : Plugin() {
         }
         context.startActivity(intent)
         call.resolve(JSObject().put("opened", true))
+    }
+
+    @PluginMethod
+    fun openOverlaySettings(call: PluginCall) {
+        // "Display over other apps": draws the full-screen lock over the
+        // chosen apps (an activity cannot be started from the background on
+        // Android 10+). Scoped to this package.
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${context.packageName}"),
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+            call.resolve(JSObject().put("opened", true))
+        } catch (_: Exception) {
+            call.resolve(JSObject().put("opened", false))
+        }
     }
 
     @PluginMethod
@@ -84,6 +105,10 @@ class UttarFocusGuardPlugin : Plugin() {
             call.resolve(JSObject().put("started", false).put("reason", "no_usage_access"))
             return
         }
+        if (!FocusGuardPrefs.hasOverlayAccess(context)) {
+            call.resolve(JSObject().put("started", false).put("reason", "no_overlay_access"))
+            return
+        }
         val label = call.getString("label", "") ?: ""
         val unlockMinutes = call.getInt("unlockWindowMinutes", 60) ?: 60
         FocusGuardPrefs.armSession(context, packages, label)
@@ -100,7 +125,6 @@ class UttarFocusGuardPlugin : Plugin() {
     fun stopLocking(call: PluginCall) {
         FocusGuardPrefs.stopSession(context)
         context.stopService(Intent(context, FocusGuardService::class.java))
-        context.sendBroadcast(Intent(FocusLockActivity.ACTION_UNLOCK).setPackage(context.packageName))
         call.resolve(JSObject().put("stopped", true))
     }
 
@@ -109,9 +133,8 @@ class UttarFocusGuardPlugin : Plugin() {
         val unlockMinutes = call.getInt("unlockWindowMinutes", 60) ?: 60
         FocusGuardPrefs.completeSession(context, unlockMinutes)
         // Session ended: stop polling and drop the ongoing notification. The
-        // lock screen (if showing) is dismissed by the broadcast below.
+        // service removes its overlay in onDestroy.
         context.stopService(Intent(context, FocusGuardService::class.java))
-        context.sendBroadcast(Intent(FocusLockActivity.ACTION_UNLOCK).setPackage(context.packageName))
         call.resolve(
             JSObject()
                 .put("unlockedUntil", FocusGuardPrefs.unlockUntilMs(context)),

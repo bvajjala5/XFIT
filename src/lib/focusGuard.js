@@ -21,13 +21,13 @@ function unsupported(extra = {}) {
 
 export async function getFocusGuardStatus() {
   if (!isFocusGuardSupported()) {
-    return unsupported({ usageAccessGranted: false, locking: false, lockedPackages: [] });
+    return unsupported({ usageAccessGranted: false, overlayAccessGranted: false, locking: false, lockedPackages: [] });
   }
   try {
     const status = await UttarFocusGuard.getStatus();
     return { ok: true, ...status };
   } catch (error) {
-    return { ok: true, usageAccessGranted: false, locking: false, lockedPackages: [], error: String(error) };
+    return { ok: true, usageAccessGranted: false, overlayAccessGranted: false, locking: false, lockedPackages: [], error: String(error) };
   }
 }
 
@@ -36,6 +36,16 @@ export async function openUsageAccessSettings() {
   try {
     await UttarFocusGuard.openUsageAccessSettings();
     return { ok: true };
+  } catch {
+    return { ok: false, reason: 'error' };
+  }
+}
+
+export async function openOverlaySettings() {
+  if (!isFocusGuardSupported()) return unsupported();
+  try {
+    const result = await UttarFocusGuard.openOverlaySettings();
+    return { ok: result?.opened !== false };
   } catch {
     return { ok: false, reason: 'error' };
   }

@@ -21,9 +21,4 @@
     </style>
 
     <!-- Focus Mode lock gate (native activity, platform theme on purpose). -->
-    <style name="Theme.UttarFocusLock" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#141414</item>
-        <item name="android:statusBarColor">#141414</item>
-        <item name="android:navigationBarColor">#141414</item>
-    </style>
 </resources>

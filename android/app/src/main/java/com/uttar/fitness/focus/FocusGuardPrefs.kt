@@ -32,6 +32,9 @@ object FocusGuardPrefs {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
+    fun hasOverlayAccess(context: Context): Boolean =
+        android.provider.Settings.canDrawOverlays(context)
+
     fun lockedPackages(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_PACKAGES, emptySet()) ?: emptySet()
 
