@@ -223,6 +223,11 @@ export default function Ranks() {
       const result = await joinLeaderboardViaWorker(handle);
       if (!result.ok) throw new Error(result.error || 'Could not join the leaderboard. Please try again.');
       await refreshUserData?.();
+      // The opt-in write above flips `joined` before the Worker creates the
+      // profile, so the joined-gated effect may already have fetched (and
+      // cached) a null profile — and its deps won't change again. Refetch
+      // explicitly so the join screen advances without a page reload.
+      if (uid) applySocialData(await fetchSocialData(uid));
       toast.success(`Welcome to Rank, @${result.handle || handle}`);
     } catch (error) {
       toast.error(error?.message || 'Could not join the leaderboard. Please try again.');
