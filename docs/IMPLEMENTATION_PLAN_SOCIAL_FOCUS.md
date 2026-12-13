@@ -308,17 +308,19 @@ counts if added later — none in v1).
 
 ### 4.4 Testing matrix
 
-Emulator API 36 verified 2026-12-13 (debug build, seeded session):
+Emulator API 36 verified 2026-12-12 (debug build, seeded session):
 locked-app overlay raises; **Open Uttar** opens the app and removes the
 overlay; Home → locked app re-raises; Settings and dialer (`tel:911`) are
 never covered; returning from either re-raises; 13 s hold on the emergency
 control ends the session, stops the service, removes the overlay, and the
 app is no longer locked afterward. Back is consumed while the gate is up;
 Home and the emergency hold remain the exits (both verified).
-Still to do on the friend device: OEM battery behaviour after the process
-is backgrounded, plus Android 13/14 spot-check (FGS type rules differ
-pre-34). iOS V2 stays deferred (Family Controls entitlement path already
-documented in `ROADMAP.md`).
+Still to do on the friend device: the **in-call screen** (the emulator's
+simulated call kept the clock in front, so the in-call UI was not actually
+exercised), OEM battery behaviour after the process is backgrounded, plus
+Android 13/14 spot-check (FGS type rules differ pre-34). iOS V2 stays
+deferred (Family Controls entitlement path already documented in
+`ROADMAP.md`).
 
 ## 5. Track C — Insights upgrades (optional, same train if capacity)
 
@@ -334,9 +336,9 @@ documented in `ROADMAP.md`).
 | --- | --- | --- |
 | 0 | This plan; Privacy §5 correction (shipped with plan); debug-symbols build config in next AAB | Plan approval (D1–D7 choices) |
 | 1 | Local code only: shared XP engine + parity fixtures, rules draft + emulator tests, Worker social endpoints, client Rank/Profile behind kill switch, inventory/deletion/export updates | — (repo code is safe) |
-| 2 | Focus plugin skeleton + lock activity, emulator-tested locally | — (repo code) |
-| 3 | **Gate A:** deploy Functions + rules to prod project (kill switch **off**, test allowlist = internal uids only), verify no writes for non-allowlisted users | **Explicit deploy approval** |
-| 4 | **Gate B:** build 1.4.0 (vc10), upload closed testing, internal + friend abuse test week | **Explicit upload approval** |
+| 2 | Focus plugin + overlay gate, emulator-tested locally | — (repo code) |
+| 3 | **Gate A:** deploy Worker + rules to prod project (kill switch **off**, test allowlist = internal uids only), verify no writes for non-allowlisted users | **Explicit deploy approval** |
+| 4 | **Gate B:** build 1.4.0 (vc10) from `release/1.4.0` (social only; Focus plugin excluded), upload closed testing, internal + friend abuse test week | **Explicit upload approval** |
 | 5 | Policy pack: Privacy social/Focus sections live, Play Data Safety + content-rating updates, FGS `specialUse` declaration (Focus) | **Explicit approval for console declarations** |
 | 6 | **Gate C:** 1.5.0 (vc11) Focus V2 closed testing | **Explicit upload approval** |
 | 7 | Production promotion of 1.4.0/1.5.0 when gate-1 date reached **or** vitals clean + recorded waiver | **Explicit promotion approval** |
