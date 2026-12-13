@@ -4,9 +4,13 @@ import { auth } from './firebase';
 // docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md). Same Worker origin as the AI
 // proxy; every call carries the Firebase ID token. Award calls are
 // fire-and-forget from write paths: the server re-reads the log document
-// and computes XP itself, so a missed call only delays accrual until the
-// next write/sync for that day (ledger ids make replays safe).
+// and computes XP itself, so the client never supplies amounts. Failed
+// award calls are retried from a small local queue (server ledger ids make
+// replays safe); permanent answers like "disabled" or "not_joined" are
+// dropped instead of retried forever.
 const WORKER_BASE = (import.meta.env.VITE_AI_PROXY_URL || '').replace(/\/$/, '');
+const PENDING_KEY = 'xfit_pending_social_awards_v1';
+const MAX_PENDING = 200;
 
 export function isSocialWorkerConfigured() {
   return WORKER_BASE.length > 0;
@@ -35,9 +39,92 @@ export async function postSocial(path, data = {}) {
   }
 }
 
+function storage() {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function pendingId(payload) {
+  return payload?.kind === 'health' ? `health:${payload.date}` : `workout:${payload.logId}`;
+}
+
+function readPending() {
+  const store = storage();
+  if (!store) return [];
+  try {
+    const parsed = JSON.parse(store.getItem(PENDING_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePending(items) {
+  const store = storage();
+  if (!store) return;
+  try {
+    if (items.length) store.setItem(PENDING_KEY, JSON.stringify(items));
+    else store.removeItem(PENDING_KEY);
+  } catch { /* quota/private mode: best effort */ }
+}
+
+function enqueue(payload) {
+  const id = pendingId(payload);
+  if (!id || id.endsWith('undefined') || id.endsWith('null')) return;
+  const items = readPending().filter((item) => pendingId(item) !== id);
+  items.push(payload);
+  writePending(items.slice(-MAX_PENDING));
+}
+
+function drop(id) {
+  writePending(readPending().filter((item) => pendingId(item) !== id));
+}
+
+let flushing = null;
+
+/** Retry queued awards. Safe to call often; concurrent calls share one drain. */
+export function flushPendingAwards() {
+  if (flushing) return flushing;
+  flushing = (async () => {
+    const items = readPending();
+    if (!items.length) return { ok: true, pending: 0 };
+    let last = { ok: true };
+    for (const item of items) {
+      const result = await postSocial('award-after-write', item);
+      if (result.ok) {
+        drop(pendingId(item));
+        last = result;
+        continue;
+      }
+      // Network/5xx: keep the item and stop; other answers are final.
+      if (result.reason === 'network' || (result.status && result.status >= 500)) {
+        last = result;
+        break;
+      }
+      drop(pendingId(item));
+      last = result;
+    }
+    return { ...last, pending: readPending().length };
+  })().finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
 export function awardAfterWrite(payload) {
   // Never throws and never blocks the caller (write paths).
-  return postSocial('award-after-write', payload).catch(() => ({ ok: false, reason: 'network' }));
+  enqueue(payload);
+  return flushPendingAwards().catch(() => ({ ok: false, reason: 'network' }));
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => { void flushPendingAwards(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void flushPendingAwards();
+  });
 }
 
 export function joinLeaderboardViaWorker(handle) {
