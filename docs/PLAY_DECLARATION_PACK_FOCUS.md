@@ -150,7 +150,7 @@ Suggested short blurb for the Play listing (Focus Mode):
 - [x] Data Safety verified 2026-12-13: no form edit needed for social or Focus (see §4 above)
 - [x] Content rating re-checked 2026-12-13: existing IARC rating already covers Users Interact + User Content Sharing (can be reported); unchanged
 - [ ] Reviewer notes include the overlay + emergency carve-outs (§3 text above, plus the §1 service description) — paste when submitting vc11
-- [x] Demo video recorded 2026-12-13 on the API 37 emulator (screenshot-sequence MP4, 27.5s): https://files.catbox.moe/z8dsuw.mp4 — covers picker → camera dialog → active check-in → lock overlay → open check-in → emergency-hold unlock → Settings/dialer. (Hardware screenrecord froze on this emulator's headless GPU; frames were captured via screencap at each beat and stitched. A restricted copy also sits in Drive as `focus-declaration-demo.mp4`.)
+- [x] Demo video recorded 2026-12-13 on the API 37 emulator (captioned screenshot-sequence MP4, 27.5s): https://files.catbox.moe/l9d6bd.mp4 — covers picker → camera dialog → active check-in → lock overlay (with logo) → open check-in → emergency-hold unlock → Settings/dialer. (Hardware screenrecord froze on this emulator's headless GPU in every mode tried; frames were captured via screencap at each beat, captioned and stitched. Play's guidance asks for a video demonstrating the trigger steps — a real phone recording via the sideload APK is preferable if available before submission; the declaration form accepts a replacement link any time before sending.)
 - [ ] Closed-test on the BLU friend device: background/killed-process
       behaviour, battery optimization, re-raise after Home/recents
 - [ ] Android 13/14 spot-check (FGS type + overlay behaviour)

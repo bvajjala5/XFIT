@@ -23,6 +23,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -258,6 +259,13 @@ class FocusGuardService : Service() {
             setOnTouchListener { _, _ -> true }
         }
 
+        val logo = ImageView(this).apply {
+            setImageResource(com.uttar.fitness.R.mipmap.ic_launcher)
+            layoutParams = LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+                bottomMargin = dp(18)
+            }
+            contentDescription = "Uttar Fitness"
+        }
         val title = TextView(this).apply {
             text = "Focus Mode is on"
             textSize = 26f
@@ -331,6 +339,7 @@ class FocusGuardService : Service() {
             }
         }
 
+        root.addView(logo)
         root.addView(title)
         root.addView(message)
         root.addView(openButton)

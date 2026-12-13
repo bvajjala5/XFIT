@@ -225,7 +225,7 @@
     box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.8), 0 2px 10px rgba(0, 0, 0, 0.35);
   }
   .nav-tab {
-    @apply flex flex-1 flex-col items-center justify-center gap-[3px] rounded-full py-[6px] outline-none transition-colors duration-200 active:opacity-70;
+    @apply relative flex flex-1 flex-col items-center justify-center gap-[3px] rounded-full py-[6px] outline-none transition-colors duration-200 active:opacity-70;
     min-width: 0;
     color: hsl(var(--nav-inactive));
   }

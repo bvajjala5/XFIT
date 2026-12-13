@@ -46,6 +46,11 @@ export default function AppLayout() {
   }, []);
 
   const isPathActive = (path) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
+  // Short double-pulse on tab switch — a deep thock rather than a buzz.
+  // Guarded: WebView/desktop browsers without vibration just no-op.
+  const tabHaptic = () => {
+    try { navigator.vibrate?.([0, 26, 7, 16]); } catch { /* ignore */ }
+  };
   const activeTab = navItems.find((item) => isPathActive(item.path))?.label ?? 'Home';
 
   // Auto mode only schedules work when it is the saved preference.
@@ -130,11 +135,20 @@ export default function AppLayout() {
     const isActive = isPathActive(path);
     return (
       <Link key={path} to={path}
+        onClick={tabHaptic}
         aria-current={isActive ? 'page' : undefined}
         data-active={isActive ? 'true' : undefined}
         className="nav-tab">
-        <Icon fill={isActive ? 'currentColor' : 'none'} strokeWidth={isActive ? 1.9 : 2} aria-hidden="true" />
-        <span>{label}</span>
+        {isActive && (
+          <motion.span
+            layoutId="activeNavMobile"
+            className="absolute inset-0 rounded-full bg-primary/15"
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            aria-hidden="true"
+          />
+        )}
+        <Icon fill={isActive ? 'currentColor' : 'none'} strokeWidth={isActive ? 1.9 : 2} aria-hidden="true" className="relative z-10" />
+        <span className="relative z-10">{label}</span>
       </Link>
     );
   };
@@ -172,6 +186,7 @@ export default function AppLayout() {
           const isActive = isPathActive(path);
           return (
             <Link key={path} to={path}
+              onClick={tabHaptic}
               aria-current={isActive ? 'page' : undefined}
               className={`relative flex min-h-[58px] w-full flex-col items-center justify-center gap-1 rounded-2xl border p-2 transition-all ${isActive ? 'border-primary/35 bg-primary/15 text-accent-ink shadow-sm' : 'border-border/50 bg-secondary/45 text-muted-foreground hover:border-primary/30 hover:bg-secondary/70 hover:text-foreground'}`}>
               {isActive && <motion.div layoutId="activeNav" className="absolute inset-0 rounded-2xl bg-primary/10" />}
