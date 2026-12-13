@@ -475,6 +475,59 @@ export function createSocialHandlers(client) {
     return { status: 200, body: { uid: targetUid, handle: profile.handle, avatarUrl: profile.avatarUrl || null } };
   }
 
+  // Server-side friend requests: resolution + pair creation in one call.
+  // Clients no longer probe/create friendships docs directly — a lite-SDK
+  // cached "exists" on a missing pair once produced false "already exists"
+  // answers after account switches. Idempotent: an existing pending or
+  // accepted pair is reported, never duplicated; a declined/removed pair
+  // is reset to pending with the caller as requester.
+  async function sendFriendRequest(uid, body) {
+    const resolved = await resolveFriend(uid, body);
+    if (resolved.status !== 200) return resolved;
+    const targetUid = resolved.body.uid;
+    const pairId = [uid, targetUid].sort().join('_');
+    const path = `friendships/${pairId}`;
+    const base = {
+      ok: true, pairId, targetUid, targetHandle: resolved.body.handle || null,
+    };
+    return commitWithRetry(async () => {
+      const snap = await client.getDoc(path);
+      if (!snap.exists) {
+        return {
+          writes: [{
+            op: 'create', path, precondition: { exists: false },
+            fields: {
+              members: [uid, targetUid].sort(),
+              requester: uid,
+              status: 'pending',
+              createdAt: SERVER_TIMESTAMP,
+              updatedAt: SERVER_TIMESTAMP,
+            },
+          }],
+          result: { status: 200, body: { ...base, status: 'pending', created: true } },
+        };
+      }
+      const current = snap.data?.status;
+      if (current === 'declined' || current === 'removed') {
+        return {
+          writes: [{
+            op: 'update', path,
+            precondition: { updateTime: snap.updateTime },
+            mask: ['status', 'requester', 'updatedAt'],
+            fields: { status: 'pending', requester: uid, updatedAt: SERVER_TIMESTAMP },
+          }],
+          result: { status: 200, body: { ...base, status: 'pending', reset: true } },
+        };
+      }
+      return {
+        result: {
+          status: 200,
+          body: { ...base, status: current || 'pending', alreadyExists: true },
+        },
+      };
+    });
+  }
+
   async function handleSocial(pathname, body, uid) {
     try {
       if (pathname.endsWith('/award-after-write')) {
@@ -484,6 +537,7 @@ export function createSocialHandlers(client) {
       if (pathname.endsWith('/change-handle')) return await changeHandle(uid, body);
       if (pathname.endsWith('/leave')) return await leaveLeaderboard(uid);
       if (pathname.endsWith('/resolve-friend')) return await resolveFriend(uid, body);
+      if (pathname.endsWith('/friend-request')) return await sendFriendRequest(uid, body);
       return { status: 404, body: { error: 'Unknown social endpoint' } };
     } catch (error) {
       if (error instanceof FirestoreRestError) {

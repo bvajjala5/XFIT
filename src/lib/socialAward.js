@@ -142,3 +142,9 @@ export function leaveLeaderboardViaWorker() {
 export function resolveFriendViaWorker(by, value) {
   return postSocial('resolve-friend', { by, value });
 }
+
+// Server-side friend request (resolve + idempotent pair create/reset).
+// Returns { ok, status: 'pending'|'accepted'|'blocked'|..., created|reset|alreadyExists }.
+export function requestFriendViaWorker(by, value) {
+  return postSocial('friend-request', { by, value });
+}

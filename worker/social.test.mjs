@@ -338,3 +338,84 @@ test('resolve-friend rejects path-like handles and malformed codes', async () =>
   assert.equal(ok.status, 200);
   assert.equal(ok.body.uid, alice);
 });
+
+function seedFriendPair(fake, { enabled = true } = {}) {
+  fake.seed('config/social', { enabled, allowlistUids: [] });
+  fake.seed('users/alice', { leaderboard_opt_in: true });
+  fake.seed('users/bob', { leaderboard_opt_in: true });
+  fake.seed('profiles/alice', { handle: 'alice_fit', public: true, xpTotal: 0 });
+  fake.seed('profiles/bob', { handle: 'bob_fit', public: true, xpTotal: 0 });
+  fake.seed('friendCodes/BOBCODE1', { uid: 'bob' });
+  fake.seed('friendCodes/ALICECO1', { uid: 'alice' });
+  fake.seed('handles/bob_fit', { uid: 'bob' });
+}
+
+test('friend-request creates a pending pair idempotently from either side', async () => {
+  const fake = new FakeFirestore();
+  seedFriendPair(fake);
+  const handlers = createSocialHandlers(fake);
+
+  const first = await handlers.handleSocial(
+    '/social/friend-request', { by: 'code', value: 'BOBCODE1' }, 'alice',
+  );
+  assert.equal(first.status, 200);
+  assert.equal(first.body.status, 'pending');
+  assert.equal(first.body.created, true);
+  const pairId = ['alice', 'bob'].sort().join('_');
+  const doc = fake.docs.get(`friendships/${pairId}`);
+  assert.ok(doc);
+  assert.equal(doc.data.requester, 'alice');
+  assert.equal(doc.data.status, 'pending');
+
+  const again = await handlers.handleSocial(
+    '/social/friend-request', { by: 'code', value: 'BOBCODE1' }, 'alice',
+  );
+  assert.equal(again.body.alreadyExists, true);
+  assert.equal(again.body.status, 'pending');
+
+  fake.seed('friendCodes/ALICECO1', { uid: 'alice' });
+  const fromBob = await handlers.handleSocial(
+    '/social/friend-request', { by: 'code', value: 'ALICECO1' }, 'bob',
+  );
+  assert.equal(fromBob.body.alreadyExists, true);
+  assert.equal(fake.docs.get(`friendships/${pairId}`).data.requester, 'alice');
+});
+
+test('friend-request resets a declined pair to pending with caller as requester', async () => {
+  const fake = new FakeFirestore();
+  seedFriendPair(fake);
+  const pairId = ['alice', 'bob'].sort().join('_');
+  fake.seed(`friendships/${pairId}`, {
+    members: ['alice', 'bob'], requester: 'alice', status: 'declined',
+  });
+  const handlers = createSocialHandlers(fake);
+
+  const res = await handlers.handleSocial(
+    '/social/friend-request', { by: 'handle', value: '@bob_fit' }, 'alice',
+  );
+  assert.equal(res.status, 200);
+  assert.equal(res.body.reset, true);
+  assert.equal(res.body.status, 'pending');
+  const doc = fake.docs.get(`friendships/${pairId}`).data;
+  assert.equal(doc.status, 'pending');
+  assert.equal(doc.requester, 'alice');
+});
+
+test('friend-request rejects self-adds and disabled social', async () => {
+  const fake = new FakeFirestore();
+  seedFriendPair(fake);
+  const handlers = createSocialHandlers(fake);
+
+  const self = await handlers.handleSocial(
+    '/social/friend-request', { by: 'code', value: 'ALICECO1' }, 'alice',
+  );
+  assert.equal(self.status, 400);
+
+  const fakeOff = new FakeFirestore();
+  seedFriendPair(fakeOff, { enabled: false });
+  const offHandlers = createSocialHandlers(fakeOff);
+  const disabled = await offHandlers.handleSocial(
+    '/social/friend-request', { by: 'code', value: 'BOBCODE1' }, 'alice',
+  );
+  assert.equal(disabled.status, 403);
+});

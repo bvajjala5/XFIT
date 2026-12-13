@@ -4,7 +4,7 @@ import {
   collection, doc, query, where, getDocs, getDoc, setDoc, updateDoc, addDoc,
   serverTimestamp, documentId,
 } from 'firebase/firestore/lite';
-import { joinLeaderboardViaWorker, leaveLeaderboardViaWorker, resolveFriendViaWorker } from '@/lib/socialAward';
+import { joinLeaderboardViaWorker, leaveLeaderboardViaWorker, requestFriendViaWorker } from '@/lib/socialAward';
 import { Trophy, Users, Globe2, ShieldCheck, Info, Copy, Check, UserPlus } from 'lucide-react';
 import GlassCard from '@/components/shared/GlassCard';
 import { useAuth } from '@/lib/AuthContext';
@@ -30,10 +30,6 @@ const REPORT_REASONS = [
 
 const EMPTY_ROWS = [];
 const EMPTY_SET = new Set();
-
-function pairId(a, b) {
-  return [a, b].sort().join('_');
-}
 
 async function fetchProfiles(uids) {
   const unique = [...new Set(uids.filter(Boolean))];
@@ -156,14 +152,16 @@ export default function Ranks() {
   );
 
   useEffect(() => {
-    const others = acceptedPairs
+    // Accepted friends plus pending counterparts (incoming/outgoing cards
+    // need their handles too, not just the friends leaderboard).
+    const others = pairs
       .map((p) => (Array.isArray(p.members) ? p.members.find((m) => m !== uid) : null))
       .filter(Boolean);
     if (!others.length) return undefined;
     let cancelled = false;
     fetchProfiles(others).then((map) => { if (!cancelled) setFriendProfiles(map); }).catch(() => {});
     return () => { cancelled = true; };
-  }, [acceptedPairs, uid]);
+  }, [pairs, uid]);
 
   const myLeagueDocId = profile?.league && profile?.weekKey ? `${profile.weekKey}_${profile.league}` : null;
   const leagueRows = useMemo(
@@ -273,36 +271,22 @@ export default function Ranks() {
     try {
       const value = addValue.trim();
       if (!value) return;
-      const resolved = await resolveFriendViaWorker(addMode, value);
-      if (!resolved.ok) throw new Error(resolved.error || 'No user found.');
-      const targetUid = resolved.uid;
-      if (!targetUid) throw new Error('No user found.');
-      const id = pairId(uid, targetUid);
-      let existing = null;
-      try {
-        existing = await getDoc(doc(db, 'friendships', id));
-      } catch (getError) {
-        // A missing friendship doc trips the resource-based read rule and
-        // surfaces as permission-denied instead of not-exists. Treat that
-        // as "no pair yet" and fall through to the create below.
-        const denied = getError?.code === 'permission-denied'
-          || /permission/i.test(getError?.message || '');
-        if (!denied) throw getError;
+      // Server-side resolve + idempotent pair create/reset. The client no
+      // longer probes the friendships doc directly: lite-SDK cache reads
+      // after account switches produced false "already exists" answers
+      // (and, pre-rules-fix, permission-denied on missing docs).
+      const res = await requestFriendViaWorker(addMode, value);
+      if (!res.ok) throw new Error(res.error || 'No user found.');
+      if (res.status === 'accepted') {
+        toast('You are already friends.');
+      } else if (res.status === 'blocked') {
+        toast.error('You cannot add this user.');
+      } else if (res.alreadyExists) {
+        toast('A request already exists for this user.');
+      } else {
+        setAddValue('');
+        toast.success('Friend request sent');
       }
-      if (existing?.exists) {
-        const status = existing.data()?.status;
-        toast(status === 'accepted' ? 'You are already friends.' : 'A request already exists for this user.');
-        return;
-      }
-      await setDoc(doc(db, 'friendships', id), {
-        members: [uid, targetUid].sort(),
-        requester: uid,
-        status: 'pending',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      setAddValue('');
-      toast.success('Friend request sent');
       await refreshAfterMutation();
     } catch (error) {
       toast.error(error?.message || 'Could not send that request.');
@@ -523,9 +507,18 @@ export default function Ranks() {
               </div>
             )}
             {pendingOutgoing.length > 0 && (
-              <p className="text-[11px] text-muted-foreground">
-                {pendingOutgoing.length} outgoing request{pendingOutgoing.length === 1 ? '' : 's'} waiting for a reply.
-              </p>
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-muted-foreground">Requests you sent</p>
+                {pendingOutgoing.map((pair) => {
+                  const otherUid = pair.members.find((m) => m !== uid);
+                  return (
+                    <div key={pair.id} className="flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-secondary/30 px-3 py-2">
+                      <span className="min-w-0 truncate text-xs font-semibold">@{friendProfiles.get(otherUid)?.handle || 'user'}</span>
+                      <Button size="sm" variant="secondary" className="h-9 shrink-0 rounded-xl text-xs" onClick={() => updatePairStatus(pair, 'removed')}>Cancel</Button>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </GlassCard>
 
