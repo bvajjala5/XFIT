@@ -6,8 +6,15 @@ triggers. Do not submit the 1.5.0 AAB until these are filled in; the
 wrong/missing entry blocks the release.
 
 App: **Uttar Fitness** · package `com.uttar.fitness`
-Privacy policy: `https://xfit-bpe.pages.dev/privacy` (§12 Focus Mode,
-§13 Leaderboards are live on the website).
+Privacy policy: `https://xfit-bpe.pages.dev/privacy` (currently §12
+Leaderboards, matching 1.4.0). Add the Focus section below as §12 and
+renumber Leaderboards to §13 when vc11 is submitted.
+
+### Privacy section to add with vc11
+
+```html
+<section className="space-y-2"><h2 className="text-base font-semibold text-foreground">12. Focus Mode and App Locking (Android)</h2><p>Focus Mode is an optional Android feature. To detect which app is in front, it asks for Android Usage Access, and to draw the lock screen over the apps you choose it asks for the &ldquo;Display over other apps&rdquo; permission. Both are granted by you in Android Settings and can be revoked at any time. The list of apps you choose, the active session, and the permission state are stored only on your device &mdash; they are never uploaded, and no app-usage data is sent to us or used for advertising. Focus Mode never locks the system dialer, the in-call screen, emergency calling, the home screen, Android Settings or Uttar Fitness itself, and a 10-second hold ends a session at any time. If you turn the feature off or revoke a permission, app locking stops.</p></section>
+```
 
 ---
 
@@ -132,7 +139,7 @@ Suggested short blurb for the Play listing (Focus Mode):
 
 ## 6. Pre-submission checklist (vc11)
 
-- [ ] Privacy policy live with §12 Focus Mode and §13 Leaderboards
+- [ ] Privacy policy updated with the §12 Focus Mode section (renumber Leaderboards to §13) before submitting vc11
 - [ ] FGS `specialUse` declaration submitted with the description above
 - [ ] Usage-access sensitive-permission declaration submitted
 - [ ] Data Safety form updated (social + Focus rows above)
