@@ -6,11 +6,9 @@ friend requests, XP mirroring onto public profiles, live Global league table.
 
 - Branch: `main`
 - AAB: `android/app/build/outputs/bundle/release/app-release.aab`
-- SHA-256: `fae90cb7dcd4778c358390d06198e478369743b0d2efd4c68a161376462e753c`
-  (superseded same day: `0950de7c…533d61` adds tab-bar slide/haptics,
-  lock-screen logo, and auto-arm locking on app selection — the uploaded
-  draft bundle must be replaced with the newest AAB before submission;
-  same versionCode 11)
+- SHA-256: `0950de7c2c6b3b16cf93a14ba3c993a83278f86a2db99e183825eaa254533d61`
+  (includes tab-bar slide/haptics, lock-screen logo, auto-arm locking;
+  this exact bundle replaced the earlier draft upload on 2026-12-13)
 - Signed with the configured local upload key (`jarsigner -verify` exit 0)
 - `versionCode 11`, `versionName "1.5.0"`, `package.json` 1.5.0
 - Native debug symbols: `FULL` (inside the AAB)
@@ -29,7 +27,7 @@ friend requests, XP mirroring onto public profiles, live Global league table.
   known non-blocking debug-symbols warning).
 - FGS `specialUse` declaration completed and saved (subtype "Other",
   description from the declaration pack, demo video
-  `https://files.catbox.moe/l9d6bd.mp4` — an emulator-recorded captioned sequence:
+  `https://files.catbox.moe/mnwty1.mp4` — a real emulator recording, edited with title card + captions:
   Focus page → pick Clock → camera check-in → lock overlay → open
   check-in → emergency hold unlock → Settings/dialer. A copy also sits in
   Drive as `focus-declaration-demo.mp4`, currently sharing-restricted.)
