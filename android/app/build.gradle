@@ -1,9 +1,4 @@
 apply plugin: 'com.android.application'
-apply plugin: 'kotlin-android'
-
-kotlin {
-    jvmToolchain(21)
-}
 
 // Release signing is optional until a Play Console upload key is created.
 // Copy android/keystore.properties.example to android/keystore.properties and
@@ -21,8 +16,8 @@ android {
         applicationId "com.uttar.fitness"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 9
-        versionName "1.3.2"
+        versionCode 10
+        versionName "1.4.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -45,6 +40,11 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            ndk {
+                // Include native debug symbols in the AAB for Play crash
+                // deobfuscation (not a separate symbols upload).
+                debugSymbolLevel 'FULL'
+            }
             if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
             }

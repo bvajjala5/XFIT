@@ -77,15 +77,13 @@ test('the manifest never falls back to every health permission', () => {
 
 test('background, history and activity permissions stay out of the manifest', () => {
   const manifest = readManifest();
-  // POST_NOTIFICATIONS is intentionally absent from this list: it is declared
-  // for the Focus Mode foreground-service notification only (1.5.0), never
-  // for health reads. The health-specific permissions below stay forbidden.
   for (const forbidden of [
     'android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND',
     'android.permission.health.READ_HEALTH_DATA_HISTORY',
     'android.permission.ACTIVITY_RECOGNITION',
     'android.permission.FOREGROUND_SERVICE_HEALTH',
     'android.permission.HIGH_SAMPLING_RATE_SENSORS',
+    'android.permission.POST_NOTIFICATIONS',
     'android.permission.SCHEDULE_EXACT_ALARM',
   ]) {
     assert.ok(
