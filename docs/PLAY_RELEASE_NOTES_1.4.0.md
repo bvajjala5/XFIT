@@ -37,8 +37,9 @@ declarations).
 
 - Verify the closed-test track shows 1.4.0 (10) and the existing testers
   remain opted in.
-- Kill switch stays `config/social { enabled: false, allowlistUids: [...] }`
-  until the policy pack and production flip are approved.
+- Kill switch was `config/social { enabled: false, allowlistUids: [...] }`
+  until the policy pack cleared; flipped to `enabled: true` on 2026-12-13
+  (see the update at the end of this file).
 - Focus vc11 is built from `main` (which keeps the verified overlay guard)
   after this release's closed-test week.
 
@@ -66,3 +67,42 @@ declarations).
   `.so` libraries, so the AGP option only covers project-built code; the
   warning is non-blocking and can be ignored (or native symbols uploaded
   separately from a symbols zip).
+
+## Update: social enabled for everyone (2026-12-13)
+
+- **Policy/Data Safety confirmation done.** Walked the live Play Data Safety
+  form (step 5 preview) against what vc10 actually collects/shows. Every
+  leaderboard field maps to a type already declared (collected, optional,
+  not shared with third parties): handle + friend code → User IDs; avatar
+  (Google profile photo) → Photos; XP/level/streak/weekly league → App
+  activity (App interactions / Other user-generated content) plus the
+  already-declared Health/Fitness totals it derives from. Raw health
+  values, email, food logs and AI messages are never shown to other users
+  (privacy §12). **No form edit was needed** — Save stayed disabled and the
+  declaration was left untouched. Mapping table:
+  `docs/PLAY_DATA_SAFETY_DRAFT.md` §1.4.0 delta.
+- **Content rating re-check done.** The current IARC rating (2026-11-25)
+  already includes interactive elements *Users Interact* and *User Content
+  Sharing (users/UGC can be reported)* from the community workshop, so
+  leaderboards fit the existing Everyone / PEGI 3 rating. No new
+  questionnaire submitted.
+- **Kill switch flipped.** `config/social.enabled` set to `true` via
+  Firestore REST `updateMask` (service account), with
+  `allowlistUids: ["sTxaKBaVxxdmvbUQ7k8JuZtVw4c2"]` preserved as a safety
+  net. Verified by read-back. Clients poll the flag every 60 s, so builds
+  containing the social UI (web + vc10 once its review passes) pick it up
+  without an app update. Production vc9 does not contain the social UI and
+  is unaffected until vc10 is promoted.
+- **Non-allowlisted abuse test passed** (throwaway auth user, created and
+  fully deleted afterwards; no test credentials stored anywhere):
+  join while disabled → 403; reserved handle → 400; join → 200 with friend
+  code; duplicate join → 409; run award → `awarded: 20`; replayed award →
+  `already_awarded`; future-dated log → `future` (0 XP); nonexistent log →
+  404; bad friend code → 400; resolve own handle → 400; change-handle to a
+  taken handle → 409; leave → profile/handle/friend-code removed and
+  `leaderboard_opt_in: false`; award after leave → `not_joined` (0 XP).
+  Test user doc, logs, XP ledger entries and the auth account were deleted
+  and verified gone.
+- Rollback stays one write away: set `config/social.enabled` back to
+  `false` (Worker checks it on every social call; clients re-poll within
+  60 s).

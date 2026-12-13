@@ -1,7 +1,9 @@
 # Social layer readiness plan — release 1.3.0
 
-**Status: implementation planned 2026-12-12 — see `docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md`.**
-No leaderboard, friend graph, XP ledger or public profile is built or written today.
+**Status: shipped in 1.4.0 (vc10, closed testing) and enabled 2026-12-13 — see
+`docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md` and the enablement/abuse-test record in
+`docs/PLAY_RELEASE_NOTES_1.4.0.md`.** `config/social.enabled` is now `true`
+(allowlist preserved as a safety net); rollback is flipping it back to `false`.
 1.2.0 shipped health sync groundwork; the social layer is the first release allowed to make
 progress visible to other people.
 
@@ -105,9 +107,14 @@ client-side scan.
 ## 6. Play policy work
 
 - **User-generated content policy:** requires reporting/blocking and moderation. 1.3.0 must ship both.
-- **Data safety:** public profile fields become "collected" and visible to others; update the form.
+- **Data safety:** ✅ verified 2026-12-13 — every public profile field maps to a
+  type already declared collected/optional/not shared (User IDs, Photos, App
+  interactions, Other user-generated content, Health/Fitness). No form edit was
+  needed; mapping table in `docs/PLAY_DATA_SAFETY_DRAFT.md` §1.4.0 delta.
 - **Health apps declaration:** unchanged from 1.2.0 as long as no new health type is added.
-- **Content rating:** re-check after social features are added.
+- **Content rating:** ✅ re-checked 2026-12-13 — existing IARC rating already
+  covers Users Interact + User Content Sharing (can be reported); no new
+  questionnaire needed.
 - **Account deletion:** must cover the new collections and the public projection.
 
 ## 7. Release plan

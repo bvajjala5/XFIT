@@ -86,3 +86,50 @@ Also update before upload:
 - [ ] Privacy policy section 5 already covers health sync, read-only access, and disconnect.
 - [ ] Reviewer notes explain that health sync is optional and not needed to reach the app.
 
+---
+
+## 1.4.0 delta — Leaderboards/social (verified 2026-12-13, no form edit needed)
+
+Walked the live form end-to-end (steps 1–5, including the store-listing
+preview) against the vc10 build and the Worker's public projection
+(`profiles/{uid}`: handle, avatarUrl, xpTotal, level, streakDays, weekXp,
+league — visible to signed-in users only, per `firestore.rules`).
+
+| Leaderboard field | Play data type (already declared) | Live answers |
+| --- | --- | --- |
+| Handle, friend code, Firebase uid | Personal info → **User IDs** | Collected, optional; App functionality / Analytics / Account management |
+| Avatar (`avatarUrl` from the Google profile photo) | Photos and videos → **Photos** | Collected, optional; App functionality / Account management |
+| Join/leave, league views, friend requests | App activity → **App interactions**, **Other user-generated content** | Collected (interactions), optional (UGC); App functionality / Personalization |
+| XP total, level, streak, weekly league | App activity (derived totals) from the already-declared **Health info / Fitness info** | Collected, optional, **not shared**; App functionality / Personalization |
+
+Why no edit:
+
+- Play's preview wording for *shared* is “shared with other companies or
+  organizations”. Data shown to **other users inside our own service**
+  (no third-party recipient) is *collected*, not shared — and the form
+  already says “No data shared with third parties”, which stays true.
+- No raw health values, email, food logs or AI messages are ever exposed
+  (privacy policy §12); only coarse totals (XP/streak/league) are.
+- Joining is opt-in and leaving deletes the public profile, handle and
+  friend code, matching the existing “optional” declarations.
+- The form's Save button stayed disabled throughout the walkthrough, so
+  the declaration was left byte-for-byte as-is (last edited 2026-11-25).
+
+### Content rating (re-checked 2026-12-13)
+
+The current IARC rating (submitted 2026-11-25) already reports interactive
+elements **Users Interact** and **User Content Sharing — users or
+user-generated content can be reported** (from the earlier community
+workshop). Leaderboards add no new content categories, so the existing
+Everyone / PEGI 3 / USK All ages ratings stand; no new questionnaire was
+submitted.
+
+### Enablement + abuse test (2026-12-13)
+
+- `config/social.enabled` flipped `false → true` (allowlist preserved) via
+  Firestore REST `updateMask`; read-back verified.
+- Throwaway non-allowlisted account passed join/award/leave plus abuse
+  checks (reserved handle, duplicate join, award replay, future-dated log,
+  taken handle, award-after-leave). The test account and all its data were
+  deleted and verified gone. Details: `docs/PLAY_RELEASE_NOTES_1.4.0.md`.
+
