@@ -16,6 +16,17 @@ friend requests, XP mirroring onto public profiles, live Global league table.
   `FOREGROUND_SERVICE_SPECIAL_USE` and the `FocusGuardService` foreground
   service are present; lock overlay button opens `/focus` check-in
 
+## Status: SUBMITTED for review with FGS declaration (2026-12-13)
+
+- vc11 alpha release (newest bundle `0950de7c…`, 100% rollout) submitted
+  for review together with the saved FGS `specialUse` declaration
+  (video: owner's real emulator recording, edited with title card +
+  captions, https://files.catbox.moe/mnwty1.mp4). Publishing overview
+  shows it under "Changes in review"; the 2 country changes remain
+  saved-for-later (not submitted). Managed publishing is off, so on
+  approval it publishes to closed testers automatically.
+- Owner approved the submission explicitly before sending.
+
 ## Status: vc11 draft uploaded, FGS declaration saved, NOT submitted (2026-12-13)
 
 - vc10 (1.4.0) was approved and published to closed testing on Dec 13.
