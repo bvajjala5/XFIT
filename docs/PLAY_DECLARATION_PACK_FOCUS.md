@@ -96,24 +96,29 @@ non-deceptive, dismissible, and must not impersonate system UI.
 ## 4. Data Safety
 
 Focus Mode collects **nothing** off-device: selected packages, session state
-and permission state live in app-private storage only. The declarations
-below are for the whole app (Health Connect + AI + social), updated for the
-1.4.0/1.5.0 train.
+and permission state live in app-private storage only, so Focus adds no new
+Data Safety data types. For social, the live form was walked end-to-end on
+2026-12-13 and verified accurate as-is (see
+`docs/PLAY_DATA_SAFETY_DRAFT.md` §1.4.0 delta): Play's preview defines
+"shared" as shared with third-party companies/organizations, and
+leaderboard fields shown to other opted-in users inside our own service
+(handle/friend code → User IDs, avatar → Photos, XP/level/streak →
+App activity, all collected/optional/not shared) already match. **No Data
+Safety form edit is needed for vc11** — do not change the "No data shared
+with third parties" answers for social visibility.
 
 | Data type | Collected | Shared | Purpose | Notes |
 | --- | --- | --- | --- | --- |
-| Personal info → Email address | Yes | No | Account management | Google sign-in |
-| Personal info → Name / profile photo | Yes | No | Account, optional leaderboard avatar | From Google account |
-| Personal info → User IDs | Yes | Yes (other opted-in users) | Leaderboard handle | Only if the user joins; opt-in |
-| Health and fitness | Yes | No | App functionality | Health Connect reads, explicit per-metric permission, never shared |
-| App activity → Fitness actions | Yes | Yes (XP totals only) | Leaderboard | XP/level/streak/activity counts; no raw logs or health values |
-| App activity → In-app search history | No | No | — | — |
-| App activity → Other user-generated content | Yes | Yes (handle, optional avatar) | Leaderboard | Opt-in |
-| Messages → Other in-app messages | No | No | — | No DMs |
-| Photos and videos | Yes (optional) | No | Food photo logging, form check | Sent to Gemini for the answer, not retained by us |
-| Audio → Voice | No (on-device speech) | No | Rep counting | Not recorded or sent |
-| App info and performance → Crash logs / diagnostics | No | No | — | — |
-| Device or other IDs | No | No | — | — |
+| Personal info → Name, Email address, User IDs | Yes | No | App functionality, Account management | Google sign-in; handle/friend code only if the user joins (opt-in) |
+| Location → Precise location | Yes | No | App functionality | Run tracking |
+| Messages → Other in-app messages | Yes | No | App functionality, Personalization | AI chat |
+| Photos and videos → Photos | Yes | No | App functionality, Account management | Explicit food/form-check stills + Google profile photo |
+| Health and fitness → Health info, Fitness info | Yes | No | App functionality, Personalization | Health Connect reads; raw values never shown to other users |
+| App info and performance → Diagnostics | Yes | No | Analytics | — |
+| Files and docs | Yes | No | App functionality | Run imports |
+| App activity → App interactions, Other user-generated content | Yes | No | Analytics / App functionality, Personalization | Includes derived XP/level/streak totals |
+| Device or other IDs | Yes | No | App functionality, Developer communications | — |
+| Focus Mode (usage access, overlay, selected apps) | **Not collected** | No | — | On-device only during user-started sessions; never uploaded |
 
 **Security practices:** data encrypted in transit (HTTPS); users can request
 deletion in-app (Profile → Delete account) and the app deletes the account
@@ -139,14 +144,25 @@ Suggested short blurb for the Play listing (Focus Mode):
 
 ## 6. Pre-submission checklist (vc11)
 
-- [ ] Privacy policy updated with the §12 Focus Mode section (renumber Leaderboards to §13) before submitting vc11
+- [x] Privacy policy updated with the §12 Focus Mode section (Leaderboards renumbered to §13) — in `src/pages/Privacy.jsx` on `main`; publishes with the next website deploy, which must happen **before** the vc11 Play submission
 - [ ] FGS `specialUse` declaration submitted with the description above
 - [ ] Usage-access sensitive-permission declaration submitted
-- [ ] Data Safety form updated (social + Focus rows above)
-- [ ] Content rating unchanged (no user-generated free text, no DMs)
-- [ ] Reviewer notes include the overlay + emergency carve-outs
+- [x] Data Safety verified 2026-12-13: no form edit needed for social or Focus (see §4 above)
+- [x] Content rating re-checked 2026-12-13: existing IARC rating already covers Users Interact + User Content Sharing (can be reported); unchanged
+- [ ] Reviewer notes include the overlay + emergency carve-outs (§3 text above, plus the §1 service description)
 - [ ] Demo video recorded (session → lock → complete → unlock; Settings and
       dialer shown unblocked; emergency hold shown)
 - [ ] Closed-test on the BLU friend device: background/killed-process
       behaviour, battery optimization, re-raise after Home/recents
 - [ ] Android 13/14 spot-check (FGS type + overlay behaviour)
+
+### Demo video shot list (60–90 seconds, phone screen recording)
+
+1. Profile → Focus Mode: grant Usage Access, then Display over other apps (show both system dialogs).
+2. Pick two distracting apps (e.g. YouTube, Instagram), tap Start camera check-in.
+3. Open a chosen app → lock overlay appears with "Open focus check-in".
+4. Tap **Open focus check-in** → lands on the check-in page → complete reps → apps unlock.
+5. Reopen the chosen app → usable again.
+6. Open Settings and the dialer (dial 911 without calling) → never covered.
+7. Start a session again → open a chosen app → show the 10-second emergency hold ending the session and removing the overlay.
+8. Show the ongoing "Focus Mode is on" notification, then stop from Profile → Focus Mode.
