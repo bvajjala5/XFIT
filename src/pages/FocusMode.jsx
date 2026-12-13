@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Shield, CheckCircle2, AlertTriangle, PhoneCall, Camera, RotateCcw, CameraOff, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -127,6 +127,54 @@ export default function FocusMode() {
   const activity = getFocusActivity(state.activityKey) || DEFAULT_FOCUS_ACTIVITY;
   const target = state.targetReps;
 
+  // Locking arms itself as soon as apps are chosen (and permissions are
+  // granted) — the camera Start button only opens the check-in. The
+  // signature latch stops the effect re-arming after a manual stop or a
+  // completed check-in (which carries a 60-minute unlock window), and
+  // clearing the selection disarms.
+  const autoArmSigRef = useRef('');
+  const armLock = useCallback(async () => {
+    if (!guardSupported || !usageGranted || !overlayGranted || selectedApps.length === 0) {
+      lockArmedRef.current = false;
+      return false;
+    }
+    const armed = await startFocusLock({
+      packages: selectedApps,
+      label: `${target} ${activity.label.toLowerCase()}`,
+      unlockWindowMinutes: FOCUS_UNLOCK_WINDOW_MINUTES,
+    });
+    lockArmedRef.current = armed.started === true;
+    if (lockArmedRef.current) {
+      nativeLockingRef.current = true;
+      setNativeLocking(true);
+    } else {
+      toast.error('App locking could not start — the check-in will run without it.');
+    }
+    return lockArmedRef.current;
+  }, [guardSupported, usageGranted, overlayGranted, selectedApps, target, activity]);
+
+  useEffect(() => {
+    if (!lockingAvailable || active) return;
+    const sig = selectedApps.join(',');
+    if (selectedApps.length === 0) {
+      if (nativeLockingRef.current) {
+        void stopFocusLock();
+        nativeLockingRef.current = false;
+        lockArmedRef.current = false;
+        setNativeLocking(false);
+      }
+      autoArmSigRef.current = sig;
+      return;
+    }
+    if (autoArmSigRef.current === sig) return;
+    autoArmSigRef.current = sig;
+    const unlockedUntil = state.completedAt
+      ? Date.parse(state.completedAt) + FOCUS_UNLOCK_WINDOW_MINUTES * 60_000
+      : 0;
+    if (state.completed && Date.now() < unlockedUntil) return;
+    void armLock();
+  }, [lockingAvailable, selectedApps, active, state.completed, state.completedAt, armLock]);
+
   // The camera is the counter. Reaching the target completes the check-in in
   // the rep callback, so there is no manual +/- path to inflate reps.
   const handleCameraRep = (delta = 1) => {
@@ -162,22 +210,11 @@ export default function FocusMode() {
     resetCount();
     setCompletedUnlocked(false);
     setState((current) => ({ ...current, completed: false, completedAt: null }));
-    if (guardSupported && usageGranted && overlayGranted && selectedApps.length > 0) {
-      const armed = await startFocusLock({
-        packages: selectedApps,
-        label: `${target} ${activity.label.toLowerCase()}`,
-        unlockWindowMinutes: FOCUS_UNLOCK_WINDOW_MINUTES,
-      });
-      lockArmedRef.current = armed.started === true;
-      if (lockArmedRef.current) {
-        nativeLockingRef.current = true;
-        setNativeLocking(true);
-      }
-      if (!lockArmedRef.current) {
-        toast.error('App locking could not start — the check-in will run without it.');
-      }
-    } else {
-      lockArmedRef.current = false;
+    // Locking normally armed itself when the apps were chosen; only arm
+    // here as a fallback (e.g. after a manual stop).
+    if (!nativeLockingRef.current) {
+      autoArmSigRef.current = selectedApps.join(',');
+      await armLock();
     }
     setActive(true);
   };
@@ -372,7 +409,7 @@ export default function FocusMode() {
             </div>
           ) : (
             <p className="text-[11px] leading-snug text-muted-foreground">
-              Pick at least one app to lock, or start without locking.
+              Pick at least one app — locking starts automatically. Or just start the check-in without locking.
             </p>
           )}
         </GlassCard>

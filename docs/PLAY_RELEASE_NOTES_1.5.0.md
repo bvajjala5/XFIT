@@ -7,9 +7,10 @@ friend requests, XP mirroring onto public profiles, live Global league table.
 - Branch: `main`
 - AAB: `android/app/build/outputs/bundle/release/app-release.aab`
 - SHA-256: `fae90cb7dcd4778c358390d06198e478369743b0d2efd4c68a161376462e753c`
-  (superseded same day by `2bdec357…d2ab1` adding tab-bar slide/haptics and
-  the lock-screen logo — the uploaded draft bundle must be replaced with
-  the newer AAB before submission; same versionCode 11)
+  (superseded same day: `0950de7c…533d61` adds tab-bar slide/haptics,
+  lock-screen logo, and auto-arm locking on app selection — the uploaded
+  draft bundle must be replaced with the newest AAB before submission;
+  same versionCode 11)
 - Signed with the configured local upload key (`jarsigner -verify` exit 0)
 - `versionCode 11`, `versionName "1.5.0"`, `package.json` 1.5.0
 - Native debug symbols: `FULL` (inside the AAB)
