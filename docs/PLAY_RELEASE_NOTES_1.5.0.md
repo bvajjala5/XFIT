@@ -14,7 +14,31 @@ friend requests, XP mirroring onto public profiles, live Global league table.
   `FOREGROUND_SERVICE_SPECIAL_USE` and the `FocusGuardService` foreground
   service are present; lock overlay button opens `/focus` check-in
 
-## Status: built locally, NOT uploaded (2026-12-13)
+## Status: vc11 draft uploaded, FGS declaration saved, NOT submitted (2026-12-13)
+
+- vc10 (1.4.0) was approved and published to closed testing on Dec 13.
+- The held 1.3.2 production draft was **discarded** (bundle remains in the
+  artifact library); its two country changes remain saved-for-later for the
+  eventual vc11 production promotion.
+- vc11 AAB uploaded to **Closed testing (alpha)** as a draft release
+  (100% rollout staged, release notes set, saved — preview shows only the
+  known non-blocking debug-symbols warning).
+- FGS `specialUse` declaration completed and saved (subtype "Other",
+  description from the declaration pack, demo video
+  `https://files.catbox.moe/z8dsuw.mp4` — an emulator-recorded sequence:
+  Focus page → pick Clock → camera check-in → lock overlay → open
+  check-in → emergency hold unlock → Settings/dialer. A copy also sits in
+  Drive as `focus-declaration-demo.mp4`, currently sharing-restricted.)
+  App content lists it as "Ready to send for review".
+- No separate Usage Access declaration form exists in the console (the
+  release preview flagged only the FGS error); usage access is covered by
+  the FGS declaration, reviewer notes and the privacy section.
+- Publishing overview pending: vc11 alpha draft (save-for-later), 2 country
+  changes (save-for-later), FGS declaration ("what you've told us").
+  **Nothing has been sent for review.** Submitting must bundle vc11 +
+  declaration together; ask the owner first.
+
+## Original plan (superseded by the status above)
 
 Owner-approved sequence — do not deviate without explicit approval:
 

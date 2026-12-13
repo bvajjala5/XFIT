@@ -145,13 +145,12 @@ Suggested short blurb for the Play listing (Focus Mode):
 ## 6. Pre-submission checklist (vc11)
 
 - [x] Privacy policy updated with the §12 Focus Mode section (Leaderboards renumbered to §13) — in `src/pages/Privacy.jsx` on `main`; publishes with the next website deploy, which must happen **before** the vc11 Play submission
-- [ ] FGS `specialUse` declaration submitted with the description above
-- [ ] Usage-access sensitive-permission declaration submitted
+- [x] FGS `specialUse` declaration filled and saved 2026-12-13 (subtype "Other", description from §1, video below) — shows "Ready to send for review"; it rides along with the vc11 submission
+- [x] Usage access: no separate declaration form exists in the console (release preview flagged only the FGS error on 2026-12-13); covered by the FGS declaration, reviewer notes and privacy §12
 - [x] Data Safety verified 2026-12-13: no form edit needed for social or Focus (see §4 above)
 - [x] Content rating re-checked 2026-12-13: existing IARC rating already covers Users Interact + User Content Sharing (can be reported); unchanged
-- [ ] Reviewer notes include the overlay + emergency carve-outs (§3 text above, plus the §1 service description)
-- [ ] Demo video recorded (session → lock → complete → unlock; Settings and
-      dialer shown unblocked; emergency hold shown)
+- [ ] Reviewer notes include the overlay + emergency carve-outs (§3 text above, plus the §1 service description) — paste when submitting vc11
+- [x] Demo video recorded 2026-12-13 on the API 37 emulator (screenshot-sequence MP4, 27.5s): https://files.catbox.moe/z8dsuw.mp4 — covers picker → camera dialog → active check-in → lock overlay → open check-in → emergency-hold unlock → Settings/dialer. (Hardware screenrecord froze on this emulator's headless GPU; frames were captured via screencap at each beat and stitched. A restricted copy also sits in Drive as `focus-declaration-demo.mp4`.)
 - [ ] Closed-test on the BLU friend device: background/killed-process
       behaviour, battery optimization, re-raise after Home/recents
 - [ ] Android 13/14 spot-check (FGS type + overlay behaviour)
