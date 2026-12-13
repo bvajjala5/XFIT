@@ -21,6 +21,7 @@ const RESERVED_HANDLES = new Set([
   'demo', 'undefined', 'null', 'password', 'sex', 'porn', 'adult',
 ]);
 const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
+const FRIEND_CODE_RE = /^[A-Z0-9]{8}$/;
 const FRIEND_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -443,14 +444,24 @@ export function createSocialHandlers(client) {
     }
     let targetUid = null;
     if (by === 'code') {
-      const snap = await client.getDoc(`friendCodes/${value.toUpperCase()}`);
+      const code = value.toUpperCase();
+      // Validate before it reaches a document path: the REST client does not
+      // escape slashes, so unvalidated input could probe other collections.
+      if (!FRIEND_CODE_RE.test(code)) {
+        return { status: 400, body: { error: 'Friend codes are 8 letters or numbers.', code: 'invalid-argument' } };
+      }
+      const snap = await client.getDoc(`friendCodes/${code}`);
       if (!snap.exists) return { status: 404, body: { error: 'No user with that friend code.', code: 'not-found' } };
       targetUid = snap.data?.uid;
-    } else {
+    } else if (by === 'handle') {
       const handle = normalizeHandle(value.replace(/^@/, ''));
+      const handleError = validateHandle(handle);
+      if (handleError) return { status: 400, body: { error: handleError, code: 'invalid-argument' } };
       const snap = await client.getDoc(`handles/${handle}`);
       if (!snap.exists) return { status: 404, body: { error: 'No user with that handle.', code: 'not-found' } };
       targetUid = snap.data?.uid;
+    } else {
+      return { status: 400, body: { error: 'Search by code or handle.', code: 'invalid-argument' } };
     }
     if (!targetUid) return { status: 404, body: { error: 'No user found.', code: 'not-found' } };
     if (targetUid === uid) {
@@ -498,6 +509,10 @@ export function createSocialHandlers(client) {
       for (const doc of docs) {
         const profile = doc.data || {};
         if (profile.suspended === true) continue;
+        // Idempotency: a profile already stamped with this Monday has been
+        // rolled (or earned XP since 00:00 UTC). Re-running the cron must not
+        // zero the new week's XP or drop everyone back to Bronze.
+        if (profile.weekKey === monday) continue;
         const weeklyXp = Math.floor(finitePositive(profile.weekXp));
         const league = leagueForWeeklyXp(weeklyXp);
         if (!leagueRows.has(league)) leagueRows.set(league, []);
@@ -517,7 +532,26 @@ export function createSocialHandlers(client) {
         });
       }
       for (let i = 0; i < writes.length; i += 400) {
-        await client.commit(writes.slice(i, i + 400));
+        const chunk = writes.slice(i, i + 400);
+        try {
+          await client.commit(chunk);
+        } catch (error) {
+          if (!isPreconditionFailure(error)) throw error;
+          // A profile changed between read and write (XP award, join). Retry
+          // those docs individually from a fresh read instead of aborting the
+          // whole rollover; profiles that already rolled this week are skipped.
+          for (const write of chunk) {
+            await commitWithRetry(async () => {
+              const fresh = await client.getDoc(write.path);
+              if (!fresh.exists) return { result: null };
+              if (fresh.data?.weekKey === monday) return { result: null };
+              return {
+                writes: [{ ...write, precondition: { updateTime: fresh.updateTime } }],
+                result: null,
+              };
+            });
+          }
+        }
       }
       startAfterName = docs[docs.length - 1].name;
       if (docs.length < 500) break;

@@ -83,14 +83,14 @@ Reuse `docs/XP_MODEL_SPEC.md` verbatim:
 - Duration sanity: ignore fragments under 10 seconds.
 - Reject future timestamps.
 
-Implementation options, in order of preference:
+Implementation (settled 2026-12-12): **Cloudflare Worker + Firestore REST**.
+Cloud Functions needed Blaze, which this project does not have; the Worker
+replaces them (see `IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md` §3.1). XP is never
+client-computed.
 
-1. **Cloud Functions / Firebase server SDK** on log writes, with the ledger in Firestore.
-2. **Cloudflare Worker + Firestore REST** if functions are undesirable; more code, same rules.
-3. Client-computed XP — **rejected**. It cannot be trusted and would have to be rewritten.
-
-Leaderboard reads should be a single precomputed document per scope (`leaderboards/friends/{uid}`,
-`leaderboards/global`) refreshed by the server, not a client-side scan.
+Leaderboard reads should be a single precomputed document per scope
+(`leaderboards/{weekKey}_{league}` written by the weekly rollover), not a
+client-side scan.
 
 ## 5. Social safety
 
@@ -138,7 +138,7 @@ not block workouts, logging, or AI.
 
 ## 9. Open decisions
 
-1. **Server runtime:** Cloud Functions vs. Worker + Firestore REST.
+1. **Server runtime:** settled — Worker + Firestore REST (Spark plan; Functions retired).
 2. **Identity:** auto-generated handle vs. user-chosen handle at join time.
 3. **Friends model:** mutual follow (recommended) vs. one-way follow.
 4. **Global leaderboard:** all-time vs. weekly reset. Weekly is fairer and limits stale accounts.

@@ -123,6 +123,7 @@ test('commit builder emits preconditions, masks, and server-time transforms', ()
   ], 'demo-proj');
   const [create, update] = body.writes;
   assert.equal(create.currentDocument.exists, false);
+  assert.equal(create.updateMask, undefined);
   assert.equal(create.updateTransforms[0].setToServerValue, 'REQUEST_TIME');
   assert.deepEqual(update.updateMask.fieldPaths, ['xpTotal', 'handle']);
   assert.equal(update.update.updateMask, undefined);
@@ -277,12 +278,63 @@ test('weekly rollover assigns leagues and resets week XP', async () => {
   const handlers = createSocialHandlers(fake);
   fake.seed('profiles/alice', { handle: 'alice_fit', public: true, weekXp: 310, weekKey: '2026-12-07' });
   fake.seed('profiles/bob', { handle: 'bob_fit', public: true, weekXp: 10, weekKey: '2026-12-07' });
-  const result = await handlers.weeklyRollover(Date.now());
-  assert.ok(result.monday);
+  // Monday 00:05 UTC after the seeded week — deterministic, not "now".
+  const result = await handlers.weeklyRollover(Date.parse('2026-12-14T00:05:00Z'));
+  assert.equal(result.monday, '2026-12-14');
   assert.equal(fake.docs.get('profiles/alice').data.league, 'Diamond');
   assert.equal(fake.docs.get('profiles/alice').data.weekXp, 0);
+  assert.equal(fake.docs.get('profiles/alice').data.prevWeekXp, 310);
   assert.equal(fake.docs.get('profiles/bob').data.league, 'Bronze');
   const leagueDoc = fake.docs.get(`leaderboards/${result.monday}_Diamond`);
   assert.ok(leagueDoc);
   assert.equal(leagueDoc.data.rows[0].uid, 'alice');
+});
+
+test('weekly rollover is idempotent within the same week', async () => {
+  const fake = new FakeFirestore();
+  const handlers = createSocialHandlers(fake);
+  fake.seed('profiles/alice', { handle: 'alice_fit', public: true, weekXp: 310, weekKey: '2026-12-07' });
+  const mondayMs = Date.parse('2026-12-14T00:05:00Z');
+  await handlers.weeklyRollover(mondayMs);
+
+  // New-week XP earned after the rollover must survive a re-run (cron retry).
+  fake.seed('profiles/alice', {
+    ...fake.docs.get('profiles/alice').data,
+    weekXp: 80,
+  });
+  await handlers.weeklyRollover(mondayMs);
+  assert.equal(fake.docs.get('profiles/alice').data.weekXp, 80);
+  assert.equal(fake.docs.get('profiles/alice').data.league, 'Diamond');
+});
+
+test('resolve-friend rejects path-like handles and malformed codes', async () => {
+  const fake = new FakeFirestore();
+  const handlers = createSocialHandlers(fake);
+  const alice = 'alice';
+  fake.seed('config/social', { enabled: true, allowlistUids: [] });
+  fake.seed(`users/${alice}`, { leaderboard_opt_in: true });
+  fake.seed('profiles/alice', { handle: 'alice_fit', public: true });
+  fake.seed('handles/alice_fit', { uid: alice });
+  fake.seed('handles/../../users/victim', { uid: 'victim' });
+
+  const traversal = await handlers.handleSocial(
+    '/social/resolve-friend', { by: 'handle', value: '../../users/victim' }, alice,
+  );
+  assert.equal(traversal.status, 400);
+
+  const badCode = await handlers.handleSocial(
+    '/social/resolve-friend', { by: 'code', value: '../../users/victim' }, alice,
+  );
+  assert.equal(badCode.status, 400);
+
+  const badMode = await handlers.handleSocial(
+    '/social/resolve-friend', { by: 'email', value: 'a@b.com' }, alice,
+  );
+  assert.equal(badMode.status, 400);
+
+  const ok = await handlers.handleSocial(
+    '/social/resolve-friend', { by: 'handle', value: '@alice_fit' }, 'bob',
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.uid, alice);
 });

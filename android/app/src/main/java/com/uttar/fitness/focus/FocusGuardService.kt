@@ -108,7 +108,6 @@ class FocusGuardService : Service() {
             "android",
             "com.android.systemui",
             "com.android.settings",
-            FocusLockActivity::class.java.name,
         )
         // Default dialer (emergency calling must never be gated).
         try {

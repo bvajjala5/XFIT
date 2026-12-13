@@ -49,8 +49,8 @@ by them. Closed-testing builds may carry the feature earlier.
 | Area | State |
 | --- | --- |
 | Firestore rules | Default-deny (`firestore.rules`); `users/{uid}/**` owner-only; `sharedWorkouts` shows the field-restricted write pattern to copy |
-| Cloud Functions | **None.** No `functions/` dir; `firebase.json` covers rules only. Project already on Blaze (per `admin-desktop/README.md`), so Functions are not plan-blocked |
-| Worker | Cloudflare Worker exists for the AI proxy with Firebase token verification (`worker/auth.js`) |
+| Cloud Functions | **None — retired.** Gate A proved the project is on the Spark plan (Cloud Functions require Blaze); the `functions/` tree was removed to avoid drift. Social runs on the Worker below |
+| Worker | Cloudflare Worker: AI proxy + `/social/*` endpoints over Firestore REST with a service-account secret (`worker/social/`) |
 | Workout writes | `src/lib/workoutLogQueue.js` → `setDoc(users/{uid}/workouts/{id})`, client-generated IDs, idempotent overwrites, offline queue |
 | Health writes | `healthSyncRunner` merges into `users/{uid}/healthLogs/{date}` with per-field `sources` stamps |
 | XP arithmetic | `src/lib/xpPreview.js` is pure/deterministic (health sections only). Reuse verbatim server-side |
@@ -315,7 +315,7 @@ path already documented in `ROADMAP.md`).
 | Phase | Work | Approval needed before starting |
 | --- | --- | --- |
 | 0 | This plan; Privacy §5 correction (shipped with plan); debug-symbols build config in next AAB | Plan approval (D1–D7 choices) |
-| 1 | Local code only: shared XP engine + parity fixtures, rules draft + emulator tests, functions skeleton, client Rank/Profile behind kill switch, inventory/deletion/export updates | — (repo code is safe) |
+| 1 | Local code only: shared XP engine + parity fixtures, rules draft + emulator tests, Worker social endpoints, client Rank/Profile behind kill switch, inventory/deletion/export updates | — (repo code is safe) |
 | 2 | Focus plugin skeleton + lock activity, emulator-tested locally | — (repo code) |
 | 3 | **Gate A:** deploy Functions + rules to prod project (kill switch **off**, test allowlist = internal uids only), verify no writes for non-allowlisted users | **Explicit deploy approval** |
 | 4 | **Gate B:** build 1.4.0 (vc10), upload closed testing, internal + friend abuse test week | **Explicit upload approval** |

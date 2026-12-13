@@ -240,8 +240,9 @@ export default {
   async scheduled(event, env) {
     const client = createFirestoreRestClient({ env });
     const handlers = createSocialHandlers(client);
+    const cron = String(event.cron || '').trim();
     try {
-      if (String(event.cron || '').includes('* * 1') || String(event.cron || '').startsWith('0 5')) {
+      if (cron === '5 0 * * 1') {
         await handlers.weeklyRollover();
       } else {
         await handlers.orphanSweep();

@@ -57,8 +57,13 @@ object FocusGuardPrefs {
     }
 
     fun completeSession(context: Context, unlockWindowMinutes: Int) {
+        // The session is over: clear ACTIVE so the guard cannot re-lock after
+        // the unlock window elapses. Keep the timestamp for status/copy.
         val until = System.currentTimeMillis() + unlockWindowMinutes.coerceIn(0, 24 * 60) * 60_000L
-        prefs(context).edit().putLong(KEY_UNLOCK_UNTIL, until).apply()
+        prefs(context).edit()
+            .putBoolean(KEY_ACTIVE, false)
+            .putLong(KEY_UNLOCK_UNTIL, until)
+            .apply()
     }
 
     fun stopSession(context: Context) {

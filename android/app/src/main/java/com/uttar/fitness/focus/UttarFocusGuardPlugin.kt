@@ -108,6 +108,9 @@ class UttarFocusGuardPlugin : Plugin() {
     fun completeSession(call: PluginCall) {
         val unlockMinutes = call.getInt("unlockWindowMinutes", 60) ?: 60
         FocusGuardPrefs.completeSession(context, unlockMinutes)
+        // Session ended: stop polling and drop the ongoing notification. The
+        // lock screen (if showing) is dismissed by the broadcast below.
+        context.stopService(Intent(context, FocusGuardService::class.java))
         context.sendBroadcast(Intent(FocusLockActivity.ACTION_UNLOCK).setPackage(context.packageName))
         call.resolve(
             JSObject()

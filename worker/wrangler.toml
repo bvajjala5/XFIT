@@ -15,9 +15,10 @@ ALLOWED_ORIGINS = "https://xfit-bpe.pages.dev,https://xfit-723dd.web.app,https:/
 # GEMINI_MODEL = "gemini-2.0-flash"
 
 [triggers]
-# Social league rollover (Mon 05:00 UTC) + orphan sweep (daily 06:00 UTC).
-# Both no-op while config/social is disabled (see worker/social/handlers.js).
-crons = ["0 5 * * 1", "0 6 * * *"]
+# Social league rollover (Mon 00:05 UTC, right after the weekKey boundary)
+# + orphan sweep (daily 06:00 UTC). Both no-op for non-allowlisted users and
+# the rollover is idempotent within a week (see worker/social/handlers.js).
+crons = ["5 0 * * 1", "0 6 * * *"]
 
 # Secrets (NOT stored in this file) — set with:  npx wrangler secret put GEMINI_API_KEY
 #   FIREBASE_SERVICE_ACCOUNT_JSON (service-account key JSON for Firestore REST;

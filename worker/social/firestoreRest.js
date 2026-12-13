@@ -191,8 +191,12 @@ export function buildCommitBody(writes, projectId) {
       return {
         update,
         // updateMask is a sibling of `update` in the REST Write message,
-        // not a field of the Document inside it.
-        ...(write.mask?.length ? { updateMask: { fieldPaths: write.mask } } : {}),
+        // not a field of the Document inside it. It only applies to
+        // updates: a create carries the full field set, and sending a
+        // mask there would ask Firestore to delete absent fields.
+        ...(write.op === 'update' && write.mask?.length
+          ? { updateMask: { fieldPaths: write.mask } }
+          : {}),
         ...(transforms.length ? { updateTransforms: transforms } : {}),
         ...(currentDocument ? { currentDocument } : {}),
       };
