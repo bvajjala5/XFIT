@@ -34,6 +34,7 @@ export default function WorkoutsAndRun() {
   const [muscleGroup, setMuscleGroup] = useState('All');
   const [quick, setQuick] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
   const [sharingId, setSharingId] = useState(null);
 
   const { data: workouts = [], isLoading: workoutsLoading } = useQuery({
@@ -205,7 +206,7 @@ export default function WorkoutsAndRun() {
           </div>
 
           <Link
-            to={`/workout?id=${recommended.id}`}
+            to={`/workouts/${recommended.id}`}
             onClick={() => track('workout_recommendation_opened', { workout_id: recommended.id, surface: 'workouts_tab' })}
             className="block rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/12 via-card to-card p-4 shadow-sm transition-transform active:scale-[0.99]"
           >
@@ -253,7 +254,7 @@ export default function WorkoutsAndRun() {
                   return (
                     <Link
                       key={w.id}
-                      to={`/workout?id=${w.id}`}
+                      to={`/workouts/${w.id}`}
                       onClick={() => track('workout_quick_pick_opened', { workout_id: w.id, surface: 'workouts_tab' })}
                       className="rounded-2xl border border-border/60 bg-card/70 p-3 transition-colors hover:bg-secondary/30 active:scale-[0.99]"
                     >
@@ -269,150 +270,164 @@ export default function WorkoutsAndRun() {
         </div>
       )}
 
-      <div className="pt-1">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Browse all workouts</p>
-        <p className="text-xs text-muted-foreground">Search or filter when you want something specific.</p>
-      </div>
-
-      {!isLoading && !search && (
-        <div className="flex flex-wrap gap-2">
-          {[
-            { key: 'short', label: 'Short (10–20 min)' },
-            { key: 'no_equipment', label: 'No equipment' },
-            { key: 'beginner', label: 'Beginner' },
-          ].map(({ key, label }) => {
-            const active = key === 'beginner' ? difficulty === 'beginner' : quick === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  if (key === 'beginner') setDifficulty((d) => d === 'beginner' ? 'All' : 'beginner');
-                  else setQuick((q) => q === key ? '' : key);
-                }}
-                className={chipClass(active)}
-              >
-                {label}
-              </button>
-            );
-          })}
+      <button
+        type="button"
+        onClick={() => setBrowseOpen((o) => !o)}
+        aria-expanded={browseOpen || isFiltered}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-left transition-colors hover:bg-secondary/30"
+      >
+        <div>
+          <p className="text-sm font-bold text-foreground">Browse all workouts</p>
+          <p className="text-xs text-muted-foreground">
+            {browseOpen || isFiltered ? 'Search or filter when you want something specific.' : 'See the full library when you want something different.'}
+          </p>
         </div>
-      )}
+        <ChevronRight className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${(browseOpen || isFiltered) ? 'rotate-90' : ''}`} />
+      </button>
 
-      {/* ── Search + filter toggle ───────────────────────────── */}
-      <div className="flex items-center gap-2">
-        <div data-tour="workout-search" className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-          <Input value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Search workouts..."
-            className="pl-9 bg-card border-border/60 h-10"/>
-        </div>
-        <button
-          type="button" data-tour="workout-filters"
-          onClick={() => setFiltersOpen(open => !open)}
-          aria-expanded={filtersOpen}
-          aria-controls="workout-filters"
-          className={`soft-button h-10 shrink-0 text-xs ${
-            filtersOpen || filterCount
-              ? 'border-primary/30 bg-primary/10 text-accent-ink hover:text-accent-ink'
-              : ''
-          }`}
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
-          Filters
-          {filterCount > 0 && (
-            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-              {filterCount}
-            </span>
+      {(browseOpen || isFiltered) && (
+        <>
+          {!isLoading && !search && (
+            <div className="flex flex-wrap gap-2">
+              {[
+                { key: 'short', label: 'Short (10–20 min)' },
+                { key: 'no_equipment', label: 'No equipment' },
+                { key: 'beginner', label: 'Beginner' },
+              ].map(({ key, label }) => {
+                const active = key === 'beginner' ? difficulty === 'beginner' : quick === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (key === 'beginner') setDifficulty((d) => d === 'beginner' ? 'All' : 'beginner');
+                      else setQuick((q) => q === key ? '' : key);
+                    }}
+                    className={chipClass(active)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           )}
-        </button>
-      </div>
 
-      {/* Active filters */}
-      {isFiltered && (
-        <div className="flex flex-wrap items-center gap-2">
-          {activeFilters.map((f) => (
+          {/* ── Search + filter toggle ───────────────────────────── */}
+          <div className="flex items-center gap-2">
+            <div data-tour="workout-search" className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
+              <Input value={search} onChange={e => setSearch(e.target.value)}
+                placeholder="Search workouts..."
+                className="pl-9 bg-card border-border/60 h-10"/>
+            </div>
             <button
-              key={f.key}
-              type="button"
-              onClick={f.clear}
-              aria-label={`Remove filter ${f.label}`}
-              className="pill-button border-primary/20 bg-primary/10 text-xs capitalize text-accent-ink hover:bg-primary/20"
+              type="button" data-tour="workout-filters"
+              onClick={() => setFiltersOpen(open => !open)}
+              aria-expanded={filtersOpen}
+              aria-controls="workout-filters"
+              className={`soft-button h-10 shrink-0 text-xs ${
+                filtersOpen || filterCount
+                  ? 'border-primary/30 bg-primary/10 text-accent-ink hover:text-accent-ink'
+                  : ''
+              }`}
             >
-              {f.label}
-              <X className="w-3 h-3" />
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Filters
+              {filterCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                  {filterCount}
+                </span>
+              )}
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="pill-button text-xs"
-          >
-            Reset filters
-          </button>
-        </div>
-      )}
+          </div>
 
-      {/* Collapsible filters — hidden by default so the grid fits the screen */}
-      {filtersOpen && (
-        <div id="workout-filters" className="space-y-3 rounded-2xl glass p-3">
-          <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Type</p>
-            <div className="flex flex-wrap gap-1.5">
-              {TYPES.map(t => (
-                <button key={t} type="button" aria-pressed={type===t} onClick={() => setType(t)} className={chipClass(type===t)}>
-                  {t}
+          {/* Active filters */}
+          {isFiltered && (
+            <div className="flex flex-wrap items-center gap-2">
+              {activeFilters.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={f.clear}
+                  aria-label={`Remove filter ${f.label}`}
+                  className="pill-button border-primary/20 bg-primary/10 text-xs capitalize text-accent-ink hover:bg-primary/20"
+                >
+                  {f.label}
+                  <X className="w-3 h-3" />
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="pill-button text-xs"
+              >
+                Reset filters
+              </button>
             </div>
-          </div>
-          <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Level</p>
-            <div className="flex flex-wrap gap-1.5">
-              {DIFFICULTIES.map(d => (
-                <button key={d} type="button" aria-pressed={difficulty===d} onClick={() => setDifficulty(d)} className={chipClass(difficulty===d)}>
-                  {d}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Muscle group</p>
-            <div className="flex flex-wrap gap-1.5">
-              {MUSCLE_GROUPS.map(mg => (
-                <button key={mg} type="button" aria-pressed={muscleGroup===mg} onClick={() => setMuscleGroup(mg)} className={chipClass(muscleGroup===mg)}>
-                  {mg}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {isLoading && (
-        <div className="grid grid-cols-2 gap-3">
-          {[1,2,3,4,5,6].map(i => (
-            <div key={i} className="glass rounded-2xl overflow-hidden">
-              <div className="w-full h-36 animate-pulse bg-secondary/60" />
-              <div className="p-3 space-y-2">
-                <div className="h-4 w-3/4 animate-pulse bg-secondary/60 rounded-xl" />
-                <div className="h-3 w-1/2 animate-pulse bg-secondary/60 rounded-xl" />
+          {/* Collapsible filters — hidden by default so the grid fits the screen */}
+          {filtersOpen && (
+            <div id="workout-filters" className="space-y-3 rounded-2xl glass p-3">
+              <div>
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Type</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {TYPES.map(t => (
+                    <button key={t} type="button" aria-pressed={type===t} onClick={() => setType(t)} className={chipClass(type===t)}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Level</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {DIFFICULTIES.map(d => (
+                    <button key={d} type="button" aria-pressed={difficulty===d} onClick={() => setDifficulty(d)} className={chipClass(difficulty===d)}>
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Muscle group</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {MUSCLE_GROUPS.map(mg => (
+                    <button key={mg} type="button" aria-pressed={muscleGroup===mg} onClick={() => setMuscleGroup(mg)} className={chipClass(muscleGroup===mg)}>
+                      {mg}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          ))}
-        </div>
-      )}
-      {/* Workout grid */}
-      {!isLoading && filtered.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
-          <p>No workouts found</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3">
-          {filtered.map((w, i) => <WorkoutCard key={w.id} workout={w} index={i} isCustom={w.isCustom} onDelete={handleDeleteWorkout} onShare={handleShareWorkout} sharing={sharingId === w.id}/>)}
-        </div>
+          )}
+
+          {isLoading && (
+            <div className="grid grid-cols-2 gap-3">
+              {[1,2,3,4,5,6].map(i => (
+                <div key={i} className="glass rounded-2xl overflow-hidden">
+                  <div className="w-full h-36 animate-pulse bg-secondary/60" />
+                  <div className="p-3 space-y-2">
+                    <div className="h-4 w-3/4 animate-pulse bg-secondary/60 rounded-xl" />
+                    <div className="h-3 w-1/2 animate-pulse bg-secondary/60 rounded-xl" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {/* Workout grid */}
+          {!isLoading && filtered.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
+              <p>No workouts found</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {filtered.map((w, i) => <WorkoutCard key={w.id} workout={w} index={i} isCustom={w.isCustom} onDelete={handleDeleteWorkout} onShare={handleShareWorkout} sharing={sharingId === w.id}/>)}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

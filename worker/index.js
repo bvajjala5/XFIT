@@ -91,6 +91,16 @@ function toGeminiContents(messages) {
   return fixed;
 }
 
+function aiResetMessage(now = new Date()) {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  const ms = Math.max(0, next - now);
+  const totalMin = Math.ceil(ms / 60000);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  const when = h > 0 ? `${h}h ${m}m` : `${m}m`;
+  return `You've reached today's free AI limit. It resets in ${when} (midnight UTC). Workouts, logging, and everything else still work.`;
+}
+
 async function handleGenerate(request, env, cors, uid) {
   if (rateLimited(uid)) {
     return json({ error: 'Too many requests — try again in a minute.', code: 'AI_RATE_LIMITED' }, 429, cors);
@@ -100,7 +110,7 @@ async function handleGenerate(request, env, cors, uid) {
     const quota = await consumeAiQuota(createFirestoreRestClient({ env }), uid);
     if (!quota.allowed) {
       return json(
-        { error: 'You’ve reached today’s free AI limit. It resets tomorrow — workouts, logging and everything else keep working.', code: 'AI_DAILY_LIMIT' },
+        { error: aiResetMessage(), code: 'AI_DAILY_LIMIT' },
         429,
         cors,
       );
@@ -206,7 +216,7 @@ async function handleGenerate(request, env, cors, uid) {
     const errMsg = String(data?.error?.message || data?.error?.status || '').toLowerCase();
     const quotaHit = geminiRes.status === 429 || /quota|resource.?exhausted|rate.?limit|too many requests/.test(errMsg);
     if (quotaHit) {
-      return json({ error: "You've reached today's free AI limit. It resets tomorrow — workouts, logging and everything else keep working.", code: 'AI_DAILY_LIMIT' }, 429, cors);
+      return json({ error: aiResetMessage(), code: 'AI_DAILY_LIMIT' }, 429, cors);
     }
     return json({ error: 'Uttar AI is busy right now. Please try again in a moment.', code: 'AI_PROVIDER_UNAVAILABLE' }, 502, cors);
   }
