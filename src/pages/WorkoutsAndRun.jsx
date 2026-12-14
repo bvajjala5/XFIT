@@ -4,13 +4,17 @@ import { db } from '@/lib/firestore';
 import { deleteDoc, doc } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Search, Dumbbell, Footprints, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
+import { Search, Dumbbell, Footprints, ChevronRight, SlidersHorizontal, X, Sparkles, Clock, Target } from 'lucide-react';
 import WorkoutCard from '@/components/shared/WorkoutCard';
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { shareCustomWorkout } from '@/lib/workoutShareLink';
 import { track } from '@/lib/usageAnalytics';
+import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation';
+import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
+import useWorkoutLogs from '@/hooks/useWorkoutLogs';
+import { localDateStr } from '@/lib/utils';
 
 const TYPES = ['All','hiit','strength','cardio','yoga','mobility'];
 const DIFFICULTIES = ['All','beginner','intermediate','advanced'];
@@ -22,12 +26,13 @@ const chipClass = (active) => `pill-button text-xs capitalize ${
 }`;
 
 export default function WorkoutsAndRun() {
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [type, setType] = useState('All');
   const [difficulty, setDifficulty] = useState('All')
   const [muscleGroup, setMuscleGroup] = useState('All');
+  const [quick, setQuick] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sharingId, setSharingId] = useState(null);
 
@@ -42,8 +47,12 @@ export default function WorkoutsAndRun() {
     enabled: !!user,
   });
 
+  const { logs = [] } = useWorkoutLogs(user?.uid);
+
   const allWorkouts = [...workouts, ...customWorkouts];
   const isLoading = workoutsLoading || customLoading;
+  const savedTotal = (w) => { try { return localStorage.getItem('xfit_total_duration_' + w.id) } catch { return null } }
+  const minutesOf = (w) => Math.max(1, plannedWorkoutMinutes(w, { totalOverride: savedTotal(w) })) || 20;
 
   const MUSCLE_MAP = {
     Chest: ['chest','push','press','fly'],
@@ -65,7 +74,12 @@ export default function WorkoutsAndRun() {
       w.category?.toLowerCase().includes(kw) ||
       w.exercises?.some(e => e.name?.toLowerCase().includes(kw))
     );
-    return matchSearch && matchType && matchDiff && matchMuscle;
+    const mins = minutesOf(w);
+    const eq = String(w.equipment || '').toLowerCase();
+    const matchQuick = quick === 'short' ? mins <= 20
+      : quick === 'no_equipment' ? (!eq || eq === 'none' || eq === 'bodyweight' || eq === 'no equipment')
+      : true;
+    return matchSearch && matchType && matchDiff && matchMuscle && matchQuick;
   });
 
   // Report matches rather than library size so the header and grid never
@@ -75,10 +89,40 @@ export default function WorkoutsAndRun() {
   if (type !== 'All') activeFilters.push({ key: 'type', label: type, clear: () => setType('All') });
   if (difficulty !== 'All') activeFilters.push({ key: 'difficulty', label: difficulty, clear: () => setDifficulty('All') });
   if (muscleGroup !== 'All') activeFilters.push({ key: 'muscle', label: muscleGroup, clear: () => setMuscleGroup('All') });
+  if (quick === 'short') activeFilters.push({ key: 'quick', label: 'Short (≤20 min)', clear: () => setQuick('') });
+  if (quick === 'no_equipment') activeFilters.push({ key: 'quick', label: 'No equipment', clear: () => setQuick('') });
   const isFiltered = activeFilters.length > 0;
   // Counts the panel filters only; the search box has its own control.
-  const filterCount = (type !== 'All' ? 1 : 0) + (difficulty !== 'All' ? 1 : 0) + (muscleGroup !== 'All' ? 1 : 0);
-  const resetFilters = () => { setSearch(''); setType('All'); setDifficulty('All'); setMuscleGroup('All'); };
+  const filterCount = (type !== 'All' ? 1 : 0) + (difficulty !== 'All' ? 1 : 0) + (muscleGroup !== 'All' ? 1 : 0) + (quick ? 1 : 0);
+  const resetFilters = () => { setSearch(''); setType('All'); setDifficulty('All'); setMuscleGroup('All'); setQuick(''); };
+
+  const recommended = !isFiltered ? pickRecommendedWorkout(allWorkouts, {
+    profile: userData,
+    logs,
+    dayKey: localDateStr(),
+  }) : null;
+
+  const quickPicks = (() => {
+    if (isFiltered || !allWorkouts.length) return [];
+    const base = allWorkouts.filter((w) => w?.id && w.id !== recommended?.id);
+    const short = [...base].sort((a, b) => minutesOf(a) - minutesOf(b)).find((w) => minutesOf(w) <= 20);
+    const recovery = base.find((w) => ['mobility', 'yoga'].includes(String(w.type || '').toLowerCase()));
+    const goalMatch = pickRecommendedWorkout(base, { profile: userData, logs, dayKey: localDateStr() + '-alt' });
+    const picks = [goalMatch, short, recovery].filter(Boolean);
+    const seen = new Set([recommended?.id].filter(Boolean));
+    return picks.filter((w) => {
+      if (!w?.id || seen.has(w.id)) return false;
+      seen.add(w.id);
+      return true;
+    }).slice(0, 3);
+  })();
+
+  const goalLabel = ({
+    lose_weight: 'your weight-loss goal',
+    build_muscle: 'your strength goal',
+    improve_endurance: 'your endurance goal',
+    flexibility: 'your mobility goal',
+  })[userData?.fitness_goal] || 'your goals';
 
   async function handleDeleteWorkout(workout) {
     if (!workout.isCustom) return;
@@ -146,6 +190,116 @@ export default function WorkoutsAndRun() {
         </span>
         <ChevronRight className="w-4 h-4 shrink-0 text-muted-foreground" />
       </Link>
+
+      {/* ── Suggested for you ────────────────────────────────── */}
+      {!isLoading && !isFiltered && recommended && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Start here</p>
+              <h2 className="text-sm font-bold text-foreground">Suggested for you</h2>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-accent-ink">
+              <Sparkles className="h-3 w-3" /> Matches {goalLabel}
+            </span>
+          </div>
+
+          <Link
+            to={`/workout?id=${recommended.id}`}
+            onClick={() => track('workout_recommendation_opened', { workout_id: recommended.id, surface: 'workouts_tab' })}
+            className="block rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/12 via-card to-card p-4 shadow-sm transition-transform active:scale-[0.99]"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-accent-ink">Recommended today</p>
+                <h3 className="mt-1 text-lg font-black leading-tight text-foreground">{recommended.title || recommended.name}</h3>
+                <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+                  {recommended.description || `A good ${workoutTypeLabel(recommended.type).toLowerCase()} session based on your profile.`}
+                </p>
+              </div>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+                <ChevronRight className="h-5 w-5" />
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium text-foreground">
+                <Clock className="h-3 w-3 text-muted-foreground" /> {minutesOf(recommended)} min
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium text-foreground">
+                <Target className="h-3 w-3 text-muted-foreground" /> {workoutTypeLabel(recommended.type)}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium capitalize text-foreground">
+                {recommended.difficulty || 'all levels'}
+              </span>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <span className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
+                Start workout
+              </span>
+              <span className="text-xs text-muted-foreground">One clear pick — no scrolling needed.</span>
+            </div>
+          </Link>
+
+          {quickPicks.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">More good options</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {quickPicks.map((w) => {
+                  const reason = ['mobility', 'yoga'].includes(String(w.type || '').toLowerCase())
+                    ? 'Recovery / mobility'
+                    : minutesOf(w) <= 20
+                      ? 'Short on time'
+                      : 'Matches your goal';
+                  return (
+                    <Link
+                      key={w.id}
+                      to={`/workout?id=${w.id}`}
+                      onClick={() => track('workout_quick_pick_opened', { workout_id: w.id, surface: 'workouts_tab' })}
+                      className="rounded-2xl border border-border/60 bg-card/70 p-3 transition-colors hover:bg-secondary/30 active:scale-[0.99]"
+                    >
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-ink">{reason}</p>
+                      <p className="mt-1 text-sm font-bold leading-snug text-foreground line-clamp-2">{w.title || w.name}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">{minutesOf(w)} min · {workoutTypeLabel(w.type)}</p>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="pt-1">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Browse all workouts</p>
+        <p className="text-xs text-muted-foreground">Search or filter when you want something specific.</p>
+      </div>
+
+      {!isLoading && !search && (
+        <div className="flex flex-wrap gap-2">
+          {[
+            { key: 'short', label: 'Short (10–20 min)' },
+            { key: 'no_equipment', label: 'No equipment' },
+            { key: 'beginner', label: 'Beginner' },
+          ].map(({ key, label }) => {
+            const active = key === 'beginner' ? difficulty === 'beginner' : quick === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  if (key === 'beginner') setDifficulty((d) => d === 'beginner' ? 'All' : 'beginner');
+                  else setQuick((q) => q === key ? '' : key);
+                }}
+                className={chipClass(active)}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* ── Search + filter toggle ───────────────────────────── */}
       <div className="flex items-center gap-2">
         <div data-tour="workout-search" className="relative flex-1">
