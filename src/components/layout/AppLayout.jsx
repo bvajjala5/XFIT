@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, Dumbbell, BarChart2, Trophy, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -14,7 +14,6 @@ import { applyResolvedTheme, getThemeMode, resolveTheme, THEME_KEY } from '@/lib
 import { applyAccent, getAccent, ACCENT_KEY } from '@/lib/accent';
 import useAutoTheme from '@/hooks/useAutoTheme';
 import { useSocialEnabled } from '@/lib/socialConfig';
-import HelpBubble from './HelpBubble';
 import { PageTour, tourStepsForPathname } from '@/components/home/GuidedTour';
 import { describeLocation } from '@/lib/appNavigation';
 
@@ -48,9 +47,10 @@ export default function AppLayout() {
     if (!next) setAiPrefill(null);
   }, []);
 
-  // "?" bubble: tour the current tab with Uttar AI, or — on pages without
-  // tour stops — open Uttar AI with a contextual "explain this screen" ask.
+  // Long-press the Uttar AI icon to tour the current tab. On pages without
+  // tour stops, open Uttar AI with a contextual "explain this screen" ask.
   const [helpSteps, setHelpSteps] = useState(null);
+  const longPressRef = useRef({ timer: null, fired: false });
   const handleHelp = useCallback(() => {
     const steps = tourStepsForPathname(location.pathname);
     if (steps) {
@@ -60,6 +60,26 @@ export default function AppLayout() {
     const screen = describeLocation(location.pathname, location.search) || 'this screen';
     openAI({ prompt: `I'm on ${screen}. Explain what I can do here and what to try first.`, mode: 'chat' });
   }, [location.pathname, location.search, openAI]);
+  const startAiLongPress = useCallback(() => {
+    longPressRef.current.fired = false;
+    window.clearTimeout(longPressRef.current.timer);
+    longPressRef.current.timer = window.setTimeout(() => {
+      longPressRef.current.fired = true;
+      try { navigator.vibrate?.(12); } catch {}
+      handleHelp();
+    }, 520);
+  }, [handleHelp]);
+  const cancelAiLongPress = useCallback(() => {
+    window.clearTimeout(longPressRef.current.timer);
+    longPressRef.current.timer = null;
+  }, []);
+  const handleAiClick = useCallback(() => {
+    if (longPressRef.current.fired) {
+      longPressRef.current.fired = false;
+      return;
+    }
+    setAiOpen(true);
+  }, []);
 
   const isPathActive = (path) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
   // Short double-pulse on tab switch — a deep thock rather than a buzz.
@@ -181,22 +201,23 @@ export default function AppLayout() {
       <InstallBanner />
       <UttarAILauncher open={aiOpen} onOpenChange={onAIOpenChange} activeTab={activeTab} aiActive={aiOpen} prefill={aiPrefill} />
       {helpSteps && <PageTour steps={helpSteps} onClose={() => setHelpSteps(null)} />}
-      {/* "?" help bubble (mobile): floats above the AI button on every tab. */}
-      <div className="fixed right-[max(1rem,var(--safe-right))] bottom-[calc(var(--safe-bottom)+92px)] z-50 md:hidden">
-        <HelpBubble onClick={handleHelp} />
-      </div>
       {/* Desktop sidebar */}
       <nav aria-label="Main navigation" className="hidden md:flex fixed left-[max(1rem,var(--safe-left))] top-[max(1rem,var(--safe-top))] bottom-[max(1rem,var(--safe-bottom))] w-[76px] flex-col items-center gap-2 overflow-y-auto scrollbar-none rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
         <button
           type="button"
-          onClick={() => setAiOpen(true)}
+          onClick={handleAiClick}
           onPointerEnter={preloadUttarAI}
           onFocus={preloadUttarAI}
-          aria-label="Open Uttar AI coach"
+          onPointerDown={startAiLongPress}
+          onPointerUp={cancelAiLongPress}
+          onPointerLeave={cancelAiLongPress}
+          onPointerCancel={cancelAiLongPress}
+          onContextMenu={(e) => e.preventDefault()}
+          aria-label="Open Uttar AI coach (hold to show me around)"
           aria-haspopup="dialog"
           data-active={aiOpen ? 'true' : undefined}
           data-active-tab={activeTab}
-          title="Ask Uttar AI"
+          title="Ask Uttar AI (hold to show me around)"
           className="ai-logo group relative mb-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 outline-none transition-all hover:bg-primary/20 active:scale-95 focus-visible:ring-2 focus-visible:ring-primary/50"
         >
           <BrandMark className="relative h-11 w-11 rounded-2xl shadow-lg transition-transform duration-300 group-hover:scale-105" emblemClassName="w-7" />
@@ -204,7 +225,6 @@ export default function AppLayout() {
             <Sparkles className="h-2.5 w-2.5" />
           </span>
         </button>
-        <HelpBubble onClick={handleHelp} className="mb-2" />
         {navItems.map(({ path, icon: Icon, label }) => {
           const isActive = isPathActive(path);
           return (
@@ -235,10 +255,15 @@ export default function AppLayout() {
         </motion.div>
         <button
           type="button"
-          onClick={() => setAiOpen(true)}
+          onClick={handleAiClick}
           onPointerEnter={preloadUttarAI}
           onFocus={preloadUttarAI}
-          aria-label="Open Uttar AI coach"
+          onPointerDown={startAiLongPress}
+          onPointerUp={cancelAiLongPress}
+          onPointerLeave={cancelAiLongPress}
+          onPointerCancel={cancelAiLongPress}
+          onContextMenu={(e) => e.preventDefault()}
+          aria-label="Open Uttar AI coach (hold to show me around)"
           aria-haspopup="dialog"
           data-tour-nav="ai"
           data-active={aiOpen ? 'true' : undefined}

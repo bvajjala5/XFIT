@@ -108,11 +108,33 @@ function targetNumber(text, fallback = 1) {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback
 }
 
-// A manual check is tied to the day it was made, so daily goals untick
-// themselves the next day. Goals saved before doneOn existed keep working.
+// A manual check is tied to the day it was made for recurring goals, so they
+// untick the next day. Milestones stay checked once completed. Goals saved
+// before doneOn existed keep working.
 function manualDone(item, ctx) {
   if (!item?.done) return false
+  const cadence = inferCadence(item?.text, inferRule(item?.text))
+  if (cadence === 'milestone') return true
+  if (cadence === 'weekly') {
+    // Keep a manual weekly check for the current local week.
+    if (!item.doneOn) return true
+    try {
+      const now = ctx?.todayStr ? new Date(ctx.todayStr + 'T00:00:00') : new Date()
+      const doneDate = new Date(item.doneOn + 'T00:00:00')
+      return startOfLocalWeek(doneDate).getTime() === startOfLocalWeek(now).getTime()
+    } catch { return item.doneOn === ctx?.todayStr }
+  }
+  // daily / streak / default: only today
   return !item.doneOn || item.doneOn === ctx?.todayStr
+}
+
+export function cadenceLabel(text) {
+  const rule = inferRule(text)
+  const cadence = inferCadence(text, rule)
+  if (cadence === 'daily') return 'Daily'
+  if (cadence === 'weekly') return 'Weekly'
+  if (cadence === 'streak') return 'Streak'
+  return 'Milestone'
 }
 
 // True when activity alone satisfies an auto goal (ignores manual checks).
@@ -129,10 +151,13 @@ export function evaluateGoal(item, ctx) {
   if (!item) return false
   const rule = inferRule(item.text)
   if (!rule) return manualDone(item, ctx)
+  const cadence = inferCadence(item.text, rule)
+  if (cadence === 'milestone') return manualDone(item, ctx)
+  const daily = cadence === 'daily'
   let auto = false
   switch (rule) {
     case 'workout':
-      auto = (ctx.weekWorkouts || 0) >= targetNumber(item.text, 1)
+      auto = ((daily ? ctx.todayWorkouts : ctx.weekWorkouts) || 0) >= targetNumber(item.text, 1)
       break
     case 'checkin':
       // A check-in goal follows the saved daily check-in, not a workout log.
@@ -142,10 +167,10 @@ export function evaluateGoal(item, ctx) {
       auto = (ctx.streak || 0) >= targetNumber(item.text, 1)
       break
     case 'minutes':
-      auto = (ctx.weekMinutes || 0) >= targetNumber(item.text, 150)
+      auto = ((daily ? ctx.todayMinutes : ctx.weekMinutes) || 0) >= targetNumber(item.text, 150)
       break
     case 'calories':
-      auto = (ctx.weekCalories || 0) >= targetNumber(item.text, 500)
+      auto = ((daily ? ctx.todayCalories : ctx.weekCalories) || 0) >= targetNumber(item.text, 500)
       break
     case 'steps':
       auto = (ctx.todaySteps || 0) >= targetNumber(item.text, ctx.stepGoal || 10000)
@@ -163,9 +188,11 @@ export function evaluateGoal(item, ctx) {
     case 'walk':
     case 'strength':
     case 'yoga':
-    case 'cardio':
-      auto = (ctx.activity?.[rule] || 0) >= targetNumber(item.text, 1)
+    case 'cardio': {
+      const bucket = daily ? ctx.todayActivity : ctx.activity
+      auto = (bucket?.[rule] || 0) >= targetNumber(item.text, 1)
       break
+    }
     default:
       return manualDone(item, ctx)
   }
@@ -187,13 +214,44 @@ function activityType(log) {
   return 'workout'
 }
 
+// A goal's cadence decides which time window an auto rule uses.
+// - daily: "go on a run", "drink water" — satisfied by today's activity only.
+// - weekly: "run 3 times this week", "150 min" — satisfied by this week.
+// - milestone: one-off targets ("run a 5k", "lose 5 kg") — manual on/off.
+const DAILY_WORDS = /\b(today|daily|every\s*day|everyday|each\s*day|every\s*(morning|night|evening))\b/i
+const WEEKLY_WORDS = /\b(this\s*week|weekly|per\s*week|every\s*week|each\s*week|times?\s*a\s*week|times?\s*\/\s*week|\/\s*week)\b/i
+const MILESTONE_WORDS = /\b(reach|get to|hit|lose|gain|drop|weigh|weight\s+of|pr\b|personal\s+best|marathon|half\s*marathon|first\s+\d|total)\b/i
+const DISTANCE_GOAL = /\b(\d+(?:\.\d+)?\s*(k|km|mi|mile|miles|metres?|meters?)\b|marathon|half\s*marathon)\b/i
+
+export function inferCadence(text, rule = inferRule(text)) {
+  const t = (text || '').toLowerCase()
+  if (WEEKLY_WORDS.test(t)) return 'weekly'
+  if (DAILY_WORDS.test(t)) return 'daily'
+  // No auto rule: treat as a one-off milestone (manual on/off) unless it
+  // clearly reads like a recurring habit.
+  if (!rule) return MILESTONE_WORDS.test(t) ? 'milestone' : 'milestone'
+  if (rule === 'streak') return 'streak'
+  if (rule === 'minutes' || rule === 'calories') return 'weekly'
+  if (rule === 'steps' || rule === 'water' || rule === 'sleep' || rule === 'nutrition' || rule === 'checkin') return 'daily'
+  // Activity / workout: a number > 1 means "N times" (this week). A bare
+  // action ("go on a run", "do a workout") defaults to TODAY so yesterday's
+  // activity doesn't auto-complete it. Distance targets (5k/10k/marathon)
+  // are one-off milestones, not weekly counts.
+  if (rule === 'run' || rule === 'walk' || rule === 'strength' || rule === 'yoga' || rule === 'cardio' || rule === 'workout') {
+    if (DISTANCE_GOAL.test(text || '') && rule !== 'workout') return 'milestone'
+    return targetNumber(text, 1) > 1 ? 'weekly' : 'daily'
+  }
+  return 'milestone'
+}
+
 export function computeContext(logs = [], now = new Date(), extra = {}) {
   const list = Array.isArray(logs) ? logs : []
   const time = (log) => logTimestamp(log)
   const weekStart = startOfLocalWeek(now).getTime()
   const weekLogs = list.filter((l) => time(l) >= weekStart && time(l) <= now.getTime())
   const todayStr = localDateStr(now)
-  const todayLogged = list.some((l) => time(l) > 0 && localDateStr(new Date(time(l))) === todayStr)
+  const todayLogs = list.filter((l) => time(l) > 0 && localDateStr(new Date(time(l))) === todayStr)
+  const todayLogged = todayLogs.length > 0
 
   // Deterministic streak (same walk-back logic as utils.calcStreak, but
   // anchored at `now` instead of Date.now()).
@@ -210,6 +268,8 @@ export function computeContext(logs = [], now = new Date(), extra = {}) {
 
   const activity = { run: 0, walk: 0, strength: 0, yoga: 0, cardio: 0, workout: 0 }
   weekLogs.forEach((log) => { activity[activityType(log)] += 1 })
+  const todayActivity = { run: 0, walk: 0, strength: 0, yoga: 0, cardio: 0, workout: 0 }
+  todayLogs.forEach((log) => { todayActivity[activityType(log)] += 1 })
 
   const number = (value, fallback = 0) => {
     const n = Number(value)
@@ -225,6 +285,10 @@ export function computeContext(logs = [], now = new Date(), extra = {}) {
     weekMinutes: Math.round(weekLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60),
     weekCalories: weekLogs.reduce((s, l) => s + (l.calories_burned || 0), 0),
     activity,
+    todayWorkouts: todayLogs.length,
+    todayMinutes: Math.round(todayLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60),
+    todayCalories: todayLogs.reduce((s, l) => s + (l.calories_burned || 0), 0),
+    todayActivity,
     todaySteps: Math.max(0, number(extra.steps)),
     stepGoal: Math.max(1, number(extra.stepGoal, 10000)),
     todayWater: Math.max(0, number(extra.water)),
@@ -335,9 +399,26 @@ export function removeItem(items, id) {
 export function toggleDone(items, id, today = localDateStr()) {
   return (Array.isArray(items) ? items : []).map((i) => {
     if (i?.id !== id) return i
-    // A check from a previous day already shows as unticked, so one tap should
-    // tick it for today rather than clearing the old value first.
-    const checked = !!i.done && (!i.doneOn || i.doneOn === today)
+    const cadence = inferCadence(i?.text, inferRule(i?.text))
+    let checked
+    if (cadence === 'milestone') {
+      checked = !!i.done
+    } else if (cadence === 'weekly') {
+      // Checked if manually done in the current local week.
+      if (!i.done) checked = false
+      else if (!i.doneOn) checked = true
+      else {
+        try {
+          const doneDate = new Date(i.doneOn + 'T00:00:00')
+          const nowDate = new Date(today + 'T00:00:00')
+          checked = startOfLocalWeek(doneDate).getTime() === startOfLocalWeek(nowDate).getTime()
+        } catch { checked = i.doneOn === today }
+      }
+    } else {
+      // daily/streak: a check from a previous day already shows as unticked,
+      // so one tap should tick it for today rather than clearing old value.
+      checked = !!i.done && (!i.doneOn || i.doneOn === today)
+    }
     return { ...i, done: !checked, doneOn: checked ? null : today }
   })
 }

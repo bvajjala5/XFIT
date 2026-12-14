@@ -307,18 +307,22 @@ export default function Home() {
   const goalWorkouts = weeklyTargets.workouts
   const goalMinutes = weeklyTargets.minutes
   const goalCalories = weeklyTargets.calories
-  const scheduled = todaySchedule && !todaySchedule.is_rest_day ? todaySchedule : null
-  const scheduledLink = scheduled ? `/workouts/${scheduled.workout_id}` : null
-  const todayText = todayLogged
-    ? 'Workout done. Rest up and recover.'
-    : scheduled ? `${scheduled.workout_title} · ${scheduled.workout_duration} min`
-    : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
-    : 'Your day is ready when you are.'
-
   const cardCls = 'glass rounded-3xl'
   const fmt = (n) => n.toLocaleString()
   const savedTotal = (w) => { try { return localStorage.getItem('xfit_total_duration_' + w.id) } catch { return null } }
   const durationOf = (w) => Math.max(1, plannedWorkoutMinutes(w, { totalOverride: savedTotal(w) })) || '—'
+
+  const scheduled = todaySchedule && !todaySchedule.is_rest_day ? todaySchedule : null
+  const scheduledLink = scheduled ? `/workouts/${scheduled.workout_id}` : null
+  const scheduledWorkout = scheduled
+    ? (customWorkouts.find((w) => w.id === scheduled.workout_id) || workouts.find((w) => w.id === scheduled.workout_id) || null)
+    : null
+  const scheduledMinutes = scheduledWorkout ? durationOf(scheduledWorkout) : (Number(scheduled?.workout_duration) || null)
+  const todayText = todayLogged
+    ? 'Workout done. Rest up and recover.'
+    : scheduled ? `${scheduled.workout_title}${scheduledMinutes ? ` · ${scheduledMinutes} min` : ''}`
+    : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
+    : 'Your day is ready when you are.'
 
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">

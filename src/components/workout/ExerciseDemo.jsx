@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
+import { Loader2, Pause, Play, Sparkles } from 'lucide-react';
 import MuscleMapModel from '@/components/workout/MuscleMapModel';
 import JumpSquatDemo from '@/components/workout/JumpSquatDemo';
 import { createMatcher } from '@/lib/exerciseLookup';
+import { findBestExerciseDbMatch } from '@/lib/exercisedb';
 
 // Exercises with a bundled procedural vector loop. These need no image download,
 // so they work offline and follow the chosen accent immediately.
 const VECTOR_DEMOS = new Set(['Freehand_Jump_Squat']);
+
+const isWeb = () => typeof window !== 'undefined' && !window?.Capacitor?.isNativePlatform?.();
 
 // The exercise index (~60 KB) is loaded lazily the first time a workout starts, not with the main bundle.
 let matcherPromise = null;
@@ -19,7 +23,7 @@ function loadMatcher() {
   return matcherPromise;
 }
 
-const FRAME_MS = 900;   // time each pose is held before switching
+const FRAME_MS = 1100;   // hold each pose a bit longer for a calmer, less flashy flip
 const prettyMuscle = (m) => m.replace(/\b\w/g, (c) => c.toUpperCase());
 
 function usePrefersReducedMotion() {
@@ -37,8 +41,9 @@ function usePrefersReducedMotion() {
 }
 
 /**
- * Shows an animated demo (start pose ⇄ end pose) of the current exercise plus the muscles it works.
- * Falls back to the original body-diagram when we have no demo for the exercise or the photos can't load.
+ * Shows an exercise demo: default 2-frame (start/end) local demo, with an
+ * optional tap-to-preview ExerciseDB GIF on web for a smoother loop.
+ * Falls back to the original body-diagram when no demo is available.
  */
 export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '', compact = false }) {
   const [matcher, setMatcher] = useState(null);
@@ -47,8 +52,14 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const [alt, setAlt] = useState(0);                    // which alternative (e.g. "Push-Ups or Diamond Push-Ups")
   const [frame, setFrame] = useState(0);
   const [ready, setReady] = useState(false);            // both photos downloaded
+  const [playing, setPlaying] = useState(true);
   const reduced = usePrefersReducedMotion();
   const timer = useRef(null);
+
+  // Optional smoother GIF preview (web-only, tap-to-load, never auto-fetched).
+  const [gifState, setGifState] = useState({ status: 'idle', match: null, error: '' }); // idle|loading|ready|error
+  const [showGif, setShowGif] = useState(false);
+  const gifReq = useRef(0);
 
   useEffect(() => { loadMatcher().then(setMatcher).catch(() => setIndexFailed(true)); }, []);
 
@@ -56,12 +67,15 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const current = matches?.[Math.min(alt, (matches?.length || 1) - 1)] || null;
   const isVector = !!current && VECTOR_DEMOS.has(current.id);
 
-  // New exercise → start from its first alternative and the demo tab.
+  // New exercise → reset demo state.
   const [prevName, setPrevName] = useState(exerciseName);
   if (exerciseName !== prevName) {
     setPrevName(exerciseName);
     setAlt(0);
     setImgFailed(false);
+    setShowGif(false);
+    setGifState({ status: 'idle', match: null, error: '' });
+    setPlaying(true);
   }
 
   // Download both photos before animating, so we never flash a half-loaded frame.
@@ -88,10 +102,10 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   // Flip between the two poses. Vector demos animate themselves.
   useEffect(() => {
     clearInterval(timer.current);
-    if (!ready || reduced || isVector) return;
+    if (!ready || reduced || isVector || !playing || showGif) return;
     timer.current = setInterval(() => setFrame((f) => 1 - f), FRAME_MS);
     return () => clearInterval(timer.current);
-  }, [ready, reduced, isVector, current?.id]);
+  }, [ready, reduced, isVector, current?.id, playing, showGif]);
 
   // Warm the browser cache for the next exercise so its demo appears instantly.
   useEffect(() => {
@@ -99,6 +113,39 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
     const next = matcher.find(nextExerciseName);
     if (next && !VECTOR_DEMOS.has(next.id)) next.frames.forEach((url) => { const img = new Image(); img.src = url; });
   }, [matcher, nextExerciseName]);
+
+  async function loadGifPreview() {
+    if (!current || !isWeb()) return;
+    if (gifState.status === 'ready' && gifState.match?.gifUrl) {
+      setShowGif((v) => !v);
+      return;
+    }
+    const req = ++gifReq.current;
+    setGifState({ status: 'loading', match: null, error: '' });
+    setShowGif(true);
+    try {
+      // Prefer the matched local exercise name; it is usually cleaner than the raw typed name.
+      const match = await findBestExerciseDbMatch(current.name || exerciseName);
+      if (req !== gifReq.current) return;
+      if (!match) {
+        setGifState({ status: 'error', match: null, error: 'No smooth demo found for this move.' });
+        return;
+      }
+      // Preload so we don't swap in a broken/half-loaded image.
+      await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = () => reject(new Error('gif load failed'));
+        img.src = match.gifUrl;
+      });
+      if (req !== gifReq.current) return;
+      setGifState({ status: 'ready', match, error: '' });
+    } catch {
+      if (req !== gifReq.current) return;
+      setGifState({ status: 'error', match: null, error: 'Could not load the smooth demo.' });
+      setShowGif(false);
+    }
+  }
 
   if (!exerciseName) return null;
 
@@ -111,6 +158,9 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   if (!matches || !current || (!isVector && !ready)) {
     return <div className={`mx-auto rounded-2xl bg-white/5 animate-pulse ${compact ? 'w-[var(--player-demo,210px)] max-w-full aspect-[10/11]' : 'w-full max-w-sm aspect-[3/2]'}`} aria-hidden="true" />;
   }
+
+  const gifActive = showGif && gifState.status === 'ready' && gifState.match?.gifUrl;
+  const gifLoading = showGif && gifState.status === 'loading';
 
   return (
     <div className={`mx-auto ${compact ? 'w-[var(--player-demo,210px)] max-w-full space-y-[var(--player-gap,8px)]' : 'w-full max-w-sm space-y-4'}`}>
@@ -133,18 +183,6 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
         <Tabs.Content value="demo" className="outline-none">
           <div
             className={`relative w-full rounded-2xl overflow-hidden bg-white/5 ${isVector ? 'aspect-[10/11]' : 'aspect-square'}`}
-            {...(reduced && !isVector ? {
-              role: 'button',
-              tabIndex: 0,
-              'aria-label': 'Show next pose',
-              onClick: () => setFrame((f) => 1 - f),
-              onKeyDown: (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  setFrame((f) => 1 - f)
-                }
-              },
-            } : {})}
           >
             {isVector ? (
               <JumpSquatDemo
@@ -153,6 +191,15 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                 primary={current.primary}
                 secondary={current.secondary}
               />
+            ) : gifActive ? (
+              <img
+                src={gifState.match.gifUrl}
+                alt={`${current.name} smooth demo`}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                className="absolute inset-0 h-full w-full object-contain bg-white/5 p-1"
+              />
             ) : (
               <>
                 {!ready && <div className="absolute inset-0 animate-pulse bg-white/5" />}
@@ -160,13 +207,62 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                   <img
                     key={url} src={url} alt={`${current.name} - ${i === 0 ? 'start' : 'end'} position`}
                     draggable={false}
-                    className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ease-in-out"
-                    style={{ opacity: ready && frame === i ? 1 : 0 }}
+                    className="absolute inset-0 w-full h-full object-cover transition-[opacity,transform] duration-700 ease-in-out"
+                    style={{
+                      opacity: ready && frame === i ? 1 : 0,
+                      transform: ready && frame === i ? 'scale(1.03)' : 'scale(1)',
+                    }}
                   />
                 ))}
+                {ready && !gifLoading && (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-2">
+                    <span className="rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
+                      {frame === 0 ? 'Start' : 'End'}
+                    </span>
+                  </div>
+                )}
               </>
             )}
+
+            {gifLoading && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-[1px]">
+                <div className="inline-flex items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-[11px] font-semibold text-white">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading smooth demo
+                </div>
+              </div>
+            )}
           </div>
+
+          {!isVector && isWeb() && (
+            <div className="mt-2 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPlaying((p) => !p)}
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+                aria-pressed={playing}
+                aria-label={playing ? 'Pause demo' : 'Play demo'}
+              >
+                {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                {playing ? 'Pause' : 'Play'}
+              </button>
+              <button
+                type="button"
+                onClick={loadGifPreview}
+                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-2.5 text-[10px] font-semibold transition-colors ${gifActive ? 'bg-primary/20 text-accent-ink border border-primary/30' : 'border border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground'}`}
+                aria-pressed={gifActive}
+                aria-label={gifActive ? 'Show start/end demo' : 'Show smooth animation demo'}
+              >
+                <Sparkles className="h-3 w-3" />
+                {gifActive ? 'Start/End demo' : 'Smooth demo'}
+              </button>
+            </div>
+          )}
+
+          {showGif && gifState.status === 'error' && (
+            <p className="mt-1.5 text-center text-[10px] text-muted-foreground">
+              {gifState.error} Showing the start/end demo instead.
+            </p>
+          )}
         </Tabs.Content>
 
         <Tabs.Content value="map" className="outline-none">
@@ -179,13 +275,13 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
         </Tabs.Content>
       </Tabs.Root>
 
-      {reduced && ready && !isVector && <p className="text-[10px] text-center text-muted-foreground">Tap the photo to switch between start and end position</p>}
+      {reduced && ready && !isVector && !gifActive && <p className="text-[10px] text-center text-muted-foreground">Use Play to switch between start and end position</p>}
 
       {matches.length > 1 && (
         <div className="flex flex-wrap justify-center gap-1.5">
           {matches.map((m, i) => (
             <button
-              key={m.id} onClick={() => setAlt(i)}
+              key={m.id} onClick={() => { setAlt(i); setShowGif(false); setGifState({ status: 'idle', match: null, error: '' }); }}
               className={`shrink-0 text-[11px] px-2.5 py-1 rounded-full border transition-colors ${i === alt ? 'border-primary/50 bg-primary/15 text-accent-ink' : 'border-white/10 text-muted-foreground'}`}
             >{m.name}</button>
           ))}
@@ -206,8 +302,9 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
       {!compact && (
         <p className="text-[10px] text-center text-muted-foreground">
-          Showing: {current.name} · {isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
+          Showing: {current.name} · {gifActive ? 'Smooth demo: ExerciseDB · Photos: ' : isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
           <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline">Free Exercise DB</a>
+          {gifActive ? <span> (GIF via ExerciseDB)</span> : null}
         </p>
       )}
     </div>

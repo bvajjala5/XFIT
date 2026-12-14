@@ -2,17 +2,31 @@ import { useMemo, useRef, useState } from 'react';
 import { collection, deleteDoc, deleteField, doc, getDocs, limit, orderBy, query, setDoc } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Camera, ImagePlus, Loader2, Lock, Minus, Ruler, Trash2, TrendingDown, TrendingUp,
+  Camera, ImagePlus, Loader2, Lock, Minus, Ruler, Sparkles, Trash2, TrendingDown, TrendingUp,
 } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { db } from '@/lib/firestore';
 import { useAuth } from '@/lib/AuthContext';
 import { localDateStr } from '@/lib/utils';
+import { callAI, isAIProxyConfigured } from '@/lib/ai';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
 const MAX_PHOTO_CHARS = 700_000; // comfortably below Firestore's 1 MiB document limit
+const AI_OPT_IN_KEY = 'xfit_progress_ai_opt_in';
+
+function readAiOptIn() {
+  try { return localStorage.getItem(AI_OPT_IN_KEY) === '1'; } catch { return false; }
+}
+function writeAiOptIn(value) {
+  try { localStorage.setItem(AI_OPT_IN_KEY, value ? '1' : '0'); } catch {}
+}
+function dataUrlToImagePart(dataUrl) {
+  const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!m) return null;
+  return { mimeType: m[1], data: m[2] };
+}
 
 function today() {
   return localDateStr();
@@ -86,7 +100,7 @@ const EMPTY_FORM = {
   photo: '',
 };
 
-function CheckInCard({ entry, unit, onDelete }) {
+function CheckInCard({ entry, unit, onDelete, onFeedback, feedbackLoading, feedbackText }) {
   const values = [
     entry.weight != null ? `${entry.weight} ${entry.weight_unit || unit}` : null,
     ...MEASUREMENTS.map((measure) =>
@@ -105,14 +119,28 @@ function CheckInCard({ entry, unit, onDelete }) {
               month: 'short', day: 'numeric', year: 'numeric',
             })}
           </p>
-          <button
-            type="button"
-            onClick={() => onDelete(entry)}
-            aria-label={`Delete check-in from ${entry.date}`}
-            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1">
+            {entry.photo && onFeedback && (
+              <button
+                type="button"
+                onClick={() => onFeedback(entry)}
+                disabled={feedbackLoading}
+                aria-label={`Get AI feedback for ${entry.date}`}
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-accent-ink transition-colors hover:bg-primary/10 disabled:opacity-50"
+              >
+                {feedbackLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+                AI feedback
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onDelete(entry)}
+              aria-label={`Delete check-in from ${entry.date}`}
+              className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
         {values.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -124,6 +152,12 @@ function CheckInCard({ entry, unit, onDelete }) {
           </div>
         )}
         {entry.notes && <p className="text-[11px] leading-relaxed text-muted-foreground">{entry.notes}</p>}
+        {feedbackText && (
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-2.5">
+            <p className="mb-1 flex items-center gap-1 text-[10px] font-bold text-accent-ink"><Sparkles className="h-3 w-3" /> Uttar AI feedback</p>
+            <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-muted-foreground">{feedbackText}</p>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -137,6 +171,9 @@ export default function ProgressCheckIns({ userId }) {
   const [removePhoto, setRemovePhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const [aiOptIn, setAiOptIn] = useState(readAiOptIn);
+  const [feedbackById, setFeedbackById] = useState({});
+  const [feedbackLoadingId, setFeedbackLoadingId] = useState(null);
   const unit = userData?.weight_unit === 'kg'
     || (typeof localStorage !== 'undefined' && localStorage.getItem('xfit_weight_unit') === 'kg')
     ? 'kg'
@@ -173,6 +210,64 @@ export default function ProgressCheckIns({ userId }) {
     } finally {
       setPreparing(false);
       if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const toggleAiOptIn = () => {
+    const next = !aiOptIn;
+    if (next) {
+      const ok = window.confirm(
+        'AI progress photo feedback (opt-in)\n\nIf you turn this on, a progress photo you choose will be sent to Uttar AI only when you tap “AI feedback”. It is used to give fitness-form/progress suggestions and is not saved as an AI chat.\n\nYour saved check-ins stay private in your account. You can turn this off any time.'
+      );
+      if (!ok) return;
+    }
+    setAiOptIn(next);
+    writeAiOptIn(next);
+    if (!next) toast('AI photo feedback turned off');
+    else toast.success('AI photo feedback enabled');
+  };
+
+  const requestFeedback = async (entry) => {
+    if (!aiOptIn || !entry?.photo || feedbackLoadingId) return;
+    const image = dataUrlToImagePart(entry.photo);
+    if (!image) {
+      toast.error('This photo can’t be sent for feedback. Try re-saving it.');
+      return;
+    }
+    if (!isAIProxyConfigured()) {
+      toast.error('AI coach is not configured right now.');
+      return;
+    }
+    setFeedbackLoadingId(entry.id);
+    try {
+      const measurements = MEASUREMENTS
+        .map((m) => (entry[m.key] != null ? `${m.label}: ${entry[m.key]} cm` : null))
+        .filter(Boolean)
+        .join(', ');
+      const weight = entry.weight != null ? `${entry.weight} ${entry.weight_unit || unit}` : 'not recorded';
+      const notes = entry.notes ? String(entry.notes).slice(0, 240) : 'none';
+      const text = await callAI({
+        system: [
+          'You are Uttar AI, a cautious fitness coach.',
+          'The user explicitly opted in to get feedback on their own progress photo.',
+          'Give practical, respectful, non-medical feedback: posture/presentation cues visible in the photo, what to track next, and 2-3 actionable training/nutrition habits.',
+          'Do not guess body fat %, weight, age, ethnicity, or health conditions. Do not shame. Do not give medical diagnosis.',
+          'Be specific but kind. Keep it under 120 words. Use short bullet points.',
+        ].join(' '),
+        messages: [{
+          role: 'user',
+          content: `Progress check-in (${entry.date}). Weight: ${weight}. Measurements: ${measurements || 'none'}. Note: ${notes}. Please review this progress photo and suggest what I can improve.`,
+        }],
+        image,
+        maxTokens: 350,
+        mode: 'chat',
+        timeoutMs: 30000,
+      });
+      setFeedbackById((prev) => ({ ...prev, [entry.id]: String(text || '').trim() }));
+    } catch (error) {
+      toast.error(error?.message || 'Could not get AI feedback');
+    } finally {
+      setFeedbackLoadingId(null);
     }
   };
 
@@ -386,10 +481,28 @@ export default function ProgressCheckIns({ userId }) {
       )}
 
       <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <Camera className="h-4 w-4 text-accent-ink" />
-          <h3 className="text-xs font-bold">Recent check-ins</h3>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Camera className="h-4 w-4 text-accent-ink" />
+            <h3 className="text-xs font-bold">Recent check-ins</h3>
+          </div>
+          <button
+            type="button"
+            onClick={toggleAiOptIn}
+            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition-colors ${aiOptIn ? 'border-primary/40 bg-primary/10 text-accent-ink' : 'border-border/60 bg-secondary/40 text-muted-foreground'}`}
+            aria-pressed={aiOptIn}
+            aria-label={aiOptIn ? 'Turn off AI photo feedback' : 'Turn on AI photo feedback'}
+            title="Opt in to get Uttar AI feedback on a progress photo"
+          >
+            <Sparkles className="h-3 w-3" />
+            {aiOptIn ? 'AI feedback on' : 'AI feedback (opt-in)'}
+          </button>
         </div>
+        {aiOptIn && (
+          <p className="text-[10px] leading-snug text-muted-foreground">
+            Tap <span className="font-semibold text-accent-ink">AI feedback</span> on a photo check-in to get private suggestions. Photos are only sent when you tap.
+          </p>
+        )}
         {isLoading ? (
           <div className="h-24 animate-pulse rounded-2xl bg-secondary/40" />
         ) : entries.length === 0 ? (
@@ -398,7 +511,15 @@ export default function ProgressCheckIns({ userId }) {
           </p>
         ) : (
           entries.map((entry) => (
-            <CheckInCard key={entry.id} entry={entry} unit={unit} onDelete={remove} />
+            <CheckInCard
+              key={entry.id}
+              entry={entry}
+              unit={unit}
+              onDelete={remove}
+              onFeedback={aiOptIn ? requestFeedback : null}
+              feedbackLoading={feedbackLoadingId === entry.id}
+              feedbackText={feedbackById[entry.id] || ''}
+            />
           ))
         )}
       </div>

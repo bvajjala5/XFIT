@@ -527,7 +527,7 @@ export default function HealthHub({ embedded = false } = {}) {
       {healthTabs.map(({ key, label, blurb, Icon }) => {
         const active = activeTab === key;
         return (
-          <button key={key} id={`health-tab-${key}`} type="button" role="tab" aria-selected={active} aria-controls="health-panel"
+          <button key={key} id={`health-tab-${key}`} data-tour-tab={key} type="button" role="tab" aria-selected={active} aria-controls="health-panel"
             onClick={() => selectTab(key)}
             className={`relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
             {active && <span aria-hidden="true" className="absolute inset-0 rounded-xl bg-card shadow-sm ring-1 ring-border/60" />}
@@ -588,8 +588,8 @@ export default function HealthHub({ embedded = false } = {}) {
     <div id="health-panel" role="tabpanel" aria-labelledby={`health-tab-${activeTab}`} className="space-y-5">
       {overview}
       {activeTab === 'weight' && <WeightTracker userId={user?.uid} />}
-      {activeTab === 'nutrition' && <MealTracker userId={user?.uid} />}
-      {activeTab === 'progress' && <ProgressCheckIns userId={user?.uid} />}
+      {activeTab === 'nutrition' && <div data-tour="nutrition-tab"><MealTracker userId={user?.uid} /></div>}
+      {activeTab === 'progress' && <div data-tour="progress-tab"><ProgressCheckIns userId={user?.uid} /></div>}
     </div>
   );
 

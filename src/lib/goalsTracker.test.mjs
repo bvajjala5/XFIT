@@ -103,9 +103,12 @@ const richCtx = {
 }
 
 test('evaluateGoal: workout rule', () => {
+  // Bare "do a workout" is a daily goal (so yesterday's workout doesn't count).
   const one = { id: '1', text: 'finish a workout' }
   assert.equal(evaluateGoal(one, emptyCtx), false)
-  assert.equal(evaluateGoal(one, richCtx), true)
+  assert.equal(evaluateGoal(one, { ...richCtx, todayWorkouts: 0 }), false)
+  assert.equal(evaluateGoal(one, { ...emptyCtx, todayWorkouts: 1, weekWorkouts: 4 }), true)
+  // Explicit weekly target stays weekly.
   const four = { id: '2', text: '4 workouts this week' }
   assert.equal(evaluateGoal(four, { ...emptyCtx, weekWorkouts: 3 }), false)
   assert.equal(evaluateGoal(four, { ...emptyCtx, weekWorkouts: 4 }), true)
@@ -118,13 +121,24 @@ test('evaluateGoal: checkin rule follows the saved daily check-in', () => {
 })
 
 test('evaluateGoal: typed activity and daily goals auto-complete', () => {
-  const activityCtx = { ...emptyCtx, activity: { run: 1, walk: 2, strength: 1, yoga: 1, cardio: 1 } }
-  assert.equal(evaluateGoal({ text: 'go on a run' }, activityCtx), true)
-  assert.equal(evaluateGoal({ text: '2 walks this week' }, activityCtx), true)
-  assert.equal(evaluateGoal({ text: 'lift weights' }, activityCtx), true)
-  assert.equal(evaluateGoal({ text: 'do yoga' }, activityCtx), true)
-  assert.equal(evaluateGoal({ text: 'one HIIT session' }, activityCtx), true)
+  // Bare activity goals are daily: yesterday (week-only) does NOT count.
+  const weekOnly = { ...emptyCtx, activity: { run: 1, walk: 2, strength: 1, yoga: 1, cardio: 1 }, todayActivity: {} }
+  assert.equal(evaluateGoal({ text: 'go on a run' }, weekOnly), false)
+  assert.equal(evaluateGoal({ text: 'lift weights' }, weekOnly), false)
+  assert.equal(evaluateGoal({ text: 'do yoga' }, weekOnly), false)
+  assert.equal(evaluateGoal({ text: 'one HIIT session' }, weekOnly), false)
+
+  const todayCtx = { ...emptyCtx, todayActivity: { run: 1, walk: 2, strength: 1, yoga: 1, cardio: 1 }, activity: { run: 1, walk: 2, strength: 1, yoga: 1, cardio: 1 } }
+  assert.equal(evaluateGoal({ text: 'go on a run' }, todayCtx), true)
+  assert.equal(evaluateGoal({ text: 'lift weights' }, todayCtx), true)
+  assert.equal(evaluateGoal({ text: 'do yoga' }, todayCtx), true)
+  assert.equal(evaluateGoal({ text: 'one HIIT session' }, todayCtx), true)
   assert.equal(evaluateGoal({ text: 'go on a run' }, emptyCtx), false)
+
+  // Weekly/count goals use the week window.
+  assert.equal(evaluateGoal({ text: '2 walks this week' }, weekOnly), true)
+  assert.equal(evaluateGoal({ text: '3 runs this week' }, { ...emptyCtx, activity: { run: 2 } }), false)
+  assert.equal(evaluateGoal({ text: '3 runs this week' }, { ...emptyCtx, activity: { run: 3 } }), true)
 
   const dailyCtx = {
     ...emptyCtx,
@@ -179,9 +193,10 @@ test('evaluateGoal: manual items use !!item.done', () => {
 })
 
 test('autoSatisfied ignores manual checks', () => {
+  // Bare workout goal is daily now.
   const item = { id: 'a', text: 'finish a workout', done: true }
-  assert.equal(autoSatisfied(item, { ...emptyCtx, weekWorkouts: 0 }), false)
-  assert.equal(autoSatisfied(item, { ...emptyCtx, weekWorkouts: 1 }), true)
+  assert.equal(autoSatisfied(item, { ...emptyCtx, todayWorkouts: 0 }), false)
+  assert.equal(autoSatisfied(item, { ...emptyCtx, todayWorkouts: 1 }), true)
   assert.equal(autoSatisfied({ text: 'drink water', done: true }, richCtx), false)
 })
 
@@ -309,7 +324,8 @@ test('computeProgress: red when 0% done', () => {
 
 test('computeProgress: orange when some done', () => {
   const items = [{ id: 'a', text: 'finish a workout' }, { id: 'b', text: 'drink water' }]
-  const p = computeProgress(items, richCtx)
+  // finish a workout is daily (todayWorkouts), drink water needs todayWater.
+  const p = computeProgress(items, { ...richCtx, todayWorkouts: 1, todayWater: 0 })
   assert.equal(p.level, 'orange')
   assert.equal(p.done, 1)
   assert.equal(p.fraction, 0.5)
@@ -317,7 +333,7 @@ test('computeProgress: orange when some done', () => {
 
 test('computeProgress: green when all done', () => {
   const items = [{ id: 'a', text: 'finish a workout' }, { id: 'b', text: 'daily check-in' }]
-  const p = computeProgress(items, richCtx)
+  const p = computeProgress(items, { ...richCtx, todayWorkouts: 1 })
   assert.equal(p.level, 'green')
   assert.equal(p.done, 2)
   assert.equal(p.fraction, 1)

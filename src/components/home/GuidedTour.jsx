@@ -68,13 +68,27 @@ export const PAGE_TOUR_STEPS = {
     },
     {
       selector: '[data-tour="metrics"]',
+      activate: '[data-tour-tab="overview"]',
       title: 'Today\u2019s metrics',
       text: 'Steps, sleep, heart rate and more. Tap any card to log manually — values synced from your health app are marked.',
     },
     {
       selector: '[data-tour="sync-card"]',
+      activate: '[data-tour-tab="overview"]',
       title: 'It just syncs',
       text: 'On Android, Health Connect refreshes automatically when you open the app. Connect once here and never think about it again.',
+    },
+    {
+      selector: '[data-tour="nutrition-tab"]',
+      activate: '[data-tour-tab="nutrition"]',
+      title: 'Nutrition',
+      text: 'Log meals and see calories/macros here. The daily check-in also feeds what Uttar AI suggests.',
+    },
+    {
+      selector: '[data-tour="progress-tab"]',
+      activate: '[data-tour-tab="checkins"]',
+      title: 'Progress check-ins',
+      text: 'Private photos, measurements and notes — only you can see them. Great for tracking real change over time.',
     },
   ],
   ranks: [
@@ -128,15 +142,27 @@ export function PageTour({ steps, onClose }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState(null);
   const scrolledForStep = useRef(new Set());
+  const activatedForStep = useRef(new Set());
 
   const measure = useCallback(() => {
     const step = steps[stepIndex];
     if (!step) return;
     const found = findVisible(step.selector);
     if (!found) {
-      // Anchor missing (hidden tab, filtered layout) — move on.
+      // If the step lives inside a hidden section/tab, activate it once then
+      // let the next poll pick up the now-visible anchor.
+      if (step.activate && !activatedForStep.current.has(stepIndex)) {
+        activatedForStep.current.add(stepIndex);
+        const trigger = findVisible(step.activate) || { el: document.querySelector(step.activate) };
+        if (trigger?.el) {
+          try { trigger.el.click(); } catch {}
+          return;
+        }
+      }
+      // Anchor missing (hidden layout) — skip forward without cascading a close
+      // unless there is truly nothing left to show.
       if (stepIndex + 1 >= steps.length) onClose();
-      else setStepIndex((i) => i + 1);
+      else setStepIndex((i) => Math.min(steps.length - 1, i + 1));
       return;
     }
     // Bring an off-screen anchor into view once per step; the poll below
@@ -152,12 +178,15 @@ export function PageTour({ steps, onClose }) {
     setRect(found.rect);
   }, [stepIndex, steps, onClose, reduceMotion]);
 
+  // Keep the last spotlight visible until the next anchor is measured so the
+  // tour doesn't appear to "close" while switching tabs/sections.
+
   useEffect(() => {
     const raf = window.requestAnimationFrame(measure);
     const onChange = () => measure();
     window.addEventListener('resize', onChange);
     window.addEventListener('scroll', onChange, { capture: true, passive: true });
-    const poll = window.setInterval(measure, 600);
+    const poll = window.setInterval(measure, 250);
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', onChange);
@@ -171,7 +200,21 @@ export function PageTour({ steps, onClose }) {
   if (!step) return null;
 
   const last = stepIndex >= steps.length - 1;
-  const next = () => { if (last) onClose(); else setStepIndex((i) => i + 1); };
+  const next = () => {
+    if (last) { onClose(); return; }
+    // Skip any trailing steps that are genuinely absent so "Next" doesn't close
+    // the tour when the following anchor is just missing in this layout.
+    let nextIndex = stepIndex + 1;
+    while (nextIndex < steps.length - 1) {
+      const candidate = steps[nextIndex];
+      if (findVisible(candidate.selector)) break;
+      if (candidate.activate) break; // can be activated
+      nextIndex += 1;
+    }
+    // If even the last candidate is missing and not activatable, let measure()
+    // decide — but prefer moving forward over closing.
+    setStepIndex(nextIndex);
+  };
   const back = () => setStepIndex((i) => Math.max(0, i - 1));
 
   const vw = window.innerWidth;

@@ -163,7 +163,7 @@ const FAQS = [
   },
   {
     q: 'Are my progress photos private?',
-    a: 'Yes. Progress check-ins — measurements, an optional photo, and notes — live only in your account. They are never shown to friends, never on a leaderboard, and never sent to Uttar AI. Delete any check-in with one tap.',
+    a: 'Yes. Progress check-ins — measurements, an optional photo, and notes — live only in your account. They are never shown to friends and never on a leaderboard. If you opt in, you can ask Uttar AI for feedback on a photo you choose, and it is only sent when you tap for feedback. Delete any check-in with one tap.',
   },
   {
     q: 'Why did a short walk earn 0 XP?',

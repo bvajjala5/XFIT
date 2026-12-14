@@ -15,6 +15,8 @@ import {
   RULE_HINTS,
   localDateStr,
   inferRule,
+  inferCadence,
+  cadenceLabel,
   evaluateGoal,
   autoSatisfied,
   computeContext,
@@ -40,11 +42,28 @@ const LEVEL_STYLES = {
   green: { text: 'text-green-500', ring: 'border-green-500/60', glow: 'rgba(34,197,94,0.55)' },
 }
 
+function goalHint(item, rule) {
+  if (!rule) return 'On/off milestone — tap to check it off when done'
+  const cadence = inferCadence(item.text, rule)
+  if (cadence === 'milestone') return 'On/off milestone — tap to check it off when done'
+  const period = cadence === 'daily' ? 'today' : 'this week'
+  const base = RULE_HINTS[rule]?.hint || 'Auto-tracked from your activity'
+  // Make activity hints match the actual evaluation window.
+  if (['run', 'walk', 'strength', 'yoga', 'cardio', 'workout'].includes(rule)) {
+    return `Auto: marked done when a matching ${rule === 'workout' ? 'workout' : rule} is logged ${period}`
+  }
+  if (rule === 'minutes') return `Auto: marked done when ${period === 'today' ? "today's" : 'weekly'} minutes reach the number in the text`
+  if (rule === 'calories') return `Auto: marked done when ${period === 'today' ? "today's" : 'weekly'} calories reach the number in the text`
+  return base
+}
+
 function GoalRow({ item, ctx, onToggle, onDelete }) {
   const rule = inferRule(item.text)
-  const auto = !!rule
+  const cadence = inferCadence(item.text, rule)
+  const auto = !!rule && cadence !== 'milestone'
   const done = evaluateGoal(item, ctx)
   const autoDone = autoSatisfied(item, ctx)
+  const cadenceText = cadenceLabel(item.text)
   const toggleLabel = autoDone
     ? `"${item.text}" completed automatically`
     : done ? `Mark "${item.text}" not done` : `Mark "${item.text}" done`
@@ -59,13 +78,14 @@ function GoalRow({ item, ctx, onToggle, onDelete }) {
           : <Circle className={`w-5 h-5 ${auto ? 'text-muted-foreground/60' : 'text-muted-foreground'}`} />}
       </button>
       <div className="flex-1 min-w-0">
-        <p className={`text-sm leading-snug break-words ${done ? 'line-through text-muted-foreground' : ''}`}>{item.text}</p>
-        {auto && (
-          <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
-            <Zap className="w-3 h-3 text-accent-ink shrink-0" />
-            {autoDone ? 'Done automatically from your activity' : RULE_HINTS[rule]?.hint}
-          </p>
-        )}
+        <div className="flex items-center gap-1.5 min-w-0">
+          <p className={`text-sm leading-snug break-words ${done ? 'line-through text-muted-foreground' : ''}`}>{item.text}</p>
+          <span className="shrink-0 rounded-full border border-border/60 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">{cadenceText}</span>
+        </div>
+        <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
+          {auto ? <Zap className="w-3 h-3 text-accent-ink shrink-0" /> : <Circle className="w-3 h-3 text-muted-foreground/60 shrink-0" />}
+          {autoDone ? 'Done automatically from your activity' : goalHint(item, rule)}
+        </p>
       </div>
       <button type="button" onClick={() => onDelete(item.id)} aria-label={`Delete goal "${item.text}"`}
         className="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg text-muted-foreground/70 hover:text-red-400 hover:bg-red-500/10 transition-colors">
@@ -276,11 +296,12 @@ export default function GoalsTrackerButton({ logs }) {
                   </button>
                 </form>
                 <AnimatePresence>
-                  {liveRule && (
+                  {text.trim() && (
                     <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                       className="text-[11px] text-muted-foreground flex items-center gap-1 -mt-1">
-                      <Zap className="w-3 h-3 text-accent-ink shrink-0" />
-                      This goal auto-checks — {RULE_HINTS[liveRule].hint}
+                      {liveRule ? <Zap className="w-3 h-3 text-accent-ink shrink-0" /> : <Circle className="w-3 h-3 text-muted-foreground/60 shrink-0" />}
+                      <span className="min-w-0 flex-1">{liveRule ? goalHint({ text }, liveRule) : 'Milestone — on/off, you check it off when done'}</span>
+                      <span className="shrink-0 rounded-full border border-border/60 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">{cadenceLabel(text)}</span>
                     </motion.p>
                   )}
                 </AnimatePresence>
