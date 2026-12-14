@@ -19,9 +19,9 @@ See `src/pages/Changelog.jsx` (entry dated 2026-12-13).
 
 ## Upload checklist
 
-- [ ] Worker deployed first (`wrangler deploy`) so `/social/group-*` and
-      `/social/challenge-*` exist before the client calls them.
-- [ ] `firestore.rules` deployed (`firebase deploy --only firestore:rules`).
+- [x] Worker deployed (`wrangler deploy`, version `45a3709e`, 2026-12-13) so
+      `/social/group-*` and `/social/challenge-*` exist before the client calls them.
+- [x] `firestore.rules` deployed (`firebase deploy --only firestore:rules`, 2026-12-13).
 - [ ] `npm test` and `npm run test:rules` green.
 - [ ] `npm run cap:sync` and a release AAB built with JDK 21.
 - [ ] Real-device pass: group create/join/leave, challenge refresh, progress
