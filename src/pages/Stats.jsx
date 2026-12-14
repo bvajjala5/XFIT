@@ -125,7 +125,7 @@ export default function Stats({ embedded = false } = {}) {
         totalMinutes={totalMins}
       />
 
-      <div className="grid grid-cols-3 gap-3">
+      <div data-tour="stats-overview" className="grid grid-cols-3 gap-3">
         {[
           { label: 'Workouts', value: rangeLogs.length, color: 'text-accent-ink',    icon: Calendar },
           { label: 'Streak',   value: streak,           color: 'text-orange-400', icon: Flame    },
@@ -156,7 +156,7 @@ export default function Stats({ embedded = false } = {}) {
       </p>
 
       {/* Activity chart */}
-      <div className="glass rounded-3xl p-5 space-y-4">
+      <div data-tour="stats-activity" className="glass rounded-3xl p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h3 className="font-bold text-sm">Activity</h3>

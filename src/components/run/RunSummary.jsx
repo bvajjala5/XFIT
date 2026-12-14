@@ -7,7 +7,6 @@ import { Trophy, Navigation, Footprints, Flame, Clock, TrendingUp, RotateCcw } f
 import { makeRunId, saveRun as persistRun } from '@/lib/runSave'
 import { formatDistance, formatPace, normalizeDistanceUnit, unitConfig } from '@/lib/distanceUnits'
 import { toast } from 'sonner'
-import { useNavigate } from 'react-router-dom'
 import { track } from '@/lib/usageAnalytics'
 
 function formatTime(s) {
@@ -16,8 +15,7 @@ function formatTime(s) {
   return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
 }
 
-export default function RunSummary({ summary, userId, unit = 'miles' }) {
-  const navigate = useNavigate()
+export default function RunSummary({ summary, userId, unit = 'miles', onClose }) {
   const [saving, setSaving] = useState(false)
   const runIdRef = useRef(summary?.id || makeRunId())
   const { distance = 0, elapsed = 0, steps = 0, calories = 0, pace = 0, splits = [], distanceUnit: savedUnit } = summary || {}
@@ -138,8 +136,8 @@ export default function RunSummary({ summary, userId, unit = 'miles' }) {
 
       {/* Actions */}
       <div className="flex gap-3 pb-6">
-        <Button variant="outline" className="flex-1 rounded-xl h-12 gap-2" onClick={() => navigate('/home')}>
-          <RotateCcw className="w-4 h-4" /> Done
+        <Button variant="outline" className="flex-1 rounded-xl h-12 gap-2" onClick={onClose}>
+          <RotateCcw className="w-4 h-4" /> Restart
         </Button>
         <Button className="flex-1 rounded-xl h-12 gap-2" onClick={saveRun} disabled={saving}>
           <Navigation className="w-4 h-4" /> {saving ? 'Saving…' : 'Save Run'}

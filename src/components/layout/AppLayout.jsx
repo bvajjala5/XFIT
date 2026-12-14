@@ -249,10 +249,10 @@ export default function AppLayout() {
 
       {/* Floating split navigation: a frosted capsule for the four main tabs
           and a detached accent circle for Uttar AI, above the home bar. */}
-      <nav aria-label="Main navigation" className="fixed bottom-[calc(var(--safe-bottom)+8px)] left-[max(1rem,var(--safe-left))] right-[max(1rem,var(--safe-right))] z-50 flex items-center gap-[11px] md:hidden">
-        <motion.div layout className="nav-pill" transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
+      <nav aria-label="Main navigation" className="fixed bottom-[calc(var(--safe-bottom)+8px)] left-[max(1rem,var(--safe-left))] right-[max(1rem,var(--safe-right))] z-50 flex items-center gap-[11px] md:hidden" style={{ transform: 'translateZ(0)', backfaceVisibility: 'hidden' }}>
+        <div className="nav-pill">
           {navItems.map(renderMobileNav)}
-        </motion.div>
+        </div>
         <button
           type="button"
           onClick={handleAiClick}

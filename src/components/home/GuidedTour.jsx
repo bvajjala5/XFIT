@@ -63,32 +63,45 @@ export const PAGE_TOUR_STEPS = {
   insights: [
     {
       selector: '[data-tour="health-tabs"]',
+      activate: '[data-tour-tab="insights-health"]',
       title: 'Health sections',
       text: 'Overview for today\u2019s metrics, Weight for trends, Nutrition for your food log, and Progress for private check-ins with photos.',
     },
     {
       selector: '[data-tour="metrics"]',
-      activate: '[data-tour-tab="overview"]',
+      activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="overview"]'],
       title: 'Today\u2019s metrics',
       text: 'Steps, sleep, heart rate and more. Tap any card to log manually — values synced from your health app are marked.',
     },
     {
       selector: '[data-tour="sync-card"]',
-      activate: '[data-tour-tab="overview"]',
+      activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="overview"]'],
       title: 'It just syncs',
       text: 'On Android, Health Connect refreshes automatically when you open the app. Connect once here and never think about it again.',
     },
     {
       selector: '[data-tour="nutrition-tab"]',
-      activate: '[data-tour-tab="nutrition"]',
+      activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="nutrition"]'],
       title: 'Nutrition',
       text: 'Log meals and see calories/macros here. The daily check-in also feeds what Uttar AI suggests.',
     },
     {
       selector: '[data-tour="progress-tab"]',
-      activate: '[data-tour-tab="checkins"]',
+      activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="checkins"]'],
       title: 'Progress check-ins',
       text: 'Private photos, measurements and notes — only you can see them. Great for tracking real change over time.',
+    },
+    {
+      selector: '[data-tour="stats-overview"]',
+      activate: '[data-tour-tab="insights-stats"]',
+      title: 'Stats',
+      text: 'Your streak, workouts, minutes and trends live here. Switch ranges to see how you’re doing over time.',
+    },
+    {
+      selector: '[data-tour="stats-activity"]',
+      activate: '[data-tour-tab="insights-stats"]',
+      title: 'Activity chart',
+      text: 'This chart shows when you trained. Consistency matters more than perfect days.',
     },
   ],
   ranks: [
@@ -151,13 +164,14 @@ export function PageTour({ steps, onClose }) {
     if (!found) {
       // If the step lives inside a hidden section/tab, activate it once then
       // let the next poll pick up the now-visible anchor.
-      if (step.activate && !activatedForStep.current.has(stepIndex)) {
+      const activates = Array.isArray(step.activate) ? step.activate : (step.activate ? [step.activate] : []);
+      if (activates.length && !activatedForStep.current.has(stepIndex)) {
         activatedForStep.current.add(stepIndex);
-        const trigger = findVisible(step.activate) || { el: document.querySelector(step.activate) };
-        if (trigger?.el) {
-          try { trigger.el.click(); } catch {}
-          return;
+        for (const sel of activates) {
+          const trigger = findVisible(sel) || { el: document.querySelector(sel) };
+          if (trigger?.el) { try { trigger.el.click(); } catch {} }
         }
+        return;
       }
       // Anchor missing: jump to the next showable step; close only if none remain.
       let i = stepIndex + 1;

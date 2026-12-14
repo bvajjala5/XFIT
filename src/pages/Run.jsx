@@ -69,8 +69,8 @@ export default function Run() {
         <button
           type="button"
           onClick={requestExit}
-          aria-label="Close run tracker and go back"
-          title="Close and go back"
+          aria-label="Leave run tracker"
+          title="Leave"
           className="icon-button h-11 w-11 rounded-2xl border-border/50 bg-card text-foreground shadow-lg"
         >
           <X className="h-5 w-5" />

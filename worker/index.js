@@ -203,7 +203,12 @@ async function handleGenerate(request, env, cors, uid) {
   }
 
   if (!geminiRes.ok) {
-    return json({ error: 'The AI service had a problem. Try again shortly.', code: 'AI_PROVIDER_UNAVAILABLE' }, 502, cors);
+    const errMsg = String(data?.error?.message || data?.error?.status || '').toLowerCase();
+    const quotaHit = geminiRes.status === 429 || /quota|resource.?exhausted|rate.?limit|too many requests/.test(errMsg);
+    if (quotaHit) {
+      return json({ error: "You've reached today's free AI limit. It resets tomorrow — workouts, logging and everything else keep working.", code: 'AI_DAILY_LIMIT' }, 429, cors);
+    }
+    return json({ error: 'Uttar AI is busy right now. Please try again in a moment.', code: 'AI_PROVIDER_UNAVAILABLE' }, 502, cors);
   }
   const text = (data.candidates?.[0]?.content?.parts || [])
     .map((p) => p?.text || '')

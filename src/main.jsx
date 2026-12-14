@@ -79,7 +79,21 @@ ReactDOM.createRoot(container).render(
           <ErrorBoundary>
             <App />
           </ErrorBoundary>
-          <Toaster richColors position="top-center" />
+          <Toaster
+            richColors
+            position="top-center"
+            closeButton
+            toastOptions={{
+              classNames: {
+                toast: 'rounded-2xl border border-border/60 bg-card/95 text-foreground shadow-lg backdrop-blur-md',
+                title: 'text-sm font-semibold text-foreground',
+                description: 'text-xs text-muted-foreground',
+                closeButton: 'border-border/60 bg-card text-muted-foreground hover:text-foreground hover:bg-secondary',
+                actionButton: 'bg-primary text-primary-foreground rounded-lg font-semibold',
+                cancelButton: 'bg-secondary text-foreground rounded-lg',
+              },
+            }}
+          />
         </AuthProvider>
       </QueryClientProvider>
     </BrowserRouter>

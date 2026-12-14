@@ -11,6 +11,9 @@ import {
   startFocusLock,
   stopFocusLock,
   completeFocusSession,
+  FOCUS_UNLOCK_WINDOW_OPTIONS,
+  readFocusUnlockMinutes,
+  saveFocusUnlockMinutes,
 } from '@/lib/focusGuard';
 import GlassCard from '@/components/shared/GlassCard';
 import { Button } from '@/components/ui/button';
@@ -27,8 +30,6 @@ import {
 
 const KEY = 'xfit_focus_mode_v1';
 const LOCKED_APPS_KEY = 'xfit_focus_locked_apps_v1';
-const FOCUS_UNLOCK_WINDOW_MINUTES = 60;
-
 async function fetchGuardStatus() {
   const status = await getFocusGuardStatus();
   const usageGranted = !!status.usageAccessGranted;
@@ -90,6 +91,7 @@ function writeState(next) {
 
 export default function FocusMode() {
   const [state, setState] = useState(readState);
+  const [unlockWindowMinutes, setUnlockWindowMinutes] = useState(readFocusUnlockMinutes);
   const [active, setActive] = useState(false);
   const [repsDone, setRepsDone] = useState(0);
   const repsRef = useRef(0);
@@ -149,7 +151,7 @@ export default function FocusMode() {
   const activity = getFocusActivity(state.activityKey) || DEFAULT_FOCUS_ACTIVITY;
   const target = state.targetReps;
   const unlockUntil = state.completedAt
-    ? Date.parse(state.completedAt) + FOCUS_UNLOCK_WINDOW_MINUTES * 60_000
+    ? Date.parse(state.completedAt) + unlockWindowMinutes * 60_000
     : 0;
   const unlockRemainingMs = unlockUntil ? Math.max(0, unlockUntil - nowTick) : 0;
   const reLockAt = unlockUntil
@@ -171,7 +173,7 @@ export default function FocusMode() {
     const armed = await startFocusLock({
       packages: selectedApps,
       label: `${target} ${activity.label.toLowerCase()}`,
-      unlockWindowMinutes: FOCUS_UNLOCK_WINDOW_MINUTES,
+      unlockWindowMinutes: unlockWindowMinutes,
     });
     lockArmedRef.current = armed.started === true;
     if (lockArmedRef.current) {
@@ -181,7 +183,7 @@ export default function FocusMode() {
       toast.error('App locking could not start — the check-in will run without it.');
     }
     return lockArmedRef.current;
-  }, [guardSupported, usageGranted, overlayGranted, selectedApps, target, activity]);
+  }, [guardSupported, usageGranted, overlayGranted, selectedApps, target, activity, unlockWindowMinutes]);
 
   useEffect(() => {
     if (!lockingAvailable || active) return;
@@ -199,11 +201,11 @@ export default function FocusMode() {
     if (autoArmSigRef.current === sig) return;
     autoArmSigRef.current = sig;
     const unlockedUntil = state.completedAt
-      ? Date.parse(state.completedAt) + FOCUS_UNLOCK_WINDOW_MINUTES * 60_000
+      ? Date.parse(state.completedAt) + unlockWindowMinutes * 60_000
       : 0;
     if (state.completed && Date.now() < unlockedUntil) return;
     void armLock();
-  }, [lockingAvailable, selectedApps, active, state.completed, state.completedAt, armLock]);
+  }, [lockingAvailable, selectedApps, active, state.completed, state.completedAt, armLock, unlockWindowMinutes]);
 
   // The camera is the counter. Reaching the target completes the check-in in
   // the rep callback, so there is no manual +/- path to inflate reps.
@@ -228,7 +230,7 @@ export default function FocusMode() {
       nativeLockingRef.current = false;
       setNativeLocking(false);
       if (wasLocked) {
-        void completeFocusSession({ unlockWindowMinutes: FOCUS_UNLOCK_WINDOW_MINUTES });
+        void completeFocusSession({ unlockWindowMinutes: unlockWindowMinutes });
       }
     }
   };
@@ -317,7 +319,7 @@ export default function FocusMode() {
               </p>
               <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
                 {lockingAvailable
-                  ? `Apps unlock for ${FOCUS_UNLOCK_WINDOW_MINUTES} min. Emergency calls and the dialer are never blocked.`
+                  ? `Apps unlock for ${unlockWindowMinutes} min. Emergency calls and the dialer are never blocked.`
                   : 'This does not lock other apps on your phone. Emergency calling is never blocked.'}
               </p>
             </div>
@@ -329,7 +331,7 @@ export default function FocusMode() {
             <div className="mt-1.5 space-y-1.5 text-[11px] leading-relaxed text-muted-foreground">
               {lockingAvailable ? (
                 <>
-                  <p>While a check-in is active, Focus Mode locks the apps you choose. Completing your reps unlocks them for {FOCUS_UNLOCK_WINDOW_MINUTES} minutes, then they lock again. You can turn it off at any time.</p>
+                  <p>While a check-in is active, Focus Mode locks the apps you choose. Completing your reps unlocks them for {unlockWindowMinutes} minutes, then they lock again. You can turn it off at any time.</p>
                   <p>Notifications can still arrive — Focus Mode gates opening chosen apps, it does not silence your phone. The camera counts reps on-device; nothing is recorded or uploaded.</p>
                 </>
               ) : (
@@ -340,6 +342,27 @@ export default function FocusMode() {
               )}
             </div>
           </details>
+          {lockingAvailable && (
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-secondary/30 px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-foreground">Relock after</p>
+                <p className="text-[10px] text-muted-foreground">How long apps stay unlocked after a check-in</p>
+              </div>
+              <Select
+                value={String(unlockWindowMinutes)}
+                onValueChange={(v) => setUnlockWindowMinutes(saveFocusUnlockMinutes(Number(v)))}
+              >
+                <SelectTrigger className="h-9 w-[110px] rounded-xl text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FOCUS_UNLOCK_WINDOW_OPTIONS.map((m) => (
+                    <SelectItem key={m} value={String(m)}>{m} min</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
         </GlassCard>
       )}
 
@@ -527,7 +550,7 @@ export default function FocusMode() {
             {lockedSession && unlockRemainingMs > 0
               ? `Your apps are unlocked. They lock again in ${formatCountdown(unlockRemainingMs)} (at ${reLockAt}).`
               : lockedSession
-                ? `Your ${FOCUS_UNLOCK_WINDOW_MINUTES}-minute unlock window has ended. Start another check-in to unlock them again.`
+                ? `Your ${unlockWindowMinutes}-minute unlock window has ended. Start another check-in to unlock them again.`
                 : 'This check-in ran without app locking. Choose apps in App locking to block them next time.'}
           </p>
         </div>

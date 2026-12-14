@@ -791,7 +791,7 @@ export default function UttarAI({ onClose, prefill = null }) {
                       onOpen={() => goTo('/plan')}
                     />
                   ) : (
-                    <div className={`rounded-2xl rounded-bl-md border px-3.5 py-2.5 ${message.error ? 'border-red-400/30 bg-red-500/10 text-red-200' : 'border-border/50 bg-card/75'}`}>
+                    <div className={`rounded-2xl rounded-bl-md border px-3.5 py-2.5 ${message.error ? 'border-amber-500/30 bg-amber-500/10 text-foreground' : 'border-border/50 bg-card/75 text-foreground'}`}>
                       <MessageText message={message} />
                       <NavActions actions={message.navActions} onGo={goTo} />
                     </div>

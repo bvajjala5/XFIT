@@ -52,6 +52,7 @@ export default function Insights() {
             <button
               key={key}
               id={`insights-tab-${key}`}
+              data-tour-tab={`insights-${key}`}
               type="button"
               role="tab"
               aria-selected={active}

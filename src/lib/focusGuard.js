@@ -61,7 +61,26 @@ export async function listLaunchableApps() {
   }
 }
 
-export async function startFocusLock({ packages = [], label = '', unlockWindowMinutes = 60 } = {}) {
+export const FOCUS_UNLOCK_WINDOW_KEY = 'xfit_focus_unlock_minutes';
+export const FOCUS_UNLOCK_WINDOW_DEFAULT = 30;
+export const FOCUS_UNLOCK_WINDOW_OPTIONS = [15, 30, 45, 60, 90, 120];
+
+export function readFocusUnlockMinutes() {
+  try {
+    const n = Number(localStorage.getItem(FOCUS_UNLOCK_WINDOW_KEY));
+    if (FOCUS_UNLOCK_WINDOW_OPTIONS.includes(n)) return n;
+  } catch {}
+  return FOCUS_UNLOCK_WINDOW_DEFAULT;
+}
+
+export function saveFocusUnlockMinutes(minutes) {
+  const n = Number(minutes);
+  const value = FOCUS_UNLOCK_WINDOW_OPTIONS.includes(n) ? n : FOCUS_UNLOCK_WINDOW_DEFAULT;
+  try { localStorage.setItem(FOCUS_UNLOCK_WINDOW_KEY, String(value)); } catch {}
+  return value;
+}
+
+export async function startFocusLock({ packages = [], label = '', unlockWindowMinutes = FOCUS_UNLOCK_WINDOW_DEFAULT } = {}) {
   if (!isFocusGuardSupported()) return unsupported({ started: false });
   const cleaned = [...new Set(packages.filter(Boolean))];
   if (!cleaned.length) return { ok: false, reason: 'no_packages', started: false };
@@ -87,7 +106,7 @@ export async function stopFocusLock() {
   }
 }
 
-export async function completeFocusSession({ unlockWindowMinutes = 60 } = {}) {
+export async function completeFocusSession({ unlockWindowMinutes = FOCUS_UNLOCK_WINDOW_DEFAULT } = {}) {
   if (!isFocusGuardSupported()) return unsupported();
   try {
     const result = await UttarFocusGuard.completeSession({ unlockWindowMinutes });
