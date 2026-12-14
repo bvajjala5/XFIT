@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { auth } from '@/lib/firebase';
+import { auth, googleProvider } from '@/lib/firebase';
 import { db } from '@/lib/firestore';
-import { deleteUser } from 'firebase/auth';
+import { deleteUser, reauthenticateWithPopup } from 'firebase/auth';
 import { collection, getDocs, getDoc, deleteDoc, updateDoc, doc, query, where } from 'firebase/firestore/lite';
 import { useAuth } from '@/lib/AuthContext';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
@@ -16,15 +16,26 @@ import { avatarImageUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
 import HealthConnectCard from '@/components/health/HealthConnectCard';
 import { isHealthConnectSupported } from '@/lib/nativeHealth';
+import { isNativeApp } from '@/lib/platform';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import GlassCard from '@/components/shared/GlassCard';
+import BrandLoader from '@/components/brand/BrandLoader';
 import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { track } from '@/lib/usageAnalytics';
 
 const goalLabels = {lose_weight:'Lose Weight',build_muscle:'Build Muscle',improve_endurance:'Improve Endurance',flexibility:'Flexibility'};
+
+// Same ids the onboarding uses for "what do you enjoy".
+const PREFERRED_TYPES = [
+  { id: 'hiit', label: 'HIIT' },
+  { id: 'strength', label: 'Strength' },
+  { id: 'cardio', label: 'Cardio' },
+  { id: 'yoga', label: 'Yoga' },
+  { id: 'mobility', label: 'Mobility' },
+];
 
 // One inventory for export and account deletion so the two stay in sync lives
 // in src/lib/userDataInventory.js, guarded by its test.
@@ -109,6 +120,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportConfirming, setExportConfirming] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [leaderboardConfirmOpen, setLeaderboardConfirmOpen] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -196,7 +208,33 @@ export default function Profile() {
 
   const handleDeleteAccount = async () => {
     if (!user) return;
+    setDeletingAccount(true);
     track('deletion_requested');
+    // Ask Google to refresh the session before anything is removed. Without a
+    // recent sign-in Firebase can reject deleteUser *after* the Firestore data
+    // is already gone, leaving a half-deleted account. On native the custom
+    // auth bridge handles sessions differently, so skip this there.
+    if (!isNativeApp()) {
+      try {
+        if (auth.currentUser) {
+          await reauthenticateWithPopup(auth.currentUser, googleProvider);
+        }
+      } catch (reauthError) {
+        const code = reauthError?.code || '';
+        if (code === 'auth/popup-blocked') {
+          setDeletingAccount(false);
+          toast('Account not deleted', { description: 'Could not open Google sign-in. Allow pop-ups for this site and try again.' });
+          return;
+        }
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+          setDeletingAccount(false);
+          toast('Account not deleted', { description: 'Google sign-in was cancelled, so nothing was changed.' });
+          return;
+        }
+        // Unsupported environments fall through to the normal delete attempt.
+        console.warn('Reauthentication before deletion was skipped:', code || reauthError);
+      }
+    }
     try {
       for (const c of USER_DATA_COLLECTIONS) {
         // Per-collection isolation: server-owned XP collections (1.4.0) deny
@@ -241,6 +279,7 @@ export default function Profile() {
       navigate('/', { replace: true });
     } catch(e) {
       console.error('Account deletion failed:', e);
+      setDeletingAccount(false);
       clearUserLocalData();
       await clearAppCaches();
       if (e?.code === 'auth/requires-recent-login') {
@@ -325,6 +364,34 @@ export default function Profile() {
           <div className="space-y-4">
             <div className="space-y-2"><span className="text-sm font-medium">Fitness Goal</span><Select value={form.fitness_goal} onValueChange={v=>setForm({...form,fitness_goal:v})}><SelectTrigger className="rounded-xl bg-secondary/50 border-0"><SelectValue placeholder="Select goal"/></SelectTrigger><SelectContent><SelectItem value="lose_weight">Lose Weight</SelectItem><SelectItem value="build_muscle">Build Muscle</SelectItem><SelectItem value="improve_endurance">Improve Endurance</SelectItem><SelectItem value="flexibility">Flexibility</SelectItem></SelectContent></Select></div>
             <div className="space-y-2"><span className="text-sm font-medium">Experience Level</span><Select value={form.experience_level} onValueChange={v=>setForm({...form,experience_level:v})}><SelectTrigger className="rounded-xl bg-secondary/50 border-0"><SelectValue placeholder="Select level"/></SelectTrigger><SelectContent><SelectItem value="beginner">Beginner</SelectItem><SelectItem value="intermediate">Intermediate</SelectItem><SelectItem value="advanced">Advanced</SelectItem></SelectContent></Select></div>
+            <div className="space-y-2">
+              <span className="text-sm font-medium">Preferred workouts</span>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">What you enjoy — used to suggest sessions and shape your week.</p>
+              <div className="flex flex-wrap gap-1.5">
+                {PREFERRED_TYPES.map(({ id, label }) => {
+                  const active = (form.preferred_types || []).includes(id);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setForm((prev) => {
+                        const current = prev.preferred_types || [];
+                        return {
+                          ...prev,
+                          preferred_types: active
+                            ? current.filter((t) => t !== id)
+                            : [...current, id],
+                        };
+                      })}
+                      className={`pill-button text-xs ${active ? 'border-transparent bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground' : ''}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div className="space-y-2"><span className="text-sm font-medium">Distance Unit</span><Select value={form.distance_unit} onValueChange={v=>setForm({...form,distance_unit:v})}><SelectTrigger className="rounded-xl bg-secondary/50 border-0"><SelectValue placeholder="Select unit"/></SelectTrigger><SelectContent><SelectItem value="miles">Miles</SelectItem><SelectItem value="kilometers">Kilometers</SelectItem><SelectItem value="meters">Meters</SelectItem></SelectContent></Select></div>
             <div className="flex gap-2"><Button className="flex-1 rounded-xl" onClick={handleSave} disabled={saving}>{saving?'Saving...':'Save Changes'}</Button><Button variant="secondary" className="rounded-xl" onClick={()=>setEditing(false)}>Cancel</Button></div>
           </div>
@@ -684,6 +751,22 @@ export default function Profile() {
           <AlertDialogFooter><AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel><AlertDialogAction className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={handleDeleteAccount}>Delete Forever</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {deletingAccount && (
+        <div
+          className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-4 bg-background/95 px-6 text-center backdrop-blur-sm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="Deleting your account"
+          aria-busy="true"
+        >
+          <BrandLoader size="lg" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-foreground">Deleting your account…</p>
+            <p className="text-xs text-muted-foreground">Please keep this screen open. This only takes a moment.</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

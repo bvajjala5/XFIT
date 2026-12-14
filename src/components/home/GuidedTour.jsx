@@ -46,16 +46,19 @@ export const PAGE_TOUR_STEPS = {
   workouts: [
     {
       selector: '[data-tour="workout-search"]',
+      activate: '[data-tour="browse-toggle"]',
       title: 'Find your session',
       text: 'Search by workout name, or use Filters to narrow by type, level, muscle and equipment.',
     },
     {
       selector: '[data-tour="workout-filters"]',
+      activate: '[data-tour="browse-toggle"]',
       title: 'Filters',
       text: 'Set your equipment once — bodyweight, dumbbells or full gym — and every list respects it.',
     },
     {
       selector: '[data-tour="workout-card"]',
+      activate: '[data-tour="browse-toggle"]',
       title: 'Tap a card',
       text: 'Open any workout to see its exercises and your personal records. Short sessions count too.',
     },
@@ -87,7 +90,7 @@ export const PAGE_TOUR_STEPS = {
     },
     {
       selector: '[data-tour="progress-tab"]',
-      activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="checkins"]'],
+      activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="progress"]'],
       title: 'Progress check-ins',
       text: 'Private photos, measurements and notes — only you can see them. Great for tracking real change over time.',
     },
@@ -150,58 +153,129 @@ function findVisible(selector) {
 }
 
 /** The flying-mascot + bubble + spotlight engine. Renders while mounted. */
+const MAX_ACTIVATE_TRIES = 8;
+
+function activateSelectors(step) {
+  if (Array.isArray(step?.activate)) return step.activate;
+  return step?.activate ? [step.activate] : [];
+}
+
+function rectsEqual(a, b) {
+  if (!a || !b) return false;
+  return (
+    Math.abs(a.left - b.left) < 1 &&
+    Math.abs(a.top - b.top) < 1 &&
+    Math.abs(a.width - b.width) < 1 &&
+    Math.abs(a.height - b.height) < 1
+  );
+}
+
 export function PageTour({ steps, onClose }) {
   const reduceMotion = useReducedMotion();
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState(null);
+  // `finished` is set when every remaining stop has been skipped. We keep the
+  // last real stop on screen and turn the button into "Start exploring" instead
+  // of closing the tour behind the user's back.
+  const [finished, setFinished] = useState(false);
+  const [hasNext, setHasNext] = useState(false);
   const scrolledForStep = useRef(new Set());
-  const activatedForStep = useRef(new Set());
+  const attemptsForStep = useRef(new Map());
+  const clickedForStep = useRef(new Map());
+  const failedSteps = useRef(new Set());
+  const lastShownIndex = useRef(-1);
+  const rectRef = useRef(null);
+
+  const isCandidate = useCallback((i) => {
+    const step = steps[i];
+    if (!step || failedSteps.current.has(i)) return false;
+    if (findVisible(step.selector)) return true;
+    return activateSelectors(step).length > 0;
+  }, [steps]);
+
+  const nextCandidate = useCallback((from) => {
+    for (let i = from; i < steps.length; i += 1) if (isCandidate(i)) return i;
+    return -1;
+  }, [isCandidate, steps.length]);
+
+  const prevCandidate = useCallback((from) => {
+    for (let i = from; i >= 0; i -= 1) if (isCandidate(i)) return i;
+    return -1;
+  }, [isCandidate]);
 
   const measure = useCallback(() => {
     const step = steps[stepIndex];
     if (!step) return;
+    if (failedSteps.current.has(stepIndex)) return;
+
     const found = findVisible(step.selector);
-    if (!found) {
-      // If the step lives inside a hidden section/tab, activate it once then
-      // let the next poll pick up the now-visible anchor.
-      const activates = Array.isArray(step.activate) ? step.activate : (step.activate ? [step.activate] : []);
-      if (activates.length && !activatedForStep.current.has(stepIndex)) {
-        activatedForStep.current.add(stepIndex);
-        for (const sel of activates) {
-          const trigger = findVisible(sel) || { el: document.querySelector(sel) };
-          if (trigger?.el) { try { trigger.el.click(); } catch {} }
+    if (found) {
+      attemptsForStep.current.delete(stepIndex);
+      clickedForStep.current.delete(stepIndex);
+      lastShownIndex.current = stepIndex;
+      // Bring an off-screen anchor into view once per step; the poll below
+      // re-measures as the smooth scroll lands.
+      if (!scrolledForStep.current.has(stepIndex)) {
+        scrolledForStep.current.add(stepIndex);
+        const r = found.rect;
+        if (r.top < 0 || r.bottom > window.innerHeight) {
+          found.el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
         }
-        return;
       }
-      // Anchor missing: jump to the next showable step; close only if none remain.
-      let i = stepIndex + 1;
-      while (i < steps.length && !(findVisible(steps[i]?.selector) || steps[i]?.activate)) i++;
-      if (i >= steps.length) onClose();
-      else setStepIndex(i);
+      // Only re-render when the anchor actually moved; otherwise the 300ms
+      // poll would repaint the whole bubble forever.
+      if (!rectsEqual(rectRef.current, found.rect) || !rect) {
+        rectRef.current = found.rect;
+        setRect(found.rect);
+      }
+      setHasNext(nextCandidate(stepIndex + 1) !== -1);
       return;
     }
-    // Bring an off-screen anchor into view once per step; the poll below
-    // re-measures as the smooth scroll lands.
-    if (!scrolledForStep.current.has(stepIndex)) {
-      scrolledForStep.current.add(stepIndex);
-      const { rect: r } = found;
-      if (r.top < 0 || r.bottom > window.innerHeight) {
-        found.el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
-        return;
-      }
-    }
-    setRect(found.rect);
-  }, [stepIndex, steps, onClose, reduceMotion]);
 
-  // Keep the last spotlight visible until the next anchor is measured so the
-  // tour doesn't appear to "close" while switching tabs/sections.
+    // The anchor may live inside a hidden tab/section. Click its activator a
+    // few times while the UI switches, then give up on this stop.
+    const activates = activateSelectors(step);
+    const attempts = attemptsForStep.current.get(stepIndex) || 0;
+    if (activates.length > 0 && attempts < MAX_ACTIVATE_TRIES) {
+      attemptsForStep.current.set(stepIndex, attempts + 1);
+      const clicked = clickedForStep.current.get(stepIndex) || new Set();
+      clickedForStep.current.set(stepIndex, clicked);
+      for (const sel of activates) {
+        const el = document.querySelector(sel);
+        if (!el) continue;
+        // Never toggle something that is already open/selected: that is how a
+        // tab tour used to flip the panel back and then give up.
+        const expanded = el.getAttribute('aria-expanded');
+        const selected = el.getAttribute('aria-selected');
+        if (expanded === 'true' || selected === 'true') continue;
+        // Elements without state attributes are clicked once per stop.
+        if (expanded === null && selected === null && clicked.has(sel)) continue;
+        clicked.add(sel);
+        try { el.click(); } catch { /* ignore */ }
+      }
+      return;
+    }
+
+    // Skip this stop without closing. If nothing else can be shown, return to
+    // the last stop that actually rendered so "Next" never looks like a close.
+    failedSteps.current.add(stepIndex);
+    const nextI = nextCandidate(stepIndex + 1);
+    if (nextI !== -1) { setStepIndex(nextI); return; }
+    const back = lastShownIndex.current;
+    if (back >= 0 && back !== stepIndex) {
+      setFinished(true);
+      setStepIndex(back);
+      return;
+    }
+    onClose();
+  }, [stepIndex, steps, onClose, reduceMotion, nextCandidate, rect]);
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(measure);
     const onChange = () => measure();
     window.addEventListener('resize', onChange);
     window.addEventListener('scroll', onChange, { capture: true, passive: true });
-    const poll = window.setInterval(measure, 250);
+    const poll = window.setInterval(measure, 300);
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', onChange);
@@ -214,22 +288,19 @@ export function PageTour({ steps, onClose }) {
   const step = steps[stepIndex];
   if (!step) return null;
 
-  const isShowable = (s) => !!(findVisible(s?.selector) || s?.activate);
-  const nextShowableIndex = (from) => {
-    let i = from;
-    while (i < steps.length && !isShowable(steps[i])) i++;
-    return i < steps.length ? i : -1;
-  };
-  const last = nextShowableIndex(stepIndex + 1) === -1;
+  const last = finished || !hasNext;
   const next = () => {
-    const i = nextShowableIndex(stepIndex + 1);
+    if (last) { onClose(); return; }
+    const i = nextCandidate(stepIndex + 1);
     if (i === -1) { onClose(); return; }
+    setFinished(false);
     setStepIndex(i);
   };
   const back = () => {
-    let i = stepIndex - 1;
-    while (i >= 0 && !isShowable(steps[i])) i--;
-    if (i >= 0) setStepIndex(i);
+    const i = prevCandidate(stepIndex - 1);
+    if (i === -1) return;
+    setFinished(false);
+    setStepIndex(i);
   };
 
   const vw = window.innerWidth;

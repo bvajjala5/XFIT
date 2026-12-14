@@ -101,18 +101,17 @@ ReactDOM.createRoot(container).render(
 )
 
 // The static shell is a sibling of #root, so React mounting does not destroy
-// the first painted frame. Reveal the app once React has committed, after a
-// couple of frames so the shell's paint is registered as the LCP candidate.
+// the already-painted first frame. Hide it as soon as React commits its first
+// real content so users don't perceive two separate loading screens.
 let waited = 0
 function revealWhenReady() {
   if (container.childElementCount > 0) {
-    requestAnimationFrame(() => requestAnimationFrame(hideBoot))
+    requestAnimationFrame(hideBoot)
     return
   }
   if (++waited > 600) {
     // Roughly 10 seconds: only hide if React never commits (e.g. a crashed
-    // bundle) so visitors are not stuck on the splash forever. A slow but
-    // working device keeps the splash until the app is actually ready.
+    // bundle) so visitors are not stuck on the splash forever.
     hideBoot()
     return
   }

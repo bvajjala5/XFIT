@@ -55,9 +55,9 @@ export default function Onboarding({ onComplete }) {
   const { userData, updateUserData } = useAuth();
   const [step, setStep] = useState(0);
   const [focusGoal, setFocusGoal] = useState('');
-  const [level, setLevel] = useState('');
-  const [daysPerWeek, setDaysPerWeek] = useState(3);
-  const [types, setTypes] = useState([]);
+  const [level, setLevel] = useState(() => userData?.experience_level || '');
+  const [daysPerWeek, setDaysPerWeek] = useState(() => userData?.training_days || 3);
+  const [types, setTypes] = useState(() => Array.isArray(userData?.preferred_types) ? userData.preferred_types : []);
   const [minutes, setMinutes] = useState(30);
   const [goalData, setGoalData] = useState(() => hydrateProfileGoals(userData?.goals));
   const [saving, setSaving] = useState(false);
@@ -131,12 +131,14 @@ export default function Onboarding({ onComplete }) {
           () => window.dispatchEvent(new Event('storage')),
         );
       }
+      // "Set up later" must not erase choices the person already saved. Only
+      // replace a field when this run actually picked a value.
       await updateUserData({
         fitness_goal: focusGoals.find((goal) => goal.id === focusGoal)?.fitnessGoal || userData?.fitness_goal || '',
-        experience_level: level,
-        preferred_types: types,
-        session_minutes: minutes,
-        training_days: daysPerWeek,
+        experience_level: level || userData?.experience_level || '',
+        preferred_types: types.length > 0 ? types : (Array.isArray(userData?.preferred_types) ? userData.preferred_types : []),
+        session_minutes: minutes || userData?.session_minutes || 30,
+        training_days: daysPerWeek || userData?.training_days || 3,
         goals,
         onboarding_complete: true,
       });
@@ -324,8 +326,9 @@ export default function Onboarding({ onComplete }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[80] overflow-y-auto bg-background safe-p-lg flex items-center justify-center">
-      <div className="w-full max-w-md py-6">
+    <div className="fixed inset-0 z-[80] overflow-y-auto bg-background safe-p-lg">
+      <div className="flex min-h-full w-full items-center justify-center py-6">
+      <div className="w-full max-w-md">
         <div className="mb-8 flex items-center justify-center gap-1.5" aria-label={`Step ${currentStep + 1} of ${STEP_IDS.length}`}>
           {STEP_IDS.map((id, i) => (
             <div key={id} className={`h-1.5 rounded-full transition-all duration-300 ${i === currentStep ? 'w-8 bg-primary' : i < currentStep ? 'w-4 bg-primary/50' : 'w-4 bg-secondary'}`} />
@@ -350,8 +353,9 @@ export default function Onboarding({ onComplete }) {
         </div>
         <button type="button" onClick={handleFinish} disabled={saving}
           className="mx-auto mt-3 block rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50">
-          Set up later
+          Set up later in Profile
         </button>
+      </div>
       </div>
     </div>
   );

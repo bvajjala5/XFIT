@@ -34,11 +34,8 @@ const Demo = lazy(() => import('@/pages/Demo'))
 
 function LoadingScreen() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-5">
-        <BrandLoader size="lg" />
-        <p className="text-sm font-semibold tracking-wide text-muted-foreground">Uttar Fitness</p>
-      </div>
+    <div className="min-h-dvh-screen flex items-center justify-center bg-background">
+      <BrandLoader size="lg" />
     </div>
   )
 }
@@ -95,7 +92,7 @@ function HealthAutoSync() {
 function PageLoader() {
   return (
     <div className="flex items-center justify-center h-64">
-      <BrandLoader size="md" label="Loading…" />
+      <BrandLoader size="md" />
     </div>
   )
 }

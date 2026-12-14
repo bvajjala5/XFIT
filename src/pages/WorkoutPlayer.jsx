@@ -30,6 +30,7 @@ import { cacheWorkout, findCachedWorkout } from '@/lib/workoutCache';
 import { saveWorkoutLog } from '@/lib/workoutLogQueue';
 import HybridTracker from '@/components/workout/HybridTracker';
 import PlayerSettingsMenu from '@/components/workout/PlayerSettingsMenu';
+import BrandLoader from '@/components/brand/BrandLoader';
 import { movementFromExercise } from '@/lib/poseCounter';
 import { shareContent, dataUrlToFile } from '@/lib/shareContent';
 import { track, flushAnalytics } from '@/lib/usageAnalytics';
@@ -961,7 +962,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   useFocusTrap(logModalRef, isComplete && showLogModal, closeLogModal);
   useFocusTrap(prModalRef, isComplete && showPRModal, closePRModal);
 
-  if (isLoading) return <div className="flex items-center justify-center min-h-dvh-screen"><div className="w-8 h-8 border-4 border-primary/20 border-t-primary rounded-full animate-spin" /></div>;
+  if (isLoading) return <div className="flex items-center justify-center min-h-dvh-screen"><BrandLoader size="lg" /></div>;
   if (error || !workout) return <NotFound
     title="Workout not found"
     message="This workout doesn’t exist, was removed, or you don’t have access to it."
@@ -1339,7 +1340,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               onPauseToggle={() => setIsPaused((value) => !value)}
             />
           ) : (
-            <div className="flex justify-center py-12"><div className="w-8 h-8 border-4 border-primary/20 border-t-primary rounded-full animate-spin" /></div>
+            <div className="flex justify-center py-12"><BrandLoader size="md" /></div>
           )}
 
           {/* The camera panel is the live demo while it is open, so the vector loop steps aside. */}

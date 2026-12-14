@@ -18,6 +18,7 @@ import { buildPrepQuery, normalizePrepMode } from '@/lib/workoutPrep';
 import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking';
 import FormCheck from '@/components/workout/FormCheck';
 import WhyThisWorkout from '@/components/workout/WhyThisWorkout';
+import BrandLoader from '@/components/brand/BrandLoader';
 import ShortOnTimeCard from '@/components/workout/ShortOnTimeCard';
 
 // Workout type is a tappable-looking status chip, so it follows the chosen accent
@@ -221,7 +222,7 @@ export default function WorkoutDetail() {
 
   if (isLoading) return (
     <div className="flex items-center justify-center min-h-dvh-screen">
-      <div className="w-8 h-8 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+      <BrandLoader size="lg" />
     </div>
   );
   if (id === 'locked-in') return <Navigate to="/workouts" replace />;

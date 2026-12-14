@@ -185,18 +185,6 @@
         color: var(--boot-text);
         font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
       }
-      #boot .boot-hero {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 24px;
-        width: 100%;
-        max-width: 384px;
-        box-sizing: border-box;
-        padding: 0 24px;
-        text-align: center;
-      }
-      #boot .boot-copy { width: 100%; }
       /* The mark sits directly on the wallpaper, like the rest of the app. */
       #boot .boot-emblem {
         position: relative;
@@ -232,16 +220,6 @@
       @media (prefers-reduced-motion: reduce) {
         #boot .boot-u { animation-duration: 3.2s; }
       }
-      #boot .boot-heading {
-        margin: 0;
-        font-size: 2.5rem;
-        line-height: 1.1;
-        font-weight: 900;
-        letter-spacing: -0.025em;
-        color: var(--boot-heading);
-      }
-      #boot .boot-tagline { margin: 8px 0 0; font-size: 1rem; }
-      #boot .boot-label { font-size: 13px; color: var(--boot-text); }
     </style>
 
     <!-- Module scripts defer automatically; starting the fetch in the head
@@ -253,17 +231,10 @@
          mount without destroying the already-painted first frame; main.jsx
          hides it once the app has committed. -->
     <div id="boot" role="status" aria-live="polite" aria-label="Loading Uttar Fitness">
-      <div class="boot-hero">
-        <span class="boot-emblem" aria-hidden="true">
-          <span class="boot-frame"></span>
-          <span class="boot-u"></span>
-        </span>
-        <div class="boot-copy">
-          <div class="boot-heading">Uttar Fitness</div>
-          <p class="boot-tagline">Direct Your Greatness, Live Uttar</p>
-        </div>
-        <span class="boot-label">Loading Uttar Fitness&hellip;</span>
-      </div>
+      <span class="boot-emblem" aria-hidden="true">
+        <span class="boot-frame"></span>
+        <span class="boot-u"></span>
+      </span>
     </div>
     <div id="root"></div>
     <noscript>
