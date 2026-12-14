@@ -523,7 +523,7 @@ export default function HealthHub({ embedded = false } = {}) {
   ];
 
   const tabSwitcher = (
-    <div role="tablist" aria-label="Health sections" className="grid grid-cols-4 gap-1 rounded-2xl border border-border/60 bg-secondary/40 p-1">
+    <div data-tour="health-tabs" role="tablist" aria-label="Health sections" className="grid grid-cols-4 gap-1 rounded-2xl border border-border/60 bg-secondary/40 p-1">
       {healthTabs.map(({ key, label, blurb, Icon }) => {
         const active = activeTab === key;
         return (
@@ -544,7 +544,7 @@ export default function HealthHub({ embedded = false } = {}) {
 
   const overview = activeTab === 'overview' && (
     <>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+      <div data-tour="metrics" className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {isLoading
           ? Array(7).fill(0).map((_,i) => <Skeleton key={i} className="h-36 rounded-2xl"/>)
           : metrics.map((m) => (
@@ -556,7 +556,7 @@ export default function HealthHub({ embedded = false } = {}) {
       </div>
       <XpPreviewCard preview={xpPreview} />
       {isHealthConnectSupported() && (
-        <GlassCard className="flex items-center gap-3 py-3">
+        <GlassCard data-tour="sync-card" className="flex items-center gap-3 py-3">
           <Activity className="text-accent-ink h-4 w-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold">

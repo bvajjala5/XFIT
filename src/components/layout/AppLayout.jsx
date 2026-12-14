@@ -14,6 +14,9 @@ import { applyResolvedTheme, getThemeMode, resolveTheme, THEME_KEY } from '@/lib
 import { applyAccent, getAccent, ACCENT_KEY } from '@/lib/accent';
 import useAutoTheme from '@/hooks/useAutoTheme';
 import { useSocialEnabled } from '@/lib/socialConfig';
+import HelpBubble from './HelpBubble';
+import { PageTour, tourStepsForPathname } from '@/components/home/GuidedTour';
+import { describeLocation } from '@/lib/appNavigation';
 
 // Profile opens from the Home avatar instead of a tab. Rank is opt-in so
 // people who ignore the leaderboard never see a button they don't use.
@@ -44,6 +47,19 @@ export default function AppLayout() {
     setAiOpen(next);
     if (!next) setAiPrefill(null);
   }, []);
+
+  // "?" bubble: tour the current tab with Uttar AI, or — on pages without
+  // tour stops — open Uttar AI with a contextual "explain this screen" ask.
+  const [helpSteps, setHelpSteps] = useState(null);
+  const handleHelp = useCallback(() => {
+    const steps = tourStepsForPathname(location.pathname);
+    if (steps) {
+      setHelpSteps(steps);
+      return;
+    }
+    const screen = describeLocation(location.pathname, location.search) || 'this screen';
+    openAI({ prompt: `I'm on ${screen}. Explain what I can do here and what to try first.`, mode: 'chat' });
+  }, [location.pathname, location.search, openAI]);
 
   const isPathActive = (path) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
   // Short double-pulse on tab switch — a deep thock rather than a buzz.
@@ -164,6 +180,11 @@ export default function AppLayout() {
       <Wallpaper />
       <InstallBanner />
       <UttarAILauncher open={aiOpen} onOpenChange={onAIOpenChange} activeTab={activeTab} aiActive={aiOpen} prefill={aiPrefill} />
+      {helpSteps && <PageTour steps={helpSteps} onClose={() => setHelpSteps(null)} />}
+      {/* "?" help bubble (mobile): floats above the AI button on every tab. */}
+      <div className="fixed right-[max(1rem,var(--safe-right))] bottom-[calc(var(--safe-bottom)+92px)] z-50 md:hidden">
+        <HelpBubble onClick={handleHelp} />
+      </div>
       {/* Desktop sidebar */}
       <nav aria-label="Main navigation" className="hidden md:flex fixed left-[max(1rem,var(--safe-left))] top-[max(1rem,var(--safe-top))] bottom-[max(1rem,var(--safe-bottom))] w-[76px] flex-col items-center gap-2 overflow-y-auto scrollbar-none rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
         <button
@@ -183,6 +204,7 @@ export default function AppLayout() {
             <Sparkles className="h-2.5 w-2.5" />
           </span>
         </button>
+        <HelpBubble onClick={handleHelp} className="mb-2" />
         {navItems.map(({ path, icon: Icon, label }) => {
           const isActive = isPathActive(path);
           return (

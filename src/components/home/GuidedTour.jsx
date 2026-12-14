@@ -4,15 +4,17 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 
 /**
- * First-run guided tour: the Uttar AI emblem "flies" from point to point on
- * the Home screen, spotlighting one feature at a time with a short speech
- * bubble. Runs once (localStorage flag), skippable at any step, and steps
- * whose anchors are missing/hidden (e.g. Rank before opting in, desktop
- * sidebar layout) are passed over automatically.
+ * Guided tours: the Uttar AI emblem "flies" from point to point, spotlighting
+ * one feature at a time with a short speech bubble. Two flavours share the
+ * PageTour engine:
+ *  - GuidedTour (default): the first-run Home tour, shown once per device.
+ *  - Help tours: replayable, launched from the "?" bubble on any tab, with
+ *    steps chosen for the page the user is currently on.
+ * Steps whose anchors are missing/hidden are passed over automatically.
  */
 const TOUR_DONE_KEY = 'xfit_guided_tour_v1';
 
-const STEPS = [
+export const HOME_TOUR_STEPS = [
   {
     selector: '[data-tour="checkin"]',
     title: "Hi, I'm Uttar",
@@ -40,6 +42,77 @@ const STEPS = [
   },
 ];
 
+export const PAGE_TOUR_STEPS = {
+  workouts: [
+    {
+      selector: '[data-tour="workout-search"]',
+      title: 'Find your session',
+      text: 'Search by workout name, or use Filters to narrow by type, level, muscle and equipment.',
+    },
+    {
+      selector: '[data-tour="workout-filters"]',
+      title: 'Filters',
+      text: 'Set your equipment once — bodyweight, dumbbells or full gym — and every list respects it.',
+    },
+    {
+      selector: '[data-tour="workout-card"]',
+      title: 'Tap a card',
+      text: 'Open any workout to see its exercises and your personal records. Short sessions count too.',
+    },
+  ],
+  insights: [
+    {
+      selector: '[data-tour="health-tabs"]',
+      title: 'Health sections',
+      text: 'Overview for today\u2019s metrics, Weight for trends, Nutrition for your food log, and Progress for private check-ins with photos.',
+    },
+    {
+      selector: '[data-tour="metrics"]',
+      title: 'Today\u2019s metrics',
+      text: 'Steps, sleep, heart rate and more. Tap any card to log manually — values synced from your health app are marked.',
+    },
+    {
+      selector: '[data-tour="sync-card"]',
+      title: 'It just syncs',
+      text: 'On Android, Health Connect refreshes automatically when you open the app. Connect once here and never think about it again.',
+    },
+  ],
+  ranks: [
+    {
+      selector: '[data-tour="rank-tabs"]',
+      title: 'Three leaderboards',
+      text: 'Friends for your circle, Groups for private challenges, and Global for the weekly league. Everything here is opt-in.',
+    },
+    {
+      selector: '[data-tour="how-xp"]',
+      title: 'How XP works',
+      text: 'Full workouts earn the most XP, manual entries never earn any, and steps earn 1 XP per 1,000 synced steps.',
+    },
+  ],
+  profile: [
+    {
+      selector: '[data-tour="leaderboard-card"]',
+      title: 'Leaderboard switch',
+      text: 'Off by default. Turning it on adds the Rank tab — you only become visible after picking a handle in Rank.',
+    },
+    {
+      selector: '[data-tour="focus-link"]',
+      title: 'Focus Mode',
+      text: 'Camera-counted reps that can lock distracting apps while you train. Emergency calling is never blocked.',
+    },
+  ],
+};
+
+/** Tour steps for a route, or null when the page has no anchored tour. */
+export function tourStepsForPathname(pathname = '') {
+  if (pathname.startsWith('/workouts')) return PAGE_TOUR_STEPS.workouts;
+  if (pathname.startsWith('/insights') || pathname.startsWith('/health')) return PAGE_TOUR_STEPS.insights;
+  if (pathname.startsWith('/ranks')) return PAGE_TOUR_STEPS.ranks;
+  if (pathname.startsWith('/profile')) return PAGE_TOUR_STEPS.profile;
+  if (pathname === '/' || pathname.startsWith('/home')) return HOME_TOUR_STEPS;
+  return null;
+}
+
 function findVisible(selector) {
   const nodes = document.querySelectorAll(selector);
   for (const node of nodes) {
@@ -49,34 +122,20 @@ function findVisible(selector) {
   return null;
 }
 
-export default function GuidedTour() {
+/** The flying-mascot + bubble + spotlight engine. Renders while mounted. */
+export function PageTour({ steps, onClose }) {
   const reduceMotion = useReducedMotion();
-  const [active, setActive] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState(null);
   const scrolledForStep = useRef(new Set());
 
-  const finish = useCallback(() => {
-    try { localStorage.setItem(TOUR_DONE_KEY, '1'); } catch { /* private mode */ }
-    setActive(false);
-  }, []);
-
-  // Arm shortly after mount; Home only renders us once its own popups are done.
-  useEffect(() => {
-    let done = false;
-    try { done = localStorage.getItem(TOUR_DONE_KEY) === '1'; } catch { /* ignore */ }
-    if (done) return undefined;
-    const timer = window.setTimeout(() => setActive(true), 1400);
-    return () => window.clearTimeout(timer);
-  }, []);
-
   const measure = useCallback(() => {
-    const step = STEPS[stepIndex];
+    const step = steps[stepIndex];
     if (!step) return;
     const found = findVisible(step.selector);
     if (!found) {
       // Anchor missing (hidden tab, filtered layout) — move on.
-      if (stepIndex + 1 >= STEPS.length) finish();
+      if (stepIndex + 1 >= steps.length) onClose();
       else setStepIndex((i) => i + 1);
       return;
     }
@@ -91,12 +150,9 @@ export default function GuidedTour() {
       }
     }
     setRect(found.rect);
-  }, [stepIndex, finish, reduceMotion]);
+  }, [stepIndex, steps, onClose, reduceMotion]);
 
   useEffect(() => {
-    if (!active) return undefined;
-    // Measure after paint (and keep tracking on scroll/resize) rather than
-    // synchronously in the effect body.
     const raf = window.requestAnimationFrame(measure);
     const onChange = () => measure();
     window.addEventListener('resize', onChange);
@@ -108,14 +164,14 @@ export default function GuidedTour() {
       window.removeEventListener('scroll', onChange, { capture: true });
       window.clearInterval(poll);
     };
-  }, [active, measure]);
+  }, [measure]);
 
-  if (!active || !rect) return null;
-  const step = STEPS[stepIndex];
+  if (!rect) return null;
+  const step = steps[stepIndex];
   if (!step) return null;
 
-  const last = stepIndex >= STEPS.length - 1;
-  const next = () => { if (last) finish(); else setStepIndex((i) => i + 1); };
+  const last = stepIndex >= steps.length - 1;
+  const next = () => { if (last) onClose(); else setStepIndex((i) => i + 1); };
   const back = () => setStepIndex((i) => Math.max(0, i - 1));
 
   const vw = window.innerWidth;
@@ -170,7 +226,7 @@ export default function GuidedTour() {
             <h3 className="text-sm font-bold">{step.title}</h3>
             <button
               type="button"
-              onClick={finish}
+              onClick={onClose}
               aria-label="Skip tour"
               className="-mr-1 -mt-1 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary/70"
             >
@@ -180,7 +236,7 @@ export default function GuidedTour() {
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{step.text}</p>
           <div className="mt-3 flex items-center justify-between">
             <div className="flex gap-1" aria-hidden="true">
-              {STEPS.map((s, i) => (
+              {steps.map((s, i) => (
                 <span
                   key={s.selector}
                   className={`h-1.5 rounded-full transition-all ${i === stepIndex ? 'w-4 bg-primary' : 'w-1.5 bg-border'}`}
@@ -211,4 +267,25 @@ export default function GuidedTour() {
     </div>,
     document.body,
   );
+}
+
+/** First-run Home tour: arms shortly after mount, once per device. */
+export default function GuidedTour() {
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    let done = false;
+    try { done = localStorage.getItem(TOUR_DONE_KEY) === '1'; } catch { /* ignore */ }
+    if (done) return undefined;
+    const timer = window.setTimeout(() => setArmed(true), 1400);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const close = useCallback(() => {
+    try { localStorage.setItem(TOUR_DONE_KEY, '1'); } catch { /* private mode */ }
+    setArmed(false);
+  }, []);
+
+  if (!armed) return null;
+  return <PageTour steps={HOME_TOUR_STEPS} onClose={close} />;
 }

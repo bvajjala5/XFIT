@@ -657,7 +657,7 @@ export default function Ranks() {
   };
 
   const howXpWorks = (
-    <GlassCard className="space-y-2">
+    <GlassCard data-tour="how-xp" className="space-y-2">
       <div className="flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-accent-ink" />
         <h2 className="text-sm font-bold">How XP works</h2>
@@ -774,7 +774,7 @@ export default function Ranks() {
         </p>
       </header>
 
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border/60 bg-secondary/40 p-1.5" role="tablist" aria-label="Leaderboard scope">
+      <div data-tour="rank-tabs" className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border/60 bg-secondary/40 p-1.5" role="tablist" aria-label="Leaderboard scope">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
             className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${tab === key ? 'bg-card text-foreground shadow-sm ring-1 ring-border/60' : 'text-muted-foreground hover:text-foreground'}`}>

@@ -140,7 +140,10 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
     try {
       if (userId) await setDoc(doc(db, 'users', userId, 'checkins', today), data)
     } catch (e) { console.error('Check-in save error:', e) }
-    try { localStorage.setItem('xfit_checkin_date', today) } catch {}
+    try {
+      localStorage.setItem('xfit_checkin_date', today)
+      localStorage.setItem('xfit_checkin_done_date', today)
+    } catch {}
     track('checkin_saved')
     const checkinData = {
       score, sleepHours: data.sleepHours, sleepFeel, energy, soreness, stress,

@@ -43,9 +43,13 @@ function computeNextPopup(after, uid) {
   for (let i = startIdx; i < steps.length; i++) {
     const s = steps[i];
     if (s === 'terms' && !localStorage.getItem('xfit_terms_agreed_' + uid)) return 'terms';
-    // Daily check-in: once per day, on the first app open after midnight
-    // (localStorage date is set on save *and* on skip).
-    if (s === 'checkin' && localStorage.getItem('xfit_checkin_date') !== localDateStr()) return 'checkin';
+    // Daily check-in: once per day, on the first app open after midnight.
+    // The done date is set on save *and* on skip; the shown date is set the
+    // moment the sheet auto-opens, so even killing the app mid-sheet does
+    // not bring it back until tomorrow.
+    if (s === 'checkin'
+      && localStorage.getItem('xfit_checkin_date') !== localDateStr()
+      && localStorage.getItem('xfit_checkin_shown_date') !== localDateStr()) return 'checkin';
     if (s === 'recap') {
       const today = new Date();
       if (today.getDay() === 0) {
@@ -116,7 +120,17 @@ export default function Home() {
   const [sharingId, setSharingId] = useState(null)
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
+  // Green check-in icon once today's check-in is saved (or was saved earlier).
+  const [checkinDoneToday, setCheckinDoneToday] = useState(() => {
+    try { return localStorage.getItem('xfit_checkin_done_date') === localDateStr() } catch { return false }
+  })
   const navigate = useNavigate()
+
+  // Stamp the shown-date as soon as the auto check-in opens (once-a-day guard).
+  useEffect(() => {
+    if (currentPopup !== 'checkin') return
+    try { localStorage.setItem('xfit_checkin_shown_date', localDateStr()) } catch {}
+  }, [currentPopup])
 
   // One-time reminder instead of a permanent home card: show it once after
   // onboarding, then mark it seen locally and in the profile so it never nags.
@@ -309,7 +323,7 @@ export default function Home() {
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
-      <DailyCheckIn userId={user?.uid} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} />
+      <DailyCheckIn userId={user?.uid} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => setCheckinDoneToday(true)} />
       {currentPopup === null && !manualCheckin && !showOnboarding && <GuidedTour />}
       <WeeklyRecap logs={logs} />
       <NotificationSetup userId={user?.uid} open={currentPopup === 'notifications'} onDismiss={() => advancePopup('notifications')} />
@@ -352,7 +366,7 @@ export default function Home() {
           <div className="relative shrink-0">
             <button data-tour="checkin" onClick={() => setManualCheckin(true)}
               className="flex items-center gap-2 rounded-full border border-transparent px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:border-primary/30 hover:bg-secondary/40 hover:text-accent-ink min-h-[44px]">
-              <ClipboardCheck className="w-5 h-5" /> <span>Check-in</span>
+              <ClipboardCheck className={`w-5 h-5 ${checkinDoneToday ? 'text-green-500' : ''}`} aria-hidden="true" /> <span className={checkinDoneToday ? 'text-green-500 font-semibold' : ''}>Check-in</span>
             </button>
           </div>
         </section>

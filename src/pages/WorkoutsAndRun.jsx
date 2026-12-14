@@ -148,14 +148,14 @@ export default function WorkoutsAndRun() {
       </Link>
       {/* ── Search + filter toggle ───────────────────────────── */}
       <div className="flex items-center gap-2">
-        <div className="relative flex-1">
+        <div data-tour="workout-search" className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
           <Input value={search} onChange={e => setSearch(e.target.value)}
             placeholder="Search workouts..."
             className="pl-9 bg-card border-border/60 h-10"/>
         </div>
         <button
-          type="button"
+          type="button" data-tour="workout-filters"
           onClick={() => setFiltersOpen(open => !open)}
           aria-expanded={filtersOpen}
           aria-controls="workout-filters"

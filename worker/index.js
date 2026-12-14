@@ -8,6 +8,7 @@
 import { verifyFirebaseToken } from './auth.js';
 import { createFirestoreRestClient } from './social/firestoreRest.js';
 import { createSocialHandlers } from './social/handlers.js';
+import { consumeAiQuota } from './aiLimit.js';
 
 const MAX_BODY_CHARS = 2_000_000;
 const MAX_MESSAGES = 20;
@@ -93,6 +94,19 @@ function toGeminiContents(messages) {
 async function handleGenerate(request, env, cors, uid) {
   if (rateLimited(uid)) {
     return json({ error: 'Too many requests — try again in a minute.', code: 'AI_RATE_LIMITED' }, 429, cors);
+  }
+  // Per-user daily allowance so one account cannot drain the shared quota.
+  try {
+    const quota = await consumeAiQuota(createFirestoreRestClient({ env }), uid);
+    if (!quota.allowed) {
+      return json(
+        { error: 'You’ve reached today’s free AI limit. It resets tomorrow — workouts, logging and everything else keep working.', code: 'AI_DAILY_LIMIT' },
+        429,
+        cors,
+      );
+    }
+  } catch {
+    // consumeAiQuota fails open internally; this only guards client setup.
   }
 
   const raw = await request.text();
