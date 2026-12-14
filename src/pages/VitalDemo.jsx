@@ -6,10 +6,10 @@ function pretty(s) {
   return String(s || '').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function ExerciseCard({ ex, index }) {
+function ExerciseCard({ ex, index, quality }) {
   const [playing, setPlaying] = useState(true);
   const [showInstructions, setShowInstructions] = useState(false);
-  const videoSrc = `/vital-demos/1080/${ex.exerciseId}.mp4`;
+  const videoSrc = `/vital-demos/${quality}/${ex.exerciseId}.mp4`;
 
   return (
     <article className="overflow-hidden rounded-3xl border border-white/10 bg-[#1E1E1E] shadow-[0_12px_40px_-24px_rgba(0,0,0,0.8)]">
@@ -36,7 +36,7 @@ function ExerciseCard({ ex, index }) {
               {index + 1} / 9
             </span>
             <span className="rounded-full bg-primary/20 px-2.5 py-1 text-[10px] font-bold text-primary backdrop-blur-sm">
-              1080p
+              {quality}p
             </span>
           </div>
           <button
@@ -104,6 +104,7 @@ function ExerciseCard({ ex, index }) {
 export default function VitalDemo() {
   const [exercises, setExercises] = useState([]);
   const [error, setError] = useState('');
+  const [quality, setQuality] = useState('1080');
 
   useEffect(() => {
     let alive = true;
@@ -128,10 +129,23 @@ export default function VitalDemo() {
               <ChevronLeft className="h-4 w-4" /> Back
             </Link>
             <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Vital animations preview</p>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">1080p exercise demo pack</h1>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">{quality}p exercise demo pack</h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Previewing {count || '…'} free-pack Vital animations at 1080p. These are smooth looped exercise demos on a dark card layout.
+              Previewing {count || '…'} free-pack Vital animations at {quality}p. Compare quality vs file size before buying.
             </p>
+            <div className="mt-4 inline-flex rounded-2xl border border-white/10 bg-white/5 p-1">
+              {['480', '1080'].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setQuality(q)}
+                  className={`min-h-[40px] rounded-xl px-4 text-sm font-semibold transition-colors ${quality === q ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                  aria-pressed={quality === q}
+                >
+                  {q}p
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -139,7 +153,7 @@ export default function VitalDemo() {
 
         <div className="space-y-5">
           {exercises.map((ex, i) => (
-            <ExerciseCard key={ex.exerciseId || ex.name} ex={ex} index={i} />
+            <ExerciseCard key={`${quality}-${ex.exerciseId || ex.name}`} ex={ex} index={i} quality={quality} />
           ))}
         </div>
 
@@ -152,7 +166,7 @@ export default function VitalDemo() {
         )}
 
         <p className="mt-8 pb-4 text-center text-[11px] text-muted-foreground">
-          Preview page for animation quality check. Videos: Vital free pack (1080p).
+          Preview page for animation quality check. Videos: Vital free pack ({quality}p). 1080p = {`6.9MB`} total, 480p = {`1.8MB`} total (9 clips).
         </p>
       </div>
     </div>
