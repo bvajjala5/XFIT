@@ -349,7 +349,7 @@ export default function Profile() {
             const next = userData?.leaderboard_opt_in !== true;
             if (next && !hasHealthSource) {
               toast('Connect a health app first', {
-                description: 'Step-based XP and the Rank tab need Apple Health or Google Health.',
+                description: 'Step-based XP and the Rank tab need a connected health app — Google Health Connect in the Android app.',
                 action: {
                   label: 'Choose health app',
                   onClick: () => document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
@@ -387,7 +387,7 @@ export default function Profile() {
           <p className="text-xs font-semibold flex items-center gap-2"><Trophy className="w-4 h-4 text-accent-ink"/> Step-based XP needs a health source</p>
           <p className="text-xs leading-relaxed text-muted-foreground">{HEALTH_CONNECT_PROMPT}</p>
           <Button variant="secondary" size="sm" className="h-10 rounded-xl text-xs" onClick={() => document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-            Connect Apple Health or Google Health
+            Choose a health app below
           </Button>
         </GlassCard>
       )}
@@ -530,7 +530,7 @@ export default function Profile() {
             <GlassCard className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Health data</p>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Connect the health apps you already use. You can choose Apple Health, Google Health, or both — your pick.
+                Choose a health-app preference. In the Android app you can connect Google Health (Health Connect); Apple Health isn&rsquo;t available in the web app. Your pick is saved on this device and in your profile.
               </p>
               <div className="space-y-2 pt-1">
                 {HEALTH_SOURCES.map(({ key, label, service, platform, description }) => {
@@ -553,14 +553,14 @@ export default function Profile() {
                         </span>
                         <span className="mt-0.5 block text-[10px] leading-relaxed text-muted-foreground">{description}</span>
                       </span>
-                      <span className={`shrink-0 text-[10px] font-bold uppercase tracking-wider ${selected ? 'text-accent-ink' : 'text-muted-foreground'}`}>{selected ? 'Selected' : 'Connect'}</span>
+                      <span className={`shrink-0 text-[10px] font-bold uppercase tracking-wider ${selected ? 'text-accent-ink' : 'text-muted-foreground'}`}>{selected ? 'Selected' : 'Save preference'}</span>
                     </button>
                   );
                 })}
               </div>
               <p className="text-[10px] leading-relaxed text-muted-foreground">
                 Health sync is opt-in, read-only and on-device. Google Health (Health Connect) works in the
-                Android app; Apple Health arrives with the iOS app. Nothing is read automatically or silently.
+                Android app; Apple Health is not available in the web app — choosing it only saves your preference. Nothing is read silently in the background.
               </p>
             </GlassCard>
           )}
@@ -600,7 +600,7 @@ export default function Profile() {
                 </button>
                 <p className="text-[10px] leading-relaxed text-muted-foreground">CSV, GPX and TCX files are parsed on your device. Preview the runs first; re-importing the same activity won’t create duplicates.</p>
                 <div className="border-t border-border/30" />
-                <p className="text-[10px] leading-relaxed text-muted-foreground">Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) sync will arrive with the native apps. It stays opt-in, read-only and on-device, asks for permission explicitly, and is never read silently in the background.</p>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">On Android, Google Health (Health Connect) sync is available in the Android app. Apple Health is not available in the web app — selecting it only saves your preference. Sync stays opt-in, read-only and on-device, asks for permission explicitly, and is never read silently in the background.</p>
               </div>
             )}
           </GlassCard>

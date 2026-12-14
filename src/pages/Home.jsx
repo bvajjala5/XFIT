@@ -7,8 +7,7 @@ import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/l
 import { getHomeWeeklyTargets, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
-import { Sparkles, ChevronRight, Play, Circle, CheckCircle2, ClipboardCheck, Zap, Share2, ArrowUp, CalendarDays } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { Sparkles, ChevronRight, Play, Circle, CheckCircle2, ClipboardCheck, Zap, Share2, CalendarDays } from 'lucide-react'
 import TermsModal from '@/components/shared/TermsModal'
 import WeeklyRecap from '@/components/shared/WeeklyRecap'
 import NotificationSetup from '@/components/shared/NotificationSetup'
@@ -19,6 +18,7 @@ import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import { track } from '@/lib/usageAnalytics'
 import DailyCheckIn from '@/components/home/DailyCheckIn'
+import GuidedTour from '@/components/home/GuidedTour'
 import DailyCoachCard from '@/components/home/DailyCoachCard'
 import GoalsTrackerButton from '@/components/home/GoalsTrackerButton'
 import { HEALTH_PROMPT_DISMISSED_KEY, readHealthSources } from '@/lib/healthConnect'
@@ -38,11 +38,14 @@ function getGreeting() {
 // Determine which popup should show next after `after` (or from scratch)
 function computeNextPopup(after, uid) {
   if (!uid) return null;
-  const steps = ['terms', 'notifications'];
+  const steps = ['terms', 'checkin', 'notifications'];
   const startIdx = after ? steps.indexOf(after) + 1 : 0;
   for (let i = startIdx; i < steps.length; i++) {
     const s = steps[i];
     if (s === 'terms' && !localStorage.getItem('xfit_terms_agreed_' + uid)) return 'terms';
+    // Daily check-in: once per day, on the first app open after midnight
+    // (localStorage date is set on save *and* on skip).
+    if (s === 'checkin' && localStorage.getItem('xfit_checkin_date') !== localDateStr()) return 'checkin';
     if (s === 'recap') {
       const today = new Date();
       if (today.getDay() === 0) {
@@ -114,21 +117,6 @@ export default function Home() {
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
   const navigate = useNavigate()
-  // Gentle one-time-per-day arrow pointing at the check-in button; fades after a few seconds.
-  const [showHint, setShowHint] = useState(() => {
-    if (!user?.uid) return false
-    try {
-      const today = localDateStr()
-      return localStorage.getItem('xfit_checkin_date') !== today
-        && localStorage.getItem('xfit_checkin_hint_date') !== today
-    } catch { return false }
-  })
-  useEffect(() => {
-    if (!showHint) return undefined
-    try { localStorage.setItem('xfit_checkin_hint_date', localDateStr()) } catch {}
-    const t = setTimeout(() => setShowHint(false), 8000)
-    return () => clearTimeout(t)
-  }, [showHint])
 
   // One-time reminder instead of a permanent home card: show it once after
   // onboarding, then mark it seen locally and in the profile so it never nags.
@@ -141,14 +129,25 @@ export default function Home() {
       localStorage.setItem(HEALTH_PROMPT_DISMISSED_KEY, '1')
     } catch { return }
     updateUserData({ health_prompt_seen: true }).catch(() => {})
-    toast('Connect Apple Health or Google Health', {
-      description: 'Step-based XP and the Rank tab need a connected health app.',
+    toast('Connect your health app', {
+      description: 'Step-based XP and the Rank tab need a connected health app — Google Health Connect in the Android app.',
       action: { label: 'Connect', onClick: () => navigate('/profile#health-data') },
       duration: 9000,
     })
   }, [userDoc?.onboarding_complete, userDoc?.health_prompt_seen, userDoc?.health_sources, updateUserData, navigate])
 
   const advancePopup = (from) => setCurrentPopup(computeNextPopup(from, user?.uid));
+
+  // Daily check-in sheet: shown by the popup queue on the first app open of
+  // the day, or on demand from the Today card. Dismissing the queued one
+  // (save, skip, or close) marks today as seen so it won't reappear.
+  const handleCheckinDismiss = () => {
+    if (currentPopup === 'checkin') {
+      try { localStorage.setItem('xfit_checkin_date', localDateStr()) } catch {}
+      advancePopup('checkin');
+    }
+    setManualCheckin(false);
+  };
 
   async function handleShare(w) {
     setSharingId(w.id)
@@ -310,7 +309,8 @@ export default function Home() {
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
-      <DailyCheckIn userId={user?.uid} open={manualCheckin} onDismiss={() => setManualCheckin(false)} />
+      <DailyCheckIn userId={user?.uid} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} />
+      {currentPopup === null && !manualCheckin && !showOnboarding && <GuidedTour />}
       <WeeklyRecap logs={logs} />
       <NotificationSetup userId={user?.uid} open={currentPopup === 'notifications'} onDismiss={() => advancePopup('notifications')} />
 
@@ -350,21 +350,10 @@ export default function Home() {
             </Link>
           )}
           <div className="relative shrink-0">
-            <button onClick={() => { setShowHint(false); setManualCheckin(true) }}
+            <button data-tour="checkin" onClick={() => setManualCheckin(true)}
               className="flex items-center gap-2 rounded-full border border-transparent px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:border-primary/30 hover:bg-secondary/40 hover:text-accent-ink min-h-[44px]">
               <ClipboardCheck className="w-5 h-5" /> <span>Check-in</span>
             </button>
-            <AnimatePresence>
-              {showHint && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.6 } }}
-                  className="absolute z-20 left-1/2 -translate-x-1/2 top-full flex flex-col items-center pointer-events-none" aria-hidden="true">
-                  <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} className="flex flex-col items-center">
-                    <ArrowUp className="text-accent-ink w-6 h-6" strokeWidth={2.5} />
-                    <span className="text-accent-ink text-[11px] font-semibold whitespace-nowrap mt-0.5">Daily check-in</span>
-                  </motion.div>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </div>
         </section>
 
@@ -405,7 +394,7 @@ export default function Home() {
 
         {/* Start */}
         {(startCustom.length > 0 || recommended) && (
-          <section className={`${cardCls} overflow-hidden`}>
+          <section data-tour="start" className={`${cardCls} overflow-hidden`}>
             <div className="flex items-center justify-between px-5 pt-4 pb-1">
               <h2 className="font-semibold">Start a workout</h2>
               <Link to="/workouts" className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>

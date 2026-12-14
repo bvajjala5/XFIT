@@ -660,7 +660,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/80 pt-[var(--safe-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:items-center md:pt-[max(1rem,var(--safe-top))] md:pb-[max(1rem,env(safe-area-inset-bottom))]" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <motion.div ref={contentRef} role="dialog" aria-modal="true" aria-label="Add food" tabIndex={-1}
         initial={{ y: 100, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-        className="w-full max-w-lg bg-card border border-border rounded-t-3xl md:rounded-2xl focus:outline-none"
+        className="w-full max-w-lg glass rounded-t-3xl md:rounded-2xl focus:outline-none"
         style={{ maxHeight: '90dvh', overflowY: 'auto', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {header}
         <div className="p-5 space-y-4">{body}</div>

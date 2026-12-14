@@ -46,7 +46,7 @@ export default function Status() {
                 href={service.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-start justify-between gap-3 rounded-2xl border border-border/60 bg-card/50 p-4 transition-colors hover:border-foreground/20"
+                className="flex items-start justify-between gap-3 rounded-2xl glass p-4 transition-colors hover:border-foreground/20"
               >
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-foreground">{service.name}</span>

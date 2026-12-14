@@ -335,7 +335,7 @@ export default function FocusMode() {
               ) : (
                 <>
                   <p>This is an in-app focus check-in. It does <span className="font-semibold text-foreground">not</span> lock other apps on your phone, block notifications, or control system settings.</p>
-                  <p>OS-level app unlocking is planned for a later release after platform permission and safety review. The camera counts reps on-device; nothing is recorded or uploaded.</p>
+                  <p>App locking is available in the Android app after you grant Usage Access and &ldquo;Display over other apps&rdquo;. Here the check-in runs in-app only. The camera counts reps on-device; nothing is recorded or uploaded.</p>
                 </>
               )}
             </div>

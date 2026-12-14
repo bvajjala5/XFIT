@@ -1,8 +1,8 @@
 // Health source definitions for XP-eligible data (step/activity based).
-// The native v5 release wires Google Health (Health Connect) on Android and
-// Apple Health (HealthKit) on iOS. 1.2.0 reads steps, distance, heart rate,
-// sleep, blood oxygen and weight from Health Connect when the user grants each
-// type. Manual logging still never earns leaderboard XP.
+// Google Health (Health Connect) is wired in the Android app; in the web
+// app Apple Health is preference-only (no HealthKit sync). Health Connect
+// reads steps, distance, heart rate, sleep, blood oxygen and weight when
+// the user grants each type. Manual logging still never earns leaderboard XP.
 
 export const HEALTH_SOURCES = [
   {
@@ -10,19 +10,19 @@ export const HEALTH_SOURCES = [
     label: 'Google Health',
     service: 'Health Connect',
     platform: 'Android',
-    description: 'Reads your daily steps, distance, heart rate, sleep, blood oxygen and weight from Google Health through Health Connect. Read-only, and only after you allow each type.',
+    description: 'In the Android app: reads your daily steps, distance, heart rate, sleep, blood oxygen and weight from Google Health through Health Connect. Read-only, and only after you allow each type.',
   },
   {
     key: 'apple',
     label: 'Apple Health',
     service: 'HealthKit',
     platform: 'iOS',
-    description: 'Reads your daily health data from Apple Health through HealthKit, once the iOS app ships.',
+    description: 'Not available in the web app. Selecting Apple Health only saves your preference — no data is read through HealthKit here.',
   },
 ];
 
 export const HEALTH_CONNECT_PROMPT =
-  'Connect Apple Health or Google Health to earn step-based XP and join the leaderboard.';
+  'In the Android app, connect Google Health (Health Connect) to earn step-based XP and join the leaderboard. Apple Health is not available in the web app — selecting it only saves your preference.';
 
 export const HEALTH_SOURCES_KEY = 'xfit_health_sources';
 export const HEALTH_PROMPT_DISMISSED_KEY = 'xfit_health_connect_prompt_dismissed';

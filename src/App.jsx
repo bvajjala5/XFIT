@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
 import AppLayout from '@/components/layout/AppLayout'
@@ -10,6 +10,7 @@ import Landing from '@/pages/Landing'
 import BrandLoader from '@/components/brand/BrandLoader'
 import { hasSessionHint } from '@/lib/session'
 import { isNativeApp } from '@/lib/platform'
+import { maybeAutoSyncHealth } from '@/lib/healthSyncRunner'
 
 const Home = lazy(() => import('@/pages/Home'))
 const WorkoutsAndRun = lazy(() => import('@/pages/WorkoutsAndRun'))
@@ -73,6 +74,23 @@ function PublicHome() {
   return <Landing />
 }
 
+/**
+ * Runs once per signed-in session: if this device is linked to Health
+ * Connect and the last sync is stale, refresh today's metrics in the
+ * background. No-ops everywhere else (web, iOS, unlinked devices).
+ */
+function HealthAutoSync() {
+  const { user, updateUserData } = useAuth()
+  const startedFor = useRef(null)
+  const uid = user?.uid
+  useEffect(() => {
+    if (!uid || startedFor.current === uid) return
+    startedFor.current = uid
+    void maybeAutoSyncHealth(uid, { updateUser: updateUserData })
+  }, [uid, updateUserData])
+  return null
+}
+
 function PageLoader() {
   return (
     <div className="flex items-center justify-center h-64">
@@ -112,6 +130,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <HealthAutoSync />
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<PublicHome />} />
         <Route path="/login" element={user ? <Navigate to="/home" replace /> : <Login />} />

@@ -85,13 +85,13 @@ export default function Community() {
       </div>
 
       {sharedLinkWorkout?.invalid && (
-        <div className="bg-card border border-border/60 rounded-2xl p-4 text-sm text-muted-foreground">
+        <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">
           This workout link isn’t valid. Ask the sender to share it again.
         </div>
       )}
 
       {sharedLinkWorkout?.workout && (
-        <div className="bg-card border border-primary/40 rounded-2xl p-4 flex items-start gap-3">
+        <div className="glass border-primary/40 rounded-2xl p-4 flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
             <Dumbbell className="w-5 h-5 text-accent-ink" />
           </div>
@@ -127,7 +127,7 @@ export default function Community() {
       )}
 
       {!isLoading && sharedWorkouts.length === 0 && (
-        <div className="bg-card border border-border/60 rounded-3xl p-8 text-center space-y-2">
+        <div className="glass rounded-3xl p-8 text-center space-y-2">
           <Dumbbell className="w-8 h-8 text-muted-foreground mx-auto" />
           <p className="font-semibold text-sm">No workouts shared yet</p>
           <p className="text-xs text-muted-foreground">Build a custom workout and share it with the community!</p>
@@ -138,7 +138,7 @@ export default function Community() {
         {sharedWorkouts.map((w) => {
           const alreadyImported = importedIds.has(w.id) || w.sharedBy === user?.uid;
           return (
-            <div key={w.id} className="bg-card border border-border/60 rounded-2xl p-4 flex items-start gap-3">
+            <div key={w.id} className="glass rounded-2xl p-4 flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
                 <Dumbbell className="w-5 h-5 text-accent-ink" />
               </div>

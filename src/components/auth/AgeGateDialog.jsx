@@ -28,7 +28,7 @@ export default function AgeGateDialog({ onConfirm, onClose }) {
         aria-labelledby="age-gate-title"
         tabIndex={-1}
         initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-        className="w-full max-w-sm overflow-y-auto rounded-t-3xl border border-border bg-card p-6 text-center focus:outline-none md:rounded-2xl md:border"
+        className="w-full max-w-sm overflow-y-auto rounded-t-3xl glass p-6 text-center focus:outline-none md:rounded-2xl md:border"
         style={{ maxHeight: 'calc(100dvh - 2rem)', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
       >
         <div className="relative mb-5 flex justify-center">

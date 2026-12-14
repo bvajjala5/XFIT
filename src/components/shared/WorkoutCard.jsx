@@ -18,7 +18,7 @@ export default function WorkoutCard({ workout, isCustom = false, onDelete, onSha
   return (
     <div className="relative">
       <Link to={`/workouts/${workout.id}`}
-        className="card-hover block h-full bg-card border border-border/50 rounded-2xl p-4 hover:border-primary/40 hover:shadow-lg transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+        className="card-hover block h-full glass rounded-2xl p-4 hover:border-primary/40 hover:shadow-lg transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
         <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label(workout.type)}</p>
         <h3 className="font-semibold leading-snug mt-1 line-clamp-2">{workout.title || workout.name}</h3>
         <div className="flex items-center gap-3 mt-3 text-xs text-muted-foreground">

@@ -1,11 +1,15 @@
-import { useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Droplets, X, CheckCircle2, Frown, Annoyed, Meh, Smile, Laugh, BatteryWarning, BatteryLow, BatteryMedium, BatteryFull, Zap, Sparkles } from 'lucide-react'
 import { db } from '@/lib/firestore'
-import { doc, setDoc } from 'firebase/firestore/lite'
+import { doc, getDoc, setDoc } from 'firebase/firestore/lite'
 import { localDateStr } from '@/lib/utils'
 import { track } from '@/lib/usageAnalytics'
+import { useAuth } from '@/lib/AuthContext'
+import { isHealthConnectSupported } from '@/lib/nativeHealth'
+import { isHealthDeviceConnected } from '@/lib/healthDevice'
 import useFocusTrap from '@/hooks/useFocusTrap'
 import useGroundedInsight from '@/hooks/useGroundedInsight'
 
@@ -43,6 +47,8 @@ function Choice({ active, onClick, children, className = '' }) {
 }
 
 export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
+  const { userData } = useAuth()
+  const navigate = useNavigate()
   const [sleepHours, setSleepHours] = useState(7.5)
   const [sleepTouched, setSleepTouched] = useState(false)
   const [sleepFeel, setSleepFeel] = useState(null)
@@ -66,6 +72,35 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
   }
   useFocusTrap(contentRef, open, onDismiss)
 
+  // Health Connect state for this device/account, mirroring the Health tab:
+  // the local marker proves this phone holds the grants.
+  const hcSupported = isHealthConnectSupported()
+  const accountConnected = Boolean(userData?.health_connected_at)
+    || Object.values(userData?.health_metrics || {}).some((state) => state === 'granted')
+  const hcConnected = hcSupported && accountConnected && isHealthDeviceConnected(userId)
+
+  // When Health Connect already synced last night's sleep, prefill the
+  // slider with it instead of making the user re-enter a known value.
+  useEffect(() => {
+    if (!open || !userId || !hcConnected) return undefined
+    let cancelled = false
+    ;(async () => {
+      try {
+        const snap = await getDoc(doc(db, 'users', userId, 'healthLogs', localDateStr()))
+        if (cancelled || !snap.exists()) return
+        const log = snap.data() || {}
+        const fromHealth = log.sources?.sleep_duration_hours === 'health_connect'
+          || log.sources?.sleep === 'health_connect'
+        const hours = Number(log.sleep_duration_hours)
+        if (fromHealth && Number.isFinite(hours) && hours > 0) {
+          setSleepHours(Math.min(12, Math.max(3, hours)))
+          setSleepTouched(true)
+        }
+      } catch { /* manual entry still works without the prefill */ }
+    })()
+    return () => { cancelled = true }
+  }, [open, userId, hcConnected])
+
   const insightFacts = useMemo(() => result?.facts || {}, [result])
   const insightFallback = useMemo(() => (result ? `${result.title} ${result.body}` : ''), [result])
   const { data: aiTip } = useGroundedInsight({
@@ -82,6 +117,14 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
   }
 
   const answered = sleepTouched || sleepFeel || energy || food || soreness || stress || jointPain || water > 0
+
+  // Skipping counts as "seen today" so the first-open prompt does not nag
+  // again until tomorrow. The sheet can still be opened manually any time.
+  const skipToday = () => {
+    try { localStorage.setItem('xfit_checkin_date', localDateStr()) } catch {}
+    track('checkin_skipped')
+    onDismiss?.()
+  }
 
   const save = async () => {
     if (saving) return
@@ -121,7 +164,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
             onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-labelledby="daily-checkin-title"
             tabIndex={-1}
-            className="w-full sm:max-w-md bg-card border border-border/60 rounded-t-3xl sm:rounded-3xl p-5 max-h-[min(92dvh,44rem)] overflow-y-auto overscroll-contain focus:outline-none"
+            className="w-full sm:max-w-md glass rounded-t-3xl sm:rounded-3xl p-5 max-h-[min(92dvh,44rem)] overflow-y-auto overscroll-contain focus:outline-none"
             style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
 
             <div className="flex items-center justify-between mb-4">
@@ -150,7 +193,22 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
             ) : (
               <div className="space-y-5">
                 <div className="rounded-xl bg-secondary/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
-                  Manual check-in only. No health source is connected yet, so nothing is read automatically — connect Apple Health or Google Health when you want step-based XP.
+                  {hcConnected ? (
+                    <>Google Health Connect is linked on this phone — last night&rsquo;s sleep filled in automatically when available. Your answers add how you feel today, and Uttar AI uses them to personalize today&rsquo;s workout.</>
+                  ) : hcSupported ? (
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span>Not linked yet: connect Google Health Connect in Insights and sleep/steps sync automatically. Your answers here still personalize today&rsquo;s workout.</span>
+                      <button
+                        type="button"
+                        onClick={() => { onDismiss?.(); navigate('/insights?tab=overview') }}
+                        className="font-semibold text-accent-ink underline-offset-2 hover:underline"
+                      >
+                        Connect in Insights
+                      </button>
+                    </span>
+                  ) : (
+                    <>Your answers personalize today&rsquo;s workout suggestion — Uttar AI factors in how you slept, your energy, and any soreness.</>
+                  )}
                 </div>
                 <Row title="Sleep" hint={sleepTouched ? `${sleepHours} h` : 'Slide to set hours'}>
                   <input type="range" min="3" max="12" step="0.5" value={sleepHours} aria-label="Hours slept"
@@ -213,6 +271,10 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
                 <button onClick={save} disabled={saving || !answered}
                   className="w-full min-h-[48px] rounded-2xl primary-gradient text-primary-foreground font-semibold disabled:opacity-40 active:scale-[0.98] transition-transform">
                   {saving ? 'Saving…' : 'Save check-in'}
+                </button>
+                <button onClick={skipToday}
+                  className="w-full min-h-[44px] rounded-2xl text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/60 active:scale-[0.98]">
+                  Skip for today
                 </button>
               </div>
             )}

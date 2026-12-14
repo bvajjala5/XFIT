@@ -680,9 +680,9 @@ export default function Ranks() {
           <p className="text-sm text-muted-foreground">Opt-in leaderboards</p>
         </header>
         <GlassCard className="space-y-2">
-          <p className="text-sm font-semibold">Leaderboards are not open yet</p>
+          <p className="text-sm font-semibold">Leaderboards are currently off</p>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Rank opens soon for opted-in users. Your workouts and health sync keep working as normal in the meantime.
+            Rank is turned off at the moment. Your workouts and health sync keep working as normal.
           </p>
         </GlassCard>
         {howXpWorks}

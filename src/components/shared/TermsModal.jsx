@@ -93,7 +93,7 @@ export default function TermsModal({ userId, onDismiss }) {
               </p>
             </div>
 
-            <div className="mt-7 w-full space-y-3 rounded-3xl border border-border/50 bg-card/70 p-5 text-left backdrop-blur-md">
+            <div className="mt-7 w-full space-y-3 rounded-3xl glass border-border/50 bg-card/70 p-5 text-left backdrop-blur-md">
               {[
                 'We collect fitness data to power your experience',
                 'Your data is stored securely on Google Firebase',

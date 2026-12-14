@@ -113,7 +113,7 @@ export default function Badges({ logs = [], streak = 0 }) {
   const unlockedCount = unlocked.size;
 
   return (
-    <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-4">
+    <div className="glass rounded-3xl p-5 space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-bold text-sm">Badges</h3>

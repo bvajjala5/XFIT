@@ -24,7 +24,7 @@ export default function MuscleBodyMap({ logs = [], rangeLabel = 'This week' }) {
   if (!logs.length) return null;
 
   return (
-    <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-4">
+    <div className="glass rounded-3xl p-5 space-y-4">
       <div>
         <h3 className="font-bold text-sm">Muscles trained</h3>
         <p className="text-[11px] text-muted-foreground">Front and back · {rangeLabel}</p>

@@ -55,7 +55,7 @@ export default function ShortOnTimeCard({ workout, durationMinutes }) {
   });
 
   return (
-    <section aria-label="Shorter workout option" className="bg-card border border-border/50 rounded-3xl p-4 space-y-3">
+    <section aria-label="Shorter workout option" className="glass rounded-3xl p-4 space-y-3">
       <div className="flex items-start gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-accent-ink">
           <Clock className="h-4 w-4" aria-hidden="true" />

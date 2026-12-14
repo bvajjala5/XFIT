@@ -131,7 +131,7 @@ export default function Stats({ embedded = false } = {}) {
           { label: 'Streak',   value: streak,           color: 'text-orange-400', icon: Flame    },
           { label: 'Best Week',value: bestWeek,      color: 'text-green-400',  icon: Trophy   },
         ].map(({ label, value, color, icon: Icon }) => (
-          <div key={label} className="bg-card border border-border/60 rounded-2xl p-4 flex flex-col gap-1">
+          <div key={label} className="glass rounded-2xl p-4 flex flex-col gap-1">
             <Icon className={`w-4 h-4 ${color} mb-1`} />
             <div className={`text-2xl font-black ${color}`}>{value}</div>
             <div className="text-[11px] text-muted-foreground font-medium">{label}</div>
@@ -143,7 +143,7 @@ export default function Stats({ embedded = false } = {}) {
           { label: 'Total Minutes',  value: totalMins,  color: 'text-blue-400',   icon: Clock      },
           { label: 'Total Calories', value: totalCals,  color: 'text-orange-400', icon: TrendingUp },
         ].map(({ label, value, color, icon: Icon }) => (
-          <div key={label} className="bg-card border border-border/60 rounded-2xl p-4 flex flex-col gap-1">
+          <div key={label} className="glass rounded-2xl p-4 flex flex-col gap-1">
             <Icon className={`w-4 h-4 ${color} mb-1`} />
             <div className={`text-2xl font-black ${color}`}>{value}</div>
             <div className="text-[11px] text-muted-foreground font-medium">{label}</div>
@@ -156,7 +156,7 @@ export default function Stats({ embedded = false } = {}) {
       </p>
 
       {/* Activity chart */}
-      <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-4">
+      <div className="glass rounded-3xl p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h3 className="font-bold text-sm">Activity</h3>
@@ -185,7 +185,7 @@ export default function Stats({ embedded = false } = {}) {
       </div>
 
       {/* Weekly chart */}
-      <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-4">
+      <div className="glass rounded-3xl p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h3 className="font-bold text-sm">Weekly Volume</h3>
@@ -220,7 +220,7 @@ export default function Stats({ embedded = false } = {}) {
 
       {/* Workout type breakdown */}
       {typeEntries.length > 0 && (
-        <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-3">
+        <div className="glass rounded-3xl p-5 space-y-3">
           <h3 className="font-bold text-sm">Workout Types</h3>
           <div className="space-y-2.5">
             {typeEntries.map(([type, count]) => (
@@ -245,7 +245,7 @@ export default function Stats({ embedded = false } = {}) {
 
       {/* Recent workouts */}
       {rangeLogs.slice(0,5).length > 0 && (
-        <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-3">
+        <div className="glass rounded-3xl p-5 space-y-3">
           <h3 className="font-bold text-sm">Recent Workouts</h3>
           <div className="space-y-2">
             {rangeLogs.slice(0,5).map(log => {

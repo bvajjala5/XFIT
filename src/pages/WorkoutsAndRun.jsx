@@ -202,7 +202,7 @@ export default function WorkoutsAndRun() {
 
       {/* Collapsible filters — hidden by default so the grid fits the screen */}
       {filtersOpen && (
-        <div id="workout-filters" className="space-y-3 rounded-2xl border border-border/60 bg-card/60 p-3">
+        <div id="workout-filters" className="space-y-3 rounded-2xl glass p-3">
           <div>
             <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Type</p>
             <div className="flex flex-wrap gap-1.5">
@@ -239,7 +239,7 @@ export default function WorkoutsAndRun() {
       {isLoading && (
         <div className="grid grid-cols-2 gap-3">
           {[1,2,3,4,5,6].map(i => (
-            <div key={i} className="bg-card border border-border/60 rounded-2xl overflow-hidden">
+            <div key={i} className="glass rounded-2xl overflow-hidden">
               <div className="w-full h-36 animate-pulse bg-secondary/60" />
               <div className="p-3 space-y-2">
                 <div className="h-4 w-3/4 animate-pulse bg-secondary/60 rounded-xl" />

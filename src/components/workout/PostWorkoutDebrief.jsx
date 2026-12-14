@@ -64,7 +64,7 @@ export default function PostWorkoutDebrief({ workout, totalTime = 0, calories = 
   });
 
   return (
-    <div className="rounded-2xl border border-border/50 bg-card/70 px-3 py-2 text-left">
+    <div className="rounded-2xl glass px-3 py-2 text-left">
       <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
         <Sparkles className="h-3 w-3 text-accent-ink" /> Post-workout debrief
       </p>

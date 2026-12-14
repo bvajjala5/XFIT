@@ -277,7 +277,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
               ))}
               <li className="flex items-start gap-2 pt-1 text-[10px] leading-relaxed text-muted-foreground">
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-500" />
-                Active calories, resting heart rate and sleep quality are not synced yet and stay manual.
+                Active calories, resting heart rate and sleep quality are not synced — enter those manually.
               </li>
             </ul>
           )}
@@ -346,7 +346,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
 
           {HEALTH_METRICS.some((metric) => metric.enabled === false) && (
             <p className="text-[10px] leading-relaxed text-muted-foreground">
-              Active calories are not available yet, so that card stays manual.
+              Active calories aren&rsquo;t synced from Health Connect, so that card stays manual.
             </p>
           )}
 

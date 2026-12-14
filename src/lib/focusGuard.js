@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 // Thin wrapper around the native UttarFocusGuard plugin (Android only,
-// Focus Mode V2 skeleton — see docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md).
+// Focus Mode app locking — see docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md).
 // Every function returns { ok, ... } and never throws. The plugin is
 // registered by name only, so the web build carries no native module and
 // the wrapper degrades to { ok:false, reason:'unsupported' } off-Android.

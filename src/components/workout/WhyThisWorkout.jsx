@@ -55,7 +55,7 @@ export default function WhyThisWorkout({ workout, durationMinutes }) {
   });
 
   return (
-    <div className="bg-card border border-border/50 rounded-3xl p-4">
+    <div className="glass rounded-3xl p-4">
       <div className="flex items-start gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-accent-ink">
           <Sparkles className="h-4 w-4" aria-hidden="true" />

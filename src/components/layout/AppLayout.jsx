@@ -138,6 +138,7 @@ export default function AppLayout() {
         onClick={tabHaptic}
         aria-current={isActive ? 'page' : undefined}
         data-active={isActive ? 'true' : undefined}
+        data-tour-nav={path}
         className="nav-tab">
         {isActive && (
           <motion.span
@@ -217,6 +218,7 @@ export default function AppLayout() {
           onFocus={preloadUttarAI}
           aria-label="Open Uttar AI coach"
           aria-haspopup="dialog"
+          data-tour-nav="ai"
           data-active={aiOpen ? 'true' : undefined}
           data-active-tab={activeTab}
           className="nav-ai-action"

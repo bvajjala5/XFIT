@@ -16,6 +16,9 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/lib/AuthContext'
+import { db } from '@/lib/firestore'
+import { doc, getDoc } from 'firebase/firestore/lite'
+import { localDateStr } from '@/lib/utils'
 import { callAI } from '@/lib/ai'
 import { parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
@@ -96,7 +99,45 @@ const FITNESS_GOAL_LABELS = {
   flexibility: 'improve flexibility',
 }
 
-function buildContext(userData) {
+const CHECKIN_SCALE_LABELS = {
+  sleepFeel: ['Awful', 'Poor', 'Okay', 'Good', 'Great'],
+  energy: ['Drained', 'Low', 'Okay', 'Good', 'Charged'],
+  soreness: ['None', 'Light', 'Some', 'Sore', 'Very sore'],
+  stress: ['Calm', 'Okay', 'Tense', 'Stressed', 'High'],
+}
+
+/** One-line summary of today's check-in answers, when the user filled one in. */
+function checkinContextLines(checkin) {
+  if (!checkin) return []
+  const lines = []
+  const scale = (field) => {
+    const value = checkin[field]
+    return Number.isInteger(value) && CHECKIN_SCALE_LABELS[field][value - 1]
+      ? CHECKIN_SCALE_LABELS[field][value - 1]
+      : null
+  }
+  const bits = []
+  if (Number.isFinite(Number(checkin.sleepHours)) && checkin.sleepHours != null) {
+    bits.push(`slept ${checkin.sleepHours}h${scale('sleepFeel') ? ` (feels ${scale('sleepFeel')})` : ''}`)
+  } else if (scale('sleepFeel')) bits.push(`sleep feels ${scale('sleepFeel')}`)
+  if (scale('energy')) bits.push(`energy ${scale('energy').toLowerCase()} right now`)
+  if (scale('soreness')) bits.push(`soreness ${scale('soreness').toLowerCase()}`)
+  if (scale('stress')) bits.push(`stress ${scale('stress').toLowerCase()}`)
+  if (checkin.jointPain) bits.push('reported joint pain today — avoid loading painful joints')
+  if (checkin.nutritionOnTrack) bits.push(`nutrition on track yesterday: ${checkin.nutritionOnTrack}`)
+  if (Number.isFinite(Number(checkin.hydrationGlasses)) && checkin.hydrationGlasses != null) {
+    bits.push(`${checkin.hydrationGlasses} glasses of water so far today`)
+  }
+  if (bits.length) {
+    lines.push(`Today's check-in: ${bits.join(', ')}`)
+    if (Number.isFinite(Number(checkin.readiness))) {
+      lines.push(`Readiness score today: ${checkin.readiness}/100 — scale today's suggested workout intensity to match`)
+    }
+  }
+  return lines
+}
+
+function buildContext(userData, checkin = null) {
   if (!userData) return ''
   const parts = []
   const focus = FITNESS_GOAL_LABELS[userData.fitness_goal] || userData.fitness_goal
@@ -134,6 +175,7 @@ function buildContext(userData) {
   if (dailySteps != null) parts.push(`Step target: ${dailySteps} per day`)
   if (weeklyDistance != null) parts.push(`Weekly distance target: ${weeklyDistance} miles`)
   if (minsPerSession != null) parts.push(`Preferred session length: ${minsPerSession} minutes`)
+  parts.push(...checkinContextLines(checkin))
   return parts.join('\n')
 }
 
@@ -353,7 +395,23 @@ export default function UttarAI({ onClose, prefill = null }) {
     if (MODE_IDS.has(prefill?.mode)) setMode(prefill.mode)
   }
 
-  const context = useMemo(() => buildContext(userData), [userData])
+  // Today's check-in answers (if any) personalize every AI reply this
+  // session — workout intensity especially follows readiness/soreness.
+  const [todayCheckin, setTodayCheckin] = useState(null)
+  const uid = user?.uid
+  useEffect(() => {
+    if (!uid) return undefined
+    let cancelled = false
+    ;(async () => {
+      try {
+        const snap = await getDoc(doc(db, 'users', uid, 'checkins', localDateStr()))
+        if (!cancelled && snap.exists()) setTodayCheckin(snap.data())
+      } catch { /* context simply stays goal-only */ }
+    })()
+    return () => { cancelled = true }
+  }, [uid])
+
+  const context = useMemo(() => buildContext(userData, todayCheckin), [userData, todayCheckin])
   const currentScreen = useMemo(
     () => describeLocation(location.pathname, location.search),
     [location.pathname, location.search]
@@ -662,7 +720,7 @@ export default function UttarAI({ onClose, prefill = null }) {
       <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
         {messages.length === 0 && (
           <div className="space-y-3 pt-2">
-            <div className="rounded-2xl border border-border/60 bg-card/75 p-3.5">
+            <div className="rounded-2xl glass p-3.5">
               <p className="text-sm leading-relaxed">
                 Hey{userData?.full_name ? ` ${String(userData.full_name).split(/\s+/)[0]}` : ''} — I can build workouts and weekly plans,
                 answer app questions, and help with training, nutrition, and recovery. You’re on {currentScreen}.

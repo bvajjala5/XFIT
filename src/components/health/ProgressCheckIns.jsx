@@ -94,7 +94,7 @@ function CheckInCard({ entry, unit, onDelete }) {
   ].filter(Boolean);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/60 bg-secondary/20">
+    <div className="overflow-hidden rounded-2xl glass">
       {entry.photo && (
         <img src={entry.photo} alt={`Progress check-in ${entry.date}`} className="h-44 w-full object-cover" />
       )}
@@ -255,7 +255,7 @@ export default function ProgressCheckIns({ userId }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-border/60 bg-secondary/20 p-4">
+      <div className="rounded-2xl glass p-4">
         <div className="flex items-start gap-2">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" />
           <div>
@@ -370,7 +370,7 @@ export default function ProgressCheckIns({ userId }) {
       </div>
 
       {chartData.length > 1 && (
-        <div className="rounded-2xl border border-border/60 bg-card p-4">
+        <div className="rounded-2xl glass p-4">
           <p className="text-xs font-bold">Trend</p>
           <ResponsiveContainer width="100%" height={150}>
             <LineChart data={chartData} margin={{ top: 8, right: 4, left: -28, bottom: 0 }}>

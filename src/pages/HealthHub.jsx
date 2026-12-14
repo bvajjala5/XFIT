@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/AuthContext';
 import GlassCard from '@/components/shared/GlassCard';
 import MealTracker from '@/components/nutrition/MealTracker';
 import ProgressCheckIns from '@/components/health/ProgressCheckIns';
-import { Footprints, Heart, Moon, Flame, Wind, Plus, Activity, Scale, TrendingDown, TrendingUp, Minus, BarChart3, Utensils, Route, RefreshCw, Trophy, Camera } from 'lucide-react';
+import { Footprints, Heart, Moon, Flame, Wind, Plus, Activity, Scale, TrendingDown, TrendingUp, Minus, BarChart3, Utensils, Route, Trophy, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -18,7 +18,7 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { localDateStr } from '@/lib/utils';
 import { computeXpPreview } from '@/lib/xpPreview';
 import { isHealthConnectSupported } from '@/lib/nativeHealth';
-import { connectHealth, loadHealthLog, syncHealthForUser } from '@/lib/healthSyncRunner';
+import { connectHealth, readHealthLastSyncMs } from '@/lib/healthSyncRunner';
 import { isHealthDeviceConnected } from '@/lib/healthDevice';
 import { toast } from 'sonner';
 import useFocusTrap from '@/hooks/useFocusTrap';
@@ -83,7 +83,7 @@ function WeightTracker({ userId }) {
   const trendColor = diff === null ? '' : diff > 0 ? 'text-red-400' : diff < 0 ? 'text-green-400' : 'text-muted-foreground';
 
   return (
-    <div className="bg-card border border-border/60 rounded-3xl p-5 space-y-5">
+    <div className="glass rounded-3xl p-5 space-y-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Scale className="text-accent-ink w-4 h-4" />
@@ -273,7 +273,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 pt-[var(--safe-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:items-center sm:pt-[max(1rem,var(--safe-top))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div ref={contentRef} role="dialog" aria-modal="true" aria-labelledby="health-log-title"
-        className="w-full bg-card rounded-t-3xl border border-border focus:outline-none sm:max-w-md sm:rounded-2xl"
+        className="w-full glass rounded-t-3xl focus:outline-none sm:max-w-md sm:rounded-2xl"
         style={{ maxHeight: '90dvh', overflowY: 'auto', paddingBottom: 'env(safe-area-inset-bottom)' }}
         tabIndex={-1}>
         
@@ -371,7 +371,6 @@ export default function HealthHub({ embedded = false } = {}) {
   const { user, userData, updateUserData } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [logModalOpen, setLogModalOpen] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [connecting, setConnecting] = useState(false);
   // Health Connect grants live on this device; the account flag alone is not
   // proof that a phone can read anything (it may have connected elsewhere).
@@ -442,38 +441,6 @@ export default function HealthHub({ embedded = false } = {}) {
     }
   });
 
-  const syncNow = async () => {
-    if (!user || syncing) return;
-    setSyncing(true);
-    try {
-      const existingLog = await loadHealthLog(user.uid, today());
-      const result = await syncHealthForUser({
-        uid: user.uid,
-        existingLog,
-        reason: 'manual',
-        updateUser: updateUserData,
-      });
-
-      if (result.status === 'written') {
-        setDeviceConnected(true);
-        toast.success('Health data synced');
-        queryClient.invalidateQueries({ queryKey: ['health-log-today', user.uid] });
-      } else if (result.status === 'empty') {
-        setDeviceConnected(true);
-        toast('Nothing new to sync');
-      } else if (result.status === 'unavailable') {
-        toast.error('Health Connect is not available');
-      } else {
-        toast.error('Sync skipped');
-      }
-    } catch (error) {
-      console.error('Health sync failed:', error);
-      toast.error('Could not sync health data');
-    } finally {
-      setSyncing(false);
-    }
-  };
-
   const connectNow = async () => {
     if (!user || connecting) return;
     setConnecting(true);
@@ -543,6 +510,10 @@ export default function HealthHub({ embedded = false } = {}) {
   const accountHealthConnected = Boolean(userData?.health_connected_at)
     || Object.values(userData?.health_metrics || {}).some((state) => state === 'granted');
   const healthConnected = Boolean(deviceConnected && accountHealthConnected);
+  const lastSyncMs = readHealthLastSyncMs();
+  const lastSyncLabel = lastSyncMs
+    ? `Last synced ${new Date(lastSyncMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    : 'Auto-syncs when you open the app';
 
   const healthTabs = [
     { key: 'overview', label: 'Overview', blurb: 'Daily metrics', Icon: BarChart3 },
@@ -552,21 +523,19 @@ export default function HealthHub({ embedded = false } = {}) {
   ];
 
   const tabSwitcher = (
-    <div role="tablist" aria-label="Health sections" className="grid grid-cols-4 gap-1.5 rounded-2xl border border-border/60 bg-secondary/40 p-1.5">
+    <div role="tablist" aria-label="Health sections" className="grid grid-cols-4 gap-1 rounded-2xl border border-border/60 bg-secondary/40 p-1">
       {healthTabs.map(({ key, label, blurb, Icon }) => {
         const active = activeTab === key;
         return (
           <button key={key} id={`health-tab-${key}`} type="button" role="tab" aria-selected={active} aria-controls="health-panel"
             onClick={() => selectTab(key)}
-            className={`relative flex min-h-[58px] flex-col items-start gap-1 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:px-3 ${active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+            className={`relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
             {active && <span aria-hidden="true" className="absolute inset-0 rounded-xl bg-card shadow-sm ring-1 ring-border/60" />}
             <span className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${active ? 'bg-primary/15 text-accent-ink' : 'bg-secondary/70 text-muted-foreground'}`}>
               <Icon className="h-3.5 w-3.5" />
             </span>
-            <span className="relative z-10 min-w-0">
-              <span className="block text-xs font-bold leading-tight">{label}</span>
-              <span className="hidden text-[9px] leading-tight text-muted-foreground min-[380px]:block">{blurb}</span>
-            </span>
+            <span className="relative z-10 block max-w-full truncate text-[11px] font-bold leading-tight">{label}</span>
+            <span className="relative z-10 hidden text-[9px] leading-tight text-muted-foreground sm:block">{blurb}</span>
           </button>
         );
       })}
@@ -591,25 +560,25 @@ export default function HealthHub({ embedded = false } = {}) {
           <Activity className="text-accent-ink h-4 w-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold">
-              {healthConnected ? 'Health Connect sync' : 'Connect Health Connect'}
+              {healthConnected ? 'Health Connect auto-sync' : 'Connect Health Connect'}
             </p>
             <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
               {healthConnected
-                ? 'Read-only and on this device. Pull today’s steps, distance, heart rate, sleep and weight when you tap sync.'
-                : 'Access is granted per device. Allow Google Health on this phone to read your metrics.'}
+                ? `Read-only and on this device. Steps, distance, heart rate, sleep and weight refresh automatically — ${lastSyncLabel.toLowerCase()}.`
+                : 'Access is granted per device. Allow Google Health on this phone and your metrics sync automatically from then on.'}
             </p>
           </div>
-          <Button
-            type="button"
-            variant={healthConnected ? 'secondary' : 'default'}
-            size="sm"
-            onClick={healthConnected ? syncNow : connectNow}
-            disabled={syncing || connecting}
-            className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncing || connecting ? 'animate-spin' : ''}`} />
-            {healthConnected ? (syncing ? 'Syncing…' : 'Sync') : connecting ? 'Connecting…' : 'Connect'}
-          </Button>
+          {!healthConnected && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={connectNow}
+              disabled={connecting}
+              className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs"
+            >
+              {connecting ? 'Connecting…' : 'Connect'}
+            </Button>
+          )}
         </GlassCard>
       )}
     </>
@@ -642,8 +611,8 @@ export default function HealthHub({ embedded = false } = {}) {
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">{tabSwitcher}</div>
           {activeTab === 'overview' && (
-            <Button onClick={() => setLogModalOpen(true)} size="sm" className="h-10 shrink-0 gap-1.5 rounded-xl px-3">
-              <Plus className="w-4 h-4" /> Log
+            <Button onClick={() => setLogModalOpen(true)} size="sm" aria-label="Log health data" className="h-10 shrink-0 gap-1.5 rounded-xl px-3">
+              <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Log</span>
             </Button>
           )}
         </div>

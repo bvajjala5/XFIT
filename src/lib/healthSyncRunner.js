@@ -38,10 +38,30 @@ import {
 import { awardAfterWrite } from './socialAward';
 import {
   clearHealthDeviceConnected,
+  isHealthDeviceConnected,
   markHealthDeviceConnected,
 } from './healthDevice';
 
 const DISCONNECT_WINDOW_DAYS = 30;
+
+// Auto-sync bookkeeping: opening the app syncs Health Connect in the
+// background when the last successful sync is older than this, so there is
+// no manual Sync button to hunt for. Manual syncs reset the same clock.
+export const HEALTH_LAST_SYNC_KEY = 'xfit_hc_last_sync_ms';
+const AUTO_SYNC_MIN_INTERVAL_MS = 30 * 60 * 1000;
+
+export function readHealthLastSyncMs() {
+  try {
+    const value = Number(localStorage.getItem(HEALTH_LAST_SYNC_KEY));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function markHealthSyncNow() {
+  try { localStorage.setItem(HEALTH_LAST_SYNC_KEY, String(Date.now())); } catch {}
+}
 
 export async function loadHealthLog(uid, date) {
   if (!uid) return {};
@@ -133,6 +153,7 @@ export async function syncHealthForUser({
     state === 'granted' || state === 'no_data' || state === 'manual_kept');
   if (result.status === 'written' || readSucceeded) {
     markHealthDeviceConnected(uid);
+    markHealthSyncNow();
   }
 
   if (result.status === 'written') {
@@ -141,6 +162,27 @@ export async function syncHealthForUser({
     void awardAfterWrite({ kind: 'health', date: result.date });
   }
   return result;
+}
+
+/**
+ * Background sync on app open: only when this device is linked and the last
+ * successful sync is stale. Safe to call on every app start — it no-ops on
+ * web/iOS, on unlinked devices, and inside the throttle window.
+ */
+export async function maybeAutoSyncHealth(uid, { updateUser } = {}) {
+  if (!uid || !isHealthConnectSupported()) return { status: 'skipped', reason: 'unsupported' };
+  if (!isHealthDeviceConnected(uid)) return { status: 'skipped', reason: 'not_connected' };
+  const lastSyncMs = readHealthLastSyncMs();
+  if (lastSyncMs && Date.now() - lastSyncMs < AUTO_SYNC_MIN_INTERVAL_MS) {
+    return { status: 'skipped', reason: 'fresh' };
+  }
+  const existingLog = await loadHealthLog(uid, localDateKey(new Date()));
+  return syncHealthForUser({
+    uid,
+    existingLog,
+    reason: 'foreground',
+    updateUser,
+  });
 }
 
 /**

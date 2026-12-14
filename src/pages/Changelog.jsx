@@ -23,7 +23,7 @@ const RELEASES = [
     items: [
       'Profile now opens as the full-screen sheet from every entry point — the avatar, health links, the Rank page and Focus Mode — instead of sometimes landing inside the tab layout.',
       'Rank no longer shows a back arrow, since it already has its own tab.',
-      'Focus Mode now uses dropdowns for the movement and the rep target. Only eligible movements are listed, so a future native build can match what you actually did instead of guessing from free text or a misspelling.',
+      'Focus Mode now uses dropdowns for the movement and the rep target. Only eligible movements are listed, so the movement you pick is recorded exactly, instead of guessing from free text or a misspelling.',
       'Focus Mode now counts reps with the on-device camera and completes the check-in automatically at your target. The manual +/- buttons are gone for eligible movements, and no video or landmarks leave your phone.',
       'Focus Mode, Workout History and Personal Records now open as their own full-screen pages without the tab bar, with a back arrow that returns to the full-screen Profile.',
       'Food logging has a new “Log from a photo” option for meals without a barcode. The photo is sent to Uttar AI (Google Gemini) to identify foods, then discarded; every item and gram amount is matched to the local food database and you review it before it is added. Barcode scanning and search are unchanged.',
@@ -37,8 +37,8 @@ const RELEASES = [
     items: [
       'Profile now has a Health data card with separate Connect options for Apple Health and Google Health, so you can choose one or both. Your choice is remembered on this device and in your profile.',
       'A one-time notification reminds you to connect Apple Health or Google Health after setup; it disappears on its own instead of sitting on Home. Turning on the leaderboard now requires a connected health source, because step-based XP and the Rank tab need one.',
-      'Profile now has Focus Mode (in-app only): a manual check-in gate with honest copy and an off switch. It does not lock other apps yet, and emergency calling is never blocked.',
-      'The Rank preview now explains friend codes, leagues instead of a raw top-100, and the block/report/profile-visibility controls that will arrive with the social layer. Nothing is shared publicly yet.',
+      'Profile now has Focus Mode (in-app only): a manual check-in gate with honest copy and an off switch. It does not lock other apps, and emergency calling is never blocked. (App locking in the Android app followed — see the 2026-12-13 entry above.)',
+      'The Rank preview now explains friend codes, leagues instead of a raw top-100, and the block/report/profile-visibility controls that arrived with the social layer on 2026-12-13 (see above).',
       'Health sync copy now says Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) explicitly, and repeats that access stays opt-in, read-only and on-device.',
       'Stats empty states now explain that a wider date range may help, and a note clarifies that streak is always live while the other totals follow the selected range.',
     ],
@@ -121,7 +121,7 @@ const RELEASES = [
       'Share buttons now open the device share sheet with a real link; on desktop they copy the link instead of failing. Custom workouts can also be shared from the three-dot menu in Workouts.',
       'Shared workout links open a preview anyone can add to their own workouts. The link carries the workout itself, so nothing is published to the community list without your say-so.',
       'Removed an invalid metadata link and added a real Android asset-links file so app links and a TWA can verify.',
-      'Import and export tools now live under Profile → Advanced / Data tools instead of cluttering the Run and Workouts screens. Native health sync will stay opt-in and permission-based when it ships.',
+      'Import and export tools now live under Profile → Advanced / Data tools instead of cluttering the Run and Workouts screens. Native health sync in the Android app is opt-in and permission-based.',
       'Uttar AI stays included with every account — no payment, subscription, or top-up is required.',
       'Added an Admin Control Hub analytics view for AI usage, engagement, retention, runs, nutrition, reliability and safety. Health data appears only as counts — never raw values.',
     ],
@@ -162,7 +162,7 @@ export default function Changelog() {
       <main className="mx-auto max-w-2xl space-y-6 px-6 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-sm leading-relaxed text-muted-foreground">
         <p className="text-xs">Uttar Fitness is a newer app. This page is our honest record of what shipped, not a marketing claim.</p>
         {RELEASES.map((release) => (
-          <section key={release.date} className="space-y-2 rounded-2xl border border-border/60 bg-card/50 p-4">
+          <section key={release.date} className="space-y-2 rounded-2xl glass p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-base font-semibold text-foreground">{release.title}</h2>
               <time className="text-xs text-muted-foreground">{release.date}</time>
