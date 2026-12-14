@@ -10,6 +10,32 @@ import { findBestExerciseDbMatch } from '@/lib/exercisedb';
 // so they work offline and follow the chosen accent immediately.
 const VECTOR_DEMOS = new Set(['Freehand_Jump_Squat']);
 
+// Local Vital 1080p preview pack (website demo). Matched by normalized name.
+const VITAL_DEMOS = (() => {
+  const entries = [
+    ['0028', 'lever lying leg curl'],
+    ['0036', 'dumbbell biceps curl'],
+    ['0085', 'barbell clean-grip front squat'],
+    ['0151', 'lever chest press'],
+    ['0154', 'dumbbell incline one arm lateral raise'],
+    ['0168', 'lever leg extension'],
+    ['0194', 'close-grip push-up (on knees)'],
+    ['0211', 'nordic hamstring curl'],
+    ['0262', 'triceps dip'],
+  ];
+  const norm = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const map = new Map();
+  for (const [id, name] of entries) map.set(norm(name), `/vital-demos/1080/${id}.mp4`);
+  // Friendly aliases matching common workout naming.
+  map.set(norm('close grip push up on knees'), '/vital-demos/1080/0194.mp4');
+  map.set(norm('barbell clean grip front squat'), '/vital-demos/1080/0085.mp4');
+  return map;
+})();
+const normVital = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function findVitalDemo(name) {
+  return VITAL_DEMOS.get(normVital(name)) || null;
+}
+
 const isWeb = () => typeof window !== 'undefined' && !window?.Capacitor?.isNativePlatform?.();
 
 // The exercise index (~60 KB) is loaded lazily the first time a workout starts, not with the main bundle.
@@ -60,12 +86,14 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const [gifState, setGifState] = useState({ status: 'idle', match: null, error: '' }); // idle|loading|ready|error
   const [showGif, setShowGif] = useState(false);
   const gifReq = useRef(0);
+  const [vitalPlaying, setVitalPlaying] = useState(true);
 
   useEffect(() => { loadMatcher().then(setMatcher).catch(() => setIndexFailed(true)); }, []);
 
   const matches = useMemo(() => (matcher ? matcher.findAll(exerciseName) : null), [matcher, exerciseName]);
   const current = matches?.[Math.min(alt, (matches?.length || 1) - 1)] || null;
   const isVector = !!current && VECTOR_DEMOS.has(current.id);
+  const vitalSrc = findVitalDemo(exerciseName) || (current ? findVitalDemo(current.name) : null);
 
   // New exercise → reset demo state.
   const [prevName, setPrevName] = useState(exerciseName);
@@ -150,17 +178,21 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   if (!exerciseName) return null;
 
   // No demo available (or it failed to load) → the original muscle diagram, exactly as before.
-  if (indexFailed || (!isVector && imgFailed) || (matches && matches.length === 0)) {
+  if (!vitalSrc && (indexFailed || (!isVector && imgFailed) || (matches && matches.length === 0))) {
     return <MuscleMapModel exerciseName={exerciseName} scale={compact ? 0.72 : 1} />;
   }
 
   // Still loading the index (or photos): reserve the space so the layout doesn't jump.
-  if (!matches || !current || (!isVector && !ready)) {
+  if (!vitalSrc && (!matches || !current || (!isVector && !ready))) {
     return <div className={`mx-auto rounded-2xl bg-white/5 animate-pulse ${compact ? 'w-[var(--player-demo,210px)] max-w-full aspect-[10/11]' : 'w-full max-w-sm aspect-[3/2]'}`} aria-hidden="true" />;
   }
 
   const gifActive = showGif && gifState.status === 'ready' && gifState.match?.gifUrl;
   const gifLoading = showGif && gifState.status === 'loading';
+  const hasFrames = !!current?.frames?.length;
+  const primary = current?.primary || [];
+  const secondary = current?.secondary || [];
+  const demoName = current?.name || exerciseName;
 
   return (
     <div className={`mx-auto ${compact ? 'w-[var(--player-demo,210px)] max-w-full space-y-[var(--player-gap,8px)]' : 'w-full max-w-sm space-y-4'}`}>
@@ -184,28 +216,44 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
           <div
             className={`relative w-full rounded-2xl overflow-hidden bg-white/5 ${isVector ? 'aspect-[10/11]' : 'aspect-square'}`}
           >
-            {isVector ? (
+            {vitalSrc ? (
+              <video
+                key={vitalSrc}
+                src={vitalSrc}
+                className="absolute inset-0 h-full w-full object-contain bg-[#141414]"
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                ref={(el) => {
+                  if (!el) return;
+                  if (vitalPlaying) el.play().catch(() => {});
+                  else el.pause();
+                }}
+              />
+            ) : isVector ? (
               <JumpSquatDemo
                 compact={compact}
                 reduced={reduced}
-                primary={current.primary}
-                secondary={current.secondary}
+                primary={primary}
+                secondary={secondary}
               />
             ) : gifActive ? (
               <img
                 src={gifState.match.gifUrl}
-                alt={`${current.name} smooth demo`}
+                alt={`${demoName} smooth demo`}
                 loading="lazy"
                 decoding="async"
                 draggable={false}
                 className="absolute inset-0 h-full w-full object-contain bg-white/5 p-1"
               />
-            ) : (
+            ) : hasFrames ? (
               <>
                 {!ready && <div className="absolute inset-0 animate-pulse bg-white/5" />}
                 {current.frames.map((url, i) => (
                   <img
-                    key={url} src={url} alt={`${current.name} - ${i === 0 ? 'start' : 'end'} position`}
+                    key={url} src={url} alt={`${demoName} - ${i === 0 ? 'start' : 'end'} position`}
                     draggable={false}
                     className="absolute inset-0 w-full h-full object-cover transition-[opacity,transform] duration-700 ease-in-out"
                     style={{
@@ -222,9 +270,9 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                   </div>
                 )}
               </>
-            )}
+            ) : null}
 
-            {gifLoading && (
+            {gifLoading && !vitalSrc && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-[1px]">
                 <div className="inline-flex items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-[11px] font-semibold text-white">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading smooth demo
@@ -233,7 +281,23 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
             )}
           </div>
 
-          {!isVector && isWeb() && (
+          {vitalSrc ? (
+            <div className="mt-2 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVitalPlaying((p) => !p)}
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+                aria-pressed={vitalPlaying}
+                aria-label={vitalPlaying ? 'Pause demo' : 'Play demo'}
+              >
+                {vitalPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                {vitalPlaying ? 'Pause' : 'Play'}
+              </button>
+              <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-primary/15 px-2.5 text-[10px] font-semibold text-accent-ink">
+                <Sparkles className="h-3 w-3" /> Vital 1080p
+              </span>
+            </div>
+          ) : !isVector && isWeb() && hasFrames ? (
             <div className="mt-2 flex items-center justify-center gap-2">
               <button
                 type="button"
@@ -256,9 +320,9 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                 {gifActive ? 'Start/End demo' : 'Smooth demo'}
               </button>
             </div>
-          )}
+          ) : null}
 
-          {showGif && gifState.status === 'error' && (
+          {!vitalSrc && showGif && gifState.status === 'error' && (
             <p className="mt-1.5 text-center text-[10px] text-muted-foreground">
               {gifState.error} Showing the start/end demo instead.
             </p>
@@ -269,15 +333,15 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
           <div className="flex justify-center">
             <MuscleMapModel
               exerciseName={exerciseName}
-              muscles={{ primary: current.primary, secondary: current.secondary }}
+              muscles={{ primary, secondary }}
             />
           </div>
         </Tabs.Content>
       </Tabs.Root>
 
-      {reduced && ready && !isVector && !gifActive && <p className="text-[10px] text-center text-muted-foreground">Use Play to switch between start and end position</p>}
+      {reduced && ready && !isVector && !gifActive && !vitalSrc && <p className="text-[10px] text-center text-muted-foreground">Use Play to switch between start and end position</p>}
 
-      {matches.length > 1 && (
+      {matches?.length > 1 && (
         <div className="flex flex-wrap justify-center gap-1.5">
           {matches.map((m, i) => (
             <button
@@ -289,12 +353,12 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
       )}
 
       {/* The compact player hides the chip list: the Body Map tab already shows muscles and cues. */}
-      {!compact && (
+      {!compact && (primary.length > 0 || secondary.length > 0) && (
         <div className="flex flex-wrap justify-center gap-1.5">
-          {current.primary.map((m) => (
+          {primary.map((m) => (
             <span key={`p-${m}`} className="text-[11px] px-2 py-0.5 rounded-full bg-primary/20 text-accent-ink font-medium">{prettyMuscle(m)}</span>
           ))}
-          {current.secondary.map((m) => (
+          {secondary.map((m) => (
             <span key={`s-${m}`} className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-muted-foreground">{prettyMuscle(m)}</span>
           ))}
         </div>
@@ -302,9 +366,8 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
       {!compact && (
         <p className="text-[10px] text-center text-muted-foreground">
-          Showing: {current.name} · {gifActive ? 'Smooth demo: ExerciseDB · Photos: ' : isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
-          <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline">Free Exercise DB</a>
-          {gifActive ? <span> (GIF via ExerciseDB)</span> : null}
+          Showing: {demoName} · {vitalSrc ? 'Vital 1080p demo' : gifActive ? 'Smooth demo: ExerciseDB · Photos: ' : isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
+          {!vitalSrc && <><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline">Free Exercise DB</a>{gifActive ? <span> (GIF via ExerciseDB)</span> : null}</>}
         </p>
       )}
     </div>
