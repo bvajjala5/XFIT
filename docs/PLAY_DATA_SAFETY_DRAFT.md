@@ -133,3 +133,35 @@ submitted.
   taken handle, award-after-leave). The test account and all its data were
   deleted and verified gone. Details: `docs/PLAY_RELEASE_NOTES_1.4.0.md`.
 
+
+---
+
+## 1.6.0 delta — Groups, challenges, progress check-ins (drafted 2026-12-13, not submitted)
+
+| New field | Play data type (already declared) | Live answers |
+| --- | --- | --- |
+| Progress check-ins: weight, waist/chest/arms/thighs, optional progress photo, note | Health info / Fitness info; Photos and videos → **Photos** | Collected, optional, **not shared**; App functionality / Personalization |
+| Group name, group code, member handles | Personal info → **User IDs**; Other user-generated content | Collected, optional, **not shared**; App functionality |
+| Challenge type, target, dates, per-member score | App activity → **App interactions**; Fitness info (derived totals) | Collected, optional, **not shared**; App functionality / Personalization |
+
+Why no new data category is needed:
+
+- Progress check-ins are stored only in `users/{uid}/progressCheckins` and the
+  rules allow the owner alone to read them. Photos are compressed on-device
+  before upload; no Cloud Storage bucket is used. Each check-in can be deleted
+  in-app and account deletion removes the whole subcollection.
+- Group and challenge docs are readable only by members
+  (`memberUids.hasAny([uid])`) and are server-written. Challenge scores are
+  derived from saved workouts and `health_connect`-sourced steps; manual
+  entries are excluded. No raw health values or photos leave the account.
+- Data shown to other opted-in users inside the app is *collected*, not
+  *shared with third parties*; the existing "No data shared with third
+  parties" answer stays accurate.
+
+Before upload:
+- [ ] Re-walk the live Data safety form and confirm the existing Health info,
+      Fitness info, Photos, User IDs and App interactions declarations cover
+      these fields (they did for 1.2.0/1.4.0).
+- [ ] Privacy policy §2, §5 and §13 updated (done in code).
+- [ ] Content rating needs no change: groups add no new interactive category
+      beyond the already-declared Users Interact / UGC reporting.

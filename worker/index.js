@@ -217,6 +217,13 @@ export default {
 
     const url = new URL(request.url);
     if (url.pathname.startsWith('/social/')) {
+      // Code-guessing endpoints get the same per-user limiter as the AI
+      // route; other social calls (awards, syncs) are ordinary app traffic.
+      const codeEndpoint = ['group-join', 'resolve-friend', 'friend-request']
+        .some((suffix) => url.pathname.endsWith(`/${suffix}`));
+      if (codeEndpoint && rateLimited(uid)) {
+        return json({ error: 'Too many attempts. Please wait a minute and try again.' }, 429, cors);
+      }
       const raw = await request.text();
       if (raw.length > MAX_BODY_CHARS) return json({ error: 'Request too large' }, 413, cors);
       let body = {};

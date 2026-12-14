@@ -16,7 +16,7 @@ import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import WeeklyAdjustSuggestion from '@/components/workout/WeeklyAdjustSuggestion'
 import useFocusTrap from '@/hooks/useFocusTrap'
 
-const card = 'bg-card border border-border/50 rounded-3xl'
+const card = 'glass rounded-3xl'
 const presetWeek = (p) => p.week.map((k) => (k ? TEMPLATES[k].label : 'Rest')).join(' · ')
 const workoutMinutes = (w = {}) => {
   let saved = null

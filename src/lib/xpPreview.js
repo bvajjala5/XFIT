@@ -21,7 +21,7 @@ export const XP_SECTION_CAPS = Object.freeze({
 });
 
 export const XP_PREVIEW_NOTE =
-  'Preview — XP is not saved until the leaderboard opens in 1.3.0.';
+  'Synced health values earn XP automatically once you join the leaderboard. Manual entries never do.';
 
 function isHealthSourced(source) {
   return source === HEALTH_CONNECT_SOURCE;

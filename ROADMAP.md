@@ -1,11 +1,39 @@
 # Uttar Fitness Roadmap
 
-_Last updated: 2026-12-06 (v4 published to closed testers; health-source choice, one-time health prompt, Focus Mode V1 in-app page, Rank preview safety/league copy, XP model spec and v5 release plan added as website-only groundwork; post-launch freemium option noted, not approved)._
+_Last updated: 2026-12-13 (1.5.0/vc11 live in closed testing; 1.6.0/vc12 implemented locally — friend groups, consistency challenges, private progress check-ins, device-scoped Health Connect, steadier camera reps and clearer Focus unlock messaging — not uploaded or submitted)._
 
 ## Current gate: closed testing
 
-Release `Closed test 1.0` (version code 3) was approved and published on
-2026-11-27 at 10:51 AM. The `Closed testing - Alpha` track is Active and this is
+Release `1.5.0` (version code 11) was approved and published to
+`Closed testing - Alpha` on 2026-12-13 at 2:23 PM, full rollout, 178
+countries/regions, managed publishing off. Production promotion is still
+untouched and held for explicit approval.
+
+**Next build — `1.6.0` (version code 12), implemented locally, not uploaded:**
+
+- Rank → Groups: one private group of up to 20 opted-in friends per user,
+  eight-character join code, owner/member controls, server-owned membership.
+- Consistency challenges: 7/14/30 days for workouts, active days or
+  health-synced steps; scores recomputed server-side on refresh; manual
+  entries never count.
+- Health Hub → Progress: private check-ins with weight, waist/chest/arms/thighs,
+  an optional compressed photo and a note. Stored only in the owner's account.
+- Health Connect connection state is device-scoped: a new phone shows
+  “Connect on this phone” instead of inheriting another device's Connected flag.
+- Focus Mode shows a live unlock countdown and re-lock time, persists whether
+  the completed session actually locked apps, and no longer shows the stale
+  “in-app only” line after a reload.
+- Camera rep counting smooths joint angles, relaxes squat/push-up/curl/press
+  thresholds and shows which half of the rep to do next.
+- Step XP copy now states 1 XP per 1,000 steps (max 20); 57 steps is correctly
+  0 XP.
+- Friend Remove/Block/Report moved from inline rows into a tap-triggered sheet.
+
+Do not upload vc12 or promote vc11 until the real-device test week and explicit
+approval. The vc11 build remains the live closed-test build.
+
+Earlier gate notes: *Release `Closed test 1.0` (version code 3) was approved and published on
+2026-11-27 at 10:51 AM.* The `Closed testing - Alpha` track is Active and this is
 its latest release. Play shows it as **Available to selected testers**.
 
 - Closed-test web opt-in link: `https://play.google.com/apps/testing/com.uttar.fitness`
@@ -263,7 +291,7 @@ passes and production access is approved, release in this order:
      stay limited to request modes and count-only events; no prompts, food
      names, file contents, or raw check-in values are recorded.
 
-3. **Then — Google Health Connect**
+3. **Then — Google Health Connect — shipped 1.2.0/1.3.0, device-scoped in 1.6.0**
    - Android-only; do not claim Apple Health support.
    - Explicit opt-in, read-only, on-device first.
    - Show the user’s own steps/workouts/sleep trends in Health/Insights.
@@ -271,15 +299,16 @@ passes and production access is approved, release in this order:
    - Update Data Safety before shipping, and replace the current planned-support
      note under **Connect a Fitness Device** only when the feature is real.
 
-4. **Then — Focus Mode V1**
+4. **Focus Mode V1 — shipped in 1.5.0 (vc11)**
    - Entry point: `Profile → Focus Mode`.
-   - Manual in-app check-in gate; honest copy that other apps are not yet
-     system-locked.
-   - Manual check-in remains available; no camera requirement.
+   - Manual in-app check-in gate plus camera rep completion; emergency
+     calling, the dialer, Settings, the launcher and Uttar itself are never
+     blocked. Android app locking uses Usage Access + overlay + a foreground
+     service, with a 10-second hold to end a session.
 
-5. **Later — Focus Mode V2 / camera verification**
-   - Android OS-level app lock only after Play policy/permission review for
-     usage access, overlay, and foreground service. Emergency calling stays
+5. **Later — Focus Mode V2 / camera verification — camera reps shipped in 1.5.0**
+   - Android OS-level app lock is live (Usage Access + overlay + foreground
+     service) after Play policy/permission review. Emergency calling stays
      reachable.
    - iOS Screen Time/Shield only after Family Controls entitlement approval;
      shield extension cannot run the camera, so it deep-links back to Uttar.
@@ -289,13 +318,12 @@ passes and production access is approved, release in this order:
      user.
 
 6. **v6 — opt-in XP, leaderboard, and richer Insights**
-   - Depends on Health Connect from the previous stage for any step/activity XP.
+   - Shipped in 1.4.0 (social/XP), 1.5.0 (Focus) and 1.6.0/vc12 (groups,
+     consistency challenges, private progress check-ins, device-scoped
+     Health Connect). Insights range filter and muscle-group body map remain
+     open.
    - Workout XP is awarded server-side from successful log writes only; manual
-     stats never earn XP.
-   - Friends first, then groups, then an opt-in/anonymous global or league board.
-   - Rank tab appears only after the user opts in; Profile moves to a Home avatar.
-   - Stats range filter and muscle-group body map ship in Insights.
-   - Full scope and safety rules are in the v6 section below.
+     stats never earn XP. Steps earn 1 XP per 1,000 (max 20).
 
 Google Health Connect and OS-level Focus Mode are deliberately **not** in v4.
 
@@ -473,7 +501,7 @@ This can be designed and implemented as website-only work after v4 review, but
 it should ship in the native v5 bundle after production access approval. Do not
 add it to the already-published v4 release.
 
-## v6 — opt-in leaderboard, XP, and richer Insights (planned, not started)
+## v6 — opt-in leaderboard, XP, and richer Insights (shipped across 1.4.0–1.6.0)
 
 **Implementation plan drafted 2026-12-12:** `docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md`
 renumbers this work to 1.4.0 social (versionCode 10) + 1.5.0 Focus Mode V2 Android

@@ -4,6 +4,20 @@ import usePageMeta from '@/hooks/usePageMeta';
 
 const RELEASES = [
   {
+    date: '2026-12-13',
+    title: 'Friend groups, private check-ins, sharper Focus',
+    items: [
+      'Rank has a new Groups tab: create a private group of up to 20 friends, share its eight-character code, and see each member’s XP. One group at a time keeps the list easy to read and leave.',
+      'Consistency challenges let a group run a 7, 14 or 30-day target for workouts, active days, or health-synced steps. Scores are counted on our servers from saved workouts and synced health data only — manual entries never count. Tap refresh to update the board.',
+      'Health Hub has a new Progress tab for private progress check-ins: weight, waist, chest, arms and thighs, an optional photo and a note. Everything stays in your account and is never shown to friends or on a leaderboard. Add a photo, save it compressed on your device, and delete any check-in with one tap.',
+      'Health Connect now connects per device. If the account was connected on another phone, this device shows “Connect on this phone” instead of a misleading Connected state, and a successful sync marks the device as ready.',
+      'Focus Mode now shows a live countdown for the unlock window and the exact time your chosen apps lock again. A completed check-in no longer says “in-app only” after a reload when apps were actually locked; a check-in without app locking now says so plainly.',
+      'Camera rep counting is steadier: joint angles are smoothed, the squat, push-up, curl and press thresholds are more forgiving, and the live cue tells you which half of the rep to do next. A single odd frame no longer flickers the counter.',
+      'Health Hub is simpler: the old “Connect a Fitness Device” card is replaced by one compact sync/connect control.',
+      'Step XP is now explained in place: steps earn 1 XP per 1,000 steps (max 20), so a short walk under 1,000 steps is still 0 XP. That is intended, not a bug.',
+    ],
+  },
+  {
     date: '2026-12-06',
     title: 'Full-screen Profile, cleaner Rank, stricter Focus Mode',
     items: [
@@ -65,7 +79,7 @@ const RELEASES = [
       'Workout minutes now come from one shared calculation, so cards, the weekly plan picker, the pre-workout page, the start button and the player agree — including Core Crusher.',
       'Voice cues now use a single natural US English coach voice, and the voice picker has been removed.',
       'Voice rep counting now reacts as soon as it hears the next number instead of waiting for the end of a sentence, while still accepting only the exact next rep, and the site now explicitly allows microphone use for it.',
-      'Home, History, Stats and Profile now share one workout-log source, so the same completed sessions and offline-saved workouts appear everywhere. Very short 0–8 second sessions are excluded from completed totals, and failed loads show a retry message instead of zero.',
+      'Home, History, Stats and Profile now share one workout-log source, so the same completed sessions and offline-saved workouts appear everywhere. Very short under-10-second sessions are excluded from completed totals, and failed loads show a retry message instead of zero.',
       'Home weekly targets now follow your saved goals: workouts and minutes show what you chose in My Goals, while active calories uses your daily goal × 7. “This week” resets every Sunday instead of rolling seven days.',
       'Fast consecutive voice reps no longer get merged into “12”: the counter now understands that “1” followed by “2” means two reps, without accepting a number that skips ahead.',
       'The original home, health, stats, workouts and profile screen previews now drift automatically on both the landing page and the sign-in page; swipe or drag left and right to browse them yourself.',

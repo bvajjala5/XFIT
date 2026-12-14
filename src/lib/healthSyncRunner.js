@@ -36,6 +36,10 @@ import {
   revokeHealthPermissions,
 } from './nativeHealth';
 import { awardAfterWrite } from './socialAward';
+import {
+  clearHealthDeviceConnected,
+  markHealthDeviceConnected,
+} from './healthDevice';
 
 const DISCONNECT_WINDOW_DAYS = 30;
 
@@ -122,6 +126,15 @@ export async function syncHealthForUser({
     updateUser,
   });
 
+  // A successful read proves this device holds the Health Connect grants.
+  // Remember it locally so a new phone asks to connect explicitly instead of
+  // inheriting the account's "connected" flag from another device.
+  const readSucceeded = Object.values(result.metricStates || {}).some((state) =>
+    state === 'granted' || state === 'no_data' || state === 'manual_kept');
+  if (result.status === 'written' || readSucceeded) {
+    markHealthDeviceConnected(uid);
+  }
+
   if (result.status === 'written') {
     // Server re-reads the health log and awards only the delta since the
     // last sync (idempotent by tracker doc). Fire-and-forget.
@@ -198,6 +211,7 @@ export async function disconnectHealthForUser({
 
   // Best effort: a platform failure must not block local cleanup.
   await revokeHealthPermissions();
+  clearHealthDeviceConnected();
 
   const cutoff = localDateKey(
     new Date(now.getTime() - DISCONNECT_WINDOW_DAYS * 24 * 60 * 60 * 1000),

@@ -302,7 +302,7 @@ export default function Home() {
     : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
     : 'Your day is ready when you are.'
 
-  const cardCls = 'bg-card border border-border/50 rounded-3xl'
+  const cardCls = 'glass rounded-3xl'
   const fmt = (n) => n.toLocaleString()
   const savedTotal = (w) => { try { return localStorage.getItem('xfit_total_duration_' + w.id) } catch { return null } }
   const durationOf = (w) => Math.max(1, plannedWorkoutMinutes(w, { totalOverride: savedTotal(w) })) || '—'
@@ -322,8 +322,8 @@ export default function Home() {
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-sm">{getGreeting()}</p>
           <h1 className="text-3xl font-extrabold tracking-tight truncate">{firstName}</h1>
-          <figure className="mt-1.5 inline-flex max-w-full rounded-full bg-card px-2.5 py-1">
-            <blockquote className="min-w-0 truncate text-[11px] italic leading-snug text-muted-foreground">“{quote}”</blockquote>
+          <figure className="mt-1.5 block w-fit max-w-full rounded-2xl bg-card px-2.5 py-1 ring-1 ring-border/60">
+            <blockquote className="text-[11px] italic leading-snug text-muted-foreground">“{quote}”</blockquote>
           </figure>
         </div>
         <div className="flex shrink-0 items-center gap-2">

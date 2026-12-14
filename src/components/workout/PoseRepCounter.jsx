@@ -241,9 +241,14 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
             </div>
             <span className={`w-10 text-right text-[10px] font-bold capitalize ${label === 'good' ? 'text-green-500' : label === 'fair' ? 'text-amber-500' : 'text-red-500'}`}>{label}</span>
           </div>
-          <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-            {counter.reliable ? cfg.hint : 'Step back so your full body is visible to the camera.'}
+          <p className="mt-1 text-[11px] font-semibold leading-snug text-foreground">
+            {!counter.reliable
+              ? 'Step back so your full body is visible to the camera.'
+              : counter.phase === 'armed'
+                ? cfg.cueEnd
+                : cfg.cueStart}
           </p>
+          <p className="mt-0.5 text-[9px] leading-snug text-muted-foreground">{cfg.hint}</p>
         </>
       )}
       <p className="mt-1.5 flex items-center gap-1 text-[9px] text-muted-foreground">

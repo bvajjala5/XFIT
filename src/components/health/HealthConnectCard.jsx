@@ -34,6 +34,7 @@ import {
   replaceManualMetric,
   syncHealthForUser,
 } from '@/lib/healthSyncRunner';
+import { isHealthDeviceConnected } from '@/lib/healthDevice';
 import { track } from '@/lib/usageAnalytics';
 import { toast } from 'sonner';
 
@@ -70,6 +71,15 @@ export default function HealthConnectCard({ className = '' } = {}) {
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [todayLog, setTodayLog] = useState(null);
   const [replaceConfirm, setReplaceConfirm] = useState(null);
+  // Health Connect access is granted per device. The account fields sync
+  // across phones, so this local marker decides whether *this* device can
+  // actually read anything. A local override records the result of a
+  // connect/disconnect on this screen without a state-setting effect.
+  const [deviceOverride, setDeviceOverride] = useState({ uid: null, connected: null });
+  const deviceConnected = deviceOverride.uid === user?.uid && deviceOverride.connected != null
+    ? deviceOverride.connected
+    : isHealthDeviceConnected(user?.uid);
+  const setDeviceConnected = (connected) => setDeviceOverride({ uid: user?.uid, connected });
 
   // Manual entries for today that the next sync would otherwise leave alone.
   // Each one gets a one-tap "Use Health Connect for this?" choice.
@@ -85,7 +95,9 @@ export default function HealthConnectCard({ className = '' } = {}) {
 
   const metricStates = userData?.health_metrics || {};
   const anyGranted = Object.values(metricStates).some((state) => state === 'granted');
-  const connected = Boolean(userData?.health_connected_at) || anyGranted;
+  const accountConnected = Boolean(userData?.health_connected_at) || anyGranted;
+  const elsewhere = accountConnected && !deviceConnected;
+  const connected = accountConnected && deviceConnected;
   const metrics = syncableMetrics();
   const manualConflictFields = metrics
     .filter((metric) => (todayLog?.sources || {})[metric.field] === MANUAL_SOURCE)
@@ -106,6 +118,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
       });
 
       if (result.ok) {
+        setDeviceConnected(true);
         track('health_permission_granted', { provider: 'google' });
         if (result.sync?.status === 'written') {
           track('health_sync_completed', { provider: 'google' });
@@ -201,6 +214,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
         userData,
         refreshUser: refreshUserData,
       });
+      setDeviceConnected(false);
       toast.success(
         result.healthLogsCleaned > 0
           ? `Disconnected. Removed health data from ${result.healthLogsCleaned} day(s).`
@@ -230,8 +244,10 @@ export default function HealthConnectCard({ className = '' } = {}) {
           </p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
             {connected
-              ? 'Connected. Tap “Sync now” to refresh today’s metrics.'
-              : 'Read-only, on-device, and only after you allow it. Your choice per metric.'}
+              ? 'Connected on this device. Tap “Sync now” to refresh today’s metrics.'
+              : elsewhere
+                ? 'Connected on another device. Health access is granted per device — connect on this phone to read your steps here.'
+                : 'Read-only, on-device, and only after you allow it. Your choice per metric.'}
           </p>
         </div>
       </div>
@@ -273,7 +289,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
               disabled={working}
               className="h-10 rounded-xl px-4 text-xs"
             >
-              {working ? 'Connecting…' : 'Connect Google Health'}
+              {working ? 'Connecting…' : elsewhere ? 'Connect on this phone' : 'Connect Google Health'}
             </Button>
             <a
               href={PRIVACY_URL}

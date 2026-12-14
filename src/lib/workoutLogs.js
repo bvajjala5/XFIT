@@ -54,12 +54,13 @@ export function normalizeWorkoutLog(raw = {}) {
   };
 }
 
-/** Short fragments are not completed workouts. Runs with real distance are valid. */
+/** Short fragments are not completed workouts — runs included: a run with
+ *  distance but under the minimum duration is still a fragment. (Server XP
+ *  applies its own stricter 60s floor on top of this counting rule.) */
 export function isValidCompletedWorkout(log) {
   if (!log) return false;
   const duration = Number(log.duration_seconds ?? log.duration ?? log.elapsed ?? 0);
   if (!Number.isFinite(duration)) return false;
-  if (log.type === 'run' && Number(log.distance ?? 0) > 0) return true;
   return duration >= MIN_COMPLETED_SECONDS;
 }
 

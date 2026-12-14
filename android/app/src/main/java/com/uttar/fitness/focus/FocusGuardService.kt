@@ -223,6 +223,19 @@ class FocusGuardService : Service() {
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
+                // Fill the entire display, including behind the system bars
+                // and display cutout. Without this, the default fit-insets
+                // (system bars) shrink the MATCH_PARENT frame by the nav-bar
+                // inset, leaving a strip of the gated app showing at the
+                // bottom (and top, on cutout devices).
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    setFitInsetsTypes(0)
+                    setFitInsetsSides(0)
+                }
             }
             try {
                 windowManager.addView(view, params)

@@ -62,6 +62,9 @@ function readState() {
       // A camera session always needs an explicit tap, even after a reload.
       completed: !!saved.completed,
       completedAt: saved.completedAt || null,
+      // Whether that completed session actually locked apps. Persisted so a
+      // reload cannot turn a real unlock into the old "in-app only" message.
+      lockedSession: !!saved.lockedSession,
     };
   } catch {
     return {
@@ -69,8 +72,16 @@ function readState() {
       targetReps: DEFAULT_FOCUS_ACTIVITY.defaultReps,
       completed: false,
       completedAt: null,
+      lockedSession: false,
     };
   }
+}
+
+function formatCountdown(ms) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
 function writeState(next) {
@@ -90,11 +101,22 @@ export default function FocusMode() {
   const [appSearch, setAppSearch] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [nativeLocking, setNativeLocking] = useState(false);
-  const [completedUnlocked, setCompletedUnlocked] = useState(false);
+  const [completedUnlocked, setCompletedUnlocked] = useState(
+    () => !!(state.completed && state.lockedSession),
+  );
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const lockArmedRef = useRef(false);
   const nativeLockingRef = useRef(false);
 
   useEffect(() => { writeState(state); }, [state]);
+
+  // Live countdown for the post-check-in unlock window, so the user can see
+  // exactly how long is left before the chosen apps lock again.
+  useEffect(() => {
+    if (!state.completed || active) return undefined;
+    const timer = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [state.completed, active]);
 
   useEffect(() => {
     try { localStorage.setItem(LOCKED_APPS_KEY, JSON.stringify(selectedApps)); } catch { /* ignore */ }
@@ -126,6 +148,14 @@ export default function FocusMode() {
 
   const activity = getFocusActivity(state.activityKey) || DEFAULT_FOCUS_ACTIVITY;
   const target = state.targetReps;
+  const unlockUntil = state.completedAt
+    ? Date.parse(state.completedAt) + FOCUS_UNLOCK_WINDOW_MINUTES * 60_000
+    : 0;
+  const unlockRemainingMs = unlockUntil ? Math.max(0, unlockUntil - nowTick) : 0;
+  const reLockAt = unlockUntil
+    ? new Date(unlockUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : '';
+  const lockedSession = state.lockedSession || completedUnlocked;
 
   // Locking arms itself as soon as apps are chosen (and permissions are
   // granted) — the camera Start button only opens the check-in. The
@@ -184,12 +214,14 @@ export default function FocusMode() {
     if (next >= target) {
       // The native session can outlive a page reload, so check both the
       // in-memory arm flag and the guard status.
-      const wasLocked = lockArmedRef.current || nativeLockingRef.current;
+      const wasLocked =
+        lockArmedRef.current || nativeLockingRef.current || nativeLocking || state.lockedSession;
       setActive(false);
       setState((current) => ({
         ...current,
         completed: true,
         completedAt: new Date().toISOString(),
+        lockedSession: wasLocked,
       }));
       setCompletedUnlocked(wasLocked);
       lockArmedRef.current = false;
@@ -209,7 +241,7 @@ export default function FocusMode() {
   const start = async () => {
     resetCount();
     setCompletedUnlocked(false);
-    setState((current) => ({ ...current, completed: false, completedAt: null }));
+    setState((current) => ({ ...current, completed: false, completedAt: null, lockedSession: false }));
     // Locking normally armed itself when the apps were chosen; only arm
     // here as a fallback (e.g. after a manual stop).
     if (!nativeLockingRef.current) {
@@ -238,6 +270,7 @@ export default function FocusMode() {
       targetReps: next.defaultReps,
       completed: false,
       completedAt: null,
+      lockedSession: false,
     }));
     resetCount();
   };
@@ -296,7 +329,7 @@ export default function FocusMode() {
             <div className="mt-1.5 space-y-1.5 text-[11px] leading-relaxed text-muted-foreground">
               {lockingAvailable ? (
                 <>
-                  <p>While a check-in is active, Focus Mode locks the apps you choose. Completing your reps unlocks them for {FOCUS_UNLOCK_WINDOW_MINUTES} minutes. You can turn it off at any time.</p>
+                  <p>While a check-in is active, Focus Mode locks the apps you choose. Completing your reps unlocks them for {FOCUS_UNLOCK_WINDOW_MINUTES} minutes, then they lock again. You can turn it off at any time.</p>
                   <p>Notifications can still arrive — Focus Mode gates opening chosen apps, it does not silence your phone. The camera counts reps on-device; nothing is recorded or uploaded.</p>
                 </>
               ) : (
@@ -491,9 +524,11 @@ export default function FocusMode() {
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
           <p className="text-[11px] leading-snug">
             <span className="font-semibold">Check-in complete.</span>{' '}
-            {completedUnlocked
-              ? `Your apps are unlocked for ${FOCUS_UNLOCK_WINDOW_MINUTES} minutes.`
-              : 'This was an in-app check-in only — no apps were locked.'}
+            {lockedSession && unlockRemainingMs > 0
+              ? `Your apps are unlocked. They lock again in ${formatCountdown(unlockRemainingMs)} (at ${reLockAt}).`
+              : lockedSession
+                ? `Your ${FOCUS_UNLOCK_WINDOW_MINUTES}-minute unlock window has ended. Start another check-in to unlock them again.`
+                : 'This check-in ran without app locking. Choose apps in App locking to block them next time.'}
           </p>
         </div>
       )}

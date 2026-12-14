@@ -17,6 +17,8 @@ export const USER_DATA_COLLECTIONS = Object.freeze([
   'customFoods',
   'weightLogs',
   'checkins',
+  // Private progress check-ins (1.6.0): photos, measurements and notes.
+  'progressCheckins',
   'followers',
   'analyticsDays',
   // Social/XP (1.4.0, server-written; see docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md).

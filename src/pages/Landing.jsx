@@ -5,17 +5,19 @@ import {
   ArrowRight,
   CalendarClock,
   CalendarDays,
+  Camera,
   Check,
   ChevronDown,
   CreditCard,
-  Dumbbell,
   Flame,
   HeartPulse,
   LayoutDashboard,
   LineChart,
+  Lock,
   Play,
   ShieldCheck,
   Smartphone,
+  UsersRound,
   Utensils,
   WifiOff,
 } from 'lucide-react'
@@ -35,10 +37,10 @@ const SECONDARY_BUTTON = 'inline-flex h-12 items-center justify-center gap-2 rou
 
 const FEATURES = [
   {
-    icon: Dumbbell,
-    title: 'Workouts with AI guidance',
-    copy: 'Timers, sets, rest, and AI form cues stay on screen while you train — no counting reps in your head.',
-    detail: 'Guided player + form checks',
+    icon: Camera,
+    title: 'Camera-counted reps in Focus Mode',
+    copy: 'Timers, sets, and rest stay on screen while you train — and in Focus Mode your phone camera counts reps on-device, completing the check-in at your target. Nothing is recorded or uploaded.',
+    detail: 'On-device counting · no video leaves your phone',
   },
   {
     icon: LayoutDashboard,
@@ -61,14 +63,32 @@ const FEATURES = [
   {
     icon: HeartPulse,
     title: 'Health in context',
-    copy: 'Sleep, steps, weight, heart rate, and recovery sit beside your training, so the whole picture makes sense.',
-    detail: 'One health timeline',
+    copy: 'Sleep, steps, weight, heart rate, and recovery sit beside your training, so the whole picture makes sense. In the Android app, Health Connect connects per device — a new phone asks you to connect on that phone instead of pretending you already did.',
+    detail: 'Read-only · per phone',
   },
   {
     icon: LineChart,
     title: 'Progress you can feel',
-    copy: 'Streaks, personal records, and weekly charts show the work adding up — even on the weeks motivation dips.',
+    copy: 'Streaks, personal records, and weekly charts show the work adding up — even on the weeks motivation dips. Steps synced from your health app earn 1 XP per 1,000 steps (max 20); manual entries never earn XP.',
     detail: 'Trends, not just totals',
+  },
+  {
+    icon: UsersRound,
+    title: 'Friend groups, together',
+    copy: 'Create a private group of up to 20 friends, share its eight-character code, and see everyone’s XP in one place. One group at a time keeps it simple.',
+    detail: 'Private · members only',
+  },
+  {
+    icon: Flame,
+    title: 'Consistency challenges',
+    copy: 'Run a 7, 14, or 30-day target inside your group — workouts, active days, or health-synced steps. Scores are counted on our servers from saved workouts and synced health data; manual entries never count.',
+    detail: 'Tap refresh to update the board',
+  },
+  {
+    icon: Lock,
+    title: 'Private progress check-ins',
+    copy: 'Weight, waist, chest, arms, and thighs, plus an optional photo and a note. Everything stays in your account — never shown to friends or on a leaderboard.',
+    detail: 'Photos compressed on-device',
   },
 ]
 
@@ -139,7 +159,15 @@ const FAQS = [
   },
   {
     q: 'Is my data private?',
-    a: 'Your logs belong to your account. We use Firebase for storage and do not sell your personal data. You can delete your account and data from Profile.',
+    a: 'Your logs belong to your account. We use Firebase for storage and do not sell your personal data. Leaderboards and friend groups are opt-in: other opted-in users see only the handle, avatar, level, XP, and streak you choose to show — never your email, raw health values, or food logs. You can delete your account and data from Profile.',
+  },
+  {
+    q: 'Are my progress photos private?',
+    a: 'Yes. Progress check-ins — measurements, an optional photo, and notes — live only in your account. They are never shown to friends, never on a leaderboard, and never sent to Uttar AI. Delete any check-in with one tap.',
+  },
+  {
+    q: 'Why did a short walk earn 0 XP?',
+    a: 'Steps earn 1 XP per 1,000 steps (max 20), so a walk under 1,000 steps is 0 XP. That is by design, not a bug — and manually entered values never earn XP.',
   },
   {
     q: 'Can I use it on my phone?',
@@ -217,7 +245,7 @@ export default function Landing() {
   usePreviewWallpaper()
   usePageMeta({
     title: 'Uttar Fitness — The all-in-one fitness app',
-    description: 'The all-in-one fitness app for workouts, weekly plans, nutrition, sleep, health metrics, and AI coaching. Try the interactive demo free — no account needed.',
+    description: 'The all-in-one fitness app for workouts, weekly plans, nutrition, sleep, health metrics, AI coaching, friend groups, consistency challenges, and private progress check-ins. Try the interactive demo free — no account needed.',
     path: '/',
   })
 
@@ -289,7 +317,7 @@ export default function Landing() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-medium text-muted-foreground">
-              {['Workouts', 'Weekly plan', 'Nutrition', 'Sleep & recovery', 'Uttar AI'].map((item) => (
+              {['Workouts', 'Weekly plan', 'Nutrition', 'Sleep & recovery', 'Uttar AI', 'Friend groups', 'Private check-ins'].map((item) => (
                 <span key={item} className="inline-flex items-center gap-1.5">
                   <Check className="h-3 w-3 text-accent-ink" /> {item}
                 </span>

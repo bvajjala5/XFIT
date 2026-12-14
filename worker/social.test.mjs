@@ -93,6 +93,15 @@ class FakeFirestore {
       entries = entries.filter((entry) => {
         const value = entry.data[filter.field];
         if (filter.op === 'array-contains') return Array.isArray(value) && value.includes(filter.value);
+        if (filter.op === '>=' || filter.op === '<=' || filter.op === '>' || filter.op === '<') {
+          const left = value instanceof Date ? value.toISOString() : value;
+          const right = filter.value instanceof Date ? filter.value.toISOString() : filter.value;
+          if (left == null || right == null) return false;
+          if (filter.op === '>=') return left >= right;
+          if (filter.op === '<=') return left <= right;
+          if (filter.op === '>') return left > right;
+          return left < right;
+        }
         return value === filter.value;
       });
     }
@@ -457,4 +466,150 @@ test('friend-request rejects self-adds and disabled social', async () => {
     '/social/friend-request', { by: 'code', value: 'BOBCODE1' }, 'alice',
   );
   assert.equal(disabled.status, 403);
+});
+
+function seedGroupFixture(fake) {
+  fake.seed('config/social', { enabled: true, allowlistUids: [] });
+  for (const uid of ['alice', 'bob', 'carol']) {
+    fake.seed(`users/${uid}`, { leaderboard_opt_in: true });
+    fake.seed(`profiles/${uid}`, {
+      handle: `${uid}_fit`, public: true, avatarUrl: null, xpTotal: 10, weekXp: 0,
+    });
+  }
+}
+
+test('friend groups: create, join, remove member, leave, delete', async () => {
+  const fake = new FakeFirestore();
+  seedGroupFixture(fake);
+  const handlers = createSocialHandlers(fake);
+
+  const created = await handlers.handleSocial('/social/group-create', { name: 'Leg Day Crew' }, 'alice');
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.code.length, 8);
+  assert.deepEqual(fake.docs.get(`groups/${created.body.groupId}`).data.memberUids, ['alice']);
+
+  const secondCreate = await handlers.handleSocial('/social/group-create', { name: 'Another' }, 'alice');
+  assert.equal(secondCreate.status, 409);
+
+  const badCode = await handlers.handleSocial('/social/group-join', { code: 'ZZZZZZZZ' }, 'bob');
+  assert.equal(badCode.status, 404);
+
+  const joined = await handlers.handleSocial('/social/group-join', { code: created.body.code }, 'bob');
+  assert.equal(joined.status, 200, JSON.stringify(joined.body));
+  const carolJoined = await handlers.handleSocial('/social/group-join', { code: created.body.code }, 'carol');
+  assert.equal(carolJoined.status, 200);
+
+  const removed = await handlers.handleSocial(
+    '/social/group-remove-member', { groupId: created.body.groupId, memberUid: 'bob' }, 'alice',
+  );
+  assert.equal(removed.status, 200, JSON.stringify(removed.body));
+  assert.deepEqual(
+    fake.docs.get(`groups/${created.body.groupId}`).data.memberUids,
+    ['alice', 'carol'],
+  );
+
+  const notOwner = await handlers.handleSocial(
+    '/social/group-remove-member', { groupId: created.body.groupId, memberUid: 'alice' }, 'carol',
+  );
+  assert.equal(notOwner.status, 403);
+
+  const left = await handlers.handleSocial('/social/group-leave', { groupId: created.body.groupId }, 'carol');
+  assert.equal(left.status, 200);
+  assert.deepEqual(fake.docs.get(`groups/${created.body.groupId}`).data.memberUids, ['alice']);
+
+  const deleted = await handlers.handleSocial('/social/group-delete', { groupId: created.body.groupId }, 'alice');
+  assert.equal(deleted.status, 200);
+  assert.equal(fake.docs.has(`groups/${created.body.groupId}`), false);
+  assert.equal(fake.docs.has(`groupCodes/${created.body.code}`), false);
+});
+
+test('consistency challenges count workouts and health-synced steps only', async () => {
+  const fake = new FakeFirestore();
+  seedGroupFixture(fake);
+  const handlers = createSocialHandlers(fake);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const created = await handlers.handleSocial('/social/group-create', { name: 'Step Squad' }, 'alice');
+  const groupId = created.body.groupId;
+  await handlers.handleSocial('/social/group-join', { code: created.body.code }, 'bob');
+
+  const workoutChallenge = await handlers.handleSocial('/social/challenge-create', {
+    groupId, type: 'workouts', target: 3, durationDays: 7,
+  }, 'alice');
+  assert.equal(workoutChallenge.status, 201, JSON.stringify(workoutChallenge.body));
+
+  fake.seed('users/alice/workouts/w1', {
+    duration_seconds: 600, type: 'strength', completedAt: new Date().toISOString(),
+  });
+  fake.seed('users/bob/workouts/short', {
+    duration_seconds: 5, type: 'strength', completedAt: new Date().toISOString(),
+  });
+  // Runs obey the same 10s floor as strength: distance alone is not enough.
+  fake.seed('users/alice/workouts/shortrun', {
+    duration_seconds: 5, type: 'run', distance: 150, completedAt: new Date().toISOString(),
+  });
+  fake.seed('users/bob/workouts/run1', {
+    duration_seconds: 30, type: 'run', distance: 120, completedAt: new Date().toISOString(),
+  });
+
+  const synced = await handlers.handleSocial('/social/challenge-sync', {
+    challengeId: workoutChallenge.body.challengeId,
+  }, 'bob');
+  assert.equal(synced.status, 200, JSON.stringify(synced.body));
+  const workoutRows = new Map(synced.body.rows.map((row) => [row.uid, row.value]));
+  assert.equal(workoutRows.get('alice'), 1, "alice's 5s run must not count");
+  assert.equal(workoutRows.get('bob'), 1, "bob's 30s run counts, his 5s strength does not");
+
+  const stepsChallenge = await handlers.handleSocial('/social/challenge-create', {
+    groupId, type: 'steps', target: 50000, durationDays: 7,
+  }, 'bob');
+  assert.equal(stepsChallenge.status, 201);
+  fake.seed(`users/alice/healthLogs/${today}`, { date: today, steps: 6000, sources: { steps: 'health_connect' } });
+  fake.seed(`users/bob/healthLogs/${today}`, { date: today, steps: 9000, sources: { steps: 'manual' } });
+
+  const stepSync = await handlers.handleSocial('/social/challenge-sync', {
+    challengeId: stepsChallenge.body.challengeId,
+  }, 'alice');
+  assert.equal(stepSync.status, 200);
+  const stepRows = new Map(stepSync.body.rows.map((row) => [row.uid, row.value]));
+  assert.equal(stepRows.get('alice'), 6000);
+  assert.equal(stepRows.get('bob'), 0, 'manual steps must never count');
+
+  const outsider = await handlers.handleSocial('/social/challenge-create', {
+    groupId, type: 'workouts', target: 1, durationDays: 7,
+  }, 'carol');
+  assert.equal(outsider.status, 403);
+});
+
+test('late joiner enters active challenges; removed creator cannot delete', async () => {
+  const fake = new FakeFirestore();
+  seedGroupFixture(fake);
+  const handlers = createSocialHandlers(fake);
+
+  const created = await handlers.handleSocial('/social/group-create', { name: 'Late Crew' }, 'alice');
+  const groupId = created.body.groupId;
+  const challenge = await handlers.handleSocial('/social/challenge-create', {
+    groupId, type: 'workouts', target: 2, durationDays: 7,
+  }, 'alice');
+  assert.equal(challenge.status, 201);
+
+  // Bob joins after the challenge started: he must appear in it.
+  await handlers.handleSocial('/social/group-join', { code: created.body.code }, 'bob');
+  const challengeDoc = fake.docs.get(`challenges/${challenge.body.challengeId}`).data;
+  assert.ok(challengeDoc.memberUids.includes('bob'));
+  assert.ok(challengeDoc.rows.some((row) => row.uid === 'bob' && row.value === 0));
+
+  // Bob creates a challenge, alice (owner) removes him, and he loses delete rights.
+  const bobChallenge = await handlers.handleSocial('/social/challenge-create', {
+    groupId, type: 'steps', target: 1000, durationDays: 7,
+  }, 'bob');
+  assert.equal(bobChallenge.status, 201);
+  await handlers.handleSocial(
+    '/social/group-remove-member', { groupId, memberUid: 'bob' }, 'alice',
+  );
+  const bobDelete = await handlers.handleSocial('/social/challenge-delete', {
+    challengeId: bobChallenge.body.challengeId,
+  }, 'bob');
+  assert.equal(bobDelete.status, 403);
+  assert.equal(fake.docs.has(`challenges/${bobChallenge.body.challengeId}`), true);
 });

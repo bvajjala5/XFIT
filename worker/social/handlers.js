@@ -452,6 +452,58 @@ export function createSocialHandlers(client) {
         mask: ['leaderboard_opt_in', 'handle', 'friend_code'],
         fields: { leaderboard_opt_in: false },
       });
+      // Leaving the leaderboard also removes the user from any friend group
+      // and challenge: group scores are only for opted-in members.
+      const groups = await client.runQuery('groups', {
+        filters: [{ field: 'memberUids', op: 'array-contains', value: uid }],
+        limit: 20,
+      });
+      for (const groupDoc of groups) {
+        const group = groupDoc.data || {};
+        const groupId = groupDoc.path.split('/').pop();
+        const remaining = (Array.isArray(group.memberUids) ? group.memberUids : [])
+          .filter((entry) => entry !== uid);
+        const groupChallenges = await client.runQuery('challenges', {
+          filters: [{ field: 'groupId', op: '==', value: groupId }],
+          limit: 100,
+        });
+        if (!remaining.length) {
+          writes.push(
+            { op: 'delete', path: groupDoc.path, precondition: { updateTime: groupDoc.updateTime } },
+            ...(group.code
+              ? [{ op: 'delete', path: `groupCodes/${group.code}`, precondition: { exists: true } }]
+              : []),
+            ...groupChallenges.map((entry) => ({
+              op: 'delete', path: entry.path, precondition: { updateTime: entry.updateTime },
+            })),
+          );
+          continue;
+        }
+        writes.push({
+          op: 'update', path: groupDoc.path,
+          precondition: { updateTime: groupDoc.updateTime },
+          mask: ['memberUids', 'members', 'ownerUid', 'updatedAt'],
+          fields: {
+            memberUids: remaining,
+            members: (Array.isArray(group.members) ? group.members : [])
+              .filter((entry) => entry?.uid !== uid),
+            ownerUid: group.ownerUid === uid ? remaining[0] : group.ownerUid,
+            updatedAt: SERVER_TIMESTAMP,
+          },
+        });
+        for (const entry of groupChallenges) {
+          const data = entry.data || {};
+          writes.push({
+            op: 'update', path: entry.path,
+            precondition: { updateTime: entry.updateTime },
+            mask: ['memberUids', 'rows'],
+            fields: {
+              memberUids: (Array.isArray(data.memberUids) ? data.memberUids : []).filter((m) => m !== uid),
+              rows: (Array.isArray(data.rows) ? data.rows : []).filter((row) => row?.uid !== uid),
+            },
+          });
+        }
+      }
       return { writes, result: { status: 200, body: { ok: true } } };
     });
   }
@@ -551,6 +603,524 @@ export function createSocialHandlers(client) {
     });
   }
 
+  // --- Friend groups + consistency challenges (1.6.0) ---------------------
+  // One group per user keeps the UI simple and the read rules provable. Every
+  // mutation is server-side; the client can only read groups/challenges whose
+  // memberUids contain its uid (see firestore.rules).
+  const GROUP_LIMIT = 20;
+  const GROUP_ID_RE = /^[A-Za-z0-9-]{10,64}$/;
+  const CHALLENGE_TYPES = new Set(['workouts', 'active_days', 'steps']);
+  const CHALLENGE_DURATIONS = new Set([7, 14, 30]);
+  const CHALLENGE_UNITS = { workouts: 'workouts', active_days: 'active days', steps: 'steps' };
+
+  function generateGroupCode() {
+    let code = '';
+    for (let i = 0; i < 8; i += 1) {
+      code += FRIEND_CODE_ALPHABET[Math.floor(Math.random() * FRIEND_CODE_ALPHABET.length)];
+    }
+    return code;
+  }
+
+  function cleanGroupName(raw) {
+    const name = String(raw || '').replace(/\s+/g, ' ').trim();
+    return name.length >= 3 && name.length <= 40 ? name : null;
+  }
+
+  function cleanChallengeTitle(raw, type, target) {
+    const title = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (title.length >= 3 && title.length <= 50) return title;
+    return `${target.toLocaleString('en-US')} ${CHALLENGE_UNITS[type] || 'points'}`;
+  }
+
+  function memberSummary(uid, profile) {
+    return {
+      uid,
+      handle: profile?.handle || 'user',
+      avatarUrl: profile?.avatarUrl || null,
+    };
+  }
+
+  async function memberSnapshots(uids) {
+    return Promise.all(uids.map(async (memberUid) => {
+      const snap = await client.getDoc(`profiles/${memberUid}`);
+      return memberSummary(memberUid, snap.exists ? snap.data : null);
+    }));
+  }
+
+  async function groupMembershipsFor(uid) {
+    return client.runQuery('groups', {
+      filters: [{ field: 'memberUids', op: 'array-contains', value: uid }],
+      limit: 1,
+    });
+  }
+
+  function completedWorkoutDoc(log) {
+    const duration = Number(log?.duration_seconds ?? log?.duration ?? log?.elapsed ?? 0);
+    if (!Number.isFinite(duration)) return false;
+    // Same 10s floor for runs as for strength (mirrors client counting).
+    return duration >= 10;
+  }
+
+  function healthSyncedSteps(log) {
+    // Mirror the XP engine: honor both the current per-field source and the
+    // legacy top-level steps_source on older health logs.
+    const source = log?.sources?.steps ?? log?.steps_source;
+    if (source !== 'health_connect') return 0;
+    return Math.floor(finitePositive(log?.steps));
+  }
+
+  function workoutDayKey(log) {
+    const raw = log?.completedAt;
+    const ms = raw ? new Date(raw).getTime() : NaN;
+    return Number.isFinite(ms) ? dateKeyFromMs(ms) : null;
+  }
+
+  async function requireMemberGroup(uid, groupId, options = {}) {
+    if (!GROUP_ID_RE.test(String(groupId || ''))) {
+      return { error: { status: 400, body: { error: 'groupId is required', code: 'invalid-argument' } } };
+    }
+    const snap = await client.getDoc(`groups/${groupId}`);
+    if (!snap.exists) {
+      return { error: { status: 404, body: { error: 'Group not found', code: 'not-found' } } };
+    }
+    const group = snap.data || {};
+    const members = Array.isArray(group.memberUids) ? group.memberUids : [];
+    if (!members.includes(uid)) {
+      return { error: { status: 403, body: { error: 'You are not in this group.', code: 'permission-denied' } } };
+    }
+    if (options.ownerOnly && group.ownerUid !== uid) {
+      return { error: { status: 403, body: { error: 'Only the group owner can do that.', code: 'permission-denied' } } };
+    }
+    return { snap, group, members };
+  }
+
+  async function createGroup(uid, body) {
+    if (!(await socialEnabledFor(uid))) {
+      return { status: 403, body: { error: 'Leaderboards are not open yet.', code: 'failed-precondition' } };
+    }
+    if (!(await getActiveProfile(uid))) {
+      return { status: 403, body: { error: 'Join the leaderboard first.', code: 'not_joined' } };
+    }
+    const name = cleanGroupName(body?.name);
+    if (!name) {
+      return { status: 400, body: { error: 'Group names are 3-40 characters.', code: 'invalid-argument' } };
+    }
+    if ((await groupMembershipsFor(uid)).length) {
+      return { status: 409, body: { error: 'Leave your current group first.', code: 'already_in_group' } };
+    }
+    const members = await memberSnapshots([uid]);
+    const groupId = crypto.randomUUID();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const code = generateGroupCode();
+      if ((await client.getDoc(`groupCodes/${code}`)).exists) continue;
+      try {
+        await client.commit([
+          {
+            op: 'create', path: `groups/${groupId}`, precondition: { exists: false },
+            fields: {
+              name,
+              ownerUid: uid,
+              code,
+              memberUids: [uid],
+              members,
+              createdAt: SERVER_TIMESTAMP,
+              updatedAt: SERVER_TIMESTAMP,
+            },
+          },
+          {
+            op: 'create', path: `groupCodes/${code}`, precondition: { exists: false },
+            fields: { groupId, createdAt: SERVER_TIMESTAMP },
+          },
+        ]);
+        return { status: 201, body: { ok: true, groupId, code } };
+      } catch (error) {
+        // A racing create for the same code (or an id collision) retries with
+        // a fresh code instead of failing the user's tap.
+        if (!isPreconditionFailure(error)) throw error;
+      }
+    }
+    return { status: 503, body: { error: 'Could not reserve a group code. Try again.', code: 'unavailable' } };
+  }
+
+  async function joinGroup(uid, body) {
+    if (!(await socialEnabledFor(uid))) {
+      return { status: 403, body: { error: 'Leaderboards are not open yet.', code: 'failed-precondition' } };
+    }
+    if (!(await getActiveProfile(uid))) {
+      return { status: 403, body: { error: 'Join the leaderboard first.', code: 'not_joined' } };
+    }
+    const code = String(body?.code || '').trim().toUpperCase();
+    if (!FRIEND_CODE_RE.test(code)) {
+      return { status: 400, body: { error: 'Group codes are 8 letters or numbers.', code: 'invalid-argument' } };
+    }
+    const codeSnap = await client.getDoc(`groupCodes/${code}`);
+    if (!codeSnap.exists) {
+      return { status: 404, body: { error: 'No group with that code.', code: 'not-found' } };
+    }
+    const groupId = codeSnap.data?.groupId;
+    return commitWithRetry(async () => {
+      const [groupSnap, memberships] = await Promise.all([
+        client.getDoc(`groups/${groupId}`),
+        groupMembershipsFor(uid),
+      ]);
+      if (!groupSnap.exists) {
+        return { result: { status: 404, body: { error: 'Group not found', code: 'not-found' } } };
+      }
+      const group = groupSnap.data || {};
+      const members = Array.isArray(group.memberUids) ? group.memberUids : [];
+      if (members.includes(uid)) {
+        return { result: { status: 200, body: { ok: true, groupId, alreadyMember: true } } };
+      }
+      if (memberships.some((membership) => membership.path !== `groups/${groupId}`)) {
+        return { result: { status: 409, body: { error: 'Leave your current group first.', code: 'already_in_group' } } };
+      }
+      if (members.length >= GROUP_LIMIT) {
+        return { result: { status: 409, body: { error: 'That group is full (20 members).', code: 'group_full' } } };
+      }
+      const mySummary = await memberSnapshots([uid]);
+      const nextMembers = [
+        ...(Array.isArray(group.members) ? group.members : []),
+        ...mySummary,
+      ];
+      // Late joiners enter running challenges too: without this they are
+      // absent from the challenge snapshot and (per the rules) cannot even
+      // read challenges that started before they joined.
+      const challengeDocs = await client.runQuery('challenges', {
+        filters: [{ field: 'groupId', op: '==', value: groupId }],
+        limit: 100,
+      });
+      const challengeWrites = challengeDocs
+        .filter((doc) => doc.data?.status === 'active')
+        .filter((doc) => !(Array.isArray(doc.data?.memberUids) ? doc.data.memberUids : []).includes(uid))
+        .map((doc) => ({
+          op: 'update', path: doc.path, precondition: { updateTime: doc.updateTime },
+          mask: ['memberUids', 'rows'],
+          fields: {
+            memberUids: [...(Array.isArray(doc.data?.memberUids) ? doc.data.memberUids : []), uid],
+            rows: [...(Array.isArray(doc.data?.rows) ? doc.data.rows : []), { ...mySummary[0], value: 0 }],
+          },
+        }));
+      return {
+        writes: [{
+          op: 'update', path: `groups/${groupId}`,
+          precondition: { updateTime: groupSnap.updateTime },
+          mask: ['memberUids', 'members', 'updatedAt'],
+          fields: {
+            memberUids: [...members, uid],
+            members: nextMembers,
+            updatedAt: SERVER_TIMESTAMP,
+          },
+        }, ...challengeWrites],
+        result: { status: 200, body: { ok: true, groupId } },
+      };
+    });
+  }
+
+  function removeMemberWrites(groupId, groupSnap, group, memberUid, { transferOwner }) {
+    const members = Array.isArray(group.memberUids) ? group.memberUids : [];
+    if (!members.includes(memberUid)) return null;
+    const remaining = members.filter((entry) => entry !== memberUid);
+    const writes = [{
+      op: 'update', path: `groups/${groupId}`,
+      precondition: { updateTime: groupSnap.updateTime },
+      mask: ['memberUids', 'members', 'ownerUid', 'updatedAt'],
+      fields: {
+        memberUids: remaining,
+        members: (Array.isArray(group.members) ? group.members : [])
+          .filter((entry) => entry?.uid !== memberUid),
+        ownerUid: transferOwner && group.ownerUid === memberUid
+          ? remaining[0]
+          : (group.ownerUid || remaining[0]),
+        updatedAt: SERVER_TIMESTAMP,
+      },
+    }];
+    return { remaining, writes };
+  }
+
+  async function leaveGroup(uid, body) {
+    const groupId = String(body?.groupId || '');
+    return commitWithRetry(async () => {
+      const found = await requireMemberGroup(uid, groupId);
+      if (found.error) return { result: found.error };
+      const { snap, group, members } = found;
+      if (members.length <= 1) {
+        const challengeDocs = await client.runQuery('challenges', {
+          filters: [{ field: 'groupId', op: '==', value: groupId }],
+          limit: 100,
+        });
+        return {
+          writes: [
+            { op: 'delete', path: `groups/${groupId}`, precondition: { updateTime: snap.updateTime } },
+            ...(group.code
+              ? [{ op: 'delete', path: `groupCodes/${group.code}`, precondition: { exists: true } }]
+              : []),
+            ...challengeDocs.map((doc) => ({
+              op: 'delete', path: doc.path, precondition: { updateTime: doc.updateTime },
+            })),
+          ],
+          result: { status: 200, body: { ok: true, deleted: true } },
+        };
+      }
+      const removal = removeMemberWrites(groupId, snap, group, uid, { transferOwner: true });
+      const challengeDocs = await client.runQuery('challenges', {
+        filters: [{ field: 'groupId', op: '==', value: groupId }],
+        limit: 100,
+      });
+      for (const doc of challengeDocs) {
+        const data = doc.data || {};
+        removal.writes.push({
+          op: 'update', path: doc.path, precondition: { updateTime: doc.updateTime },
+          mask: ['memberUids', 'rows'],
+          fields: {
+            memberUids: (Array.isArray(data.memberUids) ? data.memberUids : []).filter((entry) => entry !== uid),
+            rows: (Array.isArray(data.rows) ? data.rows : []).filter((row) => row?.uid !== uid),
+          },
+        });
+      }
+      return { writes: removal.writes, result: { status: 200, body: { ok: true } } };
+    });
+  }
+
+  async function removeGroupMember(uid, body) {
+    const groupId = String(body?.groupId || '');
+    const targetUid = String(body?.memberUid || '');
+    if (!targetUid || targetUid === uid) {
+      return { status: 400, body: { error: 'Choose another member.', code: 'invalid-argument' } };
+    }
+    return commitWithRetry(async () => {
+      const found = await requireMemberGroup(uid, groupId, { ownerOnly: true });
+      if (found.error) return { result: found.error };
+      const { snap, group } = found;
+      const removal = removeMemberWrites(groupId, snap, group, targetUid, { transferOwner: false });
+      if (!removal) return { result: { status: 404, body: { error: 'That member is not in the group.', code: 'not-found' } } };
+      if (!removal.remaining.length) {
+        return { result: { status: 400, body: { error: 'Use Leave group to delete your last group.', code: 'invalid-argument' } } };
+      }
+      const challengeDocs = await client.runQuery('challenges', {
+        filters: [{ field: 'groupId', op: '==', value: groupId }],
+        limit: 100,
+      });
+      for (const doc of challengeDocs) {
+        const data = doc.data || {};
+        removal.writes.push({
+          op: 'update', path: doc.path, precondition: { updateTime: doc.updateTime },
+          mask: ['memberUids', 'rows'],
+          fields: {
+            memberUids: (Array.isArray(data.memberUids) ? data.memberUids : []).filter((entry) => entry !== targetUid),
+            rows: (Array.isArray(data.rows) ? data.rows : []).filter((row) => row?.uid !== targetUid),
+          },
+        });
+      }
+      return { writes: removal.writes, result: { status: 200, body: { ok: true } } };
+    });
+  }
+
+  async function deleteGroup(uid, body) {
+    const groupId = String(body?.groupId || '');
+    return commitWithRetry(async () => {
+      const found = await requireMemberGroup(uid, groupId, { ownerOnly: true });
+      if (found.error) return { result: found.error };
+      const { snap, group } = found;
+      const challengeDocs = await client.runQuery('challenges', {
+        filters: [{ field: 'groupId', op: '==', value: groupId }],
+        limit: 100,
+      });
+      return {
+        writes: [
+          { op: 'delete', path: `groups/${groupId}`, precondition: { updateTime: snap.updateTime } },
+          ...(group.code
+            ? [{ op: 'delete', path: `groupCodes/${group.code}`, precondition: { exists: true } }]
+            : []),
+          ...challengeDocs.map((doc) => ({
+            op: 'delete', path: doc.path, precondition: { updateTime: doc.updateTime },
+          })),
+        ],
+        result: { status: 200, body: { ok: true, deleted: true } },
+      };
+    });
+  }
+
+  async function createChallenge(uid, body) {
+    if (!(await socialEnabledFor(uid))) {
+      return { status: 403, body: { error: 'Leaderboards are not open yet.', code: 'failed-precondition' } };
+    }
+    const groupId = String(body?.groupId || '');
+    const type = String(body?.type || '');
+    if (!CHALLENGE_TYPES.has(type)) {
+      return { status: 400, body: { error: 'Choose a challenge type.', code: 'invalid-argument' } };
+    }
+    const target = Math.floor(Number(body?.target));
+    if (!Number.isFinite(target) || target < 1 || target > 1_000_000) {
+      return { status: 400, body: { error: 'Set a target between 1 and 1,000,000.', code: 'invalid-argument' } };
+    }
+    const durationDays = Math.floor(Number(body?.durationDays));
+    if (!CHALLENGE_DURATIONS.has(durationDays)) {
+      return { status: 400, body: { error: 'Challenges run for 7, 14 or 30 days.', code: 'invalid-argument' } };
+    }
+    const title = cleanChallengeTitle(body?.title, type, target);
+    return commitWithRetry(async () => {
+      const found = await requireMemberGroup(uid, groupId);
+      if (found.error) return { result: found.error };
+      const existing = await client.runQuery('challenges', {
+        filters: [{ field: 'groupId', op: '==', value: groupId }],
+        limit: 20,
+      });
+      const activeCount = existing.filter((entry) => entry.data?.status === 'active').length;
+      if (activeCount >= 5) {
+        return { result: { status: 409, body: { error: 'This group already has 5 active challenges.', code: 'too_many_challenges' } } };
+      }
+      const profiles = await memberSnapshots(found.members);
+      const startsOn = dateKeyFromMs(Date.now());
+      const endsOn = dateKeyFromMs(Date.now() + (durationDays - 1) * 86_400_000);
+      const challengeId = crypto.randomUUID();
+      return {
+        writes: [{
+          op: 'create', path: `challenges/${challengeId}`, precondition: { exists: false },
+          fields: {
+            groupId,
+            title,
+            type,
+            target,
+            durationDays,
+            startsOn,
+            endsOn,
+            status: 'active',
+            memberUids: found.members,
+            rows: profiles.map((profile) => ({ ...profile, value: 0 })),
+            createdBy: uid,
+            createdAt: SERVER_TIMESTAMP,
+            updatedAt: SERVER_TIMESTAMP,
+          },
+        }],
+        result: { status: 201, body: { ok: true, challengeId } },
+      };
+    });
+  }
+
+  async function challengeRows(challenge) {
+    const memberUids = Array.isArray(challenge.memberUids) ? challenge.memberUids : [];
+    const startMs = Date.parse(`${challenge.startsOn}T00:00:00Z`);
+    const endMs = Date.parse(`${challenge.endsOn}T00:00:00Z`) + 86_400_000;
+    const rows = [];
+    for (const memberUid of memberUids) {
+      let value = 0;
+      const workoutQuery = () => client.runQuery('workouts', {
+        parentPath: `users/${memberUid}`,
+        filters: [
+          { field: 'completedAt', op: '>=', value: new Date(startMs) },
+          { field: 'completedAt', op: '<', value: new Date(endMs) },
+        ],
+        limit: 500,
+      });
+      if (challenge.type === 'workouts') {
+        const logs = await workoutQuery();
+        value = logs.filter((doc) => completedWorkoutDoc(doc.data)).length;
+      } else {
+        const healthDocs = await client.runQuery('healthLogs', {
+          parentPath: `users/${memberUid}`,
+          filters: [
+            { field: 'date', op: '>=', value: challenge.startsOn },
+            { field: 'date', op: '<=', value: challenge.endsOn },
+          ],
+          limit: 62,
+        });
+        if (challenge.type === 'steps') {
+          value = healthDocs.reduce((sum, doc) => sum + healthSyncedSteps(doc.data), 0);
+        } else {
+          const days = new Set();
+          for (const doc of healthDocs) {
+            if (healthSyncedSteps(doc.data) >= 5000) days.add(doc.data?.date);
+          }
+          for (const doc of await workoutQuery()) {
+            if (!completedWorkoutDoc(doc.data)) continue;
+            const key = workoutDayKey(doc.data);
+            if (key && key >= challenge.startsOn && key <= challenge.endsOn) days.add(key);
+          }
+          value = days.size;
+        }
+      }
+      rows.push({ uid: memberUid, value });
+    }
+    return rows;
+  }
+
+  async function syncChallenge(uid, body) {
+    const challengeId = String(body?.challengeId || '');
+    if (!GROUP_ID_RE.test(challengeId)) {
+      return { status: 400, body: { error: 'challengeId is required', code: 'invalid-argument' } };
+    }
+    return commitWithRetry(async () => {
+      const snap = await client.getDoc(`challenges/${challengeId}`);
+      if (!snap.exists) {
+        return { result: { status: 404, body: { error: 'Challenge not found', code: 'not-found' } } };
+      }
+      const challenge = snap.data || {};
+      const members = Array.isArray(challenge.memberUids) ? challenge.memberUids : [];
+      if (!members.includes(uid)) {
+        return { result: { status: 403, body: { error: 'You are not in this group.', code: 'permission-denied' } } };
+      }
+      if (challenge.status !== 'active') {
+        return { result: { status: 200, body: { ok: true, status: challenge.status, rows: challenge.rows || [] } } };
+      }
+      const today = dateKeyFromMs(Date.now());
+      const status = today > challenge.endsOn ? 'ended' : 'active';
+      const computed = await challengeRows(challenge);
+      const previous = new Map(
+        (Array.isArray(challenge.rows) ? challenge.rows : []).map((row) => [row.uid, row]),
+      );
+      const profiles = await Promise.all(computed.map(async ({ uid: memberUid, value }) => {
+        // Always read the current profile so handle/avatar changes show up
+        // on the next refresh instead of freezing at challenge creation.
+        const prior = previous.get(memberUid) || {};
+        const profileSnap = await client.getDoc(`profiles/${memberUid}`);
+        const profile = profileSnap.exists ? profileSnap.data : null;
+        return {
+          uid: memberUid,
+          handle: profile?.handle || prior.handle || 'user',
+          avatarUrl: profile?.avatarUrl ?? prior.avatarUrl ?? null,
+          value,
+        };
+      }));
+      profiles.sort((a, b) => (b.value - a.value) || String(a.handle).localeCompare(String(b.handle)));
+      return {
+        writes: [{
+          op: 'update', path: `challenges/${challengeId}`,
+          precondition: { updateTime: snap.updateTime },
+          mask: ['rows', 'status', 'updatedAt'],
+          fields: { rows: profiles, status, updatedAt: SERVER_TIMESTAMP },
+        }],
+        result: { status: 200, body: { ok: true, status, rows: profiles } },
+      };
+    });
+  }
+
+  async function deleteChallenge(uid, body) {
+    const challengeId = String(body?.challengeId || '');
+    if (!GROUP_ID_RE.test(challengeId)) {
+      return { status: 400, body: { error: 'challengeId is required', code: 'invalid-argument' } };
+    }
+    return commitWithRetry(async () => {
+      const snap = await client.getDoc(`challenges/${challengeId}`);
+      if (!snap.exists) return { result: { status: 404, body: { error: 'Challenge not found', code: 'not-found' } } };
+      const challenge = snap.data || {};
+      // Membership first: a creator removed from the group (and stripped
+      // from memberUids) must not keep control over its challenges.
+      if (!(Array.isArray(challenge.memberUids) ? challenge.memberUids : []).includes(uid)) {
+        return { result: { status: 403, body: { error: 'You are not in this group.', code: 'permission-denied' } } };
+      }
+      const groupSnap = await client.getDoc(`groups/${challenge.groupId}`);
+      const group = groupSnap.exists ? (groupSnap.data || {}) : {};
+      const canDelete = challenge.createdBy === uid || group.ownerUid === uid;
+      if (!canDelete) {
+        return { result: { status: 403, body: { error: 'Only the creator or group owner can delete this.', code: 'permission-denied' } } };
+      }
+      return {
+        writes: [{ op: 'delete', path: `challenges/${challengeId}`, precondition: { updateTime: snap.updateTime } }],
+        result: { status: 200, body: { ok: true } },
+      };
+    });
+  }
+
   async function handleSocial(pathname, body, uid) {
     try {
       if (pathname.endsWith('/award-after-write')) {
@@ -561,6 +1131,14 @@ export function createSocialHandlers(client) {
       if (pathname.endsWith('/leave')) return await leaveLeaderboard(uid);
       if (pathname.endsWith('/resolve-friend')) return await resolveFriend(uid, body);
       if (pathname.endsWith('/friend-request')) return await sendFriendRequest(uid, body);
+      if (pathname.endsWith('/group-create')) return await createGroup(uid, body);
+      if (pathname.endsWith('/group-join')) return await joinGroup(uid, body);
+      if (pathname.endsWith('/group-leave')) return await leaveGroup(uid, body);
+      if (pathname.endsWith('/group-remove-member')) return await removeGroupMember(uid, body);
+      if (pathname.endsWith('/group-delete')) return await deleteGroup(uid, body);
+      if (pathname.endsWith('/challenge-create')) return await createChallenge(uid, body);
+      if (pathname.endsWith('/challenge-sync')) return await syncChallenge(uid, body);
+      if (pathname.endsWith('/challenge-delete')) return await deleteChallenge(uid, body);
       return { status: 404, body: { error: 'Unknown social endpoint' } };
     } catch (error) {
       if (error instanceof FirestoreRestError) {
@@ -696,6 +1274,64 @@ export function createSocialHandlers(client) {
           limit: 500,
         });
         friendships.forEach((pair) => deletePaths.push(pair.path));
+        // Friend groups + challenges are server-owned, so account deletion
+        // cannot remove them from the client. Drop the deleted uid here and
+        // hand ownership on (or delete an empty group) so no orphan group
+        // keeps a removed account's handle visible.
+        const groups = await client.runQuery('groups', {
+          filters: [{ field: 'memberUids', op: 'array-contains', value: uid }],
+          limit: 20,
+        });
+        for (const groupDoc of groups) {
+          const group = groupDoc.data || {};
+          const groupId = groupDoc.path.split('/').pop();
+          const remaining = (Array.isArray(group.memberUids) ? group.memberUids : [])
+            .filter((entry) => entry !== uid);
+          if (!remaining.length) {
+            const groupChallenges = await client.runQuery('challenges', {
+              filters: [{ field: 'groupId', op: '==', value: groupId }],
+              limit: 100,
+            });
+            await client.commit([
+              { op: 'delete', path: groupDoc.path, precondition: { updateTime: groupDoc.updateTime } },
+              ...(group.code
+                ? [{ op: 'delete', path: `groupCodes/${group.code}`, precondition: { exists: true } }]
+                : []),
+              ...groupChallenges.map((entry) => ({
+                op: 'delete', path: entry.path, precondition: { updateTime: entry.updateTime },
+              })),
+            ]);
+            continue;
+          }
+          await client.commit([{
+            op: 'update', path: groupDoc.path,
+            precondition: { updateTime: groupDoc.updateTime },
+            mask: ['memberUids', 'members', 'ownerUid', 'updatedAt'],
+            fields: {
+              memberUids: remaining,
+              members: (Array.isArray(group.members) ? group.members : [])
+                .filter((entry) => entry?.uid !== uid),
+              ownerUid: group.ownerUid === uid ? remaining[0] : group.ownerUid,
+              updatedAt: SERVER_TIMESTAMP,
+            },
+          }]);
+        }
+        const memberChallenges = await client.runQuery('challenges', {
+          filters: [{ field: 'memberUids', op: 'array-contains', value: uid }],
+          limit: 100,
+        });
+        for (const entry of memberChallenges) {
+          const data = entry.data || {};
+          await client.commit([{
+            op: 'update', path: entry.path,
+            precondition: { updateTime: entry.updateTime },
+            mask: ['memberUids', 'rows'],
+            fields: {
+              memberUids: (Array.isArray(data.memberUids) ? data.memberUids : []).filter((m) => m !== uid),
+              rows: (Array.isArray(data.rows) ? data.rows : []).filter((row) => row?.uid !== uid),
+            },
+          }]);
+        }
         for (const sub of ['xpEvents', 'xpDaily', 'xpHealthDaily']) {
           const entries = await client.runQuery(sub, { parentPath: `users/${uid}`, limit: 500 });
           entries.forEach((entry) => deletePaths.push(entry.path));

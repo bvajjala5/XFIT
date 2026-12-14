@@ -211,3 +211,37 @@ test('sharedWorkouts regression: existing publish rules intact', async () => {
   );
   await assertSucceeds(bdb.doc('sharedWorkouts/s1').get());
 });
+
+test('groups and challenges: member-readable, server-write-only', async () => {
+  const { alice, bob } = contexts();
+  const adb = alice.firestore();
+  const bdb = bob.firestore();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const adminDb = ctx.firestore();
+    await adminDb.doc('groups/g1').set({
+      name: 'Leg Day Crew', ownerUid: aliceUid, code: 'ABCD2345',
+      memberUids: [aliceUid, bobUid], members: [],
+    });
+    await adminDb.doc('groupCodes/ABCD2345').set({ groupId: 'g1' });
+    await adminDb.doc('challenges/c1').set({
+      groupId: 'g1', memberUids: [aliceUid, bobUid], rows: [], status: 'active',
+    });
+  });
+
+  await assertSucceeds(adb.doc('groups/g1').get());
+  await assertSucceeds(bdb.doc('challenges/c1').get());
+  const carol = testEnv.authenticatedContext('carol');
+  await assertFails(carol.firestore().doc('groups/g1').get());
+  await assertFails(carol.firestore().doc('challenges/c1').get());
+
+  // Membership queries must be provable from the query filter.
+  await assertSucceeds(
+    adb.collection('groups').where('memberUids', 'array-contains', aliceUid).get(),
+  );
+  await assertFails(carol.firestore().collection('groups').get());
+
+  await assertFails(adb.doc('groups/g1').update({ memberUids: [aliceUid] }));
+  await assertFails(adb.doc('groups/g2').set({ name: 'Fake', memberUids: [aliceUid] }));
+  await assertFails(adb.doc('challenges/c2').set({ groupId: 'g1', memberUids: [aliceUid] }));
+  await assertFails(adb.doc('groupCodes/ABCD2345').get());
+});

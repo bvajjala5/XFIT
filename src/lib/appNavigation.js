@@ -54,16 +54,16 @@ export const APP_DESTINATIONS = [
   },
   {
     path: '/ranks',
-    label: 'Open Rank preview',
+    label: 'Open Rank',
     title: 'Rank',
-    description: 'Opt-in leaderboard preview with Friends and Global tabs. No live XP or public profiles yet.',
-    keywords: ['rank', 'ranks', 'leaderboard', 'friends leaderboard', 'global leaderboard'],
+    description: 'Opt-in leaderboards with Friends, Groups and Global tabs, live weekly XP, friend groups and consistency challenges.',
+    keywords: ['rank', 'ranks', 'leaderboard', 'friends leaderboard', 'global leaderboard', 'group', 'challenge'],
   },
   {
     path: '/focus',
     label: 'Open Focus Mode',
     title: 'Focus Mode',
-    description: 'Manual in-app focus check-in with eligible movements and rep targets. No other apps are locked; you can turn it off any time.',
+    description: 'Camera-counted focus check-in that locks the apps you choose until you finish your reps, then unlocks them for 60 minutes. Emergency calling is never blocked.',
     keywords: ['focus', 'focus mode', 'lock in', 'check in', 'distraction'],
   },
   {

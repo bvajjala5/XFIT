@@ -379,7 +379,7 @@ under a minute by editing one Firestore doc.
 ## 9. Explicit non-goals
 
 - No DMs, comments, photos, feeds, location, or health values visible to others.
-- No one-way follows in v1 (mutual accept only), no groups in v1.
+- No one-way follows in v1 (mutual accept only). Friend groups and consistency challenges were added in 1.6.0/vc12 through server-written `groups`/`challenges` docs; progress check-ins stay owner-private.
 - No AccessibilityService. No notification blocking claims.
 - No iOS Focus locking in this plan (entitlement path later).
 - No client-computed XP, ever. No AI writes to social/Focus data.

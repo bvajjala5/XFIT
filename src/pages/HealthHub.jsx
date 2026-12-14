@@ -7,7 +7,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import GlassCard from '@/components/shared/GlassCard';
 import MealTracker from '@/components/nutrition/MealTracker';
-import { Footprints, Heart, Moon, Flame, Wind, Plus, Activity, Scale, TrendingDown, TrendingUp, Minus, BarChart3, Utensils, Route, RefreshCw, Trophy } from 'lucide-react';
+import ProgressCheckIns from '@/components/health/ProgressCheckIns';
+import { Footprints, Heart, Moon, Flame, Wind, Plus, Activity, Scale, TrendingDown, TrendingUp, Minus, BarChart3, Utensils, Route, RefreshCw, Trophy, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,7 +18,8 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { localDateStr } from '@/lib/utils';
 import { computeXpPreview } from '@/lib/xpPreview';
 import { isHealthConnectSupported } from '@/lib/nativeHealth';
-import { loadHealthLog, syncHealthForUser } from '@/lib/healthSyncRunner';
+import { connectHealth, loadHealthLog, syncHealthForUser } from '@/lib/healthSyncRunner';
+import { isHealthDeviceConnected } from '@/lib/healthDevice';
 import { toast } from 'sonner';
 import useFocusTrap from '@/hooks/useFocusTrap';
 
@@ -217,7 +219,7 @@ function XpPreviewCard({ preview }) {
         <Trophy className="h-4 w-4 text-accent-ink" />
         <p className="text-sm font-semibold">XP preview</p>
         <span className="ml-auto rounded-full bg-secondary/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-          Not saved
+          Health-synced only
         </span>
       </div>
       <ul className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/40 bg-secondary/20">
@@ -238,7 +240,8 @@ function XpPreviewCard({ preview }) {
         <span className="font-bold">{preview.total} / {preview.cap} XP</span>
       </div>
       <p className="text-[10px] leading-relaxed text-muted-foreground">
-        Only values read from Google Health earn XP — manual entries never do. {preview.note}
+        Only values read from Google Health earn XP — manual entries never do. Steps earn 1 XP per
+        1,000 steps (max 20), so a short walk under 1,000 steps is still 0 XP. {preview.note}
       </p>
     </GlassCard>
   );
@@ -362,13 +365,22 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
 }
 
 // ── MAIN PAGE ─────────────────────────────────────────────────────────────
-const HEALTH_TABS = ['overview', 'weight', 'nutrition'];
+const HEALTH_TABS = ['overview', 'weight', 'nutrition', 'progress'];
 
 export default function HealthHub({ embedded = false } = {}) {
   const { user, userData, updateUserData } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  // Health Connect grants live on this device; the account flag alone is not
+  // proof that a phone can read anything (it may have connected elsewhere).
+  // A local override holds the result of a connect/sync on this screen.
+  const [deviceOverride, setDeviceOverride] = useState({ uid: null, connected: null });
+  const deviceConnected = deviceOverride.uid === user?.uid && deviceOverride.connected != null
+    ? deviceOverride.connected
+    : isHealthDeviceConnected(user?.uid);
+  const setDeviceConnected = (connected) => setDeviceOverride({ uid: user?.uid, connected });
   const tabFromUrl = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
     HEALTH_TABS.includes(tabFromUrl) ? tabFromUrl : 'overview'
@@ -443,9 +455,11 @@ export default function HealthHub({ embedded = false } = {}) {
       });
 
       if (result.status === 'written') {
+        setDeviceConnected(true);
         toast.success('Health data synced');
         queryClient.invalidateQueries({ queryKey: ['health-log-today', user.uid] });
       } else if (result.status === 'empty') {
+        setDeviceConnected(true);
         toast('Nothing new to sync');
       } else if (result.status === 'unavailable') {
         toast.error('Health Connect is not available');
@@ -457,6 +471,42 @@ export default function HealthHub({ embedded = false } = {}) {
       toast.error('Could not sync health data');
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const connectNow = async () => {
+    if (!user || connecting) return;
+    setConnecting(true);
+    try {
+      const result = await connectHealth({
+        uid: user.uid,
+        userData,
+        updateUser: updateUserData,
+      });
+      if (result.ok) {
+        setDeviceConnected(true);
+        if (result.sync?.status === 'written') {
+          toast.success('Google Health connected and synced');
+          queryClient.invalidateQueries({ queryKey: ['health-log-today', user.uid] });
+        } else {
+          toast.success('Google Health connected — no health data yet');
+        }
+      } else if (result.reason === 'denied') {
+        toast('No access granted', {
+          description: 'You can allow individual metrics in Health Connect settings.',
+        });
+      } else if (result.reason === 'unavailable' || result.reason === 'unsupported') {
+        toast.error('Health Connect is not available', {
+          description: 'Install Health Connect from the Play Store, then try again.',
+        });
+      } else {
+        toast.error('Could not connect Health Connect');
+      }
+    } catch (error) {
+      console.error('Health connect failed:', error);
+      toast.error('Could not connect Health Connect');
+    } finally {
+      setConnecting(false);
     }
   };
 
@@ -486,18 +536,23 @@ export default function HealthHub({ embedded = false } = {}) {
     sleepGoalHours: Number(localStorage.getItem('xfit_sleep_goal') || 8),
   });
 
-  const healthConnected =
-    Boolean(userData?.health_connected_at) ||
-    Object.values(userData?.health_metrics || {}).some((state) => state === 'granted');
+  // Match the Profile card exactly: this device must be connectable *and*
+  // the account must still be connected. The marker alone survives a
+  // disconnect made on another device, which would otherwise leave the
+  // Hub showing "Sync" for an account that is no longer connected.
+  const accountHealthConnected = Boolean(userData?.health_connected_at)
+    || Object.values(userData?.health_metrics || {}).some((state) => state === 'granted');
+  const healthConnected = Boolean(deviceConnected && accountHealthConnected);
 
   const healthTabs = [
     { key: 'overview', label: 'Overview', blurb: 'Daily metrics', Icon: BarChart3 },
     { key: 'weight', label: 'Weight', blurb: 'Body trend', Icon: Scale },
     { key: 'nutrition', label: 'Nutrition', blurb: 'Food log', Icon: Utensils },
+    { key: 'progress', label: 'Progress', blurb: 'Private check-ins', Icon: Camera },
   ];
 
   const tabSwitcher = (
-    <div role="tablist" aria-label="Health sections" className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border/60 bg-secondary/40 p-1.5">
+    <div role="tablist" aria-label="Health sections" className="grid grid-cols-4 gap-1.5 rounded-2xl border border-border/60 bg-secondary/40 p-1.5">
       {healthTabs.map(({ key, label, blurb, Icon }) => {
         const active = activeTab === key;
         return (
@@ -531,32 +586,32 @@ export default function HealthHub({ embedded = false } = {}) {
         }
       </div>
       <XpPreviewCard preview={xpPreview} />
-      <GlassCard className="flex items-start gap-3">
-        <Activity className="text-accent-ink w-5 h-5 mt-0.5 shrink-0" />
-        <div>
-          <p className="text-sm font-semibold">Connect a Fitness Device</p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {isHealthConnectSupported()
-              ? healthConnected
-                ? 'Google Health (Health Connect) is connected. Sync today’s metrics here, or manage access in your profile under Health data. Read-only, per metric, and never silent.'
-                : 'Connect Google Health (Health Connect) in your profile under Health data. Read-only, per metric, and never silent.'
-              : 'Google Health (Health Connect, Android) and Apple Health (HealthKit, iOS) sync with the native apps. Until then, log your stats manually above, use the Run tracker for GPS-based step counting, or import a run file from CSV, GPX, or TCX.'}
-          </p>
-          {isHealthConnectSupported() && healthConnected && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={syncNow}
-              disabled={syncing}
-              className="mt-3 h-9 gap-1.5 rounded-xl px-3 text-xs"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              {syncing ? 'Syncing…' : 'Sync now'}
-            </Button>
-          )}
-        </div>
-      </GlassCard>
+      {isHealthConnectSupported() && (
+        <GlassCard className="flex items-center gap-3 py-3">
+          <Activity className="text-accent-ink h-4 w-4 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold">
+              {healthConnected ? 'Health Connect sync' : 'Connect Health Connect'}
+            </p>
+            <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+              {healthConnected
+                ? 'Read-only and on this device. Pull today’s steps, distance, heart rate, sleep and weight when you tap sync.'
+                : 'Access is granted per device. Allow Google Health on this phone to read your metrics.'}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant={healthConnected ? 'secondary' : 'default'}
+            size="sm"
+            onClick={healthConnected ? syncNow : connectNow}
+            disabled={syncing || connecting}
+            className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${syncing || connecting ? 'animate-spin' : ''}`} />
+            {healthConnected ? (syncing ? 'Syncing…' : 'Sync') : connecting ? 'Connecting…' : 'Connect'}
+          </Button>
+        </GlassCard>
+      )}
     </>
   );
 
@@ -565,6 +620,7 @@ export default function HealthHub({ embedded = false } = {}) {
       {overview}
       {activeTab === 'weight' && <WeightTracker userId={user?.uid} />}
       {activeTab === 'nutrition' && <MealTracker userId={user?.uid} />}
+      {activeTab === 'progress' && <ProgressCheckIns userId={user?.uid} />}
     </div>
   );
 

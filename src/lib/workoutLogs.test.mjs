@@ -18,7 +18,11 @@ test('short sessions are not completed workouts', () => {
   assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ duration_seconds: 0 })), false);
   assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ duration_seconds: 8 })), false);
   assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ duration_seconds: 45 })), true);
-  assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ type: 'run', distance: 2.4, elapsed: 8 })), true);
+  // Runs obey the same floor: distance alone no longer rescues a fragment.
+  assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ type: 'run', distance: 2.4, elapsed: 8 })), false);
+  assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ type: 'run', distance: 2.4, elapsed: 9 })), false);
+  assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ type: 'run', distance: 2.4, elapsed: 10 })), true);
+  assert.equal(isValidCompletedWorkout(normalizeWorkoutLog({ type: 'run', elapsed: 30 })), true);
 });
 
 test('normalize caps a pre-fix inflated one-minute core session', () => {

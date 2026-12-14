@@ -109,6 +109,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportConfirming, setExportConfirming] = useState(false);
+  const [leaderboardConfirmOpen, setLeaderboardConfirmOpen] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [customizationOpen, setCustomizationOpen] = useState(() => location.hash === '#app-theme');
@@ -355,6 +356,12 @@ export default function Profile() {
                 },
               });
               document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              return;
+            }
+            if (next) {
+              // Ask first: turning this on adds the Rank tab, and joining
+              // the leaderboard from there makes a public profile.
+              setLeaderboardConfirmOpen(true);
               return;
             }
             try {
@@ -621,6 +628,32 @@ export default function Profile() {
             </a>
           </GlassCard>
           <Button variant="secondary" className="w-full rounded-xl h-12 text-destructive hover:text-destructive" onClick={handleSignOut}><LogOut className="w-4 h-4 mr-2"/>Sign Out</Button>
+      <AlertDialog open={leaderboardConfirmOpen} onOpenChange={(open) => { if (!saving) setLeaderboardConfirmOpen(open); }}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Turn on the leaderboard?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This adds the Rank tab. Nothing is public yet — you choose a handle in Rank to join, and only then do other opted-in users see your handle, avatar, level, XP, and streak. Your real name, email, and health values are never shown.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl" disabled={saving}>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="rounded-xl" disabled={saving} onClick={async () => {
+              setSaving(true);
+              try {
+                await updateUserData({ leaderboard_opt_in: true });
+                toast.success('Rank tab added — pick a handle in Rank to join the leaderboard');
+              } catch {
+                toast.error('Could not save that setting. Please try again.');
+              } finally {
+                setSaving(false);
+              }
+            }}>
+              {saving ? 'Saving…' : 'Turn on'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={exportConfirming} onOpenChange={(open) => { if (!exporting) setExportConfirming(open) }}>
         <AlertDialogContent className="bg-card border-border">
           <AlertDialogHeader>
