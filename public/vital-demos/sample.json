@@ -1,0 +1,207 @@
+[
+    {
+        "exerciseId": "0028",
+        "name": "lever lying leg curl",
+        "bodyPart": "upper legs",
+        "equipment": "leverage machine",
+        "target": "hamstrings",
+        "secondaryMuscles": [
+            "glutes",
+            "calves"
+        ],
+        "difficulty": "beginner",
+        "category": "strength",
+        "description": [
+            "The lever lying leg curl is a leverage-machine exercise targeting the hamstrings. Lying face down, you bend the knees to pull the pad toward the glutes, isolating the hamstrings."
+        ],
+        "instructions": [
+            "Lie face down on the leg curl machine and set the pad against the back of the ankles.",
+            "Grip the handles and keep the hips pressed into the bench.",
+            "Bend the knees and curl the pad toward the glutes.",
+            "Squeeze the hamstrings at the top without lifting the hips.",
+            "Lower the pad until the knees are nearly straight and repeat."
+        ]
+    },
+    {
+        "exerciseId": "0036",
+        "name": "dumbbell biceps curl",
+        "bodyPart": "upper arms",
+        "equipment": "dumbbell",
+        "target": "biceps",
+        "secondaryMuscles": [
+            "forearms"
+        ],
+        "difficulty": "beginner",
+        "category": "strength",
+        "description": [
+            "The dumbbell biceps curl is a dumbbell exercise targeting the biceps. Standing with the palms up, you bend the elbows and curl both dumbbells toward the shoulders, the basic movement for building the biceps."
+        ],
+        "instructions": [
+            "Stand tall with a dumbbell in each hand and the palms facing forward.",
+            "Pin the elbows to your sides.",
+            "Curl both dumbbells toward the shoulders without swinging the torso.",
+            "Squeeze the biceps at the top.",
+            "Lower the dumbbells until the arms are straight and repeat."
+        ]
+    },
+    {
+        "exerciseId": "0085",
+        "name": "barbell clean-grip front squat",
+        "bodyPart": "upper legs",
+        "equipment": "barbell",
+        "target": "glutes",
+        "secondaryMuscles": [
+            "quads",
+            "abs"
+        ],
+        "difficulty": "intermediate",
+        "category": "strength",
+        "description": [
+            "The barbell clean-grip front squat is a barbell exercise targeting the glutes. The bar rests on the front of the shoulders in a clean grip, with the fingertips under the bar and the elbows high, so the torso stays upright while the hips and thighs do the squat."
+        ],
+        "instructions": [
+            "Set the bar on the front of your shoulders and wrap your fingertips under it in a clean grip, elbows pointing forward.",
+            "Stand with your feet about shoulder-width apart and brace your trunk.",
+            "Sit straight down between your hips, keeping the elbows high so the bar does not roll forward.",
+            "Descend until the thighs are at least parallel to the floor, with the heels staying down.",
+            "Stand by driving the floor away, keeping the bar on the shoulders, and repeat."
+        ]
+    },
+    {
+        "exerciseId": "0151",
+        "name": "lever chest press",
+        "bodyPart": "chest",
+        "equipment": "leverage machine",
+        "target": "pectorals",
+        "secondaryMuscles": [
+            "triceps",
+            "delts"
+        ],
+        "difficulty": "beginner",
+        "category": "strength",
+        "description": [
+            "The lever chest press is a leverage-machine exercise targeting the pectorals. Seated at the machine, you press the handles straight forward from chest height until the arms are extended, a guided horizontal press for the chest."
+        ],
+        "instructions": [
+            "Sit with your back on the pad and adjust the seat so the handles start at mid-chest.",
+            "Grip the handles and plant your feet.",
+            "Press the handles forward until the elbows are straight but not jammed.",
+            "Squeeze the chest at the end of the press.",
+            "Let the handles return until the elbows are just behind the chest and repeat."
+        ]
+    },
+    {
+        "exerciseId": "0154",
+        "name": "dumbbell incline one arm lateral raise",
+        "bodyPart": "shoulders",
+        "equipment": "dumbbell",
+        "target": "delts",
+        "secondaryMuscles": [
+            "traps",
+            "upper back"
+        ],
+        "difficulty": "intermediate",
+        "category": "strength",
+        "description": [
+            "The dumbbell incline one arm lateral raise is a dumbbell exercise targeting the delts. Lying on your side on an incline bench, you raise the top dumbbell out to the side, a long path for the side deltoid of one arm."
+        ],
+        "instructions": [
+            "Set an incline bench and lie on your side so the working shoulder is on top, with the downside arm bracing you.",
+            "Hold a dumbbell in the top hand with the arm hanging across the body.",
+            "Raise the dumbbell out to the side until the arm is about level with the shoulder.",
+            "Keep the elbow softly straight and the wrist quiet.",
+            "Lower under control, finish the reps, then switch sides."
+        ]
+    },
+    {
+        "exerciseId": "0168",
+        "name": "lever leg extension",
+        "bodyPart": "upper legs",
+        "equipment": "leverage machine",
+        "target": "quads",
+        "secondaryMuscles": [
+            "glutes"
+        ],
+        "difficulty": "beginner",
+        "category": "strength",
+        "description": [
+            "The lever leg extension is a leverage-machine exercise targeting the quads. Sitting with the shins against the pad, you straighten the knees to lift the lever, isolating the quadriceps."
+        ],
+        "instructions": [
+            "Sit on the leg extension machine and line the knee joints up with the machine's pivot.",
+            "Place the shins behind the pad and grip the handles.",
+            "Extend the knees until the legs are straight and the quads are tight.",
+            "Pause without swinging the weight.",
+            "Lower the pad until the knees are bent and repeat."
+        ]
+    },
+    {
+        "exerciseId": "0194",
+        "name": "close-grip push-up (on knees)",
+        "bodyPart": "upper arms",
+        "equipment": "body weight",
+        "target": "triceps",
+        "secondaryMuscles": [
+            "pectorals",
+            "delts"
+        ],
+        "difficulty": "beginner",
+        "category": "strength",
+        "description": [
+            "The close-grip push-up (on knees) is a bodyweight exercise targeting the triceps. The same narrow hand position as a close-grip push-up is done from the knees, which shortens the lever so beginners can practice the triceps-focused press."
+        ],
+        "instructions": [
+            "Kneel on the floor and place your hands under the chest, closer than shoulder width.",
+            "Walk the hands forward until your body is a straight line from knees to head.",
+            "Keep the elbows pointing back and lower the chest toward the floor.",
+            "Pause just above the floor.",
+            "Press back up until the arms are straight and repeat."
+        ]
+    },
+    {
+        "exerciseId": "0211",
+        "name": "nordic hamstring curl",
+        "bodyPart": "upper legs",
+        "equipment": "body weight",
+        "target": "hamstrings",
+        "secondaryMuscles": [
+            "glutes",
+            "abs"
+        ],
+        "difficulty": "intermediate",
+        "category": "strength",
+        "description": [
+            "The inverse leg curl (bench support) is a bodyweight exercise targeting the hamstrings. You kneel with the ankles fixed under a bench and lower the torso forward by extending the knees, then curl back up, a Nordic-style leg curl."
+        ],
+        "instructions": [
+            "Kneel on a pad with your ankles secured under a bench or held firmly in place.",
+            "Start upright from the knees, with the hips straight and the hands ready in front of the chest.",
+            "Slowly lean the body forward, keeping the hips extended, so the knees straighten and the hamstrings lower you.",
+            "Catch yourself with the hands if you need to at the bottom.",
+            "Curl the hamstrings to pull the torso back to upright and repeat."
+        ]
+    },
+    {
+        "exerciseId": "0262",
+        "name": "triceps dip",
+        "bodyPart": "upper arms",
+        "equipment": "body weight",
+        "target": "triceps",
+        "secondaryMuscles": [
+            "pectorals",
+            "delts"
+        ],
+        "difficulty": "beginner",
+        "category": "strength",
+        "description": [
+            "The triceps dip is a bodyweight exercise targeting the triceps. On parallel bars you stay more upright than in a chest dip and bend the elbows to lower and press the body, emphasizing the triceps."
+        ],
+        "instructions": [
+            "Support yourself on parallel bars with the arms straight and the shoulders down.",
+            "Keep the torso upright and the legs slightly in front of you or crossed.",
+            "Bend the elbows straight back and lower until they are about 90 degrees.",
+            "Keep the shoulders from shrugging up.",
+            "Press back up until the arms are straight and repeat."
+        ]
+    }
+]

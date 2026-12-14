@@ -20,6 +20,7 @@ const WorkoutPlayer = lazy(() => import('@/pages/WorkoutPlayer'))
 const Insights = lazy(() => import('@/pages/Insights'))
 const CustomWorkoutBuilder = lazy(() => import('@/pages/CustomWorkoutBuilder'))
 const Privacy = lazy(() => import('@/pages/Privacy'))
+const VitalDemo = lazy(() => import('@/pages/VitalDemo'))
 const Terms = lazy(() => import('@/pages/Terms'))
 const Changelog = lazy(() => import('@/pages/Changelog'))
 const Status = lazy(() => import('@/pages/Status'))
@@ -141,6 +142,9 @@ export default function App() {
         <Route path="/terms" element={<Suspense fallback={<LoadingScreen />}><Terms /></Suspense>} />
         <Route path="/changelog" element={<Suspense fallback={<LoadingScreen />}><Changelog /></Suspense>} />
         <Route path="/status" element={<Suspense fallback={<LoadingScreen />}><Status /></Suspense>} />
+
+        {/* Preview page for Vital 1080p animation pack (website only). */}
+        <Route path="/vital-demo" element={<Suspense fallback={<LoadingScreen />}><VitalDemo /></Suspense>} />
 
         {/* Profile always opens as the full-screen sheet, wherever it is opened from. */}
         <Route path="/profile" element={null} />
