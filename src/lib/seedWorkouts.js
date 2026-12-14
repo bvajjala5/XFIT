@@ -14,17 +14,6 @@ export const BUILTIN_WORKOUTS = [
   { id:'recovery-flow', title:'Recovery Flow', category:'recovery', type:'mobility', duration:30, difficulty:'beginner', calories_estimate:80, equipment:'Yoga mat, foam roller', description:'Active recovery to reduce soreness and improve next-day performance.', image_url:'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=400&q=80', exercises:[{name:'Foam Rolling',duration:180},{name:'Hip Flexor Stretch',duration:90},{name:'Chest Opener',duration:60},{name:'Spinal Twist',duration:90}] },
   { id:'sprint-intervals', title:'Sprint Intervals', category:'full_body', type:'cardio', duration:20, difficulty:'intermediate', calories_estimate:280, equipment:'None', description:'Structured sprint and recovery intervals to maximize cardiovascular fitness.', image_url:'https://images.unsplash.com/photo-1538805060514-97d9cc17730c?w=400&q=80', exercises:[{name:'Warm-up Jog',duration:120},{name:'Sprint',duration:30},{name:'Rest',duration:60},{name:'Sprint',duration:30},{name:'Rest',duration:60}] },
   { id:'upper-body-blast', title:'Upper Body Blast', category:'upper_body', type:'strength', duration:35, difficulty:'intermediate', calories_estimate:310, equipment:'Dumbbells, Pull-up bar', description:'Sculpt your upper body with this complete push/pull routine.', image_url:'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&q=80', exercises:[{name:'Push-Ups',reps:20,duration:60},{name:'Dumbbell Rows',sets:3,reps:12,weight:'moderate'},{name:'Lateral Raises',sets:3,reps:15,weight:'light'},{name:'Bicep Curls',sets:3,reps:12,weight:'moderate'}] },
-  { id:'vital-animation-demo', title:'Vital Animation Demo (1080p)', category:'full_body', type:'strength', duration:25, difficulty:'intermediate', calories_estimate:220, equipment:'Dumbbells, Barbell, Leverage machine', description:'Preview workout showcasing the Vital 1080p exercise animations (free pack sample).', image_url:'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&q=80', exercises:[
-    {name:'Barbell Clean-Grip Front Squat',sets:3,reps:8,duration:45,notes:'Keep elbows high and torso upright'},
-    {name:'Dumbbell Biceps Curl',sets:3,reps:12,duration:45,notes:'Control the descent'},
-    {name:'Lever Chest Press',sets:3,reps:10,duration:45,notes:'Press forward and squeeze chest'},
-    {name:'Dumbbell Incline One Arm Lateral Raise',sets:3,reps:'10 each side',duration:45,notes:'Raise to shoulder level'},
-    {name:'Lever Leg Extension',sets:3,reps:12,duration:45,notes:'Squeeze quads at top'},
-    {name:'Close-Grip Push-Up (On Knees)',sets:3,reps:12,duration:45,notes:'Keep elbows tucked'},
-    {name:'Nordic Hamstring Curl',sets:3,reps:6,duration:45,notes:'Lower slowly with control'},
-    {name:'Triceps Dip',sets:3,reps:10,duration:45,notes:'Shoulders down, full range'},
-    {name:'Lever Lying Leg Curl',sets:3,reps:12,duration:45,notes:'Squeeze hamstrings at top'}
-  ] },
 ];
 
 const SEEDED_KEY = 'xfit_workouts_seeded_v3';

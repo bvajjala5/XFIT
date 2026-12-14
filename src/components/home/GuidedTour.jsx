@@ -159,10 +159,11 @@ export function PageTour({ steps, onClose }) {
           return;
         }
       }
-      // Anchor missing (hidden layout) — skip forward without cascading a close
-      // unless there is truly nothing left to show.
-      if (stepIndex + 1 >= steps.length) onClose();
-      else setStepIndex((i) => Math.min(steps.length - 1, i + 1));
+      // Anchor missing: jump to the next showable step; close only if none remain.
+      let i = stepIndex + 1;
+      while (i < steps.length && !(findVisible(steps[i]?.selector) || steps[i]?.activate)) i++;
+      if (i >= steps.length) onClose();
+      else setStepIndex(i);
       return;
     }
     // Bring an off-screen anchor into view once per step; the poll below
@@ -199,23 +200,23 @@ export function PageTour({ steps, onClose }) {
   const step = steps[stepIndex];
   if (!step) return null;
 
-  const last = stepIndex >= steps.length - 1;
-  const next = () => {
-    if (last) { onClose(); return; }
-    // Skip any trailing steps that are genuinely absent so "Next" doesn't close
-    // the tour when the following anchor is just missing in this layout.
-    let nextIndex = stepIndex + 1;
-    while (nextIndex < steps.length - 1) {
-      const candidate = steps[nextIndex];
-      if (findVisible(candidate.selector)) break;
-      if (candidate.activate) break; // can be activated
-      nextIndex += 1;
-    }
-    // If even the last candidate is missing and not activatable, let measure()
-    // decide — but prefer moving forward over closing.
-    setStepIndex(nextIndex);
+  const isShowable = (s) => !!(findVisible(s?.selector) || s?.activate);
+  const nextShowableIndex = (from) => {
+    let i = from;
+    while (i < steps.length && !isShowable(steps[i])) i++;
+    return i < steps.length ? i : -1;
   };
-  const back = () => setStepIndex((i) => Math.max(0, i - 1));
+  const last = nextShowableIndex(stepIndex + 1) === -1;
+  const next = () => {
+    const i = nextShowableIndex(stepIndex + 1);
+    if (i === -1) { onClose(); return; }
+    setStepIndex(i);
+  };
+  const back = () => {
+    let i = stepIndex - 1;
+    while (i >= 0 && !isShowable(steps[i])) i--;
+    if (i >= 0) setStepIndex(i);
+  };
 
   const vw = window.innerWidth;
   const vh = window.innerHeight;
