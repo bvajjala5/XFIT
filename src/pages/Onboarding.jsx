@@ -324,8 +324,8 @@ export default function Onboarding({ onComplete }) {
   };
 
   return (
-    <div className="min-h-dvh-screen safe-p-lg bg-background flex items-center justify-center">
-      <div className="w-full max-w-md">
+    <div className="fixed inset-0 z-[80] overflow-y-auto bg-background safe-p-lg flex items-center justify-center">
+      <div className="w-full max-w-md py-6">
         <div className="mb-8 flex items-center justify-center gap-1.5" aria-label={`Step ${currentStep + 1} of ${STEP_IDS.length}`}>
           {STEP_IDS.map((id, i) => (
             <div key={id} className={`h-1.5 rounded-full transition-all duration-300 ${i === currentStep ? 'w-8 bg-primary' : i < currentStep ? 'w-4 bg-primary/50' : 'w-4 bg-secondary'}`} />

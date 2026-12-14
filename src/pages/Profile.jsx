@@ -6,7 +6,7 @@ import { deleteUser } from 'firebase/auth';
 import { collection, getDocs, getDoc, deleteDoc, updateDoc, doc, query, where } from 'firebase/firestore/lite';
 import { useAuth } from '@/lib/AuthContext';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
-import { clearAppCaches } from '@/lib/cache';
+import { clearAppCaches, clearUserLocalData } from '@/lib/cache';
 import { getThemeMode, setThemeMode } from '@/lib/theme';
 import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
 import { localDateStr } from '@/lib/utils';
@@ -235,12 +235,19 @@ export default function Profile() {
       for (const d of shared.docs) await deleteDoc(d.ref);
       await deleteDoc(doc(db,'users',user.uid));
       await clearAppCaches();
+      clearUserLocalData();
       await deleteUser(auth.currentUser);
+      toast.success('Your account was deleted.');
+      navigate('/', { replace: true });
     } catch(e) {
       console.error('Account deletion failed:', e);
-      toast.error(e?.code === 'auth/requires-recent-login'
-        ? 'Your app data was cleared, but Google needs you to sign in again before the account itself can be deleted. You’ve been signed out; please sign back in and retry.'
-        : 'Could not finish deleting your account. Please sign in again and retry.');
+      clearUserLocalData();
+      await clearAppCaches();
+      if (e?.code === 'auth/requires-recent-login') {
+        toast.error('For security, Google needs a recent sign-in before the account can be fully deleted. Please sign in again, then tap Delete account once more.');
+      } else {
+        toast.error('Could not finish deleting your account. Please sign in again and try again.');
+      }
       await logout();
       navigate('/', { replace: true });
     }
