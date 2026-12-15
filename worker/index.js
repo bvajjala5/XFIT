@@ -10,7 +10,6 @@ import { createFirestoreRestClient } from './social/firestoreRest.js';
 import { createSocialHandlers } from './social/handlers.js';
 import {
   AI_GLOBAL_DAILY_LIMIT,
-  PRO_GLOBAL_OVERFLOW,
   consumeAiQuota,
   consumeGlobalAiQuota,
   resolveAiDailyLimit,
@@ -134,7 +133,7 @@ async function handleGenerate(request, env, cors, uid) {
     const envGlobal = Number.parseInt(env.AI_GLOBAL_DAILY_LIMIT, 10);
     const baseGlobal = Number.isFinite(envGlobal) && envGlobal > 0 ? envGlobal : AI_GLOBAL_DAILY_LIMIT;
     const globalQuota = await consumeGlobalAiQuota(client, {
-      limit: isPro ? baseGlobal + PRO_GLOBAL_OVERFLOW : baseGlobal,
+      limit: isPro ? baseGlobal + Math.max(50, Math.floor(baseGlobal / 4)) : baseGlobal,
     });
     if (!globalQuota.allowed) {
       console.error('AI global daily budget reached', { count: globalQuota.count, limit: globalQuota.limit });

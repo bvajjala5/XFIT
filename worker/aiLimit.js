@@ -17,10 +17,13 @@ export const UTTAR_PRO_GIFT_DAYS = 30;
 // Per-user caps alone cannot stop aggregate exhaustion of the shared
 // Gemini project quota, so free traffic stops at AI_GLOBAL_DAILY_LIMIT
 // (overridable via the AI_GLOBAL_DAILY_LIMIT env var) and Pro traffic at
-// that plus PRO_GLOBAL_OVERFLOW. Set the env var at or below the Gemini
-// RPD for the models in play. Counts live at aiGlobalUsage/{yyyy-mm-dd}.
-export const AI_GLOBAL_DAILY_LIMIT = 4000;
-export const PRO_GLOBAL_OVERFLOW = 1000;
+// that plus 25%. Calibrated 2026-12-15 against AI Studio free-tier limits
+// for this project: Flash models 20 RPD each (already exceeded at peaks),
+// Flash Lite 500 RPD — so the sustainable ceiling is ~520/day total and
+// the free cutoff sits at 400 with Pro headroom to 500. Raise both when
+// billing is enabled on the Gemini project. Counts live at
+// aiGlobalUsage/{yyyy-mm-dd}.
+export const AI_GLOBAL_DAILY_LIMIT = 400;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
