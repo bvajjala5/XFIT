@@ -4,6 +4,18 @@ import usePageMeta from '@/hooks/usePageMeta';
 
 const RELEASES = [
   {
+    date: '2026-12-14',
+    title: 'Cleaner setup, steadier tour, more native Android feel',
+    items: [
+      'Onboarding now guides you through setup without a “set up later” detour. You can change your choices anytime in Profile settings.',
+      'The Uttar AI show-around tour is steadier: it waits for tab changes, skips missing steps, and no longer closes unexpectedly when moving to the next step.',
+      'Workouts is easier to scan: a recommended “Start here” card appears first, with a collapsed Browse all workouts section when you want the full library.',
+      'Deleting an account now shows a clear deleting screen and handles re-auth more safely; local app data is cleared after deletion.',
+      'Android app feel improvements: themed status bar, hardware back handling, light haptics for key actions, and smoother touch behavior.',
+      'AI limit messages now tell you when the free limit resets.',
+    ],
+  },
+  {
     date: '2026-12-13',
     title: 'Friend groups, private check-ins, sharper Focus',
     items: [
