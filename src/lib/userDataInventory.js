@@ -27,6 +27,10 @@ export const USER_DATA_COLLECTIONS = Object.freeze([
   'xpHealthDaily',
   'xpDaily',
   'blocks',
+  // In-app notifications (Home bell) and admin-gifted Uttar Pro records,
+  // written by the Admin Control Hub / server, read by the app.
+  'notifications',
+  'gifts',
 ])
 
 // Firestore does not delete subcollections when their parent document is

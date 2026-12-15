@@ -1,2 +1,6 @@
 /assets/* /assets/:splat 200
+# A missing asset must 404, never fall through to the SPA page: a 200 HTML
+# response here gets cached by the service worker under a .js URL and
+# permanently breaks that chunk (see the 2026-12-15 /home outage).
+/assets/* /index.html 404
 /* /index.html 200

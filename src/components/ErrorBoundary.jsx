@@ -17,6 +17,21 @@ export default class ErrorBoundary extends React.Component {
     console.error('Unhandled app error:', error, info.componentStack);
   }
 
+  // A plain reload keeps serving a poisoned service-worker precache (HTML
+  // cached under .js URLs during a deploy window). Clearing the SW and
+  // caches first makes Reload a real recovery path for stuck users.
+  async reloadFresh() {
+    try {
+      const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
+      await Promise.all(regs.map((r) => r.unregister()));
+      const keys = (await window.caches?.keys?.()) || [];
+      await Promise.all(keys.map((k) => window.caches.delete(k)));
+    } catch {
+      // Best effort only — the reload below still runs.
+    }
+    window.location.reload();
+  }
+
   render() {
     if (!this.state.error) return this.props.children;
 
@@ -39,7 +54,7 @@ export default class ErrorBoundary extends React.Component {
             </Link>
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={() => this.reloadFresh()}
               className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-secondary px-5 font-semibold text-secondary-foreground hover:bg-secondary/80"
             >
               <RefreshCw className="w-4 h-4" /> Reload
