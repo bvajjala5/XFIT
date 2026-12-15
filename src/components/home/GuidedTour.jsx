@@ -174,11 +174,10 @@ export function PageTour({ steps, onClose }) {
   const reduceMotion = useReducedMotion();
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState(null);
-  // `finished` is set when every remaining stop has been skipped. We keep the
-  // last real stop on screen and turn the button into "Start exploring" instead
-  // of closing the tour behind the user's back.
-  const [finished, setFinished] = useState(false);
+  // Button label + dots both come from what is actually reachable, so we never
+  // show "Start exploring" while two dots still promise more stops.
   const [hasNext, setHasNext] = useState(false);
+  const [dotState, setDotState] = useState(() => steps.map(() => true));
   const scrolledForStep = useRef(new Set());
   const attemptsForStep = useRef(new Map());
   const clickedForStep = useRef(new Map());
@@ -203,10 +202,20 @@ export function PageTour({ steps, onClose }) {
     return -1;
   }, [isCandidate]);
 
+  const syncDots = useCallback((current) => {
+    const next = steps.map((_, i) => i === current || isCandidate(i));
+    setDotState((prev) => (
+      prev.length === next.length && prev.every((value, i) => value === next[i]) ? prev : next
+    ));
+  }, [isCandidate, steps]);
+
   const measure = useCallback(() => {
     const step = steps[stepIndex];
     if (!step) return;
     if (failedSteps.current.has(stepIndex)) return;
+
+    setHasNext(nextCandidate(stepIndex + 1) !== -1);
+    syncDots(stepIndex);
 
     const found = findVisible(step.selector);
     if (found) {
@@ -228,7 +237,6 @@ export function PageTour({ steps, onClose }) {
         rectRef.current = found.rect;
         setRect(found.rect);
       }
-      setHasNext(nextCandidate(stepIndex + 1) !== -1);
       return;
     }
 
@@ -258,13 +266,12 @@ export function PageTour({ steps, onClose }) {
     const prevShown = lastShownIndex.current;
     if (prevShown >= 0 && prevShown !== stepIndex) {
       setStepIndex(prevShown);
-      setFinished(true);
       return;
     }
     // Already on last shown step, or nothing was ever shown.
-    if (prevShown >= 0) { setFinished(true); return; }
+    if (prevShown >= 0) return;
     onClose();
-  }, [stepIndex, steps, onClose, reduceMotion, nextCandidate, rect]);
+  }, [stepIndex, steps, onClose, reduceMotion, nextCandidate, syncDots, rect]);
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(measure);
@@ -284,22 +291,21 @@ export function PageTour({ steps, onClose }) {
   const step = steps[stepIndex];
   if (!step) return null;
 
-  const last = finished || !hasNext;
+  const last = !hasNext;
   const next = () => {
     if (last) { onClose(); return; }
     const i = nextCandidate(stepIndex + 1);
     if (i === -1) {
-      // Don't yank the tour away — let the user close it explicitly.
-      setFinished(true);
+      // Every remaining stop was skipped, so the label flips to "Start
+      // exploring" on the next measure instead of closing behind the user.
+      setHasNext(false);
       return;
     }
-    setFinished(false);
     setStepIndex(i);
   };
   const back = () => {
     const i = prevCandidate(stepIndex - 1);
     if (i === -1) return;
-    setFinished(false);
     setStepIndex(i);
   };
 
@@ -366,10 +372,12 @@ export function PageTour({ steps, onClose }) {
           <div className="mt-3 flex items-center justify-between">
             <div className="flex gap-1" aria-hidden="true">
               {steps.map((s, i) => (
-                <span
-                  key={s.selector}
-                  className={`h-1.5 rounded-full transition-all ${i === stepIndex ? 'w-4 bg-primary' : 'w-1.5 bg-border'}`}
-                />
+                dotState[i] ? (
+                  <span
+                    key={s.selector}
+                    className={`h-1.5 rounded-full transition-all ${i === stepIndex ? 'w-4 bg-primary' : 'w-1.5 bg-border'}`}
+                  />
+                ) : null
               ))}
             </div>
             <div className="flex items-center gap-1.5">

@@ -6,6 +6,7 @@ import {
   getHomeGoals,
   getHomeWeeklyTargets,
   goalCurrent,
+  goalsToPersist,
   hydrateProfileGoals,
   isValidGoalValue,
   normalizeGoalValue,
@@ -186,4 +187,30 @@ test('syncing goals updates device-local tracker keys', () => {
     calories: 2100, protein: 150, carbs: 250, fat: 65,
   });
   assert.equal(dispatched, 1);
+});
+
+test('setup only persists goals it changed or the account already had', () => {
+  const hydrated = hydrateProfileGoals({ daily_calories: { current: 2500 } });
+  const goals = goalsToPersist(hydrated, { daily_calories: { current: 2500 } }, new Set(['workouts_per_week']));
+
+  assert.deepEqual(Object.keys(goals).sort(), ['daily_calories', 'workouts_per_week']);
+  assert.equal(goals.daily_calories.current, 2500);
+  // An untouched default (active_calories 500) is not written, so a device
+  // value such as 600 survives the next setup run.
+  assert.equal('active_calories' in goals, false);
+});
+
+test('brand-new setup keeps the defaults it actually chose', () => {
+  const hydrated = hydrateProfileGoals(null);
+  // The chosen focus card applies its own defaults before saving.
+  hydrated.daily_calories = { ...hydrated.daily_calories, current: 2500 };
+  hydrated.daily_protein = { ...hydrated.daily_protein, current: 160 };
+  hydrated.workouts_per_week = { ...hydrated.workouts_per_week, current: 4 };
+  const touched = new Set(['daily_calories', 'daily_protein', 'workouts_per_week']);
+  const goals = goalsToPersist(hydrated, null, touched);
+
+  assert.equal(goals.daily_calories.current, 2500);
+  assert.equal(goals.daily_protein.current, 160);
+  assert.equal(goals.workouts_per_week.current, 4);
+  assert.equal('active_calories' in goals, false);
 });

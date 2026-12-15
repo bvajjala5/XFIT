@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/lib/AuthContext';
@@ -8,8 +8,8 @@ import {
   Clock, CalendarDays,
 } from 'lucide-react';
 import {
+  goalsToPersist,
   hydrateProfileGoals,
-  normalizeGoalValue,
   syncProfileGoalsToLocalStorage,
   withDerivedWeeklyMinutes,
 } from '@/lib/profileGoals';
@@ -60,6 +60,10 @@ export default function Onboarding({ onComplete }) {
   const [types, setTypes] = useState(() => Array.isArray(userData?.preferred_types) ? userData.preferred_types : []);
   const [minutes, setMinutes] = useState(30);
   const [goalData, setGoalData] = useState(() => hydrateProfileGoals(userData?.goals));
+  // Goals this run actually changed. Untouched defaults are not written back:
+  // otherwise re-running setup silently resets a saved goal (for example
+  // active calories 600 → the 500 default) that lives only on this device.
+  const touchedGoals = useRef(new Set());
   const [saving, setSaving] = useState(false);
 
   // Suppress floating actions while onboarding owns the screen.
@@ -77,6 +81,7 @@ export default function Onboarding({ onComplete }) {
       const next = { ...prev };
       Object.entries(card.defaults).forEach(([id, value]) => {
         next[id] = { ...next[id], current: value };
+        touchedGoals.current.add(id);
       });
       return withDerivedWeeklyMinutes(next);
     });
@@ -84,6 +89,8 @@ export default function Onboarding({ onComplete }) {
 
   const chooseDays = (value) => {
     setDaysPerWeek(value);
+    touchedGoals.current.add('workouts_per_week');
+    touchedGoals.current.add('weekly_minutes');
     setGoalData((prev) => withDerivedWeeklyMinutes({
       ...prev,
       workouts_per_week: { ...prev.workouts_per_week, current: value },
@@ -93,6 +100,8 @@ export default function Onboarding({ onComplete }) {
   const toggleType = (id) => setTypes((prev) => prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]);
 
   const updateGoal = (id, value, deriveWeeklyMinutes = false) => {
+    touchedGoals.current.add(id);
+    if (deriveWeeklyMinutes) touchedGoals.current.add('weekly_minutes');
     if (id === 'mins_per_session') {
       const numeric = Number(value);
       if (Number.isFinite(numeric)) setMinutes(numeric);
@@ -118,12 +127,7 @@ export default function Onboarding({ onComplete }) {
   const handleFinish = async () => {
     setSaving(true);
     try {
-      const goals = Object.fromEntries(
-        Object.entries(goalData).map(([id, entry]) => [
-          id,
-          { current: normalizeGoalValue(id, entry.current), history: Array.isArray(entry.history) ? entry.history : [] },
-        ]),
-      );
+      const goals = goalsToPersist(goalData, userData?.goals, touchedGoals.current);
       if (typeof window !== 'undefined') {
         syncProfileGoalsToLocalStorage(
           goals,

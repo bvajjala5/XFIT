@@ -107,6 +107,27 @@ export function hydrateProfileGoals(saved) {
   return result;
 }
 
+/**
+ * Goals to write from a setup/onboarding run. Only fields this run actually
+ * changed (or the account already had) are persisted, so re-running setup
+ * cannot reset an untouched saved goal to its default.
+ */
+export function goalsToPersist(goalData, savedGoals, touchedIds) {
+  const saved = new Set(Object.keys(savedGoals || {}));
+  const touched = touchedIds instanceof Set ? touchedIds : new Set(touchedIds || []);
+  return Object.fromEntries(
+    Object.entries(goalData || {})
+      .filter(([id]) => touched.has(id) || saved.has(id))
+      .map(([id, entry]) => [
+        id,
+        {
+          current: normalizeGoalValue(id, entry?.current),
+          history: Array.isArray(entry?.history) ? entry.history : [],
+        },
+      ]),
+  );
+}
+
 export function isValidGoalValue(id, value) {
   const goal = GOAL_BY_ID.get(id);
   if (!goal) return false;

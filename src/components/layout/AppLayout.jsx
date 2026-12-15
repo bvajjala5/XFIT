@@ -218,6 +218,7 @@ export default function AppLayout() {
           aria-haspopup="dialog"
           data-active={aiOpen ? 'true' : undefined}
           data-active-tab={activeTab}
+          data-tour-nav="ai"
           title="Ask Uttar AI (hold to show me around)"
           className="ai-logo group relative mb-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 outline-none transition-all hover:bg-primary/20 active:scale-95 focus-visible:ring-2 focus-visible:ring-primary/50"
         >
@@ -232,6 +233,7 @@ export default function AppLayout() {
             <Link key={path} to={path}
               onClick={tabHaptic}
               aria-current={isActive ? 'page' : undefined}
+              data-tour-nav={path}
               className={`relative flex min-h-[58px] w-full flex-col items-center justify-center gap-1 rounded-2xl border p-2 transition-all ${isActive ? 'border-primary/35 bg-primary/15 text-accent-ink shadow-sm' : 'border-border/50 bg-secondary/45 text-muted-foreground hover:border-primary/30 hover:bg-secondary/70 hover:text-foreground'}`}>
               {isActive && <motion.div layoutId="activeNav" className="absolute inset-0 rounded-2xl bg-primary/10" />}
               <Icon className="w-[18px] h-[18px] relative z-10" />
