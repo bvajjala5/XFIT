@@ -11,6 +11,7 @@ import { getThemeMode, setThemeMode } from '@/lib/theme';
 import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
 import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
+import { UTTAR_PRO_DAILY_LIMIT, formatProEndsOn, planSummary } from '@/lib/proPlan';
 import { USER_DATA_COLLECTIONS, nestedCollectionsFor } from '@/lib/userDataInventory';
 import { avatarImageUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
@@ -21,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import GlassCard from '@/components/shared/GlassCard';
 import BrandLoader from '@/components/brand/BrandLoader';
-import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield } from 'lucide-react';
+import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Crown } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { track } from '@/lib/usageAnalytics';
@@ -351,6 +352,27 @@ export default function Profile() {
   const totalMins = Math.round(logs.reduce((s,l)=>s+(l.duration_seconds||0),0)/60);
   const totalCals = logs.reduce((s,l)=>s+(l.calories_burned||0),0);
 
+  // Current plan for the Subscription card. Display mirrors the worker's
+  // entitlement check (accepted gift records); null while loading.
+  const [plan, setPlan] = useState(null);
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    let cancelled = false;
+    (async () => {
+      const readAll = async (name) => {
+        try {
+          const snap = await getDocs(collection(db, 'users', user.uid, name));
+          return snap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+        } catch {
+          return [];
+        }
+      };
+      const [gifts, notifications] = await Promise.all([readAll('gifts'), readAll('notifications')]);
+      if (!cancelled) setPlan(planSummary(gifts, notifications));
+    })();
+    return () => { cancelled = true; };
+  }, [user?.uid]);
+
   return (
     <div className="overflow-x-hidden p-4 md:p-8 max-w-2xl mx-auto space-y-6">
       <div className="text-center space-y-3">
@@ -375,6 +397,41 @@ export default function Profile() {
           <GlassCard className="text-center"><Flame className="w-4 h-4 text-accent-ink mx-auto mb-1"/><div className="text-xl font-bold">{totalCals}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
         </div>
       </div>
+      <GlassCard className="space-y-2">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2"><Crown className="w-4 h-4 text-accent-ink" /> Subscription</p>
+        {plan === null ? (
+          <p className="text-sm text-muted-foreground">Checking your plan…</p>
+        ) : plan.plan === 'pro' ? (
+          <div className="space-y-1.5 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Plan</span>
+              <span className="font-semibold text-accent-ink">Uttar Pro</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">AI uses</span>
+              <span className="font-semibold">{plan.dailyLimit} a day</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Ends on</span>
+              <span className="font-semibold">{formatProEndsOn(plan.proUntil)} · {plan.daysLeft} {plan.daysLeft === 1 ? 'day' : 'days'} left</span>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-1.5 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Plan</span>
+              <span className="font-semibold">Free</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">AI uses</span>
+              <span className="font-semibold">{plan.dailyLimit} a day</span>
+            </div>
+            <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
+              Uttar Pro ($5/month, coming soon) raises this to {UTTAR_PRO_DAILY_LIMIT} AI uses a day.
+            </p>
+          </div>
+        )}
+      </GlassCard>
       <GlassCard id="profile-settings" className={`scroll-mt-24 transition-shadow ${location.hash === '#profile-settings' ? 'ring-2 ring-primary/60' : ''}`}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold flex items-center gap-2"><Settings className="w-4 h-4 text-accent-ink"/> Profile Settings</h2>
