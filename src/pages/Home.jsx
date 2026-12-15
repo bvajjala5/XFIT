@@ -18,7 +18,7 @@ import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import { track } from '@/lib/usageAnalytics'
 import DailyCheckIn from '@/components/home/DailyCheckIn'
-import GuidedTour from '@/components/home/GuidedTour'
+import GuidedTour, { TOUR_DONE_KEY } from '@/components/home/GuidedTour'
 import DailyCoachCard from '@/components/home/DailyCoachCard'
 import GoalsTrackerButton from '@/components/home/GoalsTrackerButton'
 import { HEALTH_PROMPT_DISMISSED_KEY, readHealthSources } from '@/lib/healthConnect'
@@ -35,6 +35,10 @@ function getGreeting() {
   return 'Good evening'
 }
 
+const tourCompleted = () => {
+  try { return localStorage.getItem(TOUR_DONE_KEY) === '1' } catch { return false }
+}
+
 // Determine which popup should show next after `after` (or from scratch)
 function computeNextPopup(after, uid) {
   if (!uid) return null;
@@ -43,6 +47,9 @@ function computeNextPopup(after, uid) {
   for (let i = startIdx; i < steps.length; i++) {
     const s = steps[i];
     if (s === 'terms' && !localStorage.getItem('xfit_terms_agreed_' + uid)) return 'terms';
+    // The first-run show-around comes before the daily prompts. It asks the
+    // person to tap Check-in on their own, then continues after they finish.
+    if ((s === 'checkin' || s === 'notifications') && !tourCompleted()) continue;
     // Daily check-in: once per day, on the first app open after midnight.
     // The done date is set on save *and* on skip; the shown date is set the
     // moment the sheet auto-opens, so even killing the app mid-sheet does
@@ -132,6 +139,18 @@ export default function Home() {
     try { localStorage.setItem('xfit_checkin_shown_date', localDateStr()) } catch {}
   }, [currentPopup])
 
+  // The first-run show-around waits while the check-in sheet is open, then
+  // continues from the next stop once the person finishes or skips it.
+  useEffect(() => {
+    const open = manualCheckin || currentPopup === 'checkin'
+    if (open) {
+      document.body.dataset.checkinOpen = 'true'
+      window.dispatchEvent(new CustomEvent('xfit-checkin-opened', { detail: { origin: 'home' } }))
+    } else {
+      delete document.body.dataset.checkinOpen
+    }
+  }, [manualCheckin, currentPopup])
+
   // One-time reminder instead of a permanent home card: show it once after
   // onboarding, then mark it seen locally and in the profile so it never nags.
   useEffect(() => {
@@ -161,6 +180,7 @@ export default function Home() {
       advancePopup('checkin');
     }
     setManualCheckin(false);
+    window.dispatchEvent(new CustomEvent('xfit-checkin-done', { detail: { origin: 'home' } }))
   };
 
   async function handleShare(w) {
@@ -326,8 +346,8 @@ export default function Home() {
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
-      <DailyCheckIn userId={user?.uid} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => setCheckinDoneToday(true)} />
-      {currentPopup === null && !manualCheckin && !showOnboarding && <GuidedTour />}
+      <DailyCheckIn userId={user?.uid} guided={!tourCompleted()} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => setCheckinDoneToday(true)} />
+      {currentPopup === null && !showOnboarding && <GuidedTour />}
       <WeeklyRecap logs={logs} />
       <NotificationSetup userId={user?.uid} open={currentPopup === 'notifications'} onDismiss={() => advancePopup('notifications')} />
 

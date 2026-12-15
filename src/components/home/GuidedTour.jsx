@@ -13,12 +13,14 @@ import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
  * Steps whose anchors are missing/hidden are passed over automatically.
  */
 const TOUR_DONE_KEY = 'xfit_guided_tour_v1';
+export { TOUR_DONE_KEY };
 
 export const HOME_TOUR_STEPS = [
   {
     selector: '[data-tour="checkin"]',
     title: "Hi, I'm Uttar",
-    text: 'Start your day with the daily check-in — 20 seconds on sleep, energy and soreness. I use it to shape today\u2019s workout.',
+    text: 'Let\u2019s start here: tap Check-in below and I\u2019ll explain each answer as you go. We\u2019ll pick up the rest of the tour when you\u2019re done.',
+    waitsForCheckin: true,
   },
   {
     selector: '[data-tour="coach"]',
@@ -180,6 +182,12 @@ export function PageTour({ steps, onClose }) {
   const reduceMotion = useReducedMotion();
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState(null);
+  // While the check-in sheet is open, the tour steps aside instead of covering
+  // it. The sheet carries Uttar AI's own explanation, then this resumes at the
+  // next stop when the person taps Done or Skip.
+  const [pausedForCheckin, setPausedForCheckin] = useState(
+    () => typeof document !== 'undefined' && document.body.dataset.checkinOpen === 'true',
+  );
   // Button label + dots both come from what is actually reachable, so we never
   // show "Start exploring" while two dots still promise more stops.
   const [hasNext, setHasNext] = useState(false);
@@ -214,6 +222,24 @@ export function PageTour({ steps, onClose }) {
       prev.length === next.length && prev.every((value, i) => value === next[i]) ? prev : next
     ));
   }, [isCandidate, steps]);
+
+  useEffect(() => {
+    const onOpened = () => setPausedForCheckin(true);
+    const onDone = () => {
+      setPausedForCheckin(false);
+      setStepIndex((current) => {
+        if (!steps[current]?.waitsForCheckin) return current;
+        const next = nextCandidate(current + 1);
+        return next === -1 ? current : next;
+      });
+    };
+    window.addEventListener('xfit-checkin-opened', onOpened);
+    window.addEventListener('xfit-checkin-done', onDone);
+    return () => {
+      window.removeEventListener('xfit-checkin-opened', onOpened);
+      window.removeEventListener('xfit-checkin-done', onDone);
+    };
+  }, [steps, nextCandidate]);
 
   const measure = useCallback(() => {
     const step = steps[stepIndex];
@@ -294,6 +320,7 @@ export function PageTour({ steps, onClose }) {
   }, [measure]);
 
   if (!rect) return null;
+  if (pausedForCheckin) return null;
   const step = steps[stepIndex];
   if (!step) return null;
 

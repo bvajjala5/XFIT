@@ -389,6 +389,13 @@ export default function HealthHub({ embedded = false } = {}) {
   );
   const queryClient = useQueryClient();
 
+  // Let any active show-around step aside while the check-in sheet is open.
+  useEffect(() => {
+    if (!checkinOpen) return undefined;
+    window.dispatchEvent(new CustomEvent('xfit-checkin-opened', { detail: { origin: 'health' } }));
+    return () => window.dispatchEvent(new CustomEvent('xfit-checkin-done', { detail: { origin: 'health' } }));
+  }, [checkinOpen]);
+
   // Deep links such as /insights?tab=weight from Uttar AI (or a shared URL).
   const [prevParams, setPrevParams] = useState(searchParams);
   if (searchParams !== prevParams) {

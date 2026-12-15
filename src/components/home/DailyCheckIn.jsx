@@ -46,7 +46,7 @@ function Choice({ active, onClick, children, className = '' }) {
   )
 }
 
-export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
+export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guided = false }) {
   const { userData } = useAuth()
   const navigate = useNavigate()
   const [sleepHours, setSleepHours] = useState(7.5)
@@ -195,6 +195,14 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete }) {
               </motion.div>
             ) : (
               <div className="space-y-5">
+                {guided && (
+                  <div className="flex items-start gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-[11px] leading-relaxed text-foreground/85">
+                    <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" aria-hidden="true" />
+                    <span>
+                      <strong className="font-semibold">Uttar AI:</strong> This is your daily check-in. Tap how you slept, your energy, soreness and stress — there are no wrong answers, and you can skip anything you&rsquo;re unsure about. Saving gives you a readiness score I use for today&rsquo;s workout.
+                    </span>
+                  </div>
+                )}
                 <div className="rounded-xl bg-secondary/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
                   {hcConnected ? (
                     <>Google Health Connect is linked on this phone — last night&rsquo;s sleep filled in automatically when available. Your answers add how you feel today, and Uttar AI uses them to personalize today&rsquo;s workout.</>

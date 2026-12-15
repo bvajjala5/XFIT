@@ -4,70 +4,45 @@ import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { AreaChart, Area, BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { Trophy, Flame, Calendar, Clock, TrendingUp, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { localDateStr, calcStreak } from '@/lib/utils';
+import { calcStreak, startOfLocalWeek } from '@/lib/utils';
 import {
   filterWorkoutLogsByRange,
   previousWeekWorkoutLogs,
   STATS_RANGES,
 } from '@/lib/workoutInsightFacts';
+import {
+  buildDailyData,
+  buildMonthlyData,
+  buildRecentWeeks,
+  buildWeeklyData,
+} from '@/lib/statsSeries';
 import Badges from '@/components/shared/Badges';
 import GoalsCard from '@/components/stats/GoalsCard';
 import StatsInsight from '@/components/stats/StatsInsight';
 import MuscleBodyMap from '@/components/stats/MuscleBodyMap';
-
-const CHART_DAYS = { all: 365, today: 1, week: 7, month: 30 };
 
 const TYPE_COLORS = {
   strength: '#60a5fa', hiit: '#f87171', cardio: '#4ade80',
   yoga: '#c084fc', mobility: '#fbbf24', full_body: '#fb923c', other: '#94a3b8',
 };
 
+const METRIC_UNITS = { workouts: 'workouts', calories: 'cal', minutes: 'min' };
 
-function buildDailyData(logs, days) {
-  const today = new Date();
-  return Array.from({ length: days }, (_, i) => {
-    const d = new Date(today.getTime() - (days - 1 - i) * 86400000);
-    const key = localDateStr(d);
-    const dayLogs = logs.filter(l => {
-      const raw = l.completedAt?.toDate ? l.completedAt.toDate() : new Date(l.completedAt || 0);
-      return localDateStr(raw) === key;
-    });
-    const showLabel = i % Math.max(Math.floor(days / 5), 1) === 0;
-    return {
-      date: key,
-      label: showLabel ? d.toLocaleDateString('en', { month: 'short', day: 'numeric' }) : '',
-      workouts: dayLogs.length,
-      calories: dayLogs.reduce((s, l) => s + (l.calories_burned || 0), 0),
-      minutes: Math.round(dayLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60),
-    };
-  });
-}
-
-function buildWeeklyData(logs) {
-  const weeks = {};
-  logs.forEach(l => {
-    const raw = l.completedAt?.toDate ? l.completedAt.toDate() : new Date(l.completedAt || 0);
-    const d = new Date(raw);
-    const weekStart = new Date(d);
-    weekStart.setDate(d.getDate() - d.getDay());
-    const key = localDateStr(weekStart);
-    if (!weeks[key]) weeks[key] = { key, workouts: 0, calories: 0, minutes: 0 };
-    weeks[key].workouts++;
-    weeks[key].calories += l.calories_burned || 0;
-    weeks[key].minutes += Math.round((l.duration_seconds || 0) / 60);
-  });
-  return Object.values(weeks)
-    .sort((a, b) => a.key.localeCompare(b.key))
-    .map(w => ({ ...w, label: new Date(w.key + 'T12:00:00').toLocaleDateString('en', { month: 'short', day: 'numeric' }) }));
-}
+const metricUnit = (value, key) => {
+  if (key === 'workouts') return value === 1 ? 'workout' : 'workouts';
+  return METRIC_UNITS[key] || key;
+};
 
 const CustomTooltip = ({ active, payload }) => {
   if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
   return (
-    <div className="bg-card border border-border rounded-xl px-3 py-2 text-xs shadow-xl">
-      <p className="text-muted-foreground mb-1">{payload[0]?.payload?.label}</p>
+    <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs shadow-xl">
+      <p className="mb-1 font-medium text-muted-foreground">{row?.fullLabel || row?.label}</p>
       {payload.map(p => (
-        <p key={p.dataKey} className="font-semibold" style={{ color: p.color }}>{p.value} {p.dataKey}</p>
+        <p key={p.dataKey} className="font-semibold" style={{ color: p.color }}>
+          {p.value} {metricUnit(p.value, p.dataKey)}
+        </p>
       ))}
     </div>
   );
@@ -85,10 +60,20 @@ export default function Stats({ embedded = false } = {}) {
   const rangeLogs = filterWorkoutLogsByRange(logs, range);
   // Current streak is always live, not a range statistic.
   const streak = calcStreak(logs);
-  const days = CHART_DAYS[range] || 7;
-  const dailyData = buildDailyData(rangeLogs, days);
+  const now = new Date();
+  const chartStart = range === 'week'
+    ? startOfLocalWeek(now)
+    : range === 'month'
+      ? new Date(now.getFullYear(), now.getMonth(), 1)
+      : now;
+  const dailyData = range === 'all' ? buildMonthlyData(rangeLogs) : buildDailyData(rangeLogs, chartStart);
+  const activityUnit = range === 'all' ? 'month' : 'day';
   const allWeeklyData = buildWeeklyData(rangeLogs);
-  const weeklyData = allWeeklyData.slice(-8);
+  // The weekly trend is a recent-history view, so it keeps the last eight
+  // calendar weeks regardless of the range selector above (which drives the
+  // tiles and daily activity chart). Empty weeks render as zero bars.
+  const weeklyData = buildRecentWeeks(logs, 8);
+  const hasWeeklyVolume = logs.length > 0;
   const totalMins = Math.round(rangeLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60);
   const totalCals = rangeLogs.reduce((s, l) => s + (l.calories_burned || 0), 0);
   const bestWeek = Math.max(...allWeeklyData.map(w => w.workouts), 0);
@@ -160,25 +145,31 @@ export default function Stats({ embedded = false } = {}) {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h3 className="font-bold text-sm">Activity</h3>
-            <p className="text-[11px] text-muted-foreground">Workouts per day · {rangeLabel}</p>
+            <p className="text-[11px] text-muted-foreground">
+              Workouts per {activityUnit} · {range === 'all' ? 'last 12 months' : rangeLabel}
+            </p>
           </div>
         </div>
         {rangeLogs.length === 0 ? (
           <div className="h-40 flex items-center justify-center text-muted-foreground text-sm">Complete a workout to see your activity here</div>
         ) : (
-          <ResponsiveContainer width="100%" height={160}>
-            <AreaChart data={dailyData} margin={{ top:4, right:4, left:-20, bottom:0 }}>
+          <ResponsiveContainer width="100%" height={170}>
+            <AreaChart data={dailyData} margin={{ top:8, right:8, left:0, bottom:0 }}>
               <defs>
                 <linearGradient id="actGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%"  stopColor="hsl(var(--primary))" stopOpacity={0.4}/>
+                  <stop offset="5%"  stopColor="hsl(var(--primary))" stopOpacity={0.35}/>
                   <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false}/>
-              <XAxis dataKey="label" tick={{fontSize:9,fill:'hsl(var(--muted-foreground))'}} axisLine={false} tickLine={false}/>
-              <YAxis tick={{fontSize:9,fill:'hsl(var(--muted-foreground))'}} axisLine={false} tickLine={false} allowDecimals={false}/>
-              <Tooltip content={<CustomTooltip/>}/>
-              <Area type="monotone" dataKey="workouts" stroke="hsl(var(--primary))" strokeWidth={2.5} fill="url(#actGrad)" dot={false} activeDot={{r:5,fill:'hsl(var(--primary))',strokeWidth:0}}/>
+              <XAxis dataKey="label" tick={{fontSize:9,fill:'hsl(var(--muted-foreground))'}} axisLine={false} tickLine={false}
+                interval="preserveStartEnd" minTickGap={28} tickMargin={7}/>
+              <YAxis tick={{fontSize:9,fill:'hsl(var(--muted-foreground))'}} axisLine={false} tickLine={false}
+                allowDecimals={false} width={24}/>
+              <Tooltip content={<CustomTooltip/>} cursor={{ stroke: 'hsl(var(--border))', strokeDasharray: '3 3' }}/>
+              <Area type="monotone" dataKey="workouts" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#actGrad)"
+                dot={dailyData.length <= 10 ? { r: 2.5, fill: 'hsl(var(--primary))', strokeWidth: 0 } : false}
+                activeDot={{ r: 4, fill: 'hsl(var(--primary))', strokeWidth: 2, stroke: 'hsl(var(--card))' }}/>
             </AreaChart>
           </ResponsiveContainer>
         )}
@@ -189,7 +180,7 @@ export default function Stats({ embedded = false } = {}) {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h3 className="font-bold text-sm">Weekly Volume</h3>
-            <p className="text-[11px] text-muted-foreground">Workouts per week</p>
+            <p className="text-[11px] text-muted-foreground">Last 8 calendar weeks</p>
           </div>
           <div className="flex gap-1 bg-secondary/50 rounded-xl p-1">
             {['workouts','calories','minutes'].map(m => (
@@ -200,19 +191,27 @@ export default function Stats({ embedded = false } = {}) {
             ))}
           </div>
         </div>
-        {weeklyData.length === 0 ? (
+        {!hasWeeklyVolume ? (
           <div className="flex h-36 flex-col items-center justify-center gap-1 text-center text-muted-foreground">
-            <p className="text-sm">No workouts in this range yet</p>
-            <p className="text-[11px]">Try a wider date range to see your weekly volume.</p>
+            <p className="text-sm">No workouts yet</p>
+            <p className="text-[11px]">Finish a session and your weekly trend starts here.</p>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height={140}>
-            <BarChart data={weeklyData} margin={{top:4,right:4,left:-20,bottom:0}}>
+          <ResponsiveContainer width="100%" height={150}>
+            <BarChart data={weeklyData} margin={{top:8,right:8,left:0,bottom:0}} barCategoryGap="24%">
+              <defs>
+                <linearGradient id="weekGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.95}/>
+                  <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.55}/>
+                </linearGradient>
+              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false}/>
-              <XAxis dataKey="label" tick={{fontSize:9,fill:'hsl(var(--muted-foreground))'}} axisLine={false} tickLine={false}/>
-              <YAxis tick={{fontSize:9,fill:'hsl(var(--muted-foreground))'}} axisLine={false} tickLine={false} allowDecimals={false}/>
-              <Tooltip content={<CustomTooltip/>}/>
-              <Bar dataKey={metric} fill="hsl(var(--primary))" radius={[6,6,0,0]} maxBarSize={40}/>
+              <XAxis dataKey="label" tick={{fontSize:9,fill:'hsl(var(--muted-foreground))'}} axisLine={false} tickLine={false}
+                interval="preserveStartEnd" minTickGap={18} tickMargin={7}/>
+              <YAxis tick={{fontSize:9,fill:'hsl(var(--muted-foreground))'}} axisLine={false} tickLine={false}
+                allowDecimals={false} width={32}/>
+              <Tooltip content={<CustomTooltip/>} cursor={{ fill: 'hsl(var(--secondary))', opacity: 0.45 }}/>
+              <Bar dataKey={metric} fill="url(#weekGrad)" radius={[6,6,0,0]} maxBarSize={40}/>
             </BarChart>
           </ResponsiveContainer>
         )}
