@@ -19,17 +19,26 @@ export default function ProfileSheet({ onClose }) {
     };
   }, [onClose]);
 
+  // Header is a fixed flex row (solid background, owns the safe-area inset);
+  // only the content below scrolls. The old layout put the safe-area padding
+  // on the scroll container under a sticky translucent/blurred header, so on
+  // Android WebView scrolled content bled through the strip above/behind
+  // the bar and the bar deformed while scrolling.
   return (
     <div ref={sheetRef} role="dialog" aria-modal="true" aria-label="Profile"
-      className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-      <div className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border/40 bg-background/95 px-4 backdrop-blur">
-        <button type="button" onClick={onClose} aria-label="Close profile"
-          className="icon-button flex h-10 w-10 items-center justify-center rounded-xl">
-          <X className="h-5 w-5" />
-        </button>
-        <span className="text-sm font-bold">Profile</span>
+      className="fixed inset-0 z-[80] flex flex-col bg-background">
+      <div className="shrink-0 border-b border-border/40 bg-background" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="flex h-14 items-center gap-3 px-4">
+          <button type="button" onClick={onClose} aria-label="Close profile"
+            className="icon-button flex h-10 w-10 items-center justify-center rounded-xl">
+            <X className="h-5 w-5" />
+          </button>
+          <span className="text-sm font-bold">Profile</span>
+        </div>
       </div>
-      <Profile />
+      <div className="flex-1 overflow-y-auto overscroll-contain" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <Profile />
+      </div>
     </div>
   );
 }
