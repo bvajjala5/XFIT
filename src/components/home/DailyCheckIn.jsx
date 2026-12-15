@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion, useDragControls } from 'framer-motion'
 import { Droplets, X, CheckCircle2, Frown, Annoyed, Meh, Smile, Laugh, BatteryWarning, BatteryLow, BatteryMedium, BatteryFull, Zap, Sparkles } from 'lucide-react'
 import { db } from '@/lib/firestore'
 import { doc, getDoc, setDoc } from 'firebase/firestore/lite'
@@ -49,6 +49,8 @@ function Choice({ active, onClick, children, className = '' }) {
 export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guided = false }) {
   const { userData } = useAuth()
   const navigate = useNavigate()
+  const reduceMotion = useReducedMotion()
+  const dragControls = useDragControls()
   const [sleepHours, setSleepHours] = useState(7.5)
   const [sleepTouched, setSleepTouched] = useState(false)
   const [sleepFeel, setSleepFeel] = useState(null)
@@ -62,6 +64,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
   const [result, setResult] = useState(null)
   const contentRef = useRef(null)
   const goal = waterGoal()
+  const alreadyAnsweredToday = (() => { try { return localStorage.getItem('xfit_checkin_done_date') === localDateStr() } catch { return false } })()
 
   // Reset the sheet each time it opens (adjust state during render instead of
   // an effect so the reset lands in the same commit as the open change).
@@ -159,16 +162,25 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
     <AnimatePresence>
       {open && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[60] bg-black/60 flex items-end sm:items-center justify-center" onClick={() => onDismiss?.()}>
+          className="fixed inset-0 z-[60] bg-black/60 flex items-end justify-center" onClick={() => onDismiss?.()}>
           <motion.div
             ref={contentRef}
-            initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }}
+            initial={reduceMotion ? { opacity: 0 } : { y: 60, opacity: 0 }} animate={reduceMotion ? { opacity: 1 } : { y: 0, opacity: 1 }} exit={reduceMotion ? { opacity: 0 } : { y: 60, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+            drag={reduceMotion ? false : 'y'}
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.02, bottom: 0.35 }}
+            onDragEnd={(_, info) => { if (info.offset.y > 120 || info.velocity.y > 700) onDismiss?.() }}
             onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-labelledby="daily-checkin-title"
             tabIndex={-1}
-            className="w-full sm:max-w-md glass rounded-t-3xl sm:rounded-3xl p-5 max-h-[min(92dvh,44rem)] overflow-y-auto overscroll-contain focus:outline-none"
+            className="w-full sm:max-w-lg glass rounded-t-[1.75rem] border-b-0 mt-[max(0.5rem,env(safe-area-inset-top))] h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))] overflow-y-auto overscroll-contain focus:outline-none"
             style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
+            <div className="flex justify-center pt-2 pb-1 -mb-1 cursor-grab active:cursor-grabbing touch-none" onPointerDown={(e) => dragControls.start(e)} aria-hidden="true">
+              <div className="h-1.5 w-10 rounded-full bg-border" />
+            </div>
 
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -281,12 +293,14 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
 
                 <button onClick={save} disabled={saving || !answered}
                   className="w-full min-h-[48px] rounded-2xl primary-gradient text-primary-foreground font-semibold disabled:opacity-40 active:scale-[0.98] transition-transform">
-                  {saving ? 'Saving…' : 'Save check-in'}
+                  {saving ? 'Saving…' : (alreadyAnsweredToday ? 'Update check-in' : 'Save check-in')}
                 </button>
-                <button onClick={skipToday}
-                  className="w-full min-h-[44px] rounded-2xl text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/60 active:scale-[0.98]">
-                  Skip for today
-                </button>
+                {!alreadyAnsweredToday && (
+                  <button onClick={skipToday}
+                    className="w-full min-h-[44px] rounded-2xl text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/60 active:scale-[0.98]">
+                    Skip for today
+                  </button>
+                )}
               </div>
             )}
           </motion.div>

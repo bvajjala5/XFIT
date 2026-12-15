@@ -28,6 +28,16 @@ const workoutTypes = [
   {id:'cardio',label:'Cardio',icon:HeartPulse},
   {id:'mobility',label:'Mobility',icon:PersonStanding},
 ];
+
+const equipmentOptions = [
+  { id: 'none', label: 'No equipment', icon: PersonStanding },
+  { id: 'dumbbells', label: 'Dumbbells', icon: Dumbbell },
+  { id: 'bands', label: 'Bands', icon: Zap },
+  { id: 'kettlebell', label: 'Kettlebell', icon: Dumbbell },
+  { id: 'barbell', label: 'Barbell / gym', icon: Dumbbell },
+  { id: 'pullup_bar', label: 'Pull-up bar', icon: TrendingUp },
+  { id: 'mat', label: 'Yoga mat', icon: Flower2 },
+];
 const timeOptions = [
   {id:15,label:'15 min',desc:'Quick sessions'},
   {id:30,label:'30 min',desc:'Most days'},
@@ -49,7 +59,7 @@ const tour = [
   {icon:User,title:'Profile',desc:'Theme, accent, data tools and your account.'},
 ];
 
-const STEP_IDS = ['welcome', 'focus', 'level', 'days', 'time', 'types', 'review', 'tour'];
+const STEP_IDS = ['welcome', 'focus', 'level', 'days', 'time', 'types', 'equipment', 'review', 'tour'];
 
 export default function Onboarding({ onComplete }) {
   const { userData, updateUserData } = useAuth();
@@ -58,6 +68,7 @@ export default function Onboarding({ onComplete }) {
   const [level, setLevel] = useState(() => userData?.experience_level || '');
   const [daysPerWeek, setDaysPerWeek] = useState(() => userData?.training_days || 3);
   const [types, setTypes] = useState(() => Array.isArray(userData?.preferred_types) ? userData.preferred_types : []);
+  const [equipment, setEquipment] = useState(() => Array.isArray(userData?.equipment_access) ? userData.equipment_access : []);
   const [minutes, setMinutes] = useState(30);
   const [goalData, setGoalData] = useState(() => hydrateProfileGoals(userData?.goals));
   // Goals this run actually changed. Untouched defaults are not written back:
@@ -98,6 +109,12 @@ export default function Onboarding({ onComplete }) {
   };
 
   const toggleType = (id) => setTypes((prev) => prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]);
+  const toggleEquipment = (id) => setEquipment((prev) => {
+    const has = prev.includes(id);
+    if (id === 'none') return has ? [] : ['none'];
+    const next = has ? prev.filter((t) => t !== id) : [...prev.filter((t) => t !== 'none'), id];
+    return next;
+  });
 
   const updateGoal = (id, value, deriveWeeklyMinutes = false) => {
     touchedGoals.current.add(id);
@@ -121,6 +138,7 @@ export default function Onboarding({ onComplete }) {
     current === 'focus' ? !!focusGoal :
     current === 'level' ? !!level :
     current === 'types' ? types.length > 0 :
+    current === 'equipment' ? equipment.length > 0 :
     current === 'welcome' || current === 'review' || current === 'tour' ? true :
     !!daysPerWeek && !!minutes;
 
@@ -141,6 +159,7 @@ export default function Onboarding({ onComplete }) {
         fitness_goal: focusGoals.find((goal) => goal.id === focusGoal)?.fitnessGoal || userData?.fitness_goal || '',
         experience_level: level || userData?.experience_level || '',
         preferred_types: types.length > 0 ? types : (Array.isArray(userData?.preferred_types) ? userData.preferred_types : []),
+        equipment_access: equipment.length > 0 ? equipment : (Array.isArray(userData?.equipment_access) ? userData.equipment_access : []),
         session_minutes: minutes || userData?.session_minutes || 30,
         training_days: daysPerWeek || userData?.training_days || 3,
         goals,
@@ -279,6 +298,26 @@ export default function Onboarding({ onComplete }) {
       );
     }
 
+    if (current === 'equipment') {
+      return (
+        <div className="space-y-4">
+          <div className="mb-8 text-center">
+            <Dumbbell className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
+            <h2 className="text-2xl font-bold">What equipment do you have?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Uttar AI will use this to personalize workouts</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {equipmentOptions.map((t) => (
+              <button key={t.id} onClick={() => toggleEquipment(t.id)} className={`glass rounded-2xl p-4 text-center transition-all ${equipment.includes(t.id) ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-secondary/50'}`}>
+                <t.icon className="mx-auto mb-1 h-6 w-6 text-accent-ink" strokeWidth={1.75} />
+                <div className="text-sm font-semibold">{t.label}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
     if (current === 'review') {
       const goalLabel = focusGoals.find((goal) => goal.id === focusGoal)?.label || 'Your goal';
       return (
@@ -293,6 +332,7 @@ export default function Onboarding({ onComplete }) {
             <p className="flex justify-between gap-3"><span className="text-muted-foreground">Days</span><span className="font-semibold">{daysPerWeek} per week</span></p>
             <p className="flex justify-between gap-3"><span className="text-muted-foreground">Session</span><span className="font-semibold">{minutes} min</span></p>
             <p className="flex justify-between gap-3"><span className="text-muted-foreground">Style</span><span className="font-semibold capitalize">{types.join(', ') || 'Mixed'}</span></p>
+            <p className="flex justify-between gap-3"><span className="text-muted-foreground">Equipment</span><span className="font-semibold capitalize text-right">{(equipment.length ? equipment.map((id) => equipmentOptions.find(o=>o.id===id)?.label || id).join(', ') : 'Not set')}</span></p>
           </div>
           <p className="text-center text-xs leading-relaxed text-muted-foreground">
             You&rsquo;ll land on Home with today&rsquo;s workout front and centre. Everything can be changed later.

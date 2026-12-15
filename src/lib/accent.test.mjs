@@ -33,7 +33,7 @@ function withStorage(saved, run) {
 }
 
 test('only neutral ink and custom colours are accepted', () => {
-  assert.equal(migrateAccent('neutral'), DEFAULT_ACCENT)
+  assert.equal(migrateAccent('neutral'), 'neutral')
   assert.equal(migrateAccent('custom:#abc123'), 'custom:#abc123')
   assert.equal(migrateAccent('custom:#ABC'), 'custom:#aabbcc')
   assert.equal(migrateAccent('custom:nope'), DEFAULT_ACCENT)

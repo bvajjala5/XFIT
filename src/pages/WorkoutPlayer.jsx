@@ -1286,7 +1286,13 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
           onRestart={restartFromSettings}
         />
       </div>
-      <Progress value={overallProgress} className="h-1 mx-4 rounded-full" />
+      <div className="px-4 pb-1">
+        <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1.5">
+          <span>Workout progress</span>
+          <span className="tabular-nums">{overallProgress}%</span>
+        </div>
+        <Progress value={overallProgress} className="h-1.5 rounded-full" />
+      </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-2">
         <div className="mx-auto flex h-full w-full max-w-md flex-col">

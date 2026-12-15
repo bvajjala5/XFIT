@@ -2,7 +2,7 @@ import { createContext, useState, useContext, useEffect, useRef, useCallback } f
 import { registerPlugin } from '@capacitor/core';
 import { clearAppCaches } from './cache';
 import { queryClientInstance } from './query-client';
-import { clearSessionHint, hasSessionHint, markSessionHint } from './session';
+import { clearSessionHint, getSessionUid, hasSessionHint, markSessionHint } from './session';
 import { isNativeApp } from './platform';
 
 // Load Firestore on demand. Anonymous visitors only need Auth to reach the login
@@ -79,26 +79,34 @@ export const AuthProvider = ({ children }) => {
     try {
       const { db, doc, getDoc, setDoc } = await getFirestoreApi();
       const ref = doc(db, 'users', uid);
-      const snap = await getDoc(ref);
+      // Firestore lite fetches can hang on flaky/offline networks; don't block app open.
+      const snap = await withTimeout(getDoc(ref), 6000, 'fetchUserData');
       if (snap.exists()) {
         const data = snap.data();
         // Patch missing full_name from Google auth
         if (!data.full_name && firebaseUser?.displayName) {
-          await setDoc(ref, { full_name: firebaseUser.displayName, profile_picture: firebaseUser.photoURL || '' }, { merge: true });
+          await setDoc(ref, { full_name: firebaseUser.displayName, profile_picture: firebaseUser.photoURL || '' }, { merge: true }).catch(() => {});
           data.full_name = firebaseUser.displayName;
         }
         setUserData({ id: uid, ...data });
+        try { localStorage.setItem(`xfit_ud_cache_${uid}`, JSON.stringify({ id: uid, ...data })); } catch {}
       }
       return snap.data();
     } catch (err) {
       console.error('fetchUserData error:', err);
+      // Offline fallback: use last cached profile so the app can open.
+      try {
+        const cached = JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`) || 'null');
+        if (cached && !cached.id) cached.id = uid;
+        if (cached) setUserData((prev) => prev || cached);
+      } catch {}
     }
   }, []);
 
   // Shared by web popup sign-in and the native Credential Manager handoff.
   // Creating the profile is idempotent: returning users keep their document.
   const ensureUserDocument = useCallback(async (u) => {
-    markSessionHint();
+    markSessionHint(u?.uid || '');
     const { db, doc, getDoc, setDoc, serverTimestamp } = await getFirestoreApi();
     const ref = doc(db, 'users', u.uid);
     const snap = await getDoc(ref);
@@ -131,29 +139,57 @@ export const AuthProvider = ({ children }) => {
     if (startedRef.current) return;
     startedRef.current = true;
     setLoading(true);
+    // Never trap the user on a loading screen (offline / flaky network).
+    const safety = setTimeout(() => {
+      if (cancelledRef.current) return;
+      // If we know this device had a signed-in session, open the app with a
+      // minimal offline user; Firebase may still resolve later.
+      const uid = getSessionUid();
+      if (uid) {
+        setUser((prev) => prev || { uid, isOfflineStub: true });
+        setUserData((prev) => {
+          if (prev) return prev;
+          try { return JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`) || 'null'); } catch { return prev; }
+        });
+      }
+      setLoading(false);
+    }, 8000);
     getAuthApi()
       .then(({ auth, onAuthStateChanged }) => {
         if (cancelledRef.current || unsubRef.current) return;
         unsubRef.current = onAuthStateChanged(auth, async (firebaseUser) => {
-          if (firebaseUser) {
-            markSessionHint();
-            setUser(firebaseUser);
-            if (trackedSignInRef.current !== firebaseUser.uid) {
-              trackedSignInRef.current = firebaseUser.uid;
-              trackEvent('sign_in_completed');
+          try {
+            if (firebaseUser) {
+              markSessionHint(firebaseUser.uid);
+              setUser(firebaseUser);
+              if (trackedSignInRef.current !== firebaseUser.uid) {
+                trackedSignInRef.current = firebaseUser.uid;
+                trackEvent('sign_in_completed');
+              }
+              await fetchUserData(firebaseUser.uid, firebaseUser);
+            } else {
+              clearSessionHint();
+              trackedSignInRef.current = null;
+              setUser(null);
+              setUserData(null);
             }
-            await fetchUserData(firebaseUser.uid, firebaseUser);
-          } else {
-            clearSessionHint();
-            trackedSignInRef.current = null;
-            setUser(null);
-            setUserData(null);
+          } finally {
+            clearTimeout(safety);
+            if (!cancelledRef.current) setLoading(false);
           }
-          setLoading(false);
         });
       })
       .catch((err) => {
         console.error('auth init error:', err);
+        clearTimeout(safety);
+        const uid = getSessionUid();
+        if (uid && !cancelledRef.current) {
+          setUser((prev) => prev || { uid, isOfflineStub: true });
+          setUserData((prev) => {
+            if (prev) return prev;
+            try { return JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`) || 'null'); } catch { return prev; }
+          });
+        }
         setLoading(false);
       });
   }, [fetchUserData]);

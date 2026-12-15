@@ -44,17 +44,20 @@ test('legacy theme values migrate but auto is kept as a real mode', () => {
     assert.equal(getThemeMode(), 'auto')
     assert.equal(store.get(THEME_KEY), 'auto')
 
-    for (const removed of ['gradient', 'unknown']) {
-      store.set(THEME_KEY, removed)
-      assert.equal(getThemeMode(), DEFAULT_WALLPAPER)
-      assert.equal(store.get(THEME_KEY), DEFAULT_WALLPAPER)
-    }
+    store.set(THEME_KEY, 'gradient')
+    assert.equal(getThemeMode(), 'cosmic')
+    assert.equal(store.get(THEME_KEY), 'cosmic')
+
+    store.set(THEME_KEY, 'unknown')
+    assert.equal(getThemeMode(), DEFAULT_WALLPAPER)
+    assert.equal(store.get(THEME_KEY), DEFAULT_WALLPAPER)
   })
 
   assert.equal(migrateThemeMode('midnight'), 'cosmic')
   assert.equal(migrateThemeMode('sunrise'), 'alabaster')
   assert.equal(migrateThemeMode('auto'), 'auto')
   assert.equal(migrateThemeMode('gradient'), 'cosmic')
+  assert.equal(migrateThemeMode('unknown'), 'auto')
 })
 
 test('auto resolves to Light by day and Dark at night', () => {
@@ -86,7 +89,8 @@ test('resolveTheme is an identity for static wallpapers', () => {
   assert.equal(resolveTheme('gradient'), 'cosmic')
   assert.equal(resolveTheme('midnight'), 'cosmic')
   assert.equal(resolveTheme('sunrise'), 'alabaster')
-  assert.equal(resolveTheme(undefined), DEFAULT_WALLPAPER)
+  assert.equal(resolveTheme(undefined, new Date(2026, 0, 1, 12, 0)), 'alabaster')
+  assert.equal(resolveTheme(undefined, new Date(2026, 0, 1, 22, 0)), 'cosmic')
 })
 
 test('setThemeMode persists the chosen mode, including auto', () => {

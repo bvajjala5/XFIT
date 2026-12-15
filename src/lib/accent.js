@@ -6,8 +6,8 @@
 export const ACCENT_KEY = 'xfit-accent'
 export const CUSTOM_PREFIX = 'custom:'
 export const ACCENTS = ['neutral', 'custom']
-export const DEFAULT_ACCENT = 'neutral'
 export const DEFAULT_CUSTOM_COLOR = '#3b82f6'
+export const DEFAULT_ACCENT = `${CUSTOM_PREFIX}${DEFAULT_CUSTOM_COLOR}`
 
 /** Accept #RGB or #RRGGBB (with or without the hash) and return #rrggbb. */
 export function normalizeHex(value) {
@@ -77,13 +77,14 @@ export function customColor(accent) {
 }
 
 export function migrateAccent(saved) {
-  if (saved === DEFAULT_ACCENT) return DEFAULT_ACCENT
+  if (saved === 'neutral') return 'neutral'
   if (isCustomAccent(saved)) {
     const hex = normalizeHex(saved.slice(CUSTOM_PREFIX.length))
     if (hex) return `${CUSTOM_PREFIX}${hex}`
   }
   // Blueprint was the old second preset: keep those users on the same blue.
   if (saved === 'blueprint') return `${CUSTOM_PREFIX}${DEFAULT_CUSTOM_COLOR}`
+  if (saved === DEFAULT_ACCENT) return DEFAULT_ACCENT
   return DEFAULT_ACCENT
 }
 

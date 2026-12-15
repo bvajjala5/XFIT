@@ -67,71 +67,58 @@ export default function ReadinessCard({ userId, onCheckin }) {
   }
 
   return (
-    <section data-tour="readiness" className="glass rounded-3xl p-5">
+    <section data-tour="readiness" className="glass rounded-2xl p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Gauge className="text-accent-ink h-4 w-4" aria-hidden="true" />
-          <div>
+        <div className="flex items-center gap-2 min-w-0">
+          <Gauge className="text-accent-ink h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
             <h2 className="text-sm font-bold">Readiness</h2>
-            <p className="text-[11px] text-muted-foreground">From today&rsquo;s check-in</p>
+            <p className="text-[11px] text-muted-foreground truncate">{hasScore ? (advice?.body || band.label) : "From today's check-in"}</p>
           </div>
         </div>
         {hasScore ? (
-          <span className={`text-xs font-semibold ${band.tone}`}>{band.label}</span>
+          <div className="text-right shrink-0">
+            <div className="flex items-baseline gap-1 justify-end">
+              <span className="text-2xl font-black leading-none tabular-nums">{score}</span>
+              <span className="text-[11px] text-muted-foreground">/100</span>
+            </div>
+            <span className={`text-[11px] font-semibold ${band.tone}`}>{band.label}</span>
+          </div>
         ) : null}
       </div>
 
       {hasScore ? (
         <>
-          <div className="mt-4 flex items-end gap-2">
-            <span className="text-5xl font-black leading-none tabular-nums">{score}</span>
-            <span className="pb-1 text-sm text-muted-foreground">/100</span>
-          </div>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary">
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
             <div className={`h-full rounded-full ${band.bar} transition-all duration-700`} style={{ width: `${score}%` }} />
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{advice?.body || 'Use this to decide how hard to push today.'}</p>
-
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {current.sleepHours != null && <Chip>Sleep {Number(current.sleepHours)}h</Chip>}
-            {energyLabel(current.energy) && <Chip>Energy {energyLabel(current.energy)}</Chip>}
-            {sorenessLabel(current.soreness) && <Chip>Soreness {sorenessLabel(current.soreness)}</Chip>}
-            {stressLabel(current.stress) && <Chip>Stress {stressLabel(current.stress)}</Chip>}
-            {current.jointPain && <Chip>Joint pain</Chip>}
-          </div>
-
           {trend.length > 1 && (
-            <div className="mt-4">
-              <div className="flex items-end gap-1.5" aria-hidden="true">
-                {trend.map((entry) => {
-                  const value = Number(entry.readiness);
-                  const entryBand = bandFor(value);
-                  return (
-                    <div key={entry.id} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                      <div className="flex h-10 w-full items-end justify-center rounded-md bg-secondary/50">
-                        <div className={`w-full rounded-md ${entryBand.bar}`} style={{ height: `${Math.max(8, value)}%` }} />
-                      </div>
-                      <span className="text-[9px] text-muted-foreground">{weekday(entry.date || entry.id)}</span>
+            <div className="mt-3 flex items-end gap-1" aria-hidden="true">
+              {trend.map((entry) => {
+                const value = Number(entry.readiness);
+                const entryBand = bandFor(value);
+                return (
+                  <div key={entry.id} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                    <div className="flex h-7 w-full items-end justify-center rounded bg-secondary/50">
+                      <div className={`w-full rounded ${entryBand.bar}`} style={{ height: `${Math.max(10, value)}%` }} />
                     </div>
-                  );
-                })}
-              </div>
-              <p className="mt-1 text-[10px] text-muted-foreground">Last {trend.length} check-ins</p>
+                    <span className="text-[8px] text-muted-foreground">{weekday(entry.date || entry.id)}</span>
+                  </div>
+                );
+              })}
             </div>
           )}
         </>
       ) : (
-        <>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Answer the 20-second daily check-in and your readiness score appears here and in Uttar AI&rsquo;s advice.
-          </p>
-        </>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          Do your daily check-in to get a readiness score and training suggestion.
+        </p>
       )}
 
       <button
         type="button"
         onClick={onCheckin}
-        className="mt-4 inline-flex min-h-[40px] items-center justify-center rounded-xl border border-primary/35 bg-primary/10 px-3.5 text-xs font-bold text-accent-ink transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        className="mt-3 inline-flex min-h-[36px] items-center justify-center rounded-xl border border-primary/30 bg-primary/10 px-3 text-[11px] font-bold text-accent-ink transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
       >
         {hasScore ? 'Update check-in' : 'Start check-in'}
       </button>
@@ -139,21 +126,3 @@ export default function ReadinessCard({ userId, onCheckin }) {
   );
 }
 
-function Chip({ children }) {
-  return (
-    <span className="rounded-full border border-border/60 bg-secondary/50 px-2 py-1 text-[10px] font-medium text-muted-foreground">
-      {children}
-    </span>
-  );
-}
-
-const ENERGY = ['Drained', 'Low', 'Okay', 'Good', 'Charged'];
-const SORENESS = ['None', 'Light', 'Some', 'Sore', 'Very sore'];
-const STRESS = ['Calm', 'Okay', 'Tense', 'Stressed', 'High'];
-
-const label = (list, value) => (
-  Number.isInteger(value) && list[value - 1] ? list[value - 1] : null
-);
-const energyLabel = (value) => label(ENERGY, value);
-const sorenessLabel = (value) => label(SORENESS, value);
-const stressLabel = (value) => label(STRESS, value);

@@ -59,11 +59,11 @@
     /* private mode */
   }
   // Legacy values migrate once. Auto is a real preference now and is kept.
-  // This mirrors theme.js exactly, including its cosmic default for new users.
+  // This mirrors theme.js exactly, including its auto default for new users.
   var migrated = saved === 'midnight' ? 'cosmic'
     : saved === 'sunrise' ? 'alabaster'
     : (saved === 'cosmic' || saved === 'alabaster' || saved === 'auto') ? saved
-    : 'cosmic';
+    : 'auto';
   try {
     if (saved !== migrated) localStorage.setItem(KEY, migrated);
   } catch (error) {

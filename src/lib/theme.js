@@ -10,7 +10,7 @@ export const THEME_KEY = 'xfit-theme'
 
 export const WALLPAPERS = ['cosmic', 'alabaster']
 export const THEMES = [...WALLPAPERS, 'auto']
-export const DEFAULT_WALLPAPER = 'cosmic'
+export const DEFAULT_WALLPAPER = 'auto' // Auto picks Light/Dark by local time; new users start here.
 
 // 7am → Light mode, 7pm → Dark mode. Local time, no timezone dependency.
 const DAY_START_HOUR = 7
@@ -20,7 +20,7 @@ const TRANSITION_MS = 420
 /** Map any stored/legacy mode onto a supported mode. */
 export function migrateThemeMode(saved) {
   if (saved === 'auto') return 'auto'
-  if (saved === 'midnight') return 'cosmic'
+  if (saved === 'midnight' || saved === 'gradient') return 'cosmic'
   if (saved === 'sunrise') return 'alabaster'
   if (WALLPAPERS.includes(saved)) return saved
   return DEFAULT_WALLPAPER

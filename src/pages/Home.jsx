@@ -413,7 +413,7 @@ export default function Home() {
               ['Cal burned', weekCalories, null],
             ].map(([label, val, goal], i) => (
               <div key={label} className={i === 0 ? 'pr-4' : 'px-4'}>
-                <p className="text-3xl font-bold tabular-nums leading-none">{fmt(val)}</p>
+                <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{fmt(val)}</p>
                 <p className="text-sm text-muted-foreground mt-2">{label}</p>
                 <div className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden">
                   {goal ? (

@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import GlassCard from '@/components/shared/GlassCard';
 import BrandLoader from '@/components/brand/BrandLoader';
-import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield } from 'lucide-react';
+import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Bell, X, Gift } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { track } from '@/lib/usageAnalytics';
@@ -35,6 +35,16 @@ const PREFERRED_TYPES = [
   { id: 'cardio', label: 'Cardio' },
   { id: 'yoga', label: 'Yoga' },
   { id: 'mobility', label: 'Mobility' },
+];
+
+const EQUIPMENT_OPTIONS = [
+  { id: 'none', label: 'No equipment' },
+  { id: 'dumbbells', label: 'Dumbbells' },
+  { id: 'bands', label: 'Resistance bands' },
+  { id: 'kettlebell', label: 'Kettlebell' },
+  { id: 'barbell', label: 'Barbell / gym' },
+  { id: 'pullup_bar', label: 'Pull-up bar' },
+  { id: 'mat', label: 'Yoga mat' },
 ];
 
 // One inventory for export and account deletion so the two stay in sync lives
@@ -121,6 +131,36 @@ export default function Profile() {
   const [exporting, setExporting] = useState(false);
   const [exportConfirming, setExportConfirming] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteReasonOpen, setDeleteReasonOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteReasonNote, setDeleteReasonNote] = useState('');
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notifKey = user?.uid ? `xfit_notifications_${user.uid}` : null;
+  const loadNotifications = () => {
+    try {
+      const raw = notifKey ? localStorage.getItem(notifKey) : null;
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(parsed)) return parsed;
+    } catch {}
+    // Default helpful reminders (not CRUD noise).
+    return [
+      { id: 'reminder-workout', type: 'reminder', title: 'Workout reminder', body: 'Plan your next workout and keep your streak going.', createdAt: new Date().toISOString() },
+      { id: 'reminder-meal', type: 'reminder', title: 'Meal reminder', body: 'Log your meals to keep nutrition insights accurate.', createdAt: new Date().toISOString() },
+    ];
+  };
+  const [notifications, setNotifications] = useState(loadNotifications);
+  const [notifKeySeen, setNotifKeySeen] = useState(notifKey);
+  if (notifKey !== notifKeySeen) {
+    setNotifKeySeen(notifKey);
+    setNotifications(loadNotifications());
+  }
+  const saveNotifications = (next) => {
+    setNotifications(next);
+    try { if (notifKey) localStorage.setItem(notifKey, JSON.stringify(next)); } catch {}
+  };
+  const dismissNotification = (id) => saveNotifications(notifications.filter((n) => n.id !== id));
+  const clearNotifications = () => saveNotifications([]);
   const [leaderboardConfirmOpen, setLeaderboardConfirmOpen] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -188,7 +228,13 @@ export default function Profile() {
   if (userData !== prevUserData) {
     setPrevUserData(userData);
     if (userData) {
-      setForm({fitness_goal:userData.fitness_goal||'',experience_level:userData.experience_level||'',preferred_types:userData.preferred_types||[],distance_unit:userData.distance_unit||'miles'});
+      setForm({
+        fitness_goal: userData.fitness_goal || '',
+        experience_level: userData.experience_level || '',
+        preferred_types: userData.preferred_types || [],
+        equipment_access: Array.isArray(userData.equipment_access) ? userData.equipment_access : [],
+        distance_unit: userData.distance_unit || 'miles',
+      });
     }
   }
 
@@ -392,6 +438,34 @@ export default function Profile() {
                 })}
               </div>
             </div>
+            <div className="space-y-2">
+              <span className="text-sm font-medium">Equipment you have</span>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">Uttar AI uses this to build workouts you can actually do.</p>
+              <div className="flex flex-wrap gap-1.5">
+                {EQUIPMENT_OPTIONS.map(({ id, label }) => {
+                  const active = (form.equipment_access || []).includes(id);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setForm((prev) => {
+                        const current = prev.equipment_access || [];
+                        const next = active ? current.filter((t) => t !== id) : [...current, id];
+                        // "No equipment" is mutually exclusive with equipment picks.
+                        const cleaned = id === 'none'
+                          ? (active ? [] : ['none'])
+                          : next.filter((t) => t !== 'none');
+                        return { ...prev, equipment_access: cleaned };
+                      })}
+                      className={`pill-button text-xs ${active ? 'border-transparent bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground' : ''}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div className="space-y-2"><span className="text-sm font-medium">Distance Unit</span><Select value={form.distance_unit} onValueChange={v=>setForm({...form,distance_unit:v})}><SelectTrigger className="rounded-xl bg-secondary/50 border-0"><SelectValue placeholder="Select unit"/></SelectTrigger><SelectContent><SelectItem value="miles">Miles</SelectItem><SelectItem value="kilometers">Kilometers</SelectItem><SelectItem value="meters">Meters</SelectItem></SelectContent></Select></div>
             <div className="flex gap-2"><Button className="flex-1 rounded-xl" onClick={handleSave} disabled={saving}>{saving?'Saving...':'Save Changes'}</Button><Button variant="secondary" className="rounded-xl" onClick={()=>setEditing(false)}>Cancel</Button></div>
           </div>
@@ -400,6 +474,7 @@ export default function Profile() {
             <div className="flex justify-between"><span className="text-muted-foreground">Goal</span><span className="capitalize">{goalLabels[userData?.fitness_goal]||'Not set'}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Level</span><span className="capitalize">{userData?.experience_level||'Not set'}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Preferred</span><span className="capitalize">{(userData?.preferred_types||[]).join(', ')||'Not set'}</span></div>
+            <div className="flex justify-between gap-4"><span className="text-muted-foreground shrink-0">Equipment</span><span className="text-right capitalize">{(userData?.equipment_access||[]).map((id) => EQUIPMENT_OPTIONS.find((o)=>o.id===id)?.label || id).join(', ') || 'Not set'}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Distance Unit</span><span className="capitalize">{userData?.distance_unit||'miles'}</span></div>
           </div>
         )}
@@ -687,6 +762,20 @@ export default function Profile() {
             <Link to="/records" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Trophy className="w-4 h-4 text-accent-ink" /> Personal Records</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
           </GlassCard>
           <GlassCard className="space-y-2">
+            <button
+              type="button"
+              onClick={() => setNotificationsOpen(true)}
+              className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"
+            >
+              <span className="flex items-center gap-3"><Bell className="w-4 h-4 text-accent-ink" /> Notifications</span>
+              <span className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                {notifications.length > 0 ? `${notifications.length} new` : 'None'}
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </button>
+          </GlassCard>
+
+          <GlassCard className="space-y-2">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Legal</p>
             <Link to="/terms" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span>Terms of Service</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
@@ -744,11 +833,109 @@ export default function Profile() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog>
+      <AlertDialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
+        <AlertDialogContent className="bg-card border-border max-h-[min(90dvh,40rem)] overflow-y-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Notifications</AlertDialogTitle>
+            <AlertDialogDescription>Reminders and gifts. No workout/meal CRUD alerts.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 py-1">
+            {notifications.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">You&apos;re all caught up.</p>
+            ) : notifications.map((n) => (
+              <div key={n.id} className="rounded-xl border border-border/60 bg-secondary/20 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold flex items-center gap-2">
+                      {n.type === 'gift' ? <Gift className="h-4 w-4 text-accent-ink shrink-0" /> : <Bell className="h-4 w-4 text-accent-ink shrink-0" />}
+                      <span className="truncate">{n.title}</span>
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{n.body}</p>
+                  </div>
+                  <button type="button" aria-label="Dismiss notification" onClick={() => dismissNotification(n.id)} className="shrink-0 rounded-lg p-1 text-muted-foreground hover:bg-secondary/60 hover:text-foreground">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                {n.type === 'gift' && !n.responded && (
+                  <div className="mt-3 flex gap-2">
+                    <Button type="button" size="sm" className="rounded-lg" onClick={() => saveNotifications(notifications.map((x) => x.id === n.id ? { ...x, responded: 'accepted', body: 'You accepted this Uttar Pro gift. It will be applied to your account.' } : x))}>Accept</Button>
+                    <Button type="button" size="sm" variant="secondary" className="rounded-lg" onClick={() => saveNotifications(notifications.map((x) => x.id === n.id ? { ...x, responded: 'declined', body: 'You declined this gift. You can still keep this message.' } : x))}>Decline</Button>
+                  </div>
+                )}
+                {n.type === 'gift' && n.responded && (
+                  <p className="mt-2 text-[11px] text-muted-foreground capitalize">Response: {n.responded}</p>
+                )}
+              </div>
+            ))}
+          </div>
+          <AlertDialogFooter>
+            {notifications.length > 0 && <Button type="button" variant="secondary" className="rounded-xl" onClick={clearNotifications}>Clear all</Button>}
+            <AlertDialogCancel className="rounded-xl">Close</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteReasonOpen} onOpenChange={(open) => { if (!deletingAccount) { setDeleteReasonOpen(open); if (!open) { setDeleteReason(''); setDeleteReasonNote(''); } } }}>
         <AlertDialogTrigger asChild><Button variant="ghost" className="w-full rounded-xl h-12 text-destructive/60 hover:text-destructive hover:bg-destructive/10 text-sm"><Trash2 className="w-4 h-4 mr-2"/>Delete Account</Button></AlertDialogTrigger>
+        <AlertDialogContent className="bg-card border-border max-h-[min(90dvh,44rem)] overflow-y-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Sorry to see you leave</AlertDialogTitle>
+            <AlertDialogDescription>
+              Before you go, what&apos;s the main reason you&apos;re deleting your account? This helps us improve.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 py-1">
+            {[
+              { id: 'not_using', label: 'I don\'t use it enough' },
+              { id: 'too_complicated', label: 'It feels too complicated' },
+              { id: 'missing_features', label: 'Missing features I need' },
+              { id: 'bugs', label: 'Bugs or performance issues' },
+              { id: 'privacy', label: 'Privacy or data concerns' },
+              { id: 'other', label: 'Something else' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setDeleteReason(opt.id)}
+                className={`w-full rounded-xl border px-3 py-3 text-left text-sm transition-colors ${deleteReason === opt.id ? 'border-primary bg-primary/10 text-foreground' : 'border-border/60 bg-secondary/20 text-muted-foreground hover:bg-secondary/40'}`}
+                aria-pressed={deleteReason === opt.id}
+              >
+                {opt.label}
+              </button>
+            ))}
+            {deleteReason === 'other' && (
+              <textarea
+                value={deleteReasonNote}
+                onChange={(e) => setDeleteReasonNote(e.target.value.slice(0, 300))}
+                placeholder="Tell us a little more (optional)"
+                className="mt-2 w-full rounded-xl border border-border/60 bg-secondary/20 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                rows={3}
+              />
+            )}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Keep account</AlertDialogCancel>
+            <Button
+              type="button"
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={!deleteReason}
+              onClick={() => { setDeleteReasonOpen(false); setDeleteConfirmOpen(true); }}
+            >
+              Continue
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={(open) => { if (!deletingAccount) setDeleteConfirmOpen(open); }}>
         <AlertDialogContent className="bg-card border-border">
-          <AlertDialogHeader><AlertDialogTitle>Delete Account</AlertDialogTitle><AlertDialogDescription>This will permanently delete your account and all data. Cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel><AlertDialogAction className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={handleDeleteAccount}>Delete Forever</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete account permanently?</AlertDialogTitle>
+            <AlertDialogDescription>This will permanently delete your account and all data. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={handleDeleteAccount}>Delete Forever</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 

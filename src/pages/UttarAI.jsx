@@ -4,9 +4,9 @@ import ReactMarkdown from 'react-markdown'
 import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Sparkles, Send, Dumbbell, CalendarDays, MessageCircle, RotateCcw, X,
+  Sparkles, Send, Dumbbell, CalendarDays, RotateCcw, X,
   Loader2, Check, Play, Clock, Flame, AlertCircle, Utensils, Activity, Compass, ArrowUpRight,
-  ChevronDown, ChevronUp, Target, Gauge,
+  ChevronDown, ChevronUp, Gauge,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import GlassCard from '@/components/shared/GlassCard'
@@ -27,12 +27,13 @@ import {
   APP_GUIDE, NAV_OUTPUT_RULES, describeLocation, extractNavActions, findNavSuggestions,
 } from '@/lib/appNavigation'
 
-const MODES = [
-  { id: 'chat', label: 'Chat', icon: MessageCircle },
-  { id: 'workout', label: 'Workout', icon: Dumbbell },
-  { id: 'plan', label: 'Weekly plan', icon: CalendarDays },
-]
-const MODE_IDS = new Set(MODES.map((m) => m.id))
+const inferIntent = (text = '', hint = '') => {
+  if (hint === 'plan' || hint === 'workout' || hint === 'chat') return hint
+  const t = String(text).toLowerCase()
+  if (/\b(weekly plan|week plan|7[- ]day|7 day|split|schedule my week|plan my week|training plan)\b/.test(t)) return 'plan'
+  if (/\b(workout|session|routine|circuit|hiit|leg day|upper body|lower body|push day|pull day|full[- ]body)\b/.test(t)) return 'workout'
+  return 'chat'
+}
 
 const SUGGESTIONS = [
   { mode: 'workout', icon: Dumbbell, title: 'Quick full-body', text: '20-minute full-body workout, no equipment, beginner friendly' },
@@ -48,13 +49,7 @@ const SUGGESTIONS = [
   { mode: 'chat', icon: Activity, title: 'Where is my history?', text: 'Where can I see my workout history?' },
 ]
 
-// Shortcut buttons: they only navigate. Nothing is saved or changed until the
-// person makes the edit on the destination screen.
-const QUICK_ACTIONS = [
-  { label: 'Start a workout', icon: Dumbbell, path: '/workouts' },
-  { label: 'Update my goals', icon: Target, path: '/insights?view=stats#my-goals' },
-  { label: 'Adjust my week', icon: CalendarDays, path: '/plan' },
-]
+
 
 const CHAT_SYSTEM = `You are Uttar AI, the health and fitness coach inside the Uttar Fitness app.
 You help with training, exercise technique, weekly programming, nutrition, hydration, sleep, recovery, and healthy habits.
@@ -150,6 +145,12 @@ function buildContext(userData, checkin = null) {
   if (Array.isArray(userData.preferred_types) && userData.preferred_types.length) {
     parts.push(`Preferred training: ${userData.preferred_types.join(', ')}`)
   }
+  if (Array.isArray(userData.equipment_access) && userData.equipment_access.length) {
+    const labels = { none: 'no equipment', dumbbells: 'dumbbells', bands: 'resistance bands', kettlebell: 'kettlebell', barbell: 'barbell/gym', pullup_bar: 'pull-up bar', mat: 'yoga mat' }
+    parts.push(`Equipment available: ${userData.equipment_access.map((id) => labels[id] || id).join(', ')}`)
+  } else {
+    parts.push('Equipment available: not specified (ask before building a workout if it matters)')
+  }
   const targets = getHomeWeeklyTargets(
     userData.goals,
     typeof window !== 'undefined' ? window.localStorage : null,
@@ -219,26 +220,7 @@ function MessageText({ message }) {
   )
 }
 
-/** Navigation-only shortcuts to the screens where these changes are made. */
-function QuickActions({ onGo }) {
-  return (
-    <div className="rounded-2xl border border-border/50 bg-secondary/25 p-2.5">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Next actions</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {QUICK_ACTIONS.map(({ label, icon: Icon, path }) => (
-          <button
-            key={path}
-            type="button"
-            onClick={() => onGo(path)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-          >
-            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
+
 
 /** Destination buttons for "where is…" replies. Paths are already allowlisted. */
 function NavActions({ actions, onGo }) {
@@ -380,7 +362,6 @@ export default function UttarAI({ onClose, prefill = null }) {
   const storageKey = user ? `xfit_uttar_ai_v1_${user.uid}` : null
   const [messages, setMessages] = useState(() => loadStoredMessages(storageKey))
   const [input, setInput] = useState(() => (typeof prefill?.prompt === 'string' ? prefill.prompt : ''))
-  const [mode, setMode] = useState(() => (MODE_IDS.has(prefill?.mode) ? prefill.mode : 'chat'))
   const [appliedPrefill, setAppliedPrefill] = useState(prefill)
   const [busy, setBusy] = useState(false)
   const [savingId, setSavingId] = useState(null)
@@ -389,12 +370,11 @@ export default function UttarAI({ onClose, prefill = null }) {
   const scrollRef = useRef(null)
   const inputRef = useRef(null)
 
-  // A prefill from another screen lands in the composer with its mode. Using
-  // render-time state adjustment keeps effects free of synchronous setState.
+  // A prefill from another screen lands in the composer. Using render-time
+  // state adjustment keeps effects free of synchronous setState.
   if (prefill !== appliedPrefill) {
     setAppliedPrefill(prefill)
     setInput(typeof prefill?.prompt === 'string' ? prefill.prompt : '')
-    if (MODE_IDS.has(prefill?.mode)) setMode(prefill.mode)
   }
 
   // Today's check-in answers (if any) personalize every AI reply this
@@ -418,12 +398,7 @@ export default function UttarAI({ onClose, prefill = null }) {
     () => describeLocation(location.pathname, location.search),
     [location.pathname, location.search]
   )
-  // Keep prompts relevant to the selected mode, then fill the rest with the
-  // other kinds of help so "Show more" still has something useful to offer.
-  const suggestions = useMemo(() => [
-    ...SUGGESTIONS.filter((s) => s.mode === mode),
-    ...SUGGESTIONS.filter((s) => s.mode !== mode),
-  ], [mode])
+  const suggestions = SUGGESTIONS
   const visibleSuggestions = showAllSuggestions ? suggestions : suggestions.slice(0, 3)
 
   // Persist the conversation as it changes. The initial value was read
@@ -459,26 +434,19 @@ export default function UttarAI({ onClose, prefill = null }) {
     const base = selectedMode === 'chat' ? CHAT_SYSTEM : selectedMode === 'plan' ? PLAN_SYSTEM : WORKOUT_SYSTEM
     const parts = [`The person is currently on: ${currentScreen}.`]
     if (selectedMode === 'workout') {
-      parts.push('This is Workout mode. Return exactly one workout JSON object. Never return a weekly plan, even if earlier messages contain one or the request mentions several days.')
+      parts.push('The person asked for a workout. Return exactly one workout JSON object and no prose.')
     }
     if (selectedMode === 'plan') {
-      parts.push('This is Weekly plan mode. Return exactly one seven-day plan JSON object. Never return a single workout by itself.')
+      parts.push('The person asked for a weekly plan. Return exactly one seven-day plan JSON object and no prose.')
     }
     if (context) parts.push(`About this person:\n${context}`)
     return `${base}\n\n${parts.join('\n\n')}`
   }
 
-  function historyFrom(list, selectedMode) {
-    const matchesMode = (m) => {
-      if (selectedMode === 'chat') return true
-      if (m.kind === 'workout' || m.kind === 'plan') return m.kind === selectedMode
-      return !m.mode || m.mode === selectedMode
-    }
+  function historyFrom(list) {
     return list
-      .filter((m) => !m.error && m.content && matchesMode(m))
-      // A shorter, mode-matched history keeps prompts quick and stops an old
-      // weekly plan from turning a workout request into another plan.
-      .slice(-6)
+      .filter((m) => !m.error && m.content)
+      .slice(-8)
       .map((m) => {
         let extra = ''
         if (m.kind === 'workout' && m.payload) {
@@ -500,114 +468,88 @@ export default function UttarAI({ onClose, prefill = null }) {
   async function send(text, forcedMode) {
     const content = String(text ?? input).trim()
     if (!content || busy || !user) return
-    const selectedMode = forcedMode || mode
+    const selectedMode = inferIntent(content, forcedMode)
     const userMessage = { id: newId(), role: 'user', kind: 'text', content, mode: selectedMode }
     const nextMessages = [...messages, userMessage]
 
     setMessages(nextMessages)
     setInput('')
-    setMode(selectedMode)
     setBusy(true)
 
     try {
       if (selectedMode === 'chat') {
         const reply = await callAI({
           system: systemFor('chat'),
-          messages: historyFrom(nextMessages, 'chat'),
+          messages: historyFrom(nextMessages),
           maxTokens: 1200,
           allowMock: false,
           mode: 'chat',
         })
-        // The model can end its reply with a <nav> block. Strip it before it is
-        // rendered and turn it into validated destination buttons. If the model
-        // forgets the block, the local keyword matcher still offers a way there.
         const { text: prose, actions } = extractNavActions(reply)
         const navActions = actions.length ? actions : findNavSuggestions(content)
         const fallback = navActions.length ? 'Here is where to find that.' : reply
-        setMessages((prev) => [...prev, {
-          id: newId(),
-          role: 'assistant',
-          kind: 'text',
-          mode: 'chat',
-          content: prose || fallback,
-          navActions,
-        }])
+        const parsed = parseAIResponse(prose || reply)
+        if (parsed?.kind === 'plan') {
+          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'plan', mode: 'plan', content: 'Here is a week that fits your request. Apply it when you are ready.', prompt: content, payload: parsed.days, planApplied: false }])
+        } else if (parsed?.kind === 'workout') {
+          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: 'workout', content: `Built **${parsed.workout.name}** for you.`, prompt: content, payload: parsed.workout, savedWorkoutId: null }])
+        } else {
+          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'text', mode: 'chat', content: prose || fallback, navActions }])
+        }
       } else {
         const reply = await callAI({
           system: systemFor(selectedMode),
-          messages: historyFrom(nextMessages, selectedMode),
+          messages: historyFrom(nextMessages),
           maxTokens: 1600,
           allowMock: false,
           mode: selectedMode,
         })
         const parsed = parseAIResponse(reply)
-        const wrongKind = parsed && (
-          (selectedMode === 'workout' && parsed.kind !== 'workout')
-          || (selectedMode === 'plan' && parsed.kind !== 'plan')
-        )
-
         if (!parsed) {
           setMessages((prev) => [...prev, {
-            id: newId(),
-            role: 'assistant',
-            kind: 'text',
-            mode: selectedMode,
-            content: reply,
+            id: newId(), role: 'assistant', kind: 'text', mode: selectedMode, content: reply,
             warning: selectedMode === 'plan'
-              ? 'I could not turn that into a weekly plan. Add a goal, days per week, and session length and try again.'
-              : 'I could not turn that into a workout card. Add a time, equipment, and experience level and try again.',
-          }])
-        } else if (wrongKind) {
-          // A weekly plan must never appear from a workout request opened on
-          // the workout page. Keep the response out and explain the fix.
-          setMessages((prev) => [...prev, {
-            id: newId(),
-            role: 'assistant',
-            kind: 'text',
-            mode: selectedMode,
-            content: selectedMode === 'workout'
-              ? 'That reply came back as a weekly plan, so I left it out of this workout request. Try again, or switch to Weekly plan mode.'
-              : 'That reply came back as a single workout, so I left it out of this plan request. Try again, or switch to Workout mode.',
+              ? 'I could not turn that into a weekly plan. Add a goal, days per week, time, and equipment and try again.'
+              : 'I could not turn that into a workout card. Add time, focus, equipment, and experience and try again.',
           }])
         } else if (parsed.kind === 'plan') {
-          setMessages((prev) => [...prev, {
-            id: newId(),
-            role: 'assistant',
-            kind: 'plan',
-            mode: selectedMode,
-            content: 'Here is a week that fits your request. Apply it when you are ready.',
-            payload: parsed.days,
-            prompt: content,
-          }])
+          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'plan', mode: selectedMode, content: 'Here is a week that fits your request. Apply it when you are ready.', prompt: content, payload: parsed.days, planApplied: false }])
         } else {
-          setMessages((prev) => [...prev, {
-            id: newId(),
-            role: 'assistant',
-            kind: 'workout',
-            mode: selectedMode,
-            content: 'Here is a workout you can save and start.',
-            payload: parsed.workout,
-            prompt: content,
-          }])
+          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: selectedMode, content: `Built **${parsed.workout.name}** for you.`, prompt: content, payload: parsed.workout, savedWorkoutId: null }])
         }
       }
     } catch (err) {
-      console.error('Uttar AI request failed', err)
-      const friendly = err?.code === 'AI_TIMEOUT'
-        ? 'The AI coach took too long. Try sending that again.'
-        : err?.code === 'AI_RATE_LIMITED'
-          ? 'That was a lot of requests at once. Give it a minute and try again.'
-          : /failed to fetch|network/i.test(err?.message || '')
-            ? 'I could not reach the AI coach. Check your connection and try again.'
-            : err?.message || 'Something went wrong. Please try again.'
-      setMessages((prev) => [...prev, {
-        id: newId(),
-        role: 'assistant',
-        kind: 'text',
-        mode: selectedMode,
-        content: friendly,
-        error: true,
-      }])
+      console.error('Uttar AI error:', err)
+      const status = err?.status
+      const serverError = typeof err?.serverError === 'string' ? err.serverError.toLowerCase() : ''
+      const detail = typeof err?.serverDetail === 'string' ? err.serverDetail : ''
+      const detailLower = detail.toLowerCase()
+      const isAiUnavailable = serverError === 'ai_not_configured'
+        || detailLower.includes('api key not configured')
+        || detailLower.includes('worker is missing an ai api key')
+      const isRateLimited = status === 429 || serverError === 'rate_limited' || detailLower.includes('rate limit')
+      const isAiTimeout = status === 504 || serverError === 'ai_timeout' || detailLower.includes('timed out')
+      const isAiEmpty = serverError === 'ai_empty' || detailLower.includes('empty response')
+      const isNetworkError = err instanceof TypeError
+        || detailLower.includes('failed to fetch')
+        || detailLower.includes('networkerror')
+        || detailLower.includes('load failed')
+      const retryAfter = Number(err?.retryAfterSeconds)
+      const retryIn = Number.isFinite(retryAfter) && retryAfter > 0
+        ? `${Math.ceil(retryAfter / 60)} minute${Math.ceil(retryAfter / 60) === 1 ? '' : 's'}`
+        : 'a moment'
+      const friendly = isAiUnavailable
+        ? 'Uttar AI is waking up on this device right now. Give it a moment, then try again. Your chat is still here.'
+        : isRateLimited
+          ? `Uttar AI needs a short break after a lot of requests. Try again in ${retryIn}. Your chat is still here.`
+          : isAiTimeout
+            ? 'That took too long to answer. Try a shorter request, or try again in a moment.'
+          : isAiEmpty
+            ? 'Uttar AI came back blank that time. Please try again.'
+            : isNetworkError
+              ? 'I could not reach Uttar AI right now. Check your connection and try again.'
+              : (detail || err?.message || 'Something went wrong. Please try again.')
+      setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'text', mode: 'chat', content: friendly, error: true }])
     } finally {
       setBusy(false)
     }
@@ -660,7 +602,6 @@ export default function UttarAI({ onClose, prefill = null }) {
 
   function chooseSuggestion(suggestion) {
     // Prefill instead of sending so people can tweak the prompt before asking.
-    setMode(suggestion.mode)
     setInput(suggestion.text)
     requestAnimationFrame(() => inputRef.current?.focus())
   }
@@ -671,13 +612,8 @@ export default function UttarAI({ onClose, prefill = null }) {
     navigate(path)
   }
 
-  const placeholder = mode === 'chat'
-    ? 'Ask about training, nutrition, recovery, or form…'
-    : mode === 'plan'
-      ? 'Describe your goal, days per week, time, and equipment…'
-      : 'Describe the workout: time, focus, equipment, experience…'
-
-  const sendLabel = mode === 'chat' ? 'Send' : mode === 'plan' ? 'Build plan' : 'Build workout'
+  const placeholder = 'Ask anything, or describe a workout/weekly plan you want…'
+  const sendLabel = 'Send'
 
   return (
     <div className={isSheet
@@ -808,7 +744,7 @@ export default function UttarAI({ onClose, prefill = null }) {
           <div className="flex justify-start">
             <div className="flex items-center gap-2.5 rounded-2xl rounded-bl-md border border-border/50 bg-card/75 px-3.5 py-3 text-xs text-muted-foreground">
               <BrandLoader size="xs" />
-              {mode === 'chat' ? 'Thinking…' : mode === 'plan' ? 'Building your week…' : 'Building your workout…'}
+              Thinking…
             </div>
           </div>
         )}
@@ -816,24 +752,7 @@ export default function UttarAI({ onClose, prefill = null }) {
 
       <div className="shrink-0 border-t border-border/40 bg-background/85 px-4 pt-3 pb-3 backdrop-blur-md"
         style={isSheet ? { paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' } : undefined}>
-        <div className="flex gap-1 rounded-xl bg-secondary/50 p-1">
-          {MODES.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => { setMode(id); inputRef.current?.focus() }}
-              className={`flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors active:scale-[0.98] ${
-                mode === id ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground/80 hover:bg-background/50 hover:text-foreground'
-              }`}
-            >
-              <Icon className={`h-3.5 w-3.5 shrink-0 ${mode === id ? 'text-primary-foreground' : 'text-foreground/60'}`} />
-              <span className="truncate">{label}</span>
-            </button>
-          ))}
-        </div>
-
-        {mode === 'chat' && <div className="mt-2.5"><QuickActions onGo={goTo} /></div>}
-
-        <div className="mt-2.5 flex items-end gap-2.5">
+        <div className="flex items-end gap-2.5">
           <Textarea
             ref={inputRef}
             value={input}
@@ -854,7 +773,7 @@ export default function UttarAI({ onClose, prefill = null }) {
             className="h-[52px] shrink-0 gap-1.5 rounded-xl px-3.5 shadow-sm"
             aria-label={sendLabel}
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === 'chat' ? <Send className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             <span className="text-xs">{sendLabel}</span>
           </Button>
         </div>
