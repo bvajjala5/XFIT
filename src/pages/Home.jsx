@@ -306,7 +306,6 @@ export default function Home() {
   )
   const goalWorkouts = weeklyTargets.workouts
   const goalMinutes = weeklyTargets.minutes
-  const goalCalories = weeklyTargets.calories
   const cardCls = 'glass rounded-3xl'
   const fmt = (n) => n.toLocaleString()
   const savedTotal = (w) => { try { return localStorage.getItem('xfit_total_duration_' + w.id) } catch { return null } }
@@ -386,15 +385,20 @@ export default function Home() {
             {[
               ['Workouts', weekWorkouts, goalWorkouts],
               ['Minutes', weekMinutes, goalMinutes],
-              ['Cal burned', weekCalories, goalCalories],
+              // Calories burned is a running total, not a target. Showing it
+              // "of 3,500" read like the food calorie goal and kept looking
+              // wrong, so this tile stays a plain weekly stat.
+              ['Cal burned', weekCalories, null],
             ].map(([label, val, goal], i) => (
               <div key={label} className={i === 0 ? 'pr-4' : 'px-4'}>
                 <p className="text-3xl font-bold tabular-nums leading-none">{fmt(val)}</p>
                 <p className="text-sm text-muted-foreground mt-2">{label}</p>
                 <div className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden">
-                  <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.min(100, (val / goal) * 100)}%` }} />
+                  {goal ? (
+                    <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.min(100, (val / goal) * 100)}%` }} />
+                  ) : null}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">of {fmt(goal)}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{goal ? `of ${fmt(goal)}` : 'this week'}</p>
               </div>
             ))}
           </div>
