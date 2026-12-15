@@ -298,7 +298,24 @@ export async function getUser(uid) {
     // Keep the free-plan default; the drawer can still gift.
   }
 
-  return { ...base, profile, counts, recentWorkouts, plan }
+  let aiUsage = { today: 0, last30Days: 0, limit: plan.tier === 'pro' ? UTTAR_PRO_DAILY_LIMIT : 50 }
+  try {
+    const usageSnap = await db.collection(`users/${uid}/aiUsage`).limit(62).get()
+    const todayKey = new Date().toISOString().slice(0, 10)
+    const cutoff = Date.now() - 30 * DAY_MS
+    let last30Days = 0
+    for (const doc of usageSnap.docs) {
+      const count = Number(doc.data()?.count || 0)
+      if (doc.id === todayKey) aiUsage.today = count
+      const at = Date.parse(doc.id)
+      if (Number.isFinite(at) && at >= cutoff) last30Days += count
+    }
+    aiUsage.last30Days = last30Days
+  } catch {
+    // Keep the zeroed defaults.
+  }
+
+  return { ...base, profile, counts, recentWorkouts, plan, aiUsage }
 }
 
 export async function setRole({ uid, role }) {

@@ -1,10 +1,11 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Crown, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import GlassCard from '@/components/shared/GlassCard';
 import useFocusTrap from '@/hooks/useFocusTrap';
 import { FREE_DAILY_AI_LIMIT, UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan';
+import { track } from '@/lib/usageAnalytics';
 
 const CONTACT_EMAIL = 'bhanu.charan.vajjala@gmail.com';
 
@@ -25,6 +26,12 @@ const BENEFITS = [
 export default function ProPaywallSheet({ open, onClose, email = '', isPro = false, proUntil = null, daysLeft = 0 }) {
   const sheetRef = useRef(null);
   useFocusTrap(sheetRef, open, onClose);
+
+  // Demand funnel: paywall opens and gift-email taps are the signal for
+  // whether paid Pro is worth building (billing is not enabled yet).
+  useEffect(() => {
+    if (open) track('pro_paywall_viewed', { isPro });
+  }, [open, isPro]);
 
   if (!open) return null;
 
@@ -119,7 +126,7 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
                 Subscribe — $5/month · Coming soon
               </Button>
             )}
-            <a href={mailto}
+            <a href={mailto} onClick={() => track('pro_paywall_email_clicked', { isPro })}
               className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
               {isPro ? 'Contact support' : 'Get 30 days free — email us'}
             </a>

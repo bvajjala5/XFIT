@@ -380,6 +380,7 @@ function getUser(uid) {
     counts: subcollectionCounts(user),
     recentWorkouts: recentWorkouts(user),
     plan: { tier: 'free', dailyLimit: 50, proUntil: null, daysLeft: 0 },
+    aiUsage: { today: 0, last30Days: 0, limit: 50 },
   }
 }
 

@@ -256,6 +256,8 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
                 <div><dt>Experience</dt><dd>{data.experienceLevel ? data.experienceLevel[0].toUpperCase() + data.experienceLevel.slice(1) : 'Not set'}</dd></div>
                 <div><dt>Distance unit</dt><dd>{data.distanceUnit || 'Not set'}</dd></div>
                 <div><dt>Onboarding</dt><dd>{data.onboardingComplete ? 'Complete' : 'Incomplete'}</dd></div>
+                <div><dt>AI uses today</dt><dd>{data.aiUsage?.today ?? '\u2014'} / {data.plan?.tier === 'pro' ? 500 : 50}</dd></div>
+                <div><dt>AI uses (30d)</dt><dd>{data.aiUsage?.last30Days ?? '\u2014'}</dd></div>
                 <div><dt>Profile doc</dt><dd>{data.hasProfile ? 'Present' : 'Missing'}</dd></div>
               </dl>
             </section>
