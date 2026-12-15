@@ -8,7 +8,9 @@ const RELEASES = [
     title: 'Cleaner setup, steadier tour, more native Android feel',
     items: [
       'Onboarding now guides you through setup without a “set up later” detour. You can change your choices anytime in Profile settings.',
-      'The Uttar AI show-around tour is steadier: it waits for tab changes, skips missing steps, and no longer closes unexpectedly when moving to the next step.',
+      'The Uttar AI show-around tour is steadier: it stays on “Next” while stops remain, waits for tab changes, skips missing steps, and no longer closes unexpectedly.',
+      'Home shows burned calories as a weekly total instead of comparing it to an invented target, so it can’t be mistaken for your daily food calorie goal.',
+      'Re-running setup no longer rewrites goals you did not change, so a saved value such as active calories is not reset to its default.',
       'Workouts is easier to scan: a recommended “Start here” card appears first, with a collapsed Browse all workouts section when you want the full library.',
       'Deleting an account now shows a clear deleting screen and handles re-auth more safely; local app data is cleared after deletion.',
       'Android app feel improvements: themed status bar, hardware back handling, light haptics for key actions, and smoother touch behavior.',
