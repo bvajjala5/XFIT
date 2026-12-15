@@ -13,6 +13,7 @@ import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
 import { UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan';
 import useProPlan from '@/hooks/useProPlan';
+import ProPaywallSheet from '@/components/profile/ProPaywallSheet';
 import { USER_DATA_COLLECTIONS, nestedCollectionsFor } from '@/lib/userDataInventory';
 import { avatarImageUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
@@ -354,6 +355,7 @@ export default function Profile() {
   const totalCals = logs.reduce((s,l)=>s+(l.calories_burned||0),0);
 
   const plan = useProPlan();
+  const [paywallOpen, setPaywallOpen] = useState(false);
 
   return (
     <div className="overflow-x-hidden p-4 md:p-8 max-w-2xl mx-auto space-y-6">
@@ -404,6 +406,9 @@ export default function Profile() {
               <span className="text-muted-foreground">Ends on</span>
               <span className="font-semibold">{formatProEndsOn(plan.proUntil)} · {plan.daysLeft} {plan.daysLeft === 1 ? 'day' : 'days'} left</span>
             </div>
+            <Button type="button" variant="secondary" className="mt-1 w-full rounded-xl" onClick={() => setPaywallOpen(true)}>
+              About Uttar Pro
+            </Button>
           </div>
         ) : (
           <div className="space-y-1.5 text-sm">
@@ -418,6 +423,9 @@ export default function Profile() {
             <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
               Uttar Pro ($5/month, coming soon) raises this to {UTTAR_PRO_DAILY_LIMIT} AI uses a day.
             </p>
+            <Button type="button" variant="secondary" className="mt-1 w-full rounded-xl" onClick={() => setPaywallOpen(true)}>
+              <Crown className="h-4 w-4" /> Upgrade to Pro
+            </Button>
           </div>
         )}
       </GlassCard>
@@ -902,6 +910,15 @@ export default function Profile() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ProPaywallSheet
+        open={paywallOpen}
+        onClose={() => setPaywallOpen(false)}
+        email={userData?.email || user?.email || ''}
+        isPro={plan?.plan === 'pro'}
+        proUntil={plan?.proUntil || null}
+        daysLeft={plan?.daysLeft || 0}
+      />
 
       {deletingAccount && (
         <div

@@ -1,0 +1,134 @@
+import { useRef } from 'react';
+import { Crown, Check, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import GlassCard from '@/components/shared/GlassCard';
+import useFocusTrap from '@/hooks/useFocusTrap';
+import { FREE_DAILY_AI_LIMIT, UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan';
+
+const CONTACT_EMAIL = 'bhanu.charan.vajjala@gmail.com';
+
+const BENEFITS = [
+  `${UTTAR_PRO_DAILY_LIMIT} AI uses a day (free plan: ${FREE_DAILY_AI_LIMIT})`,
+  'Resets daily at midnight UTC — unused uses do not roll over',
+  'Gold crown on your avatar',
+  'Higher overall AI capacity when things get busy',
+];
+
+/**
+ * Full-screen "coming soon" Uttar Pro paywall, opened from the Profile
+ * Subscription card. No payment exists in this build: subscribe stays
+ * disabled and labelled as such, and the only action is emailing for a
+ * free 30-day gift. Keep the wording honest (planned price, no charge)
+ * so the screen is safe for store review.
+ */
+export default function ProPaywallSheet({ open, onClose, email = '', isPro = false, proUntil = null, daysLeft = 0 }) {
+  const sheetRef = useRef(null);
+  useFocusTrap(sheetRef, open, onClose);
+
+  if (!open) return null;
+
+  const subject = encodeURIComponent('Uttar Pro — free 30 days');
+  const body = encodeURIComponent(
+    `Hi Bhanu,\n\nI'd like the free 30-day Uttar Pro gift for my account${email ? ` (${email})` : ''}.\n\nThanks!`,
+  );
+  const mailto = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
+
+  return (
+    <div ref={sheetRef} role="dialog" aria-modal="true" aria-labelledby="pro-paywall-title"
+      className="fixed inset-0 z-[90] flex flex-col bg-background">
+      <div className="shrink-0 border-b border-border/40 bg-background" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="flex h-14 items-center gap-3 px-4">
+          <button type="button" onClick={onClose} aria-label="Back to profile"
+            className="icon-button flex h-10 w-10 items-center justify-center rounded-xl">
+            <X className="h-5 w-5" />
+          </button>
+          <span id="pro-paywall-title" className="text-sm font-bold">Uttar Pro</span>
+          {!isPro && (
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-ink">
+              Coming soon
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto overscroll-contain" style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
+        <div className="mx-auto w-full max-w-md space-y-4 px-4 py-6">
+          <div className="text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-500">
+              <Crown className="h-7 w-7" fill="currentColor" strokeWidth={1.5} aria-hidden="true" />
+            </div>
+            <p className="mt-4 text-2xl font-extrabold tracking-tight">Uttar Pro</p>
+            <p className="mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-muted-foreground">
+              {isPro ? (
+                <>You&rsquo;re on Pro until <span className="font-semibold text-foreground">{formatProEndsOn(proUntil)}</span> · {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left.</>
+              ) : (
+                'Planned at $5/month — not purchasable yet, and no payment is taken in this build.'
+              )}
+            </p>
+          </div>
+
+          <GlassCard className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Everything in Pro</p>
+            <ul className="space-y-2.5">
+              {BENEFITS.map((benefit) => (
+                <li key={benefit} className="flex items-start gap-2.5 text-sm leading-snug">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-accent-ink">
+                    <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+                  </span>
+                  <span>{benefit}</span>
+                </li>
+              ))}
+            </ul>
+          </GlassCard>
+
+          <GlassCard className="space-y-2 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Plan details</p>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Current plan</span>
+              <span className="font-semibold">{isPro ? 'Uttar Pro (active)' : 'Free'}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Daily AI uses</span>
+              <span className="font-semibold">{isPro ? UTTAR_PRO_DAILY_LIMIT : FREE_DAILY_AI_LIMIT} a day</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Price</span>
+              <span className="font-semibold">{isPro ? 'Gifted Pro' : '$5/month (planned)'}</span>
+            </div>
+            {!isPro && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="shrink-0 text-muted-foreground">Billing</span>
+                <span className="text-right text-[13px] font-semibold leading-snug">Renews automatically until you cancel</span>
+              </div>
+            )}
+            {isPro && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">Ends on</span>
+                <span className="font-semibold">{formatProEndsOn(proUntil)} · {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left</span>
+              </div>
+            )}
+          </GlassCard>
+
+          <div className="space-y-2.5 pt-1">
+            {!isPro && (
+              <Button type="button" disabled className="min-h-[48px] w-full rounded-xl">
+                Subscribe — $5/month · Coming soon
+              </Button>
+            )}
+            <a href={mailto}
+              className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
+              {isPro ? 'Contact support' : 'Get 30 days free — email us'}
+            </a>
+            <p className="px-1 text-center text-[11px] leading-relaxed text-muted-foreground">
+              {isPro ? (
+                <>Questions about your plan? Email {CONTACT_EMAIL}.</>
+              ) : (
+                <>Email {CONTACT_EMAIL} and we&rsquo;ll gift 30 days of Pro to your account. No payment involved.</>
+              )}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
