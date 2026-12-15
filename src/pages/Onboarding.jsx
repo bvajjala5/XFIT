@@ -339,7 +339,10 @@ export default function Onboarding({ onComplete }) {
             {stepContent()}
           </motion.div>
         </AnimatePresence>
-        <div className="mt-8 flex gap-3">
+        <p className="mt-6 text-center text-[11px] text-muted-foreground">
+          You can change these choices later in Profile settings.
+        </p>
+        <div className="mt-3 flex gap-3">
           {currentStep > 0 && (
             <Button variant="secondary" onClick={() => setStep((s) => Math.max(0, s - 1))} className="rounded-xl" aria-label="Back">
               <ArrowLeft className="h-4 w-4" />
@@ -351,10 +354,6 @@ export default function Onboarding({ onComplete }) {
             {!saving && <ArrowRight className="ml-2 h-4 w-4" />}
           </Button>
         </div>
-        <button type="button" onClick={handleFinish} disabled={saving}
-          className="mx-auto mt-3 block rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50">
-          Set up later in Profile
-        </button>
       </div>
       </div>
     </div>

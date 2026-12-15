@@ -16,6 +16,7 @@ import useAutoTheme from '@/hooks/useAutoTheme';
 import { useSocialEnabled } from '@/lib/socialConfig';
 import { PageTour, tourStepsForPathname } from '@/components/home/GuidedTour';
 import { describeLocation } from '@/lib/appNavigation';
+import { hapticImpactLight } from '@/lib/nativeApp';
 
 // Profile opens from the Home avatar instead of a tab. Rank is opt-in so
 // people who ignore the leaderboard never see a button they don't use.
@@ -82,10 +83,10 @@ export default function AppLayout() {
   }, []);
 
   const isPathActive = (path) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
-  // Short double-pulse on tab switch — a deep thock rather than a buzz.
-  // Guarded: WebView/desktop browsers without vibration just no-op.
+  // Short tactile cue on tab switch (native haptic on Android, no-op on web).
   const tabHaptic = () => {
     try { navigator.vibrate?.([0, 26, 7, 16]); } catch { /* ignore */ }
+    void hapticImpactLight();
   };
   const activeTab = navItems.find((item) => isPathActive(item.path))?.label ?? 'Home';
 

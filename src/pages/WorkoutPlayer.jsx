@@ -34,6 +34,7 @@ import BrandLoader from '@/components/brand/BrandLoader';
 import { movementFromExercise } from '@/lib/poseCounter';
 import { shareContent, dataUrlToFile } from '@/lib/shareContent';
 import { track, flushAnalytics } from '@/lib/usageAnalytics';
+import { hapticSuccess } from '@/lib/nativeApp';
 import {
   MODE_REPS, MODE_TIME, createSession, restoreSession, persistSession,
   recordSet, nextPosition, setExerciseMode, adjust, sessionProgress, flattenSets,
@@ -627,6 +628,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       finishedRef.current = true;
       if (!completionIdRef.current) completionIdRef.current = makeCompletionId();
       speakText('Workout complete. You crushed it today.', voiceEnabled);
+      void hapticSuccess();
       setIsComplete(true);
       setPoseEnabled(false);
       return;
@@ -961,6 +963,14 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const closePRModal = () => setShowPRModal(false);
   useFocusTrap(logModalRef, isComplete && showLogModal, closeLogModal);
   useFocusTrap(prModalRef, isComplete && showPRModal, closePRModal);
+
+  // Android hardware back: App.jsx dispatches this for /player/* routes.
+  useEffect(() => {
+    const onNativeBack = () => setExitConfirming(true);
+    window.addEventListener('xfit-native-back', onNativeBack);
+    return () => window.removeEventListener('xfit-native-back', onNativeBack);
+  }, []);
+
 
   if (isLoading) return <div className="flex items-center justify-center min-h-dvh-screen"><BrandLoader size="lg" /></div>;
   if (error || !workout) return <NotFound

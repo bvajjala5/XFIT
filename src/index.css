@@ -126,7 +126,7 @@
     --nav-active: var(--custom-h) var(--custom-s) var(--custom-solid-light);
   }
 
-  * { @apply border-border; }
+  * { @apply border-border; -webkit-tap-highlight-color: transparent; }
 
   /* Buttons must look touchable at a glance. The browser default arrow cursor
      makes icon-only controls read as decoration, which is a common source of
@@ -138,11 +138,29 @@
   /* Keep the body transparent: the fixed wallpaper paints at -z-10 above the
      html fallback colour but below in-flow content. An opaque body background
      here would cover the wallpaper entirely. */
+  html, body {
+    overscroll-behavior-y: none;
+  }
   body {
     @apply text-foreground;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     overscroll-behavior: none;
     -webkit-overflow-scrolling: touch;
+  }
+
+  /* Native-app feel: prevent accidental text selection on UI chrome, but
+     keep selection/caret behavior inside form fields and editable content. */
+  body, button, a, label, [role='button'], [role='tab'], nav, header, aside,
+  .glass, .glass-strong, .card-hover, .nav-pill, .nav-tab, .nav-ai-action {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input, textarea, select, [contenteditable='true'], [contenteditable='plaintext-only'] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  button, [role='button'], a, input, textarea, select {
+    touch-action: manipulation;
   }
 }
 

@@ -2,6 +2,7 @@ import { Camera, Dumbbell, Mic, MicOff, Minus, Pause, Play, Plus, Timer, Zap } f
 import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking'
 import { MOVEMENTS } from '@/lib/poseCounter'
 import PoseRepCounter from './PoseRepCounter'
+import { hapticImpactLight } from '@/lib/nativeApp'
 
 const formatClock = (seconds) => {
   const s = Math.max(0, Math.round(seconds))
@@ -89,6 +90,7 @@ export default function HybridTracker({
       : (hasAnotherSet ? 'Complete set' : 'Next exercise')
 
   const handleAction = () => {
+    void hapticImpactLight()
     if (isTransition) onSkipBreak()
     else if (isRest) onSkipRest()
     else onCompleteSet()
@@ -196,7 +198,7 @@ export default function HybridTracker({
         {!isTransition && (
           <button
             type="button"
-            onClick={isRest ? () => onRestAdjust(-15) : () => onAdjust(isReps ? -1 : -5)}
+            onClick={isRest ? () => { void hapticImpactLight(); onRestAdjust(-15); } : () => { void hapticImpactLight(); onAdjust(isReps ? -1 : -5); }}
             aria-label={minusLabel}
             title={minusLabel}
             className="icon-button flex h-[var(--player-control)] w-[var(--player-button-width)] shrink-0 items-center justify-center rounded-2xl active:scale-95"
@@ -215,7 +217,7 @@ export default function HybridTracker({
         {!isTransition && (
           <button
             type="button"
-            onClick={isRest ? () => onRestAdjust(15) : () => onAdjust(isReps ? 1 : 5)}
+            onClick={isRest ? () => { void hapticImpactLight(); onRestAdjust(15); } : () => { void hapticImpactLight(); onAdjust(isReps ? 1 : 5); }}
             aria-label={plusLabel}
             title={plusLabel}
             className="flex h-[var(--player-control)] w-[var(--player-button-width)] shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary text-primary-foreground shadow-sm transition-all active:scale-95"

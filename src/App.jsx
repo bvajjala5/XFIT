@@ -11,6 +11,7 @@ import BrandLoader from '@/components/brand/BrandLoader'
 import { hasSessionHint } from '@/lib/session'
 import { isNativeApp } from '@/lib/platform'
 import { maybeAutoSyncHealth } from '@/lib/healthSyncRunner'
+import { initNativeBackButton } from '@/lib/nativeApp'
 
 const Home = lazy(() => import('@/pages/Home'))
 const WorkoutsAndRun = lazy(() => import('@/pages/WorkoutsAndRun'))
@@ -118,6 +119,15 @@ function HealthRedirect() {
   return <Navigate to={`/insights${suffix}`} replace />
 }
 
+function NativeBackHandler() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const locationRef = useRef(location.pathname)
+  useEffect(() => { locationRef.current = location.pathname }, [location.pathname])
+  useEffect(() => initNativeBackButton(navigate, () => locationRef.current), [navigate])
+  return null
+}
+
 export default function App() {
   const { user } = useAuth()
   const location = useLocation()
@@ -127,6 +137,7 @@ export default function App() {
   const backgroundLocation = location.state?.backgroundLocation
   return (
     <>
+      <NativeBackHandler />
       <ScrollToTop />
       <HealthAutoSync />
       <Routes location={backgroundLocation || location}>

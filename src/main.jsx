@@ -13,6 +13,7 @@ import { applyAccent, getAccent } from '@/lib/accent'
 import { getPublicWallpaper } from '@/lib/publicWallpaper'
 import { applyNativePlatformClass } from '@/lib/platform'
 import { registerSW } from 'virtual:pwa-register'
+import { initNativeApp } from '@/lib/nativeApp'
 
 // Android's WebView can report a zero top inset while still painting under the
 // status bar. Do this before React paints so the first frame is already spaced.
@@ -31,6 +32,9 @@ applyResolvedTheme(initialTheme)
 // Public pages keep the neutral preview accent; the signed-in app uses the
 // saved preset. This matches the inline boot script before React mounts.
 applyAccent(isDemoPage || publicPath === '/login' ? 'neutral' : getAccent())
+
+// Configure native status bar / platform affordances (no-op on web).
+void initNativeApp()
 
 // Register the PWA worker after the page has loaded so it never competes with
 // the critical rendering path. registerSW() is the plugin's own entry point:

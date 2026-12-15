@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Footprints, X } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -49,6 +49,12 @@ export default function Run() {
     }
     setExitConfirming(true)
   }
+
+  useEffect(() => {
+    const onNativeBack = () => requestExit();
+    window.addEventListener('xfit-native-back', onNativeBack);
+    return () => window.removeEventListener('xfit-native-back', onNativeBack);
+  });
 
   return (
     <div className="h-dvh-screen w-full bg-background flex flex-col overflow-hidden">
