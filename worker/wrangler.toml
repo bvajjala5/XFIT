@@ -7,8 +7,9 @@ FIREBASE_PROJECT_ID = "xfit-723dd"
 # Gemini API model used by the proxy. Must exist for the project's API key.
 GEMINI_MODEL = "gemini-3.5-flash"
 # Total AI calls/day across ALL users before anyone is cut off (Pro users
-# get this + 1000). Keep at or below the Gemini daily quota for the models
-# above; raise it as the key's tier/quota grows. See worker/aiLimit.js.
+# get +25%). Calibrated to the free-tier Gemini quota measured in AI Studio
+# (Flash Lite 500 RPD, Flash 20 RPD); raise when billing is enabled.
+# See worker/aiLimit.js.
 AI_GLOBAL_DAILY_LIMIT = "400"
 # Comma-separated origins allowed to call this Worker.
 # https://localhost is the Capacitor Android WebView origin (androidScheme: https).
