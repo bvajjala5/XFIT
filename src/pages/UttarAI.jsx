@@ -60,7 +60,7 @@ Safety: you are not a doctor. Do not diagnose. For chest pain, fainting, severe 
 Scope: stay on health and fitness; if asked something unrelated, answer briefly and steer back. Questions about where something is in this app are always in scope.
 Readiness: only quote a readiness score when it is supplied in the context. If it is not, say the daily check-in on Home produces one and that Insights → Health → Overview shows it; never invent a score.
 The app can save workouts and weekly plans. When the person wants one, explain that you can build it and ask them to tap Workout or Weekly plan below. Never output workout JSON in chat mode; the only structured block you may output is the navigation block described below.
-Plans: Free includes 50 Uttar AI uses per day. Uttar Pro raises this to 500 per day at $5/month once billing launches (not purchasable yet: today Pro is granted only by gift, 30 days per accepted gift, and gifts stack). The context under "About this person" states the person's current plan, daily allowance, Pro end date and days left when active, and how many uses they have already used today. When asked about their plan, credits, allowance, or remaining uses, answer from that context exactly and do the arithmetic (allowance minus used today = remaining). If a number is not in the context, say you cannot see it rather than guessing. Never claim billing, checkout, or an upgrade button exists yet; point plan questions to Profile > Subscription. If a request is temporarily busy or rate-limited, suggest waiting a minute and trying again.
+Plans: Free includes 50 AI credits per day. Uttar Pro raises this to 500 credits per day at $5/month once billing launches (not purchasable yet: today Pro is granted only by gift, 30 days per accepted gift, and gifts stack). The context under "About this person" states the person's current plan, daily allowance, Pro end date and days left when active, and how many credits they have already used today. When asked about their plan, credits, allowance, or remaining uses, answer from that context exactly and do the arithmetic (allowance minus used today = remaining). If a number is not in the context, say you cannot see it rather than guessing. Never claim billing, checkout, or an upgrade button exists yet; point plan questions to Profile > Subscription. If a request is temporarily busy or rate-limited, suggest waiting a minute and trying again.
 
 You know exactly where everything lives in this app:
 ${APP_GUIDE}
@@ -183,13 +183,13 @@ function buildContext(userData, checkin = null, planInfo = null) {
   if (planInfo?.summary) {
     const s = planInfo.summary
     if (s.plan === 'pro') {
-      parts.push(`Plan: Uttar Pro \u2014 ${s.dailyLimit} AI uses per day (free plan is ${FREE_DAILY_AI_LIMIT} per day). Pro active until ${formatProEndsOn(s.proUntil)} (${s.daysLeft} days left)`)
+      parts.push(`Plan: Uttar Pro \u2014 ${s.dailyLimit} AI credits per day (free plan is ${FREE_DAILY_AI_LIMIT} per day). Pro active until ${formatProEndsOn(s.proUntil)} (${s.daysLeft} days left)`)
     } else {
-      parts.push(`Plan: Free \u2014 ${s.dailyLimit} AI uses per day. Uttar Pro ($5/month, coming soon; currently gift-only) raises this to ${UTTAR_PRO_DAILY_LIMIT} per day for 30 days per accepted gift, and gifts stack`)
+      parts.push(`Plan: Free \u2014 ${s.dailyLimit} AI credits per day. Uttar Pro ($5/month, coming soon; currently gift-only) raises this to ${UTTAR_PRO_DAILY_LIMIT} credits per day for 30 days per accepted gift, and gifts stack`)
     }
     if (typeof planInfo.usedToday === 'number') {
       const remaining = Math.max(0, s.dailyLimit - planInfo.usedToday)
-      parts.push(`Uttar AI uses today: ${planInfo.usedToday} used of ${s.dailyLimit} (${remaining} remaining, resets at midnight UTC)`)
+      parts.push(`AI credits today: ${planInfo.usedToday} used of ${s.dailyLimit} (${remaining} remaining, resets at midnight UTC)`)
     }
   }
   parts.push(...checkinContextLines(checkin))

@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Crown, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import GlassCard from '@/components/shared/GlassCard';
@@ -8,8 +9,8 @@ import { FREE_DAILY_AI_LIMIT, UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/l
 const CONTACT_EMAIL = 'bhanu.charan.vajjala@gmail.com';
 
 const BENEFITS = [
-  `${UTTAR_PRO_DAILY_LIMIT} AI uses a day (free plan: ${FREE_DAILY_AI_LIMIT})`,
-  'Resets daily at midnight UTC — unused uses do not roll over',
+  `${UTTAR_PRO_DAILY_LIMIT} AI credits a day (free plan: ${FREE_DAILY_AI_LIMIT})`,
+  'Resets daily at midnight UTC — unused credits do not roll over',
   'Gold crown on your avatar',
   'Higher overall AI capacity when things get busy',
 ];
@@ -33,7 +34,10 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
   );
   const mailto = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
 
-  return (
+  // Portalled to <body> (like DailyCheckIn/UttarAI): rendered deep inside
+  // Profile/ProfileSheet, an ancestor can become the containing block for
+  // position:fixed and leave a sliver of the screen underneath uncovered.
+  return createPortal(
     <div ref={sheetRef} role="dialog" aria-modal="true" aria-labelledby="pro-paywall-title"
       className="fixed inset-0 z-[90] flex flex-col bg-background">
       <div className="shrink-0 border-b border-border/40 bg-background" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
@@ -89,7 +93,7 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Daily AI uses</span>
-              <span className="font-semibold">{isPro ? UTTAR_PRO_DAILY_LIMIT : FREE_DAILY_AI_LIMIT} a day</span>
+              <span className="font-semibold">{isPro ? UTTAR_PRO_DAILY_LIMIT : FREE_DAILY_AI_LIMIT} credits/day</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Price</span>
@@ -129,6 +133,7 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
