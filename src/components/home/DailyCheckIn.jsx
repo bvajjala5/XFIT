@@ -176,7 +176,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
             onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-labelledby="daily-checkin-title"
             tabIndex={-1}
-            className="w-full sm:max-w-lg glass rounded-t-[1.75rem] border-b-0 mt-[max(0.5rem,env(safe-area-inset-top))] h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))] overflow-y-auto overscroll-contain focus:outline-none"
+            className="w-full sm:max-w-lg glass rounded-t-[1.75rem] border-b-0 px-5 mt-[max(0.5rem,env(safe-area-inset-top))] h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))] overflow-y-auto overscroll-contain focus:outline-none"
             style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
             <div className="flex justify-center pt-2 pb-1 -mb-1 cursor-grab active:cursor-grabbing touch-none" onPointerDown={(e) => dragControls.start(e)} aria-hidden="true">
               <div className="h-1.5 w-10 rounded-full bg-border" />
