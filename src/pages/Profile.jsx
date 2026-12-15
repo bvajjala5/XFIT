@@ -386,7 +386,7 @@ export default function Profile() {
           <GlassCard className="text-center"><Flame className="w-4 h-4 text-accent-ink mx-auto mb-1"/><div className="text-xl font-bold">{totalCals}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
         </div>
       </div>
-      <GlassCard className="space-y-2">
+      <GlassCard id="subscription" className="scroll-mt-24 space-y-2">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2"><Crown className="w-4 h-4 text-accent-ink" /> Subscription</p>
         {plan === null ? (
           <p className="text-sm text-muted-foreground">Checking your plan…</p>

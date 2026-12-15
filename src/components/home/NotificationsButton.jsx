@@ -24,7 +24,7 @@ function loadNotifications(key) {
   try {
     const raw = key ? localStorage.getItem(key) : null;
     const parsed = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(parsed)) return parsed;
+    if (Array.isArray(parsed)) return parsed.filter((n) => !n?.dismissed);
   } catch {}
   return defaultNotifications();
 }
@@ -73,7 +73,7 @@ export default function NotificationsButton() {
               popupDismissed: existing.popupDismissed || n.popupDismissed || false,
             });
           }
-          const merged = Array.from(byId.values());
+          const merged = Array.from(byId.values()).filter((n) => !n.dismissed);
           try { if (notifKey) localStorage.setItem(notifKey, JSON.stringify(merged)); } catch {}
           return merged;
         });
@@ -102,17 +102,19 @@ export default function NotificationsButton() {
   };
 
   const dismissNotification = (id) => {
-    const target = notifications.find((n) => n.id === id);
-    if (target?.type === 'gift') {
-      const next = notifications.map((n) => n.id === id ? { ...n, dismissed: true, dismissedAt: new Date().toISOString() } : n);
-      saveNotifications(next);
-      void patchServerNotification(id, { dismissed: true, dismissedAt: new Date().toISOString() });
-      return;
-    }
+    const nowIso = new Date().toISOString();
     saveNotifications(notifications.filter((n) => n.id !== id));
+    void patchServerNotification(id, { dismissed: true, dismissedAt: nowIso });
   };
 
-  const clearNotifications = () => saveNotifications([]);
+  const clearNotifications = () => {
+    const markedAt = new Date().toISOString();
+    const ids = notifications.map((n) => n.id);
+    saveNotifications([]);
+    ids.forEach((id) => {
+      void patchServerNotification(id, { dismissed: true, dismissedAt: markedAt });
+    });
+  };
 
   const respondToGift = (id, response) => {
     const target = notifications.find((n) => n.id === id);

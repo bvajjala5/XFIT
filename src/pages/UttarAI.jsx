@@ -23,6 +23,8 @@ import { callAI } from '@/lib/ai'
 import { parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
 import { getHomeWeeklyTargets, goalCurrent } from '@/lib/profileGoals'
+import { FREE_DAILY_AI_LIMIT, UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan'
+import useProPlan from '@/hooks/useProPlan'
 import {
   APP_GUIDE, NAV_OUTPUT_RULES, describeLocation, extractNavActions, findNavSuggestions,
 } from '@/lib/appNavigation'
@@ -58,7 +60,7 @@ Safety: you are not a doctor. Do not diagnose. For chest pain, fainting, severe 
 Scope: stay on health and fitness; if asked something unrelated, answer briefly and steer back. Questions about where something is in this app are always in scope.
 Readiness: only quote a readiness score when it is supplied in the context. If it is not, say the daily check-in on Home produces one and that Insights → Health → Overview shows it; never invent a score.
 The app can save workouts and weekly plans. When the person wants one, explain that you can build it and ask them to tap Workout or Weekly plan below. Never output workout JSON in chat mode; the only structured block you may output is the navigation block described below.
-Uttar AI is included free with every account; there are no paid plans, subscriptions, top-ups, or upgrade screens. If asked how to get more Uttar AI, say it is already included and no purchase is needed. If a request is temporarily busy or rate-limited, suggest waiting a minute and trying again. Never mention payments, account settings, or a premium tier.
+Plans: Free includes 50 Uttar AI uses per day. Uttar Pro raises this to 500 per day at $5/month once billing launches (not purchasable yet: today Pro is granted only by gift, 30 days per accepted gift, and gifts stack). The context under "About this person" states the person's current plan, daily allowance, Pro end date and days left when active, and how many uses they have already used today. When asked about their plan, credits, allowance, or remaining uses, answer from that context exactly and do the arithmetic (allowance minus used today = remaining). If a number is not in the context, say you cannot see it rather than guessing. Never claim billing, checkout, or an upgrade button exists yet; point plan questions to Profile > Subscription. If a request is temporarily busy or rate-limited, suggest waiting a minute and trying again.
 
 You know exactly where everything lives in this app:
 ${APP_GUIDE}
@@ -134,7 +136,7 @@ function checkinContextLines(checkin) {
   return lines
 }
 
-function buildContext(userData, checkin = null) {
+function buildContext(userData, checkin = null, planInfo = null) {
   if (!userData) return ''
   const parts = []
   const focus = FITNESS_GOAL_LABELS[userData.fitness_goal] || userData.fitness_goal
@@ -178,6 +180,18 @@ function buildContext(userData, checkin = null) {
   if (dailySteps != null) parts.push(`Step target: ${dailySteps} per day`)
   if (weeklyDistance != null) parts.push(`Weekly distance target: ${weeklyDistance} miles`)
   if (minsPerSession != null) parts.push(`Preferred session length: ${minsPerSession} minutes`)
+  if (planInfo?.summary) {
+    const s = planInfo.summary
+    if (s.plan === 'pro') {
+      parts.push(`Plan: Uttar Pro \u2014 ${s.dailyLimit} AI uses per day (free plan is ${FREE_DAILY_AI_LIMIT} per day). Pro active until ${formatProEndsOn(s.proUntil)} (${s.daysLeft} days left)`)
+    } else {
+      parts.push(`Plan: Free \u2014 ${s.dailyLimit} AI uses per day. Uttar Pro ($5/month, coming soon; currently gift-only) raises this to ${UTTAR_PRO_DAILY_LIMIT} per day for 30 days per accepted gift, and gifts stack`)
+    }
+    if (typeof planInfo.usedToday === 'number') {
+      const remaining = Math.max(0, s.dailyLimit - planInfo.usedToday)
+      parts.push(`Uttar AI uses today: ${planInfo.usedToday} used of ${s.dailyLimit} (${remaining} remaining, resets at midnight UTC)`)
+    }
+  }
   parts.push(...checkinContextLines(checkin))
   return parts.join('\n')
 }
@@ -393,7 +407,26 @@ export default function UttarAI({ onClose, prefill = null }) {
     return () => { cancelled = true }
   }, [uid])
 
-  const context = useMemo(() => buildContext(userData, todayCheckin), [userData, todayCheckin])
+  // Plan + today's usage so the AI can answer plan/credit questions from
+  // its own context instead of guessing (or denying plans exist).
+  const planSummaryForContext = useProPlan()
+  const [aiUsedToday, setAiUsedToday] = useState(null)
+  useEffect(() => {
+    if (!uid) return undefined
+    let cancelled = false
+    ;(async () => {
+      try {
+        const snap = await getDoc(doc(db, 'users', uid, 'aiUsage', new Date().toISOString().slice(0, 10)))
+        if (!cancelled) setAiUsedToday(snap.exists() ? Number(snap.data()?.count || 0) : 0)
+      } catch { /* AI will simply not quote today's usage */ }
+    })()
+    return () => { cancelled = true }
+  }, [uid])
+
+  const context = useMemo(
+    () => buildContext(userData, todayCheckin, planSummaryForContext ? { summary: planSummaryForContext, usedToday: aiUsedToday } : null),
+    [userData, todayCheckin, planSummaryForContext, aiUsedToday],
+  )
   const currentScreen = useMemo(
     () => describeLocation(location.pathname, location.search),
     [location.pathname, location.search]
@@ -439,8 +472,10 @@ export default function UttarAI({ onClose, prefill = null }) {
     if (selectedMode === 'plan') {
       parts.push('The person asked for a weekly plan. Return exactly one seven-day plan JSON object and no prose.')
     }
-    if (context) parts.push(`About this person:\n${context}`)
-    return `${base}\n\n${parts.join('\n\n')}`
+    // Cap the context defensively: base prompt + app guide + nav rules
+    // already run ~6k chars, and the worker rejects oversized systems.
+    if (context) parts.push(`About this person:\n${context.slice(0, 2500)}`)
+    return `${base}\n\n${parts.join('\n\n')}`.slice(0, 15000)
   }
 
   function historyFrom(list) {

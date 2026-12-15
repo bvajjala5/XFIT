@@ -31,6 +31,8 @@ export const USER_DATA_COLLECTIONS = Object.freeze([
   // written by the Admin Control Hub / server, read by the app.
   'notifications',
   'gifts',
+  // Per-day AI usage counters written by the Worker (users/{uid}/aiUsage/{day}).
+  'aiUsage',
 ])
 
 // Firestore does not delete subcollections when their parent document is

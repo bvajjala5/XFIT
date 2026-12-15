@@ -57,10 +57,26 @@ export default function ReadinessCard({ userId, onCheckin }) {
       })
     : null;
 
-  const trend = recent
-    .filter((c) => Number.isFinite(Number(c.readiness)))
-    .slice(0, 7)
-    .reverse();
+  // Fixed last-7-days axis (today last): every day gets a slot, missing
+  // check-ins render as empty tracks instead of silently stretching the
+  // present bars across the whole card.
+  const byDate = new Map(recent.map((c) => [c.date || c.id, c]));
+  const trendSlots = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date();
+    day.setDate(day.getDate() - (6 - i));
+    const key = localDateStr(day);
+    const entry = byDate.get(key);
+    const value = entry ? Number(entry.readiness) : NaN;
+    return {
+      key,
+      value: Number.isFinite(value) ? Math.round(value) : null,
+      isToday: key === today,
+      label: weekday(key),
+    };
+  });
+  const trendLabel = trendSlots
+    .map((slot) => `${slot.isToday ? 'Today' : slot.label} ${slot.value ?? 'no check-in'}`)
+    .join(', ');
 
   if (isLoading) {
     return <div className="h-40 animate-pulse rounded-3xl bg-secondary/40" />;
@@ -92,22 +108,24 @@ export default function ReadinessCard({ userId, onCheckin }) {
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
             <div className={`h-full rounded-full ${band.bar} transition-all duration-700`} style={{ width: `${score}%` }} />
           </div>
-          {trend.length > 1 && (
-            <div className="mt-3 flex items-end gap-1" aria-hidden="true">
-              {trend.map((entry) => {
-                const value = Number(entry.readiness);
-                const entryBand = bandFor(value);
-                return (
-                  <div key={entry.id} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                    <div className="flex h-7 w-full items-end justify-center rounded bg-secondary/50">
-                      <div className={`w-full rounded ${entryBand.bar}`} style={{ height: `${Math.max(10, value)}%` }} />
-                    </div>
-                    <span className="text-[8px] text-muted-foreground">{weekday(entry.date || entry.id)}</span>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <p className="text-[10px] font-medium text-muted-foreground">Last 7 days</p>
+            <p className="text-[10px] text-muted-foreground">– = no check-in</p>
+          </div>
+          <div className="mt-1.5 flex items-end justify-center gap-2.5" role="img" aria-label={`Readiness over the last 7 days: ${trendLabel}`}>
+            {trendSlots.map((slot) => {
+              const slotBand = slot.value != null ? bandFor(slot.value) : null;
+              return (
+                <div key={slot.key} className="flex w-8 flex-col items-center gap-1">
+                  <span className={`text-[9px] font-semibold tabular-nums ${slot.isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{slot.value ?? '\u2013'}</span>
+                  <div className={`flex h-14 w-3.5 items-end overflow-hidden rounded-md bg-secondary/60 ${slot.isToday ? 'ring-1 ring-primary/50' : ''}`}>
+                    {slotBand && <div className={`w-full rounded-md ${slotBand.bar}`} style={{ height: `${Math.max(10, slot.value)}%` }} />}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                  <span className={`text-[9px] ${slot.isToday ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>{slot.isToday ? 'Today' : slot.label}</span>
+                </div>
+              );
+            })}
+          </div>
         </>
       ) : (
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">

@@ -19,7 +19,10 @@ import {
 const MAX_BODY_CHARS = 2_000_000;
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_CHARS = 6000;
-const MAX_SYSTEM_CHARS = 6000;
+// The chat system prompt embeds the full app guide plus per-user context
+// (~7-9k chars). 16k leaves headroom while still bounding abuse payloads;
+// the app also caps its context defensively.
+const MAX_SYSTEM_CHARS = 16000;
 const MAX_OUTPUT_TOKENS = 2000;
 // Bound every Gemini attempt so one slow model cannot consume the client's
 // 20s timeout. The loop also shares one deadline across model fallbacks.
