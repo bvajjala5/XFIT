@@ -153,7 +153,7 @@ function findVisible(selector) {
 }
 
 /** The flying-mascot + bubble + spotlight engine. Renders while mounted. */
-const MAX_ACTIVATE_TRIES = 8;
+const MAX_ACTIVATE_TRIES = 20;
 
 function activateSelectors(step) {
   if (Array.isArray(step?.activate)) return step.activate;
@@ -232,41 +232,37 @@ export function PageTour({ steps, onClose }) {
       return;
     }
 
-    // The anchor may live inside a hidden tab/section. Click its activator a
-    // few times while the UI switches, then give up on this stop.
+    // The anchor may live inside a hidden tab/section. Click its activator
+    // while the UI switches, but never toggle something already active.
     const activates = activateSelectors(step);
     const attempts = attemptsForStep.current.get(stepIndex) || 0;
     if (activates.length > 0 && attempts < MAX_ACTIVATE_TRIES) {
       attemptsForStep.current.set(stepIndex, attempts + 1);
-      const clicked = clickedForStep.current.get(stepIndex) || new Set();
-      clickedForStep.current.set(stepIndex, clicked);
       for (const sel of activates) {
         const el = document.querySelector(sel);
         if (!el) continue;
-        // Never toggle something that is already open/selected: that is how a
-        // tab tour used to flip the panel back and then give up.
         const expanded = el.getAttribute('aria-expanded');
         const selected = el.getAttribute('aria-selected');
+        // Already active/open — don't toggle it closed.
         if (expanded === 'true' || selected === 'true') continue;
-        // Elements without state attributes are clicked once per stop.
-        if (expanded === null && selected === null && clicked.has(sel)) continue;
-        clicked.add(sel);
         try { el.click(); } catch { /* ignore */ }
       }
       return;
     }
 
-    // Skip this stop without closing. If nothing else can be shown, return to
-    // the last stop that actually rendered so "Next" never looks like a close.
+    // If we can't show this stop, move forward to the next real one. If there
+    // is no next real stop, keep the last shown stop visible (don't close).
     failedSteps.current.add(stepIndex);
     const nextI = nextCandidate(stepIndex + 1);
     if (nextI !== -1) { setStepIndex(nextI); return; }
-    const back = lastShownIndex.current;
-    if (back >= 0 && back !== stepIndex) {
+    const prevShown = lastShownIndex.current;
+    if (prevShown >= 0 && prevShown !== stepIndex) {
+      setStepIndex(prevShown);
       setFinished(true);
-      setStepIndex(back);
       return;
     }
+    // Already on last shown step, or nothing was ever shown.
+    if (prevShown >= 0) { setFinished(true); return; }
     onClose();
   }, [stepIndex, steps, onClose, reduceMotion, nextCandidate, rect]);
 
@@ -292,7 +288,11 @@ export function PageTour({ steps, onClose }) {
   const next = () => {
     if (last) { onClose(); return; }
     const i = nextCandidate(stepIndex + 1);
-    if (i === -1) { onClose(); return; }
+    if (i === -1) {
+      // Don't yank the tour away — let the user close it explicitly.
+      setFinished(true);
+      return;
+    }
     setFinished(false);
     setStepIndex(i);
   };
