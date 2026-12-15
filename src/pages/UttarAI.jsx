@@ -785,8 +785,8 @@ export default function UttarAI({ onClose, prefill = null }) {
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border/40 bg-background/85 px-4 pt-3 pb-3 backdrop-blur-md"
-        style={isSheet ? { paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' } : undefined}>
+      <div className="shrink-0 border-t border-border/40 bg-background/85 px-4 pt-3 pb-4 backdrop-blur-md"
+        style={isSheet ? { paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' } : undefined}>
         <div className="flex items-end gap-2.5">
           <Textarea
             ref={inputRef}
@@ -812,7 +812,7 @@ export default function UttarAI({ onClose, prefill = null }) {
             <span className="text-xs">{sendLabel}</span>
           </Button>
         </div>
-        <p className="mt-1.5 text-[10px] text-foreground/70">
+        <p className="mt-2.5 px-0.5 text-[10px] leading-relaxed text-foreground/70">
           AI can make mistakes — check form and safety, and talk to a clinician about injuries or medical conditions.
         </p>
       </div>

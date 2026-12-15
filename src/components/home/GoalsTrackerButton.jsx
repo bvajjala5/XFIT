@@ -298,7 +298,7 @@ export default function GoalsTrackerButton({ logs }) {
                 <AnimatePresence>
                   {text.trim() && (
                     <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                      className="text-[11px] text-muted-foreground flex items-center gap-1 -mt-1">
+                      className="mt-2 flex items-start gap-1 text-[11px] leading-snug text-muted-foreground">
                       {liveRule ? <Zap className="w-3 h-3 text-accent-ink shrink-0" /> : <Circle className="w-3 h-3 text-muted-foreground/60 shrink-0" />}
                       <span className="min-w-0 flex-1">{liveRule ? goalHint({ text }, liveRule) : 'Milestone — on/off, you check it off when done'}</span>
                       <span className="shrink-0 rounded-full border border-border/60 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">{cadenceLabel(text)}</span>

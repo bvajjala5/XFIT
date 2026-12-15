@@ -89,7 +89,7 @@ export default function ReadinessCard({ userId, onCheckin }) {
           <Gauge className="text-accent-ink h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h2 className="text-sm font-bold">Readiness</h2>
-            <p className="text-[11px] text-muted-foreground truncate">{hasScore ? (advice?.body || band.label) : "From today's check-in"}</p>
+            <p className="text-[11px] leading-snug text-muted-foreground">{hasScore ? (advice?.body || band.label) : "From today's check-in"}</p>
           </div>
         </div>
         {hasScore ? (
