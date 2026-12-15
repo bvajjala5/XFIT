@@ -36,7 +36,6 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
   const [roleDraft, setRoleDraft] = useState('user')
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(null)
-  const [giftAmount, setGiftAmount] = useState(20)
   const [giftNote, setGiftNote] = useState('')
 
   useEffect(() => {
@@ -105,11 +104,10 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
 
   const sendGift = async () => {
     if (!data) return
-    const amount = Math.min(200, Math.max(1, Math.round(Number(giftAmount) || 20)))
     setBusy(true)
     try {
-      const result = await api.giftUttarPro(uid, amount, giftNote)
-      toast({ tone: 'success', title: 'Gift sent', message: `${result.amount} extra Uttar AI uses sent to ${data.email || uid}.` })
+      const result = await api.giftUttarPro(uid, giftNote)
+      toast({ tone: 'success', title: 'Gift sent', message: `Uttar Pro (${result.days} days \u00b7 ${result.dailyLimit} AI uses/day) sent to ${data.email || uid}.` })
       setGiftNote('')
     } catch (error) {
       toast({ tone: 'danger', title: 'Could not send gift', message: error.message })
@@ -195,24 +193,13 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
             <section className="drawer-section">
               <h3 className="drawer-section-title"><Gift size={14} /> Gift Uttar Pro</h3>
               <p className="field-hint" style={{ marginTop: 0 }}>
-                Send extra Uttar AI uses as an in-app gift notification. The user can accept or decline it.
+                Gifts the full Uttar Pro pack — 30 days at 500 AI uses a day
+                (free is 50/day) — starting when they accept. They get an
+                in-app gift message to accept or decline.
               </p>
-              <div className="field-row" style={{ alignItems: 'flex-end' }}>
-                <label className="field" style={{ minWidth: 120 }}>
-                  <span className="field-label">Extra AI uses</span>
-                  <input
-                    type="number"
-                    min="1"
-                    max="200"
-                    value={giftAmount}
-                    onChange={(e) => setGiftAmount(e.target.value)}
-                    disabled={busy}
-                  />
-                </label>
-                <button type="button" className="btn btn-primary field-action" onClick={sendGift} disabled={busy}>
-                  <Gift size={15} /> Send gift
-                </button>
-              </div>
+              <button type="button" className={`btn btn-primary btn-block`} onClick={sendGift} disabled={busy}>
+                <Gift size={15} /> Send Uttar Pro gift
+              </button>
               <label className="field" style={{ marginTop: 10 }}>
                 <span className="field-label">Note (optional)</span>
                 <input

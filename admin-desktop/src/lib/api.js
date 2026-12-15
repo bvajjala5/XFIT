@@ -23,5 +23,5 @@ export const api = {
   getUser: (uid) => unwrap(bridge.getUser(uid)),
   setRole: (uid, role) => unwrap(bridge.setRole(uid, role)),
   setSuspended: (uid, suspended) => unwrap(bridge.setSuspended(uid, suspended)),
-  giftUttarPro: (uid, amount, note) => unwrap(bridge.giftUttarPro(uid, amount, note)),
+  giftUttarPro: (uid, note) => unwrap(bridge.giftUttarPro(uid, note)),
 }

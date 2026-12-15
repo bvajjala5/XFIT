@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AI_DAILY_LIMIT, aiLimitExceeded, aiUsageDayKey, consumeAiQuota } from './aiLimit.js';
+import {
+  AI_DAILY_LIMIT,
+  UTTAR_PRO_DAILY_LIMIT,
+  UTTAR_PRO_GIFT_DAYS,
+  acceptedProGiftTimes,
+  aiLimitExceeded,
+  aiUsageDayKey,
+  computeProUntilMs,
+  consumeAiQuota,
+  isValidProGift,
+  limitForEntitlements,
+  resolveAiDailyLimit,
+} from './aiLimit.js';
 
 test('aiUsageDayKey is a UTC yyyy-mm-dd key', () => {
   assert.equal(aiUsageDayKey(new Date('2026-12-13T23:30:00Z')), '2026-12-13');
@@ -64,4 +76,98 @@ test('consumeAiQuota fails open when Firestore is down', async () => {
   const result = await consumeAiQuota(broken, 'alice', { now: new Date() });
   assert.equal(result.allowed, true);
   assert.equal(result.degraded, true);
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = new Date('2026-12-15T12:00:00.000Z');
+const NOW_MS = NOW.getTime();
+
+const validGift = {
+  kind: 'uttar_pro',
+  tier: 'pro',
+  dailyLimit: UTTAR_PRO_DAILY_LIMIT,
+  days: UTTAR_PRO_GIFT_DAYS,
+};
+
+test('isValidProGift accepts only the exact Pro pack', () => {
+  assert.equal(isValidProGift(validGift), true);
+  assert.equal(isValidProGift({ ...validGift, dailyLimit: 99999 }), false);
+  assert.equal(isValidProGift({ ...validGift, days: 3650 }), false);
+  assert.equal(isValidProGift({ ...validGift, tier: 'free' }), false);
+  assert.equal(isValidProGift({ amount: 20 }), false);
+  assert.equal(isValidProGift(null), false);
+});
+
+test('computeProUntilMs grants one gift period and stacks repeats', () => {
+  const accepted = NOW_MS - DAY;
+  assert.equal(computeProUntilMs([accepted], NOW_MS), accepted + UTTAR_PRO_GIFT_DAYS * DAY);
+  assert.equal(
+    computeProUntilMs([accepted, accepted], NOW_MS),
+    accepted + 2 * UTTAR_PRO_GIFT_DAYS * DAY,
+  );
+  // No valid times -> no coverage.
+  assert.equal(computeProUntilMs([], NOW_MS), 0);
+  assert.equal(computeProUntilMs([NOW_MS + 30 * DAY], NOW_MS), 0);
+});
+
+test('acceptedProGiftTimes joins accepted notifications to valid gifts only', () => {
+  const gifts = new Map([
+    ['g1', validGift],
+    ['g2', { ...validGift, dailyLimit: 99999 }],
+  ]);
+  const notifications = [
+    { type: 'gift', responded: 'accepted', giftId: 'g1', respondedAt: '2026-12-14T12:00:00.000Z' },
+    { type: 'gift', responded: 'accepted', giftId: 'g2', respondedAt: '2026-12-14T12:00:00.000Z' },
+    { type: 'gift', responded: 'accepted', giftId: 'missing', respondedAt: '2026-12-14T12:00:00.000Z' },
+    { type: 'gift', responded: 'declined', giftId: 'g1', respondedAt: '2026-12-14T12:00:00.000Z' },
+    { type: 'reminder', responded: 'accepted', giftId: 'g1', respondedAt: '2026-12-14T12:00:00.000Z' },
+  ];
+  assert.deepEqual(acceptedProGiftTimes(gifts, notifications), [Date.parse('2026-12-14T12:00:00.000Z')]);
+});
+
+test('limitForEntitlements is Pro only while coverage is active', () => {
+  const gifts = new Map([['g1', validGift]]);
+  const accepted = [{ type: 'gift', responded: 'accepted', giftId: 'g1', respondedAt: '2026-12-14T12:00:00.000Z' }];
+  const pro = limitForEntitlements(gifts, accepted, NOW);
+  assert.equal(pro.isPro, true);
+  assert.equal(pro.limit, UTTAR_PRO_DAILY_LIMIT);
+
+  const expired = [{ type: 'gift', responded: 'accepted', giftId: 'g1', respondedAt: '2026-11-01T12:00:00.000Z' }];
+  const free = limitForEntitlements(gifts, expired, NOW);
+  assert.equal(free.isPro, false);
+  assert.equal(free.limit, AI_DAILY_LIMIT);
+});
+
+test('resolveAiDailyLimit reads gifts+notifications and fails safe to free', async () => {
+  const client = {
+    async runQuery(collectionId) {
+      if (collectionId === 'gifts') {
+        return [{ path: 'users/alice/gifts/g1', data: validGift }];
+      }
+      return [{
+        path: 'users/alice/notifications/g1',
+        data: { type: 'gift', responded: 'accepted', giftId: 'g1', respondedAt: '2026-12-14T12:00:00.000Z' },
+      }];
+    },
+  };
+  const resolved = await resolveAiDailyLimit(client, 'alice', { now: NOW });
+  assert.equal(resolved.isPro, true);
+  assert.equal(resolved.limit, UTTAR_PRO_DAILY_LIMIT);
+
+  const broken = {
+    async runQuery() { throw new Error('Firestore unavailable'); },
+  };
+  const fallenBack = await resolveAiDailyLimit(broken, 'alice', { now: NOW });
+  assert.equal(fallenBack.limit, AI_DAILY_LIMIT);
+  assert.equal(fallenBack.degraded, true);
+});
+
+test('consumeAiQuota honours a raised (Pro) limit', async () => {
+  const client = fakeClient({
+    'users/alice/aiUsage/2026-12-15': { count: AI_DAILY_LIMIT },
+  });
+  const result = await consumeAiQuota(client, 'alice', { now: NOW, limit: UTTAR_PRO_DAILY_LIMIT });
+  assert.equal(result.allowed, true);
+  assert.equal(result.count, AI_DAILY_LIMIT + 1);
+  assert.equal(result.limit, UTTAR_PRO_DAILY_LIMIT);
 });

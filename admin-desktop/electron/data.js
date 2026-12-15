@@ -1,5 +1,4 @@
 import { getAuth, getDb, getProjectId, isConfigured, ENV_PATH } from './firebase.js'
-import { FieldValue } from 'firebase-admin/firestore'
 
 // Aggregate-only product analytics. Kept in its own module so the renderer
 // never sees any raw documents.
@@ -311,9 +310,15 @@ export async function setSuspended({ uid, suspended }) {
   return { uid, suspended: next, email: record.email || '' }
 }
 
-export async function giftUttarPro({ uid, amount = 20, note = '' }) {
+// The Uttar Pro pack a gift grants. Mirrors worker/aiLimit.js — the worker
+// only honours gift records carrying exactly these values, and raises the
+// user's daily AI limit to UTTAR_PRO_DAILY_LIMIT for UTTAR_PRO_GIFT_DAYS
+// days from when they accept (free tier is 50/day).
+const UTTAR_PRO_DAILY_LIMIT = 500
+const UTTAR_PRO_GIFT_DAYS = 30
+
+export async function giftUttarPro({ uid, note = '' }) {
   if (!uid) throw new Error('Missing user id.')
-  const safeAmount = Math.min(200, Math.max(1, Math.round(Number(amount) || 20)))
   const safeNote = String(note || '').slice(0, 200)
   const db = getDb()
   const auth = getAuth()
@@ -323,7 +328,9 @@ export async function giftUttarPro({ uid, amount = 20, note = '' }) {
   const notifRef = db.collection(`users/${uid}/notifications`).doc(giftRef.id)
   const payload = {
     kind: 'uttar_pro',
-    amount: safeAmount,
+    tier: 'pro',
+    dailyLimit: UTTAR_PRO_DAILY_LIMIT,
+    days: UTTAR_PRO_GIFT_DAYS,
     status: 'pending',
     note: safeNote || null,
     createdAt: now,
@@ -336,13 +343,17 @@ export async function giftUttarPro({ uid, amount = 20, note = '' }) {
       type: 'gift',
       giftId: giftRef.id,
       kind: 'uttar_pro',
+      tier: 'pro',
+      dailyLimit: UTTAR_PRO_DAILY_LIMIT,
+      days: UTTAR_PRO_GIFT_DAYS,
       title: 'Uttar Pro gift',
-      body: `You received ${safeAmount} extra Uttar AI uses.${safeNote ? ` Note: ${safeNote}` : ''}`,
+      body: `You've been gifted Uttar Pro for ${UTTAR_PRO_GIFT_DAYS} days — ${UTTAR_PRO_DAILY_LIMIT} AI uses a day.`,
+      note: safeNote || null,
       createdAt: now,
       status: 'pending',
       responded: null,
-      amount: safeAmount,
+      popupDismissed: false,
     }),
   ])
-  return { uid, giftId: giftRef.id, amount: safeAmount, email: record.email || '' }
+  return { uid, giftId: giftRef.id, dailyLimit: UTTAR_PRO_DAILY_LIMIT, days: UTTAR_PRO_GIFT_DAYS, email: record.email || '' }
 }

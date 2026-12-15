@@ -23,6 +23,8 @@ export default [
       // The standalone Electron admin app is its own project with its own
       // toolchain; it is linted (if at all) from inside admin-desktop.
       'admin-desktop/**',
+      // Cloudflare Pages Functions are deployed as-is at the edge.
+      'functions/**',
       // Generated Capacitor native projects contain copied, minified web
       // bundles. Those come from the already-linted dist/ output.
       'android/**',

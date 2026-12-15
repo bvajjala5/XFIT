@@ -36,13 +36,23 @@ service cloud.firestore {
       allow read: if isOwner(uid);
       allow write: if false;
     }
+    // Admin-gifted Uttar Pro records: written only by the Admin Control Hub
+    // (Admin SDK bypasses rules); the app accepts a gift by updating its
+    // own notification, never this record. Excluding 'gifts' from the
+    // generic owner-write matches below stops clients forging entitlements
+    // that the AI worker trusts. Account deletion of these docs is left to
+    // the server orphan sweep (same pattern as the XP collections).
+    match /users/{uid}/gifts/{giftId} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
     match /users/{uid}/{collection}/{docId} {
       allow read, write: if isOwner(uid)
-        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily']);
+        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily', 'gifts']);
     }
     match /users/{uid}/{collection}/{docId}/{rest=**} {
       allow read, write: if isOwner(uid)
-        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily']);
+        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily', 'gifts']);
     }
 
     // Following someone writes a doc into THEIR followers list, keyed by your uid.

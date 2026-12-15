@@ -11,5 +11,5 @@ contextBridge.exposeInMainWorld('admin', {
   getUser: (uid) => ipcRenderer.invoke('admin:getUser', uid),
   setRole: (uid, role) => ipcRenderer.invoke('admin:setRole', uid, role),
   setSuspended: (uid, suspended) => ipcRenderer.invoke('admin:setSuspended', uid, suspended),
-  giftUttarPro: (uid, amount, note) => ipcRenderer.invoke('admin:giftUttarPro', uid, amount, note),
+  giftUttarPro: (uid, note) => ipcRenderer.invoke('admin:giftUttarPro', uid, note),
 })

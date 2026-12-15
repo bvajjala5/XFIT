@@ -396,11 +396,10 @@ function setSuspended(uid, suspended) {
   return { uid, suspended: user.disabled, email: user.email }
 }
 
-function giftUttarPro(uid, amount = 20, note = '') {
+function giftUttarPro(uid, note = '') {
   const user = users.find((u) => u.uid === uid)
   if (!user) throw new Error('User not found')
-  const safeAmount = Math.min(200, Math.max(1, Math.round(Number(amount) || 20)))
-  return { uid, giftId: `mock-gift-${Date.now()}`, amount: safeAmount, email: user.email, note: String(note || '').slice(0, 200) }
+  return { uid, giftId: `mock-gift-${Date.now()}`, dailyLimit: 500, days: 30, email: user.email, note: String(note || '').slice(0, 200) }
 }
 
 // Mirror the shape of the Electron IPC bridge: each call resolves to
@@ -440,9 +439,9 @@ export const mockBridge = {
       return { ok: false, error: error.message }
     }
   },
-  async giftUttarPro(uid, amount, note) {
+  async giftUttarPro(uid, note) {
     try {
-      return { ok: true, data: giftUttarPro(uid, amount, note) }
+      return { ok: true, data: giftUttarPro(uid, note) }
     } catch (error) {
       return { ok: false, error: error.message }
     }

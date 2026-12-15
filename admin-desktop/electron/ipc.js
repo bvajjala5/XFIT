@@ -48,5 +48,5 @@ export function registerIpc() {
   handle('admin:getUser', (uid) => getUser(uid))
   handle('admin:setRole', (uid, role) => setRole({ uid, role }))
   handle('admin:setSuspended', (uid, suspended) => setSuspended({ uid, suspended }))
-  handle('admin:giftUttarPro', (uid, amount, note) => giftUttarPro({ uid, amount, note }))
+  handle('admin:giftUttarPro', (uid, note) => giftUttarPro({ uid, note }))
 }

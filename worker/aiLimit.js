@@ -1,13 +1,20 @@
-// Per-user daily AI allowance (free tier). One soft cap keeps a single
-// account from draining the shared Gemini quota; a paid tier can raise
-// AI_DAILY_LIMIT per plan later. Counts live in Firestore at
-// users/{uid}/aiUsage/{yyyy-mm-dd} (UTC day) via the REST client, so the
-// limit survives Worker isolate recycling. Best-effort: if Firestore is
-// unreachable the request is allowed (the per-minute limiter still applies)
-// rather than taking all AI down with a datastore hiccup.
+// Per-user daily AI allowance. Free tier is AI_DAILY_LIMIT; Uttar Pro
+// (paid plan, and gifted via the Admin Control Hub) raises the daily cap
+// to UTTAR_PRO_DAILY_LIMIT while the grant is active. Counts live in
+// Firestore at users/{uid}/aiUsage/{yyyy-mm-dd} (UTC day) via the REST
+// client, so the limit survives Worker isolate recycling. Best-effort: if
+// Firestore is unreachable the request is allowed (the per-minute limiter
+// still applies) rather than taking all AI down with a datastore hiccup.
 import { SERVER_TIMESTAMP } from './social/firestoreRest.js';
 
 export const AI_DAILY_LIMIT = 50;
+// Uttar Pro plan limits. The admin app gifts exactly these values, and the
+// entitlement check below only honours gift records carrying them exactly,
+// so a forged client-side record can never mint a bigger allowance.
+export const UTTAR_PRO_DAILY_LIMIT = 500;
+export const UTTAR_PRO_GIFT_DAYS = 30;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function aiUsageDayKey(date = new Date()) {
   return date.toISOString().slice(0, 10);
@@ -17,18 +24,110 @@ export function aiLimitExceeded(count, limit = AI_DAILY_LIMIT) {
   return Number(count || 0) >= limit;
 }
 
+function parseTimeMs(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+}
+
+/** A gift record only counts when it is exactly the Pro pack the admin sends. */
+export function isValidProGift(gift) {
+  return Boolean(gift)
+    && gift.kind === 'uttar_pro'
+    && gift.tier === 'pro'
+    && Number(gift.dailyLimit) === UTTAR_PRO_DAILY_LIMIT
+    && Number(gift.days) === UTTAR_PRO_GIFT_DAYS;
+}
+
+/**
+ * When Pro coverage ends, given the acceptance times of valid gifts.
+ * Each accepted gift adds UTTAR_PRO_GIFT_DAYS starting from the later of
+ * its acceptance time and the coverage already banked — so gifts stack
+ * instead of overlapping away. Pure and exported for tests.
+ */
+export function computeProUntilMs(acceptedAtMsList, nowMs = Date.now()) {
+  const times = (acceptedAtMsList || [])
+    .filter((ms) => Number.isFinite(ms) && ms <= nowMs + DAY_MS && ms >= nowMs - 366 * DAY_MS)
+    .sort((a, b) => a - b);
+  let until = 0;
+  for (const acceptedAt of times) {
+    until = Math.max(until, acceptedAt) + UTTAR_PRO_GIFT_DAYS * DAY_MS;
+  }
+  return until;
+}
+
+/**
+ * Accepted-gift times from raw gift + notification docs. A notification
+ * only counts when it was accepted AND joins to a valid gift record under
+ * the same user — the app can write its own notifications, but gift
+ * records are admin-only (see firestore.rules), so this join is what
+ * stops a forged "accepted" notification from minting quota.
+ */
+export function acceptedProGiftTimes(giftsById, notifications) {
+  const times = [];
+  for (const n of notifications || []) {
+    if (!n || n.type !== 'gift' || n.responded !== 'accepted') continue;
+    const gift = n.giftId ? giftsById?.get(String(n.giftId)) : null;
+    if (!isValidProGift(gift)) continue;
+    const acceptedAt = parseTimeMs(n.respondedAt);
+    if (acceptedAt != null) times.push(acceptedAt);
+  }
+  return times;
+}
+
+/** Today's daily limit for a set of docs: Pro while coverage is active. */
+export function limitForEntitlements(giftsById, notifications, now = new Date()) {
+  const nowMs = now.getTime();
+  const proUntil = computeProUntilMs(acceptedProGiftTimes(giftsById, notifications), nowMs);
+  const isPro = proUntil > nowMs;
+  return {
+    limit: isPro ? UTTAR_PRO_DAILY_LIMIT : AI_DAILY_LIMIT,
+    isPro,
+    proUntil: proUntil > 0 ? new Date(proUntil).toISOString() : null,
+  };
+}
+
+/**
+ * Reads the user's gift + notification docs and resolves today's limit.
+ * Fails safe to the free limit (never above it) when Firestore is down.
+ */
+export async function resolveAiDailyLimit(client, uid, { now = new Date() } = {}) {
+  try {
+    const [giftDocs, notificationDocs] = await Promise.all([
+      client.runQuery('gifts', { parentPath: `users/${uid}`, limit: 100 }),
+      client.runQuery('notifications', { parentPath: `users/${uid}`, limit: 200 }),
+    ]);
+    const giftsById = new Map();
+    for (const doc of giftDocs || []) {
+      const id = doc?.path ? String(doc.path).split('/').pop() : doc?.data?.id;
+      if (id) giftsById.set(String(id), doc.data || {});
+    }
+    const notifications = (notificationDocs || []).map((doc) => ({
+      ...(doc?.data || {}),
+      id: doc?.path ? String(doc.path).split('/').pop() : doc?.data?.id,
+    }));
+    return { ...limitForEntitlements(giftsById, notifications, now), degraded: false };
+  } catch (error) {
+    console.error('AI entitlement check failed (free limit):', error?.message || 'unknown');
+    return { limit: AI_DAILY_LIMIT, isPro: false, proUntil: null, degraded: true };
+  }
+}
+
 /**
  * Reads today's count and, when under the limit, increments it.
  * Returns { allowed, count, dayKey, degraded? }.
  */
-export async function consumeAiQuota(client, uid, { now = new Date() } = {}) {
+export async function consumeAiQuota(client, uid, { now = new Date(), limit = AI_DAILY_LIMIT } = {}) {
   const dayKey = aiUsageDayKey(now);
   const path = `users/${uid}/aiUsage/${dayKey}`;
   try {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const snap = await client.getDoc(path);
       const count = snap.exists ? Number(snap.data?.count || 0) : 0;
-      if (aiLimitExceeded(count)) return { allowed: false, count, dayKey };
+      if (aiLimitExceeded(count, limit)) return { allowed: false, count, dayKey, limit };
       try {
         await client.commit([{
           op: snap.exists ? 'update' : 'create',
@@ -37,7 +136,7 @@ export async function consumeAiQuota(client, uid, { now = new Date() } = {}) {
           ...(snap.exists ? { mask: ['count', 'updatedAt'] } : {}),
           fields: { count: count + 1, updatedAt: SERVER_TIMESTAMP },
         }]);
-        return { allowed: true, count: count + 1, dayKey };
+        return { allowed: true, count: count + 1, dayKey, limit };
       } catch (error) {
         // Lost a race with a concurrent request — re-read and retry once.
         if (attempt === 0 && /already exists|updateTime|precondition|FAILED_PRECONDITION/i.test(error?.message || '')) {
@@ -46,9 +145,9 @@ export async function consumeAiQuota(client, uid, { now = new Date() } = {}) {
         throw error;
       }
     }
-    return { allowed: true, count: null, dayKey, degraded: true };
+    return { allowed: true, count: null, dayKey, limit, degraded: true };
   } catch (error) {
     console.error('AI quota check failed (allowing):', error?.message || 'unknown');
-    return { allowed: true, count: null, dayKey, degraded: true };
+    return { allowed: true, count: null, dayKey, limit, degraded: true };
   }
 }

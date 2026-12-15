@@ -6,6 +6,12 @@ import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
+// Display mirrors of the server-side plan values (worker/aiLimit.js).
+// Display only — the worker validates entitlements against the gift record.
+const FREE_DAILY_AI_LIMIT = 50;
+const UTTAR_PRO_DAILY_LIMIT = 500;
+const UTTAR_PRO_GIFT_DAYS = 30;
+
 function defaultNotifications() {
   return [
     { id: 'reminder-workout', type: 'reminder', title: 'Workout reminder', body: 'Plan your next workout and keep your streak going.', createdAt: new Date().toISOString() },
@@ -39,10 +45,14 @@ export default function NotificationsButton() {
     try { if (notifKey) localStorage.setItem(notifKey, JSON.stringify(next)); } catch {}
   };
 
+  // Load on mount (sign-in lands on Home, so a gift sent since the last
+  // visit pops up here) and re-check whenever the app comes back to the
+  // foreground, so a gift sent while the app is open appears without a
+  // full reload.
   useEffect(() => {
-    if (!user?.uid) return;
+    if (!user?.uid) return undefined;
     let cancelled = false;
-    (async () => {
+    const load = async () => {
       try {
         const snap = await getDocs(collection(db, 'users', user.uid, 'notifications'));
         if (cancelled) return;
@@ -52,7 +62,14 @@ export default function NotificationsButton() {
           const byId = new Map(prev.map((n) => [n.id, n]));
           for (const n of server) {
             const existing = byId.get(n.id) || {};
-            byId.set(n.id, { ...n, ...existing, ...n, responded: existing.responded || n.responded || null, dismissed: existing.dismissed || n.dismissed || false });
+            byId.set(n.id, {
+              ...n,
+              ...existing,
+              ...n,
+              responded: existing.responded || n.responded || null,
+              dismissed: existing.dismissed || n.dismissed || false,
+              popupDismissed: existing.popupDismissed || n.popupDismissed || false,
+            });
           }
           const merged = Array.from(byId.values());
           try { if (notifKey) localStorage.setItem(notifKey, JSON.stringify(merged)); } catch {}
@@ -61,9 +78,19 @@ export default function NotificationsButton() {
       } catch {
         // ignore (offline/rules)
       }
-    })();
-    return () => { cancelled = true; };
-  }, [user?.uid, notifKey]);
+    };
+    void load();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    window.addEventListener('focus', load);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', load);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [user, notifKey]);
 
   const patchServerNotification = async (id, patch) => {
     if (!user?.uid || !id) return;
@@ -86,20 +113,49 @@ export default function NotificationsButton() {
   const clearNotifications = () => saveNotifications([]);
 
   const respondToGift = (id, response) => {
+    const target = notifications.find((n) => n.id === id);
+    const days = Number(target?.days) || UTTAR_PRO_GIFT_DAYS;
+    const dailyLimit = Number(target?.dailyLimit) || UTTAR_PRO_DAILY_LIMIT;
+    const nowIso = new Date().toISOString();
     const next = notifications.map((n) => n.id === id ? {
       ...n,
       responded: response,
       status: response,
       body: response === 'accepted'
-        ? 'You accepted this Uttar Pro gift. It will be applied to your account.'
+        ? `You accepted this Uttar Pro gift — ${days} days of Pro (${dailyLimit} AI uses a day) are now active.`
         : 'You declined this gift.',
-      respondedAt: new Date().toISOString(),
+      respondedAt: nowIso,
     } : n);
     saveNotifications(next);
-    void patchServerNotification(id, { responded: response, status: response, respondedAt: new Date().toISOString() });
+    void patchServerNotification(id, { responded: response, status: response, respondedAt: nowIso });
   };
 
   const unreadCount = notifications.filter((n) => !n.dismissed && !n.responded).length;
+
+  // Gift popup: the first pending gift that has not been popup-dismissed.
+  // X only hides the popup (the gift stays actionable in the bell list);
+  // Accept/Decline record the response the worker later validates.
+  const popupGift = notifications.find(
+    (n) => n.type === 'gift' && !n.responded && !n.dismissed && !n.popupDismissed,
+  ) || null;
+  const [declineConfirming, setDeclineConfirming] = useState(false);
+  const [popupGiftIdSeen, setPopupGiftIdSeen] = useState(null);
+  const popupGiftId = popupGift?.id || null;
+  if (popupGiftId !== popupGiftIdSeen) {
+    setPopupGiftIdSeen(popupGiftId);
+    setDeclineConfirming(false);
+  }
+  const dismissGiftPopup = (id) => {
+    const nowIso = new Date().toISOString();
+    saveNotifications(notifications.map((n) => (n.id === id
+      ? { ...n, popupDismissed: true, popupDismissedAt: nowIso }
+      : n)));
+    void patchServerNotification(id, { popupDismissed: true, popupDismissedAt: nowIso });
+  };
+  const popupDays = popupGift ? (Number(popupGift.days) || UTTAR_PRO_GIFT_DAYS) : UTTAR_PRO_GIFT_DAYS;
+  const popupDailyLimit = popupGift
+    ? (Number(popupGift.dailyLimit) || UTTAR_PRO_DAILY_LIMIT)
+    : UTTAR_PRO_DAILY_LIMIT;
 
   return (
     <>
@@ -160,6 +216,54 @@ export default function NotificationsButton() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {popupGift && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-5" role="dialog" aria-modal="true" aria-labelledby="gift-popup-title">
+          <div className="relative w-full max-w-sm rounded-3xl border border-border/60 bg-card p-6 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => dismissGiftPopup(popupGift.id)}
+              aria-label="Dismiss gift offer — it stays in your notifications"
+              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-accent-ink">
+              <Gift className="h-7 w-7" aria-hidden="true" />
+            </div>
+            {!declineConfirming ? (
+              <>
+                <h2 id="gift-popup-title" className="mt-4 text-center text-lg font-bold">
+                  {popupGift.tier === 'pro' ? "You've been gifted Uttar Pro" : 'You have a gift'}
+                </h2>
+                <p className="mt-2 text-center text-sm leading-relaxed text-muted-foreground">
+                  {popupGift.tier === 'pro'
+                    ? `Accept to start ${popupDays} days of Uttar Pro — ${popupDailyLimit} AI uses a day instead of ${FREE_DAILY_AI_LIMIT} on the free plan.`
+                    : (popupGift.body || 'You have been gifted extra Uttar AI uses.')}
+                </p>
+                {popupGift.note && (
+                  <p className="mt-2 text-center text-xs italic text-muted-foreground">&ldquo;{popupGift.note}&rdquo;</p>
+                )}
+                <div className="mt-5 flex gap-2">
+                  <Button type="button" className="flex-1 rounded-xl" onClick={() => respondToGift(popupGift.id, 'accepted')}>Accept</Button>
+                  <Button type="button" variant="secondary" className="flex-1 rounded-xl" onClick={() => setDeclineConfirming(true)}>Decline</Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 id="gift-popup-title" className="mt-4 text-center text-lg font-bold">Decline this gift?</h2>
+                <p className="mt-2 text-center text-sm leading-relaxed text-muted-foreground">
+                  Are you sure you want to decline?{popupGift.tier === 'pro' ? ` The ${popupDays} days of Uttar Pro won't be added to your account.` : ''} This message will stay in your notifications marked as declined.
+                </p>
+                <div className="mt-5 flex gap-2">
+                  <Button type="button" variant="secondary" className="flex-1 rounded-xl" onClick={() => setDeclineConfirming(false)}>Keep gift</Button>
+                  <Button type="button" className="flex-1 rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => respondToGift(popupGift.id, 'declined')}>Yes, decline</Button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

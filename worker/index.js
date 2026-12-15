@@ -8,7 +8,7 @@
 import { verifyFirebaseToken } from './auth.js';
 import { createFirestoreRestClient } from './social/firestoreRest.js';
 import { createSocialHandlers } from './social/handlers.js';
-import { consumeAiQuota } from './aiLimit.js';
+import { consumeAiQuota, resolveAiDailyLimit } from './aiLimit.js';
 
 const MAX_BODY_CHARS = 2_000_000;
 const MAX_MESSAGES = 20;
@@ -91,14 +91,14 @@ function toGeminiContents(messages) {
   return fixed;
 }
 
-function aiResetMessage(now = new Date()) {
+function aiResetMessage(now = new Date(), isPro = false) {
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
   const ms = Math.max(0, next - now);
   const totalMin = Math.ceil(ms / 60000);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   const when = h > 0 ? `${h}h ${m}m` : `${m}m`;
-  return `You've reached today's free AI limit. It resets in ${when} (midnight UTC). Workouts, logging, and everything else still work.`;
+  return `You've reached today's ${isPro ? 'Uttar Pro' : 'free'} AI limit. It resets in ${when} (midnight UTC). Workouts, logging, and everything else still work.`;
 }
 
 async function handleGenerate(request, env, cors, uid) {
@@ -106,11 +106,17 @@ async function handleGenerate(request, env, cors, uid) {
     return json({ error: 'Too many requests — try again in a minute.', code: 'AI_RATE_LIMITED' }, 429, cors);
   }
   // Per-user daily allowance so one account cannot drain the shared quota.
+  // Uttar Pro (paid plan or an accepted admin gift) raises today's cap;
+  // the entitlement read fails safe to the free limit.
+  let isPro = false;
   try {
-    const quota = await consumeAiQuota(createFirestoreRestClient({ env }), uid);
+    const client = createFirestoreRestClient({ env });
+    const entitlement = await resolveAiDailyLimit(client, uid);
+    isPro = entitlement.isPro === true;
+    const quota = await consumeAiQuota(client, uid, { limit: entitlement.limit });
     if (!quota.allowed) {
       return json(
-        { error: aiResetMessage(), code: 'AI_DAILY_LIMIT' },
+        { error: aiResetMessage(new Date(), isPro), code: 'AI_DAILY_LIMIT' },
         429,
         cors,
       );
@@ -216,7 +222,7 @@ async function handleGenerate(request, env, cors, uid) {
     const errMsg = String(data?.error?.message || data?.error?.status || '').toLowerCase();
     const quotaHit = geminiRes.status === 429 || /quota|resource.?exhausted|rate.?limit|too many requests/.test(errMsg);
     if (quotaHit) {
-      return json({ error: aiResetMessage(), code: 'AI_DAILY_LIMIT' }, 429, cors);
+      return json({ error: aiResetMessage(new Date(), isPro), code: 'AI_DAILY_LIMIT' }, 429, cors);
     }
     return json({ error: 'Uttar AI is busy right now. Please try again in a moment.', code: 'AI_PROVIDER_UNAVAILABLE' }, 502, cors);
   }
