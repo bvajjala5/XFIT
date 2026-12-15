@@ -347,7 +347,9 @@ export default function Home() {
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
       <DailyCheckIn userId={user?.uid} guided={!tourCompleted()} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => setCheckinDoneToday(true)} />
-      {currentPopup === null && !showOnboarding && <GuidedTour />}
+      {currentPopup === null && !showOnboarding && (
+        <GuidedTour onClose={() => setCurrentPopup(computeNextPopup('checkin', user?.uid))} />
+      )}
       <WeeklyRecap logs={logs} />
       <NotificationSetup userId={user?.uid} open={currentPopup === 'notifications'} onDismiss={() => advancePopup('notifications')} />
 

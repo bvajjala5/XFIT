@@ -440,7 +440,7 @@ export function PageTour({ steps, onClose }) {
 }
 
 /** First-run Home tour: arms shortly after mount, once per device. */
-export default function GuidedTour() {
+export default function GuidedTour({ onClose }) {
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
@@ -454,7 +454,8 @@ export default function GuidedTour() {
   const close = useCallback(() => {
     try { localStorage.setItem(TOUR_DONE_KEY, '1'); } catch { /* private mode */ }
     setArmed(false);
-  }, []);
+    onClose?.();
+  }, [onClose]);
 
   if (!armed) return null;
   return <PageTour steps={HOME_TOUR_STEPS} onClose={close} />;
