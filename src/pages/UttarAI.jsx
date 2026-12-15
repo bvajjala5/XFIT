@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Sparkles, Send, Dumbbell, CalendarDays, MessageCircle, RotateCcw, X,
   Loader2, Check, Play, Clock, Flame, AlertCircle, Utensils, Activity, Compass, ArrowUpRight,
-  ChevronDown, ChevronUp, Target,
+  ChevronDown, ChevronUp, Target, Gauge,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import GlassCard from '@/components/shared/GlassCard'
@@ -44,6 +44,7 @@ const SUGGESTIONS = [
   { mode: 'chat', icon: Utensils, title: 'Nutrition help', text: 'High-protein breakfast ideas under 400 calories' },
   { mode: 'chat', icon: Activity, title: 'Ask about recovery', text: 'How should I train when my legs are still sore?' },
   { mode: 'chat', icon: Compass, title: 'Find a feature', text: 'How do I change my app theme?' },
+  { mode: 'chat', icon: Gauge, title: 'What is readiness?', text: 'Where can I see my readiness score and what should I do with it?' },
   { mode: 'chat', icon: Activity, title: 'Where is my history?', text: 'Where can I see my workout history?' },
 ]
 
@@ -60,6 +61,7 @@ You help with training, exercise technique, weekly programming, nutrition, hydra
 Style: warm, direct, and practical. Prefer short paragraphs and compact bullet lists. Give specific numbers (sets, reps, minutes, grams, calories) when useful. Tailor every training, nutrition, hydration, sleep, and recovery answer to the goals listed under "About this person"; if a recommendation would conflict with a goal or safety note, say so and explain the adjustment. Ask one clarifying question if the person's goal, experience, equipment, or available time is unclear.
 Safety: you are not a doctor. Do not diagnose. For chest pain, fainting, severe shortness of breath, head injury, or suspected fracture, tell them to stop and seek medical care. Pregnancy, eating disorders, and medical conditions need a clinician.
 Scope: stay on health and fitness; if asked something unrelated, answer briefly and steer back. Questions about where something is in this app are always in scope.
+Readiness: only quote a readiness score when it is supplied in the context. If it is not, say the daily check-in on Home produces one and that Insights → Health → Overview shows it; never invent a score.
 The app can save workouts and weekly plans. When the person wants one, explain that you can build it and ask them to tap Workout or Weekly plan below. Never output workout JSON in chat mode; the only structured block you may output is the navigation block described below.
 Uttar AI is included free with every account; there are no paid plans, subscriptions, top-ups, or upgrade screens. If asked how to get more Uttar AI, say it is already included and no purchase is needed. If a request is temporarily busy or rate-limited, suggest waiting a minute and trying again. Never mention payments, account settings, or a premium tier.
 

@@ -8,7 +8,9 @@ const RELEASES = [
     title: 'Cleaner setup, steadier tour, more native Android feel',
     items: [
       'Onboarding now guides you through setup without a “set up later” detour. You can change your choices anytime in Profile settings.',
-      'The Uttar AI show-around tour is steadier: it stays on “Next” while stops remain, waits for tab changes, skips missing steps, and no longer closes unexpectedly.',
+      'The Uttar AI show-around tour is steadier: it stays on “Next” while stops remain, waits for tab changes, skips missing steps, and no longer closes unexpectedly. Its self-intro now mentions that long-pressing the icon starts a show-around.',
+      'Readiness now has a home: today’s check-in becomes a 0–100 score with a short explanation and a 7-check-in trend at the top of Insights → Health → Overview.',
+      'Uttar AI now knows the newer parts of the app — readiness, progress check-ins, friend groups, challenges, Focus Mode, and the show-around — so it can point you to the right screen.',
       'Home shows burned calories as a weekly total instead of comparing it to an invented target, so it can’t be mistaken for your daily food calorie goal.',
       'Re-running setup no longer rewrites goals you did not change, so a saved value such as active calories is not reset to its default.',
       'Workouts is easier to scan: a recommended “Start here” card appears first, with a collapsed Browse all workouts section when you want the full library.',

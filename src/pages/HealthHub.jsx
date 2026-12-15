@@ -8,6 +8,8 @@ import { useAuth } from '@/lib/AuthContext';
 import GlassCard from '@/components/shared/GlassCard';
 import MealTracker from '@/components/nutrition/MealTracker';
 import ProgressCheckIns from '@/components/health/ProgressCheckIns';
+import ReadinessCard from '@/components/health/ReadinessCard';
+import DailyCheckIn from '@/components/home/DailyCheckIn';
 import { Footprints, Heart, Moon, Flame, Wind, Plus, Activity, Scale, TrendingDown, TrendingUp, Minus, BarChart3, Utensils, Route, Trophy, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -371,6 +373,7 @@ export default function HealthHub({ embedded = false } = {}) {
   const { user, userData, updateUserData } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [logModalOpen, setLogModalOpen] = useState(false);
+  const [checkinOpen, setCheckinOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
   // Health Connect grants live on this device; the account flag alone is not
   // proof that a phone can read anything (it may have connected elsewhere).
@@ -544,6 +547,7 @@ export default function HealthHub({ embedded = false } = {}) {
 
   const overview = activeTab === 'overview' && (
     <>
+      <ReadinessCard userId={user?.uid} onCheckin={() => setCheckinOpen(true)} />
       <div data-tour="metrics" className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {isLoading
           ? Array(7).fill(0).map((_,i) => <Skeleton key={i} className="h-36 rounded-2xl"/>)
@@ -603,6 +607,18 @@ export default function HealthHub({ embedded = false } = {}) {
     />
   );
 
+  const checkinModal = (
+    <DailyCheckIn
+      userId={user?.uid}
+      open={checkinOpen}
+      onDismiss={() => setCheckinOpen(false)}
+      onComplete={() => {
+        setCheckinOpen(false);
+        queryClient.invalidateQueries({ queryKey: ['checkin-readiness', user?.uid] });
+      }}
+    />
+  );
+
   // Embedded inside the Insights page: no page heading or outer padding, and a
   // compact Log action beside the Health section tabs.
   if (embedded) {
@@ -618,6 +634,7 @@ export default function HealthHub({ embedded = false } = {}) {
         </div>
         {sections}
         {logModal}
+        {checkinModal}
       </section>
     );
   }
@@ -639,6 +656,7 @@ export default function HealthHub({ embedded = false } = {}) {
       {tabSwitcher}
       {sections}
       {logModal}
+      {checkinModal}
     </div>
   );
 }

@@ -38,7 +38,7 @@ export const HOME_TOUR_STEPS = [
   {
     selector: '[data-tour-nav="ai"]',
     title: 'That\u2019s me',
-    text: 'Tap any time for a workout, a weekly plan, or to ask where anything lives. I\u2019ll take it from here — enjoy!',
+    text: 'Tap me for a workout, a weekly plan, or to ask where anything lives. Long-press me any time for a quick show-around of the screen you\u2019re on — enjoy!',
   },
 ];
 
@@ -68,7 +68,13 @@ export const PAGE_TOUR_STEPS = {
       selector: '[data-tour="health-tabs"]',
       activate: '[data-tour-tab="insights-health"]',
       title: 'Health sections',
-      text: 'Overview for today\u2019s metrics, Weight for trends, Nutrition for your food log, and Progress for private check-ins with photos.',
+      text: 'Overview for today\u2019s readiness and metrics, Weight for trends, Nutrition for your food log, and Progress for private check-ins with photos.',
+    },
+    {
+      selector: '[data-tour="readiness"]',
+      activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="overview"]'],
+      title: 'Readiness',
+      text: 'Your daily check-in becomes a 0\u2013100 readiness score, with a short explanation and a trend. Use it to decide whether to push hard or take it easier.',
     },
     {
       selector: '[data-tour="metrics"]',

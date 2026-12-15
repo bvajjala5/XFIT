@@ -7,15 +7,15 @@ export const APP_DESTINATIONS = [
     path: '/home',
     label: 'Go to Home',
     title: 'Home',
-    description: 'Daily dashboard with today’s workout, weekly progress, the daily check-in, and quick links to Plan, Build, and Run.',
-    keywords: ['home', 'dashboard', 'today', 'check-in', 'check in', 'daily check-in', 'daily check in'],
+    description: 'Daily dashboard with today’s workout, weekly progress, the daily check-in (which produces a 0–100 readiness score), and quick links to Plan, Build, and Run.',
+    keywords: ['home', 'dashboard', 'today', 'check-in', 'check in', 'daily check-in', 'daily check in', 'readiness', 'readiness score'],
   },
   {
     path: '/insights',
     label: 'Open Insights',
     title: 'Insights · Health',
-    description: 'Health overview of weight, sleep, steps, heart rate, blood oxygen, and calories burned, plus training stats in the Stats tab. Tap Log to add today’s numbers.',
-    keywords: ['health', 'health hub', 'insights', 'overview', 'sleep', 'steps', 'heart rate', 'blood oxygen', 'spo2', 'log stats'],
+    description: 'Readiness score from today’s check-in, health overview of weight, sleep, steps, heart rate, blood oxygen, and calories burned, plus training stats in the Stats tab. Tap Log to add today’s numbers.',
+    keywords: ['health', 'health hub', 'insights', 'overview', 'readiness', 'readiness score', 'sleep', 'steps', 'heart rate', 'blood oxygen', 'spo2', 'log stats'],
   },
   {
     path: '/insights?tab=weight',
@@ -32,11 +32,18 @@ export const APP_DESTINATIONS = [
     keywords: ['nutrition', 'food', 'food diary', 'meal', 'meals', 'diet', 'calories', 'macros', 'protein', 'log food'],
   },
   {
+    path: '/insights?tab=progress',
+    label: 'Open progress check-ins',
+    title: 'Insights · Health · Progress',
+    description: 'Private progress check-ins with weight, waist, chest, arms and thighs, an optional photo, and a note. Only you can see them.',
+    keywords: ['progress', 'progress photos', 'progress check-in', 'check-in photos', 'measurements', 'body measurements', 'waist', 'before after'],
+  },
+  {
     path: '/workouts',
     label: 'Browse workouts',
     title: 'Workouts',
-    description: 'Search and filter the workout library, open your custom workouts, and jump to Plan, Build, or the Run tracker.',
-    keywords: ['workouts', 'workout library', 'browse workouts', 'exercise library', 'custom workouts'],
+    description: 'Search and filter the workout library, open your custom workouts, and jump to Plan, Build, or the Run tracker. A recommended "Start here" session appears first; the full library opens under Browse all workouts.',
+    keywords: ['workouts', 'workout library', 'browse workouts', 'exercise library', 'custom workouts', 'start here', 'recommended workout'],
   },
   {
     path: '/plan',
@@ -56,8 +63,8 @@ export const APP_DESTINATIONS = [
     path: '/ranks',
     label: 'Open Rank',
     title: 'Rank',
-    description: 'Opt-in leaderboards with Friends, Groups and Global tabs, live weekly XP, friend groups and consistency challenges.',
-    keywords: ['rank', 'ranks', 'leaderboard', 'friends leaderboard', 'global leaderboard', 'group', 'challenge'],
+    description: 'Opt-in leaderboards with Friends, Groups and Global tabs, live weekly XP, friend groups (up to 20 people with a shared 8-character code) and consistency challenges. Manual entries never earn XP.',
+    keywords: ['rank', 'ranks', 'leaderboard', 'friends leaderboard', 'global leaderboard', 'group', 'challenge', 'xp'],
   },
   {
     path: '/focus',
@@ -145,9 +152,10 @@ export const APP_DESTINATIONS = [
   },
 ]
 
-export const APP_GUIDE = APP_DESTINATIONS
-  .map(({ title, path, description }) => `- ${title} (${path}): ${description}`)
-  .join('\n')
+export const APP_GUIDE = [
+  ...APP_DESTINATIONS.map(({ title, path, description }) => `- ${title} (${path}): ${description}`),
+  '- Guided show-around: long-press the Uttar AI icon on Home, Workouts, Insights, Rank, or Profile to start a short tour of that screen. When a screen has no tour, long-press opens Uttar AI with an explain-this-screen prompt.',
+].join('\n')
 
 export const NAV_OUTPUT_RULES = `App navigation:
 When the person asks where something is, how to do something inside the app, or to be taken somewhere, answer with the exact place and offer a button. End that reply with exactly one machine-readable block on its own final line:
