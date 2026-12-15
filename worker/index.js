@@ -8,7 +8,13 @@
 import { verifyFirebaseToken } from './auth.js';
 import { createFirestoreRestClient } from './social/firestoreRest.js';
 import { createSocialHandlers } from './social/handlers.js';
-import { consumeAiQuota, resolveAiDailyLimit } from './aiLimit.js';
+import {
+  AI_GLOBAL_DAILY_LIMIT,
+  PRO_GLOBAL_OVERFLOW,
+  consumeAiQuota,
+  consumeGlobalAiQuota,
+  resolveAiDailyLimit,
+} from './aiLimit.js';
 
 const MAX_BODY_CHARS = 2_000_000;
 const MAX_MESSAGES = 20;
@@ -91,14 +97,20 @@ function toGeminiContents(messages) {
   return fixed;
 }
 
-function aiResetMessage(now = new Date(), isPro = false) {
+function resetsIn(now = new Date()) {
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-  const ms = Math.max(0, next - now);
-  const totalMin = Math.ceil(ms / 60000);
+  const totalMin = Math.ceil(Math.max(0, next - now) / 60000);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  const when = h > 0 ? `${h}h ${m}m` : `${m}m`;
-  return `You've reached today's ${isPro ? 'Uttar Pro' : 'free'} AI limit. It resets in ${when} (midnight UTC). Workouts, logging, and everything else still work.`;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function aiResetMessage(now = new Date(), isPro = false) {
+  return `You've reached today's ${isPro ? 'Uttar Pro' : 'free'} AI limit. It resets in ${resetsIn(now)} (midnight UTC). Workouts, logging, and everything else still work.`;
+}
+
+function aiGlobalResetMessage(now = new Date()) {
+  return `Uttar AI has reached today's overall limit across all accounts. It resets in ${resetsIn(now)} (midnight UTC). Workouts, logging, and everything else still work. Please try again tomorrow.`;
 }
 
 async function handleGenerate(request, env, cors, uid) {
@@ -113,6 +125,22 @@ async function handleGenerate(request, env, cors, uid) {
     const client = createFirestoreRestClient({ env });
     const entitlement = await resolveAiDailyLimit(client, uid);
     isPro = entitlement.isPro === true;
+    // Global budget guard runs before the per-user counter so a globally
+    // exhausted day does not burn anyone's personal allowance. Pro gets
+    // a higher hard ceiling; the base cap is tunable via env var.
+    const envGlobal = Number.parseInt(env.AI_GLOBAL_DAILY_LIMIT, 10);
+    const baseGlobal = Number.isFinite(envGlobal) && envGlobal > 0 ? envGlobal : AI_GLOBAL_DAILY_LIMIT;
+    const globalQuota = await consumeGlobalAiQuota(client, {
+      limit: isPro ? baseGlobal + PRO_GLOBAL_OVERFLOW : baseGlobal,
+    });
+    if (!globalQuota.allowed) {
+      console.error('AI global daily budget reached', { count: globalQuota.count, limit: globalQuota.limit });
+      return json(
+        { error: aiGlobalResetMessage(), code: 'AI_GLOBAL_LIMIT' },
+        429,
+        cors,
+      );
+    }
     const quota = await consumeAiQuota(client, uid, { limit: entitlement.limit });
     if (!quota.allowed) {
       return json(

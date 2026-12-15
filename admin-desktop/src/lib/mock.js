@@ -379,6 +379,7 @@ function getUser(uid) {
     },
     counts: subcollectionCounts(user),
     recentWorkouts: recentWorkouts(user),
+    plan: { tier: 'free', dailyLimit: 50, proUntil: null, daysLeft: 0 },
   }
 }
 

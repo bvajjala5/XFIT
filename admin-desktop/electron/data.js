@@ -284,7 +284,21 @@ export async function getUser(uid) {
     recentWorkouts = []
   }
 
-  return { ...base, profile, counts, recentWorkouts }
+  let plan = { tier: 'free', dailyLimit: 50, proUntil: null, daysLeft: 0 }
+  try {
+    const [giftSnap, notifSnap] = await Promise.all([
+      db.collection(`users/${uid}/gifts`).limit(100).get(),
+      db.collection(`users/${uid}/notifications`).limit(200).get(),
+    ])
+    plan = computeProPlan(
+      giftSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+      notifSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    )
+  } catch {
+    // Keep the free-plan default; the drawer can still gift.
+  }
+
+  return { ...base, profile, counts, recentWorkouts, plan }
 }
 
 export async function setRole({ uid, role }) {
@@ -316,6 +330,31 @@ export async function setSuspended({ uid, suspended }) {
 // days from when they accept (free tier is 50/day).
 const UTTAR_PRO_DAILY_LIMIT = 500
 const UTTAR_PRO_GIFT_DAYS = 30
+
+function computeProPlan(gifts, notifications) {
+  const byId = new Map((gifts || []).map((g) => [String(g.id), g]))
+  const times = []
+  for (const n of notifications || []) {
+    if (!n || n.type !== 'gift' || n.responded !== 'accepted') continue
+    const g = byId.get(String(n.giftId || ''))
+    if (!g || g.kind !== 'uttar_pro' || g.tier !== 'pro'
+      || Number(g.dailyLimit) !== UTTAR_PRO_DAILY_LIMIT
+      || Number(g.days) !== UTTAR_PRO_GIFT_DAYS) continue
+    const t = Date.parse(n.respondedAt || '')
+    if (Number.isFinite(t)) times.push(t)
+  }
+  const now = Date.now()
+  let until = 0
+  const valid = times.filter((t) => t <= now + DAY_MS && t >= now - 366 * DAY_MS).sort((a, b) => a - b)
+  for (const t of valid) until = Math.max(until, t) + UTTAR_PRO_GIFT_DAYS * DAY_MS
+  const isPro = until > now
+  return {
+    tier: isPro ? 'pro' : 'free',
+    dailyLimit: isPro ? UTTAR_PRO_DAILY_LIMIT : 50,
+    proUntil: until > 0 ? new Date(until).toISOString() : null,
+    daysLeft: isPro ? Math.max(1, Math.ceil((until - now) / DAY_MS)) : 0,
+  }
+}
 
 export async function giftUttarPro({ uid, note = '' }) {
   if (!uid) throw new Error('Missing user id.')

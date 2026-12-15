@@ -11,7 +11,8 @@ import { getThemeMode, setThemeMode } from '@/lib/theme';
 import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
 import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
-import { UTTAR_PRO_DAILY_LIMIT, formatProEndsOn, planSummary } from '@/lib/proPlan';
+import { UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan';
+import useProPlan from '@/hooks/useProPlan';
 import { USER_DATA_COLLECTIONS, nestedCollectionsFor } from '@/lib/userDataInventory';
 import { avatarImageUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
@@ -352,32 +353,20 @@ export default function Profile() {
   const totalMins = Math.round(logs.reduce((s,l)=>s+(l.duration_seconds||0),0)/60);
   const totalCals = logs.reduce((s,l)=>s+(l.calories_burned||0),0);
 
-  // Current plan for the Subscription card. Display mirrors the worker's
-  // entitlement check (accepted gift records); null while loading.
-  const [plan, setPlan] = useState(null);
-  useEffect(() => {
-    if (!user?.uid) return undefined;
-    let cancelled = false;
-    (async () => {
-      const readAll = async (name) => {
-        try {
-          const snap = await getDocs(collection(db, 'users', user.uid, name));
-          return snap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
-        } catch {
-          return [];
-        }
-      };
-      const [gifts, notifications] = await Promise.all([readAll('gifts'), readAll('notifications')]);
-      if (!cancelled) setPlan(planSummary(gifts, notifications));
-    })();
-    return () => { cancelled = true; };
-  }, [user?.uid]);
+  const plan = useProPlan();
 
   return (
     <div className="overflow-x-hidden p-4 md:p-8 max-w-2xl mx-auto space-y-6">
       <div className="text-center space-y-3">
-        <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center mx-auto overflow-hidden">
-          {userData?.profile_picture ? <img src={avatarImageUrl(userData.profile_picture)} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer"/> : <User className="w-8 h-8 text-accent-ink"/>}
+        <div className="relative mx-auto h-20 w-20">
+          <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-primary/20">
+            {userData?.profile_picture ? <img src={avatarImageUrl(userData.profile_picture)} alt="Profile" className="h-full w-full object-cover" referrerPolicy="no-referrer"/> : <User className="w-8 h-8 text-accent-ink"/>}
+          </div>
+          {plan?.plan === 'pro' && (
+            <span aria-hidden="true" title="Uttar Pro" className="pointer-events-none absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-amber-950 shadow ring-2 ring-background">
+              <Crown className="h-4 w-4" fill="currentColor" strokeWidth={1.5} />
+            </span>
+          )}
         </div>
         <div>
           <h1 className="text-2xl font-bold">{userData?.full_name||'Athlete'}</h1>

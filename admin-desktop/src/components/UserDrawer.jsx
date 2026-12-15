@@ -102,18 +102,36 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
     }
   }
 
-  const sendGift = async () => {
+  const doSendGift = async () => {
     if (!data) return
     setBusy(true)
     try {
       const result = await api.giftUttarPro(uid, giftNote)
       toast({ tone: 'success', title: 'Gift sent', message: `Uttar Pro (${result.days} days \u00b7 ${result.dailyLimit} AI uses/day) sent to ${data.email || uid}.` })
       setGiftNote('')
+      onChanged()
     } catch (error) {
       toast({ tone: 'danger', title: 'Could not send gift', message: error.message })
     } finally {
       setBusy(false)
+      setConfirm(null)
     }
+  }
+
+  const sendGift = () => {
+    if (!data) return
+    if (data.plan?.tier === 'pro' && data.plan.proUntil) {
+      const extended = new Date(Date.parse(data.plan.proUntil) + 30 * 24 * 60 * 60 * 1000)
+      setConfirm({
+        action: 'gift',
+        tone: 'success',
+        label: 'Send gift anyway',
+        title: 'Extend their Pro?',
+        message: `${data.email || uid} already has Uttar Pro until ${formatDate(data.plan.proUntil)} (${data.plan.daysLeft} days left). Sending another gift adds 30 days on top \u2014 coverage would extend to ${formatDate(extended.toISOString())} if they accept.`,
+      })
+      return
+    }
+    void doSendGift()
   }
 
   return (
@@ -197,8 +215,15 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
                 (free is 50/day) — starting when they accept. They get an
                 in-app gift message to accept or decline.
               </p>
+              {data.plan?.tier === 'pro' ? (
+                <p className="field-hint">
+                  Currently <strong>Uttar Pro</strong> until {formatDate(data.plan.proUntil)} · {data.plan.daysLeft} days left. Another accepted gift stacks +30 days.
+                </p>
+              ) : (
+                <p className="field-hint">Currently on the <strong>free</strong> plan (50 AI uses/day).</p>
+              )}
               <button type="button" className={`btn btn-primary btn-block`} onClick={sendGift} disabled={busy}>
-                <Gift size={15} /> Send Uttar Pro gift
+                <Gift size={15} /> {data.plan?.tier === 'pro' ? 'Send another gift (+30 days)' : 'Send Uttar Pro gift'}
               </button>
               <label className="field" style={{ marginTop: 10 }}>
                 <span className="field-label">Note (optional)</span>
@@ -283,7 +308,7 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
         confirmLabel={confirm?.label}
         tone={confirm?.tone}
         busy={busy}
-        onConfirm={toggleSuspended}
+        onConfirm={() => { if (confirm?.action === 'gift') void doSendGift(); else void toggleSuspended(); }}
         onCancel={() => setConfirm(null)}
       />
     </div>

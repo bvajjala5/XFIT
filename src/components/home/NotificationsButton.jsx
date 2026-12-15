@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bell, X, Gift } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { collection, doc, getDocs, updateDoc } from 'firebase/firestore/lite';
 import { db } from '@/lib/firestore';
 import { useAuth } from '@/lib/AuthContext';
@@ -30,6 +31,7 @@ function loadNotifications(key) {
 
 export default function NotificationsButton() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const notifKey = user?.uid ? `xfit_notifications_${user.uid}` : null;
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState(() => loadNotifications(notifKey));
@@ -128,6 +130,11 @@ export default function NotificationsButton() {
     } : n);
     saveNotifications(next);
     void patchServerNotification(id, { responded: response, status: response, respondedAt: nowIso });
+    // Refresh plan badges (avatar crown, Profile Subscription card) now
+    // that the entitlement this acceptance creates is about to apply.
+    if (response === 'accepted') {
+      void queryClient.invalidateQueries({ queryKey: ['pro-plan'] });
+    }
   };
 
   const unreadCount = notifications.filter((n) => !n.dismissed && !n.responded).length;

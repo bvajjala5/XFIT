@@ -9,6 +9,7 @@ import {
   aiUsageDayKey,
   computeProUntilMs,
   consumeAiQuota,
+  consumeGlobalAiQuota,
   isValidProGift,
   limitForEntitlements,
   resolveAiDailyLimit,
@@ -170,4 +171,31 @@ test('consumeAiQuota honours a raised (Pro) limit', async () => {
   assert.equal(result.allowed, true);
   assert.equal(result.count, AI_DAILY_LIMIT + 1);
   assert.equal(result.limit, UTTAR_PRO_DAILY_LIMIT);
+});
+
+test('consumeGlobalAiQuota increments a shared daily counter and stops at the cap', async () => {
+  const now = new Date('2026-12-15T10:00:00Z');
+  const client = fakeClient();
+  const first = await consumeGlobalAiQuota(client, { now, limit: 2 });
+  assert.equal(first.allowed, true);
+  assert.equal(first.count, 1);
+  assert.equal(first.dayKey, '2026-12-15');
+  const second = await consumeGlobalAiQuota(client, { now, limit: 2 });
+  assert.equal(second.count, 2);
+  const blocked = await consumeGlobalAiQuota(client, { now, limit: 2 });
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.count, 2);
+  // The counter lives outside any single user's usage docs.
+  assert.equal(client.docs.has('aiGlobalUsage/2026-12-15'), true);
+  assert.equal(client.docs.has('users/alice/aiUsage/2026-12-15'), false);
+});
+
+test('consumeGlobalAiQuota fails open when Firestore is down', async () => {
+  const broken = {
+    async getDoc() { throw new Error('Firestore unavailable'); },
+    async commit() { throw new Error('Firestore unavailable'); },
+  };
+  const result = await consumeGlobalAiQuota(broken, { now: new Date() });
+  assert.equal(result.allowed, true);
+  assert.equal(result.degraded, true);
 });

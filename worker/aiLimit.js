@@ -13,6 +13,14 @@ export const AI_DAILY_LIMIT = 50;
 // so a forged client-side record can never mint a bigger allowance.
 export const UTTAR_PRO_DAILY_LIMIT = 500;
 export const UTTAR_PRO_GIFT_DAYS = 30;
+// Global circuit breaker: total AI calls across ALL users per UTC day.
+// Per-user caps alone cannot stop aggregate exhaustion of the shared
+// Gemini project quota, so free traffic stops at AI_GLOBAL_DAILY_LIMIT
+// (overridable via the AI_GLOBAL_DAILY_LIMIT env var) and Pro traffic at
+// that plus PRO_GLOBAL_OVERFLOW. Set the env var at or below the Gemini
+// RPD for the models in play. Counts live at aiGlobalUsage/{yyyy-mm-dd}.
+export const AI_GLOBAL_DAILY_LIMIT = 4000;
+export const PRO_GLOBAL_OVERFLOW = 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -148,6 +156,43 @@ export async function consumeAiQuota(client, uid, { now = new Date(), limit = AI
     return { allowed: true, count: null, dayKey, limit, degraded: true };
   } catch (error) {
     console.error('AI quota check failed (allowing):', error?.message || 'unknown');
+    return { allowed: true, count: null, dayKey, limit, degraded: true };
+  }
+}
+
+/**
+ * Consumes one call from the global daily budget. Best-effort like the
+ * per-user counter: the single hot document can lose update races under
+ * concurrency, so it retries a few times and then fails open (the cap is
+ * a soft budget guard, not a billing boundary).
+ */
+export async function consumeGlobalAiQuota(client, { now = new Date(), limit = AI_GLOBAL_DAILY_LIMIT } = {}) {
+  const dayKey = aiUsageDayKey(now);
+  const path = `aiGlobalUsage/${dayKey}`;
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const snap = await client.getDoc(path);
+      const count = snap.exists ? Number(snap.data?.count || 0) : 0;
+      if (count >= limit) return { allowed: false, count, dayKey, limit };
+      try {
+        await client.commit([{
+          op: snap.exists ? 'update' : 'create',
+          path,
+          precondition: snap.exists ? { updateTime: snap.updateTime } : { exists: false },
+          ...(snap.exists ? { mask: ['count', 'updatedAt'] } : {}),
+          fields: { count: count + 1, updatedAt: SERVER_TIMESTAMP },
+        }]);
+        return { allowed: true, count: count + 1, dayKey, limit };
+      } catch (error) {
+        if (attempt < 2 && /already exists|updateTime|precondition|FAILED_PRECONDITION/i.test(error?.message || '')) {
+          continue;
+        }
+        throw error;
+      }
+    }
+    return { allowed: true, count: null, dayKey, limit, degraded: true };
+  } catch (error) {
+    console.error('AI global quota check failed (allowing):', error?.message || 'unknown');
     return { allowed: true, count: null, dayKey, limit, degraded: true };
   }
 }
