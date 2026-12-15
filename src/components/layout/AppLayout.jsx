@@ -244,7 +244,7 @@ export default function AppLayout() {
       </nav>
 
       {/* Main content */}
-      <main className="pt-[var(--safe-top)] pb-[calc(5.5rem+var(--safe-bottom))] md:pb-0 md:pl-[calc(7rem+var(--safe-left))]">
+      <main className="overflow-x-clip pt-[var(--safe-top)] pb-[calc(5.5rem+var(--safe-bottom))] md:pb-0 md:pl-[calc(7rem+var(--safe-left))]">
         <UttarAIProvider onOpen={openAI}>
           <Outlet />
         </UttarAIProvider>

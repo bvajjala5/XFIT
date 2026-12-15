@@ -1,4 +1,5 @@
 import { getAuth, getDb, getProjectId, isConfigured, ENV_PATH } from './firebase.js'
+import { FieldValue } from 'firebase-admin/firestore'
 
 // Aggregate-only product analytics. Kept in its own module so the renderer
 // never sees any raw documents.
@@ -308,4 +309,40 @@ export async function setSuspended({ uid, suspended }) {
   const record = await auth.updateUser(uid, { disabled: next })
   invalidate()
   return { uid, suspended: next, email: record.email || '' }
+}
+
+export async function giftUttarPro({ uid, amount = 20, note = '' }) {
+  if (!uid) throw new Error('Missing user id.')
+  const safeAmount = Math.min(200, Math.max(1, Math.round(Number(amount) || 20)))
+  const safeNote = String(note || '').slice(0, 200)
+  const db = getDb()
+  const auth = getAuth()
+  const record = await auth.getUser(uid)
+  const now = new Date().toISOString()
+  const giftRef = db.collection(`users/${uid}/gifts`).doc()
+  const notifRef = db.collection(`users/${uid}/notifications`).doc(giftRef.id)
+  const payload = {
+    kind: 'uttar_pro',
+    amount: safeAmount,
+    status: 'pending',
+    note: safeNote || null,
+    createdAt: now,
+    createdBy: 'admin-control-hub',
+  }
+  await Promise.all([
+    giftRef.set({ ...payload, id: giftRef.id, uid, email: record.email || '' }),
+    notifRef.set({
+      id: giftRef.id,
+      type: 'gift',
+      giftId: giftRef.id,
+      kind: 'uttar_pro',
+      title: 'Uttar Pro gift',
+      body: `You received ${safeAmount} extra Uttar AI uses.${safeNote ? ` Note: ${safeNote}` : ''}`,
+      createdAt: now,
+      status: 'pending',
+      responded: null,
+      amount: safeAmount,
+    }),
+  ])
+  return { uid, giftId: giftRef.id, amount: safeAmount, email: record.email || '' }
 }

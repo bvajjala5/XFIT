@@ -11,6 +11,7 @@ import {
   Activity,
   Dumbbell,
   LogIn,
+  Gift,
 } from 'lucide-react'
 import { api } from '../lib/api.js'
 import { formatDate, formatDateTime, timeAgo, goalLabel, formatDuration } from '../lib/format.js'
@@ -35,6 +36,8 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
   const [roleDraft, setRoleDraft] = useState('user')
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(null)
+  const [giftAmount, setGiftAmount] = useState(20)
+  const [giftNote, setGiftNote] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -97,6 +100,21 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
     } finally {
       setBusy(false)
       setConfirm(null)
+    }
+  }
+
+  const sendGift = async () => {
+    if (!data) return
+    const amount = Math.min(200, Math.max(1, Math.round(Number(giftAmount) || 20)))
+    setBusy(true)
+    try {
+      const result = await api.giftUttarPro(uid, amount, giftNote)
+      toast({ tone: 'success', title: 'Gift sent', message: `${result.amount} extra Uttar AI uses sent to ${data.email || uid}.` })
+      setGiftNote('')
+    } catch (error) {
+      toast({ tone: 'danger', title: 'Could not send gift', message: error.message })
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -172,6 +190,40 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
                 {data.disabled ? <RotateCcw size={15} /> : <Ban size={15} />}
                 {data.disabled ? 'Restore access' : 'Suspend account'}
               </button>
+            </section>
+
+            <section className="drawer-section">
+              <h3 className="drawer-section-title"><Gift size={14} /> Gift Uttar Pro</h3>
+              <p className="field-hint" style={{ marginTop: 0 }}>
+                Send extra Uttar AI uses as an in-app gift notification. The user can accept or decline it.
+              </p>
+              <div className="field-row" style={{ alignItems: 'flex-end' }}>
+                <label className="field" style={{ minWidth: 120 }}>
+                  <span className="field-label">Extra AI uses</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="200"
+                    value={giftAmount}
+                    onChange={(e) => setGiftAmount(e.target.value)}
+                    disabled={busy}
+                  />
+                </label>
+                <button type="button" className="btn btn-primary field-action" onClick={sendGift} disabled={busy}>
+                  <Gift size={15} /> Send gift
+                </button>
+              </div>
+              <label className="field" style={{ marginTop: 10 }}>
+                <span className="field-label">Note (optional)</span>
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={giftNote}
+                  onChange={(e) => setGiftNote(e.target.value)}
+                  placeholder="Optional note for this gift"
+                  disabled={busy}
+                />
+              </label>
             </section>
 
             <section className="drawer-section">

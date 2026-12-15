@@ -13,6 +13,7 @@ import WeeklyRecap from '@/components/shared/WeeklyRecap'
 import NotificationSetup from '@/components/shared/NotificationSetup'
 import { shareCustomWorkout } from '@/lib/workoutShareLink'
 import ProfileAvatarLink from '@/components/layout/ProfileAvatarLink'
+import NotificationsButton from '@/components/home/NotificationsButton'
 import { seedWorkouts } from '@/lib/seedWorkouts'
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
@@ -365,9 +366,12 @@ export default function Home() {
             <blockquote className="text-[11px] italic leading-snug text-muted-foreground">“{quote}”</blockquote>
           </figure>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-start gap-2">
           <GoalsTrackerButton logs={logs} />
-          <ProfileAvatarLink />
+          <div className="flex flex-col items-center gap-1.5">
+            <ProfileAvatarLink />
+            <NotificationsButton />
+          </div>
         </div>
       </header>
 

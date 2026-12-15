@@ -7,6 +7,7 @@ import {
   getUser,
   setRole,
   setSuspended,
+  giftUttarPro,
 } from './data.js'
 import { isTrustedSender } from './security.js'
 
@@ -47,4 +48,5 @@ export function registerIpc() {
   handle('admin:getUser', (uid) => getUser(uid))
   handle('admin:setRole', (uid, role) => setRole({ uid, role }))
   handle('admin:setSuspended', (uid, suspended) => setSuspended({ uid, suspended }))
+  handle('admin:giftUttarPro', (uid, amount, note) => giftUttarPro({ uid, amount, note }))
 }

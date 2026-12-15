@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import GlassCard from '@/components/shared/GlassCard';
 import BrandLoader from '@/components/brand/BrandLoader';
-import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Bell, X, Gift } from 'lucide-react';
+import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { track } from '@/lib/usageAnalytics';
@@ -135,32 +135,6 @@ export default function Profile() {
   const [deleteReason, setDeleteReason] = useState('');
   const [deleteReasonNote, setDeleteReasonNote] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const notifKey = user?.uid ? `xfit_notifications_${user.uid}` : null;
-  const loadNotifications = () => {
-    try {
-      const raw = notifKey ? localStorage.getItem(notifKey) : null;
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (Array.isArray(parsed)) return parsed;
-    } catch {}
-    // Default helpful reminders (not CRUD noise).
-    return [
-      { id: 'reminder-workout', type: 'reminder', title: 'Workout reminder', body: 'Plan your next workout and keep your streak going.', createdAt: new Date().toISOString() },
-      { id: 'reminder-meal', type: 'reminder', title: 'Meal reminder', body: 'Log your meals to keep nutrition insights accurate.', createdAt: new Date().toISOString() },
-    ];
-  };
-  const [notifications, setNotifications] = useState(loadNotifications);
-  const [notifKeySeen, setNotifKeySeen] = useState(notifKey);
-  if (notifKey !== notifKeySeen) {
-    setNotifKeySeen(notifKey);
-    setNotifications(loadNotifications());
-  }
-  const saveNotifications = (next) => {
-    setNotifications(next);
-    try { if (notifKey) localStorage.setItem(notifKey, JSON.stringify(next)); } catch {}
-  };
-  const dismissNotification = (id) => saveNotifications(notifications.filter((n) => n.id !== id));
-  const clearNotifications = () => saveNotifications([]);
   const [leaderboardConfirmOpen, setLeaderboardConfirmOpen] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -378,7 +352,7 @@ export default function Profile() {
   const totalCals = logs.reduce((s,l)=>s+(l.calories_burned||0),0);
 
   return (
-    <div className="p-4 md:p-8 max-w-2xl mx-auto space-y-6">
+    <div className="overflow-x-hidden p-4 md:p-8 max-w-2xl mx-auto space-y-6">
       <div className="text-center space-y-3">
         <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center mx-auto overflow-hidden">
           {userData?.profile_picture ? <img src={avatarImageUrl(userData.profile_picture)} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer"/> : <User className="w-8 h-8 text-accent-ink"/>}
@@ -762,20 +736,6 @@ export default function Profile() {
             <Link to="/records" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Trophy className="w-4 h-4 text-accent-ink" /> Personal Records</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
           </GlassCard>
           <GlassCard className="space-y-2">
-            <button
-              type="button"
-              onClick={() => setNotificationsOpen(true)}
-              className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"
-            >
-              <span className="flex items-center gap-3"><Bell className="w-4 h-4 text-accent-ink" /> Notifications</span>
-              <span className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                {notifications.length > 0 ? `${notifications.length} new` : 'None'}
-                <ChevronRight className="w-4 h-4" />
-              </span>
-            </button>
-          </GlassCard>
-
-          <GlassCard className="space-y-2">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Legal</p>
             <Link to="/terms" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span>Terms of Service</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
@@ -833,48 +793,6 @@ export default function Profile() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
-        <AlertDialogContent className="bg-card border-border max-h-[min(90dvh,40rem)] overflow-y-auto">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Notifications</AlertDialogTitle>
-            <AlertDialogDescription>Reminders and gifts. No workout/meal CRUD alerts.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-2 py-1">
-            {notifications.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-4 text-center">You&apos;re all caught up.</p>
-            ) : notifications.map((n) => (
-              <div key={n.id} className="rounded-xl border border-border/60 bg-secondary/20 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold flex items-center gap-2">
-                      {n.type === 'gift' ? <Gift className="h-4 w-4 text-accent-ink shrink-0" /> : <Bell className="h-4 w-4 text-accent-ink shrink-0" />}
-                      <span className="truncate">{n.title}</span>
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{n.body}</p>
-                  </div>
-                  <button type="button" aria-label="Dismiss notification" onClick={() => dismissNotification(n.id)} className="shrink-0 rounded-lg p-1 text-muted-foreground hover:bg-secondary/60 hover:text-foreground">
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                {n.type === 'gift' && !n.responded && (
-                  <div className="mt-3 flex gap-2">
-                    <Button type="button" size="sm" className="rounded-lg" onClick={() => saveNotifications(notifications.map((x) => x.id === n.id ? { ...x, responded: 'accepted', body: 'You accepted this Uttar Pro gift. It will be applied to your account.' } : x))}>Accept</Button>
-                    <Button type="button" size="sm" variant="secondary" className="rounded-lg" onClick={() => saveNotifications(notifications.map((x) => x.id === n.id ? { ...x, responded: 'declined', body: 'You declined this gift. You can still keep this message.' } : x))}>Decline</Button>
-                  </div>
-                )}
-                {n.type === 'gift' && n.responded && (
-                  <p className="mt-2 text-[11px] text-muted-foreground capitalize">Response: {n.responded}</p>
-                )}
-              </div>
-            ))}
-          </div>
-          <AlertDialogFooter>
-            {notifications.length > 0 && <Button type="button" variant="secondary" className="rounded-xl" onClick={clearNotifications}>Clear all</Button>}
-            <AlertDialogCancel className="rounded-xl">Close</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <AlertDialog open={deleteReasonOpen} onOpenChange={(open) => { if (!deletingAccount) { setDeleteReasonOpen(open); if (!open) { setDeleteReason(''); setDeleteReasonNote(''); } } }}>
         <AlertDialogTrigger asChild><Button variant="ghost" className="w-full rounded-xl h-12 text-destructive/60 hover:text-destructive hover:bg-destructive/10 text-sm"><Trash2 className="w-4 h-4 mr-2"/>Delete Account</Button></AlertDialogTrigger>
         <AlertDialogContent className="bg-card border-border max-h-[min(90dvh,44rem)] overflow-y-auto">
