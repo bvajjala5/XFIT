@@ -384,6 +384,8 @@ export default function UttarAI({ onClose, prefill = null }) {
   const scrollRef = useRef(null)
   const inputRef = useRef(null)
   const autoSentRef = useRef(null)
+  const sendRef = useRef(send);
+  useEffect(() => { sendRef.current = send; });
 
   // A prefill from another screen lands in the composer. Using render-time
   // state adjustment keeps effects free of synchronous setState.
@@ -470,9 +472,9 @@ export default function UttarAI({ onClose, prefill = null }) {
     if (!appliedPrefill?.autoSend || !appliedPrefill?.prompt) return undefined;
     if (autoSentRef.current === appliedPrefill) return undefined;
     autoSentRef.current = appliedPrefill;
-    const t = setTimeout(() => { void send(appliedPrefill.prompt); }, 450);
+    const t = setTimeout(() => { void sendRef.current(appliedPrefill.prompt); }, 450);
     return () => clearTimeout(t);
-  }, [appliedPrefill, send]);
+  }, [appliedPrefill]);
 
   function systemFor(selectedMode) {
     const base = selectedMode === 'chat' ? CHAT_SYSTEM : selectedMode === 'plan' ? PLAN_SYSTEM : WORKOUT_SYSTEM
