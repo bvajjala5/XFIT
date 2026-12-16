@@ -205,6 +205,10 @@ export function PageTour({ steps, onClose, onStepChange }) {
   const isCandidate = useCallback((i) => {
     const step = steps[i];
     if (!step || failedSteps.current.has(i)) return false;
+    // Cross-page stops are always reachable: measure() navigates to
+    // step.path first, then looks for the anchor there. Without this,
+    // a path-only stop (no activators) reads as "no next step".
+    if (step.path) return true;
     if (findVisible(step.selector)) return true;
     return activateSelectors(step).length > 0;
   }, [steps]);
