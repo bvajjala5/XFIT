@@ -86,10 +86,14 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
   const handleShowFeatures = async () => {
     onClose();
     // Resolve the form-check stop to a real workout's pre-workout screen
-    // when the library is available; otherwise keep the list-level stop.
+    // when the library is available quickly; never block the tour start
+    // on a slow fetch (fall back to the list-level stop after 1.2s).
     let steps = PRO_TOUR_STEPS;
     try {
-      const list = await fetchWorkoutLibrary();
+      const list = await Promise.race([
+        fetchWorkoutLibrary(),
+        new Promise((resolve) => { window.setTimeout(() => resolve(null), 1200); }),
+      ]);
       const first = Array.isArray(list) ? list.find((w) => w?.id) : null;
       if (first?.id) {
         steps = PRO_TOUR_STEPS.map((step) => (step.formCheck

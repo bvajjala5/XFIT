@@ -297,6 +297,7 @@ export function PageTour({ steps, onClose, onStepChange }) {
     const attempts = attemptsForStep.current.get(stepIndex) || 0;
     if (activates.length > 0 && attempts < MAX_ACTIVATE_TRIES) {
       let clickedAny = false;
+      const clickedSet = clickedForStep.current.get(stepIndex) || new Set();
       for (const sel of activates) {
         const el = document.querySelector(sel);
         if (!el) continue;
@@ -304,8 +305,13 @@ export function PageTour({ steps, onClose, onStepChange }) {
         const selected = el.getAttribute('aria-selected');
         // Already active/open — don't toggle it closed.
         if (expanded === 'true' || selected === 'true') continue;
-        try { el.click(); clickedAny = true; } catch { /* ignore */ }
+        // Click each activator at most once per step attempt: plain
+        // buttons (e.g. "Log Food" opening a dialog) have no aria state,
+        // so re-clicking every poll would toggle their dialog open/shut.
+        if (clickedSet.has(sel)) continue;
+        try { el.click(); clickedAny = true; clickedSet.add(sel); } catch { /* ignore */ }
       }
+      if (clickedAny) clickedForStep.current.set(stepIndex, clickedSet);
       // Only count attempts that actually clicked something. Polls firing
       // while the destination chunk/tab is still mounting (or rapid scroll
       // events during navigation) must not burn the budget and fail steps
