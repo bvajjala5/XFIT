@@ -131,7 +131,7 @@ export default function MealTracker({ userId }) {
         </div>
       </GlassCard>
 
-      <Button onClick={() => { setPickerMeal(null); setModalOpen(true) }} className="w-full h-12 rounded-xl gap-2 text-base">
+      <Button data-tour="add-food-btn" onClick={() => { setPickerMeal(null); setModalOpen(true) }} className="w-full h-12 rounded-xl gap-2 text-base">
         <Plus className="w-5 h-5"/> Log Food
       </Button>
 

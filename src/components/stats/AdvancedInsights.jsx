@@ -323,7 +323,17 @@ export default function AdvancedInsights({ logs = [] }) {
         body
       ) : (
         <div className="relative">
-          <div className="pointer-events-none select-none opacity-60 blur-[3px]" aria-hidden="true">{body}</div>
+          <div className="pointer-events-none select-none space-y-3 opacity-70" aria-hidden="true">
+            <div className="h-4 w-40 rounded bg-secondary/70" />
+            <div className="flex h-16 items-end gap-1">
+              {[45, 70, 55, 85, 60, 95, 75, 65].map((h, i) => (
+                <div key={i} className="flex-1 rounded-md bg-secondary/60" style={{ height: `${h}%` }} />
+              ))}
+            </div>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-14 rounded-xl bg-secondary/40" />
+            ))}
+          </div>
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-accent-ink">
               <Lock className="h-5 w-5" aria-hidden="true" />

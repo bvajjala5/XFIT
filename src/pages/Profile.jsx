@@ -378,12 +378,21 @@ export default function Profile() {
 
   const plan = useProPlan();
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [demoCrown, setDemoCrown] = useState(false);
   // Reopen the paywall when the Pro features tour ends (AppLayout
   // dispatches this after navigating back to Profile).
   useEffect(() => {
     const reopen = () => setPaywallOpen(true);
     window.addEventListener('xfit:reopen-paywall', reopen);
     return () => window.removeEventListener('xfit:reopen-paywall', reopen);
+  }, []);
+
+  // While the Pro tour's crown stop is showing, render a demo crown so
+  // free-plan users can see what Pro members get (they have none yet).
+  useEffect(() => {
+    const onStep = (event) => setDemoCrown(String(event.detail?.selector || '').includes('pro-crown'));
+    window.addEventListener('xfit:tour-step', onStep);
+    return () => { window.removeEventListener('xfit:tour-step', onStep); setDemoCrown(false); };
   }, []);
   const [remindersOn, setRemindersOn] = useState(() => remindersEnabled());
 
@@ -394,7 +403,7 @@ export default function Profile() {
           <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-primary/20">
             {userData?.profile_picture ? <img src={avatarImageUrl(userData.profile_picture)} alt="Profile" className="h-full w-full object-cover" referrerPolicy="no-referrer"/> : <User className="w-8 h-8 text-accent-ink"/>}
           </div>
-          {plan?.plan === 'pro' && (
+          {(plan?.plan === 'pro' || demoCrown) && (
             <span aria-hidden="true" title="Uttar Pro" className="pointer-events-none absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-amber-950 shadow ring-2 ring-background">
               <Crown className="h-4 w-4" fill="currentColor" strokeWidth={1.5} />
             </span>

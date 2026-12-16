@@ -179,7 +179,7 @@ function rectsEqual(a, b) {
   );
 }
 
-export function PageTour({ steps, onClose }) {
+export function PageTour({ steps, onClose, onStepChange }) {
   const reduceMotion = useReducedMotion();
   const location = useLocation();
   const navigate = useNavigate();
@@ -218,6 +218,10 @@ export function PageTour({ steps, onClose }) {
     for (let i = from; i >= 0; i -= 1) if (isCandidate(i)) return i;
     return -1;
   }, [isCandidate]);
+
+  useEffect(() => {
+    onStepChange?.(stepIndex, steps[stepIndex] || null);
+  }, [stepIndex, steps, onStepChange]);
 
   const syncDots = useCallback((current) => {
     const next = steps.map((_, i) => i === current || isCandidate(i));
@@ -282,6 +286,11 @@ export function PageTour({ steps, onClose }) {
       return;
     }
 
+    // Already spotlighting this stop: if the anchor temporarily vanishes
+    // (tab-switch remount, dialog opening), keep the last rect instead of
+    // re-clicking activators (which can toggle dialogs) or skipping ahead.
+    if (lastShownIndex.current === stepIndex) return;
+
     // The anchor may live inside a hidden tab/section. Click its activator
     // while the UI switches, but never toggle something already active.
     const activates = activateSelectors(step);
@@ -339,8 +348,11 @@ export function PageTour({ steps, onClose }) {
     if (last) { onClose(); return; }
     const i = nextCandidate(stepIndex + 1);
     if (i === -1) {
-      // Every remaining stop was skipped, so the label flips to "Start
-      // exploring" on the next measure instead of closing behind the user.
+      // Candidates are evaluated against the CURRENT page, so cross-page
+      // stops look unreachable until their page is active. Trust the
+      // declared step order and advance anyway; measure() will navigate
+      // (step.path) and skip truly missing anchors on its own.
+      if (stepIndex + 1 < steps.length) { setStepIndex(stepIndex + 1); return; }
       setHasNext(false);
       return;
     }
@@ -348,7 +360,10 @@ export function PageTour({ steps, onClose }) {
   };
   const back = () => {
     const i = prevCandidate(stepIndex - 1);
-    if (i === -1) return;
+    if (i === -1) {
+      if (stepIndex - 1 >= 0) setStepIndex(stepIndex - 1);
+      return;
+    }
     setStepIndex(i);
   };
 
@@ -467,8 +482,13 @@ export function TourHost() {
     return () => window.removeEventListener('xfit:show-tour', onShowTour);
   }, []);
 
+  const handleStepChange = useCallback((index, step) => {
+    window.dispatchEvent(new CustomEvent('xfit:tour-step', { detail: { index, selector: step?.selector || null } }));
+  }, []);
+
   const close = useCallback(() => {
     setSteps(null);
+    window.dispatchEvent(new CustomEvent('xfit:tour-step', { detail: { index: -1, selector: null } }));
     const at = returnPaywallAtRef.current;
     returnPaywallAtRef.current = 0;
     if (at && Date.now() - at < 10 * 60 * 1000) {
@@ -478,7 +498,7 @@ export function TourHost() {
   }, [navigate]);
 
   if (!steps) return null;
-  return <PageTour steps={steps} onClose={close} />;
+  return <PageTour steps={steps} onClose={close} onStepChange={handleStepChange} />;
 }
 
 /** First-run Home tour: arms shortly after mount, once per device. */

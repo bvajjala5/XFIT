@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Crown, Check, X, Sparkles } from 'lucide-react';
+import { fetchWorkoutLibrary } from '@/lib/workoutCache';
 import { Button } from '@/components/ui/button';
 import GlassCard from '@/components/shared/GlassCard';
 import useFocusTrap from '@/hooks/useFocusTrap';
@@ -30,7 +31,7 @@ export const PRO_TOUR_STEPS = [
     path: '/profile',
     selector: '[data-tour="pro-crown"]',
     title: 'The gold crown',
-    text: 'Pro members wear this little crown on their avatar everywhere in the app \u2014 a small flex for keeping the habit going.',
+    text: 'Like this gold crown \u2014 Pro members wear it on their avatar everywhere in the app. A small flex for keeping the habit going.',
   },
   {
     path: '/insights?view=stats',
@@ -41,8 +42,8 @@ export const PRO_TOUR_STEPS = [
   },
   {
     path: '/insights',
-    selector: '[data-tour="nutrition-tab"]',
-    activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="nutrition"]'],
+    selector: '[data-tour="meal-photo"]',
+    activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="nutrition"]', '[data-tour="add-food-btn"]'],
     title: 'AI meal-photo logging',
     text: 'Tap Add food, then \u201cLog from a photo\u201d \u2014 snap a plate and Uttar AI fills in the foods and macros for you to review. Every snap counts as one credit.',
   },
@@ -50,8 +51,9 @@ export const PRO_TOUR_STEPS = [
     path: '/workouts',
     selector: '[data-tour="workout-card"]',
     activate: '[data-tour="browse-toggle"]',
+    formCheck: true,
     title: 'Camera form-check',
-    text: 'Open any workout and start it, then use the camera form-check to count reps and check your form. Pro gets priority access and a much bigger daily pool for this.',
+    text: 'This is the pre-workout screen. Tap Check Form on any exercise to count reps with the camera and check your form \u2014 Pro gets priority access and a much bigger daily pool for this.',
     doneLabel: 'Back to Pro',
   },
 ];
@@ -81,10 +83,22 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
   );
   const mailto = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
 
-  const handleShowFeatures = () => {
+  const handleShowFeatures = async () => {
     onClose();
-    setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('xfit:show-tour', { detail: { steps: PRO_TOUR_STEPS, returnToPaywall: true } }));
+    // Resolve the form-check stop to a real workout's pre-workout screen
+    // when the library is available; otherwise keep the list-level stop.
+    let steps = PRO_TOUR_STEPS;
+    try {
+      const list = await fetchWorkoutLibrary();
+      const first = Array.isArray(list) ? list.find((w) => w?.id) : null;
+      if (first?.id) {
+        steps = PRO_TOUR_STEPS.map((step) => (step.formCheck
+          ? { ...step, path: `/workouts/${first.id}`, selector: '[data-tour="form-check"]', activate: undefined }
+          : step));
+      }
+    } catch { /* keep the default steps */ }
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('xfit:show-tour', { detail: { steps, returnToPaywall: true } }));
     }, 350);
   };
 

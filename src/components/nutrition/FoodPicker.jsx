@@ -577,6 +577,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
           <div className="space-y-1">
             <button
               type="button"
+              data-tour="meal-photo"
               onClick={() => photoInputRef.current?.click()}
               disabled={photoBusy || !engine}
               className="flex w-full items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 text-left transition-colors hover:bg-primary/10 disabled:opacity-50"

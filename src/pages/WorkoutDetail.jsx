@@ -355,6 +355,7 @@ export default function WorkoutDetail() {
                           </div>
                           <button
                             type="button"
+                            data-tour="form-check"
                             onClick={() => setFormExercise(ex.name)}
                             className="pill-button mt-1 border-primary/20 bg-primary/10 text-[10px] text-accent-ink hover:bg-primary/20"
                           >
