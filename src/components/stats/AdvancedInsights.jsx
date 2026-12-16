@@ -211,6 +211,12 @@ export default function AdvancedInsights({ logs = [] }) {
     };
   });
 
+  const displaySlots = (() => {
+    if (chartWindow !== 0) return daySlots;
+    const firstFilled = daySlots.findIndex((slot) => slot.value != null);
+    return firstFilled > 0 ? daySlots.slice(firstFilled) : daySlots;
+  })();
+
   const chart = (
     <div>
       <div className="flex items-center justify-between gap-2">
@@ -233,8 +239,8 @@ export default function AdvancedInsights({ logs = [] }) {
       </div>
       {analysis.readiness.length ? (
         <>
-          <div key={chartWindow} className="mt-2 flex items-end gap-[3px]" role="img" aria-label={`Readiness ${fmtDay(daySlots[0]?.key || '')} to ${fmtDay(daySlots[daySlots.length - 1]?.key || '')}, average ${analysis.avgReadiness} of 100`}>
-            {daySlots.map((slot, i) => (
+          <div key={chartWindow} className="mt-2 flex items-end gap-[3px]" role="img" aria-label={`Readiness ${fmtDay(displaySlots[0]?.key || '')} to ${fmtDay(displaySlots[displaySlots.length - 1]?.key || '')}, average ${analysis.avgReadiness} of 100`}>
+            {displaySlots.map((slot, i) => (
               <div key={slot.key} className="flex min-w-0 flex-1 flex-col items-center gap-1">
                 <span className={`h-3 text-[9px] font-semibold tabular-nums ${slot.isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{slot.value ?? '\u2013'}</span>
                 <div
@@ -250,7 +256,7 @@ export default function AdvancedInsights({ logs = [] }) {
             ))}
           </div>
           <p className="mt-1 text-center text-[10px] text-muted-foreground">
-            {fmtDay(daySlots[0].key)} \u2013 {fmtDay(daySlots[daySlots.length - 1].key)}
+            {fmtDay(displaySlots[0].key)} \u2013 {fmtDay(displaySlots[displaySlots.length - 1].key)}
           </p>
         </>
       ) : (
@@ -317,20 +323,8 @@ export default function AdvancedInsights({ logs = [] }) {
           pill={consistency.spacing ? `${consistency.spacing.diff > 0 ? '+' : ''}${consistency.spacing.diff} pts spaced` : null}
           detail={consistency.spacing
             ? `Your readiness averages ${consistency.spacing.spacedAvg} on strength days spaced 48h+ apart vs ${consistency.spacing.closeAvg} when closer together.`
-            : `${consistency.activeDays} of the last 28 days had a check-in or workout. Space strength days 48h apart — the pattern shows after a few weeks of data.`}
+            : `${consistency.activeDays} of the last 28 days had a check-in or workout. Log 4+ days/week to unlock your recovery pattern.`}
         />
-      </div>
-      <div className="grid grid-cols-3 gap-2 text-center">
-        {[
-          ['Workouts (30d)', analysis.workouts30],
-          ['Minutes (30d)', analysis.minutes30],
-          ['Reps (30d)', analysis.reps30],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl bg-secondary/40 px-2 py-2.5">
-            <p className="text-base font-black tabular-nums">{value}</p>
-            <p className="text-[10px] font-medium text-muted-foreground">{label}</p>
-          </div>
-        ))}
       </div>
       {analysis.topPrs.length > 0 && (
         <div className="space-y-1.5">
