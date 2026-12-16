@@ -200,6 +200,7 @@ export function PageTour({ steps, onClose, onStepChange }) {
   const clickedForStep = useRef(new Map());
   const failedSteps = useRef(new Set());
   const lastShownIndex = useRef(-1);
+  const notFoundSince = useRef(new Map());
   const rectRef = useRef(null);
 
   const isCandidate = useCallback((i) => {
@@ -275,6 +276,7 @@ export function PageTour({ steps, onClose, onStepChange }) {
 
     const found = findVisible(step.selector);
     if (found) {
+      notFoundSince.current.delete(stepIndex);
       attemptsForStep.current.delete(stepIndex);
       clickedForStep.current.delete(stepIndex);
       lastShownIndex.current = stepIndex;
@@ -333,6 +335,16 @@ export function PageTour({ steps, onClose, onStepChange }) {
       if (clickedAny) attemptsForStep.current.set(stepIndex, attempts + 1);
       return;
     }
+
+    // Grace period before declaring this stop missing: cross-page stops
+    // and lazy chunks need time to mount their anchor after navigation.
+    // (Activate-less stops previously failed on the very first poll.)
+    const nowTs = Date.now();
+    if (!notFoundSince.current.has(stepIndex)) {
+      notFoundSince.current.set(stepIndex, nowTs);
+      return;
+    }
+    if (nowTs - notFoundSince.current.get(stepIndex) < 4000) return;
 
     // If we can't show this stop, move forward to the next real one. If there
     // is no next real stop, keep the last shown stop visible (don't close).
