@@ -82,10 +82,9 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
   const mailto = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
 
   const handleShowFeatures = () => {
-    try { sessionStorage.setItem('xfit_paywall_return', String(Date.now())); } catch { /* ignore */ }
     onClose();
     setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('xfit:show-tour', { detail: { steps: PRO_TOUR_STEPS } }));
+      window.dispatchEvent(new CustomEvent('xfit:show-tour', { detail: { steps: PRO_TOUR_STEPS, returnToPaywall: true } }));
     }, 350);
   };
 

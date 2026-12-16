@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { auth, googleProvider } from '@/lib/firebase';
 import { db } from '@/lib/firestore';
 import { deleteUser, reauthenticateWithPopup } from 'firebase/auth';
-import { collection, getDocs, getDoc, deleteDoc, updateDoc, doc, query, where } from 'firebase/firestore/lite';
+import { collection, getDocs, getDoc, deleteDoc, updateDoc, doc, limit, orderBy, query, where } from 'firebase/firestore/lite';
 import { useAuth } from '@/lib/AuthContext';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { clearAppCaches, clearUserLocalData } from '@/lib/cache';
@@ -12,6 +12,7 @@ import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } fro
 import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
 import { UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan';
+import { buildInsightsCsv } from '@/lib/advancedInsightsCalc';
 import useProPlan from '@/hooks/useProPlan';
 import ProPaywallSheet from '@/components/profile/ProPaywallSheet';
 import { remindersEnabled, setRemindersEnabled, ensureReminderPermission, refreshReminderSchedule, cancelReminders } from '@/lib/localReminders';
@@ -316,6 +317,26 @@ export default function Profile() {
     }
   };
 
+  const handleExportAdvancedReport = async () => {
+    if (!user?.uid) return;
+    if (plan?.plan !== 'pro') { setPaywallOpen(true); return; }
+    try {
+      const snap = await getDocs(query(collection(db, 'users', user.uid, 'checkins'), orderBy('date', 'desc'), limit(90)));
+      const checkins = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const csv = buildInsightsCsv(checkins, logs);
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `uttar-fitness-report-${localDateStr()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('Advanced insights report downloaded');
+    } catch {
+      toast.error('Could not build your report right now. Try again later.');
+    }
+  };
+
   const handleExportData = async () => {
     if (!user || exporting) return;
     track('export_requested');
@@ -357,27 +378,12 @@ export default function Profile() {
 
   const plan = useProPlan();
   const [paywallOpen, setPaywallOpen] = useState(false);
-  // Return-to-paywall after the "Show me the Pro features" AI tour:
-  // reopen when the coach closes, or on mount if the tour navigated away
-  // and this sheet is opened again within the freshness window.
+  // Reopen the paywall when the Pro features tour ends (AppLayout
+  // dispatches this after navigating back to Profile).
   useEffect(() => {
-    const fresh = () => {
-      try {
-        const at = Number(sessionStorage.getItem('xfit_paywall_return') || 0);
-        return at > 0 && Date.now() - at < 10 * 60 * 1000;
-      } catch { return false; }
-    };
-    const reopen = () => { if (fresh()) setPaywallOpen(true); };
+    const reopen = () => setPaywallOpen(true);
     window.addEventListener('xfit:reopen-paywall', reopen);
-    let timer;
-    if (fresh()) {
-      try { sessionStorage.removeItem('xfit_paywall_return'); } catch { /* ignore */ }
-      timer = setTimeout(() => setPaywallOpen(true), 450);
-    }
-    return () => {
-      window.removeEventListener('xfit:reopen-paywall', reopen);
-      if (timer) clearTimeout(timer);
-    };
+    return () => window.removeEventListener('xfit:reopen-paywall', reopen);
   }, []);
   const [remindersOn, setRemindersOn] = useState(() => remindersEnabled());
 
@@ -837,6 +843,21 @@ export default function Profile() {
                   <ChevronRight className="h-4 w-4 text-muted-foreground" />
                 </button>
                 <p className="text-[10px] leading-relaxed text-muted-foreground">CSV, GPX and TCX files are parsed on your device. Preview the runs first; re-importing the same activity won’t create duplicates.</p>
+                <div className="border-t border-border/30" />
+                <button
+                  type="button"
+                  onClick={handleExportAdvancedReport}
+                  className="-mx-2 flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"
+                >
+                  <span className="flex items-center gap-3"><Download className="h-4 w-4 shrink-0 text-muted-foreground" /> Advanced insights report (CSV)</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {plan?.plan !== 'pro' && (
+                      <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-600 dark:text-amber-400">Pro</span>
+                    )}
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  </span>
+                </button>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">90-day readiness, workouts and patterns in one CSV file.{plan?.plan !== 'pro' ? ' Uttar Pro feature.' : ''}</p>
                 <div className="border-t border-border/30" />
                 <p className="text-[10px] leading-relaxed text-muted-foreground">On Android, Google Health (Health Connect) sync is available in the Android app. Apple Health is not available in the web app — selecting it only saves your preference. Sync stays opt-in, read-only and on-device, asks for permission explicitly, and is never read silently in the background.</p>
               </div>

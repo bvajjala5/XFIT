@@ -290,3 +290,38 @@ export function consistencyAndSpacing(checkins = [], logs = [], now = new Date()
   }
   return { score, activeDays: activeCount, spacing };
 }
+
+
+function csvCell(value) {
+  const text = String(value ?? '');
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** CSV report (check-ins + workouts, last 90 days) for Profile > Advanced. */
+export function buildInsightsCsv(checkins = [], logs = [], now = new Date()) {
+  const rows = [['Uttar Fitness advanced insights report']];
+  rows.push([]);
+  rows.push(['Daily check-ins (last 90 days)']);
+  rows.push(['Date', 'Readiness', 'Sleep (h)', 'Energy', 'Soreness', 'Stress'].map(csvCell).join(','));
+  const sorted = [...checkins].sort((a, b) => String(a.date || a.id).localeCompare(String(b.date || b.id)));
+  for (const c of sorted) {
+    rows.push([c.date || c.id, c.readiness ?? '', c.sleepHours ?? '', c.energy ?? '', c.soreness ?? '', c.stress ?? ''].map(csvCell).join(','));
+  }
+  rows.push([]);
+  rows.push(['Workouts (last 90 days)']);
+  rows.push(['Date', 'Workout', 'Minutes', 'Sets', 'Reps'].map(csvCell).join(','));
+  const cutoff = now.getTime() - 90 * DAY_MS;
+  const sortedLogs = [...logs].sort((a, b) => (logDateOf(a)?.getTime() || 0) - (logDateOf(b)?.getTime() || 0));
+  for (const log of sortedLogs) {
+    const when = logDateOf(log);
+    if (!when || when.getTime() < cutoff) continue;
+    rows.push([
+      dayKeyOf(when),
+      log?.workout_title || log?.title || '',
+      Math.round(logMinutes(log)),
+      Array.isArray(log?.sets) ? log.sets.length : 0,
+      logReps(log),
+    ].map(csvCell).join(','));
+  }
+  return rows.map((r) => (Array.isArray(r) ? r.join('\n') : r)).join('\n');
+}

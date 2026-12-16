@@ -364,7 +364,7 @@ export function PageTour({ steps, onClose }) {
     : { type: 'spring', stiffness: 260, damping: 28 };
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] pointer-events-none" aria-live="polite">
+    <div className="fixed inset-0 z-[110] pointer-events-none" aria-live="polite">
       {/* Spotlight cut-out around the current feature */}
       <motion.div
         aria-hidden="true"

@@ -46,18 +46,7 @@ export default function AppLayout() {
   }, []);
   const onAIOpenChange = useCallback((next) => {
     setAiOpen(next);
-    if (!next) {
-      setAiPrefill(null);
-      // Return-to-paywall handoff: if the Pro paywall's "show me around"
-      // opened the coach, signal Profile to reopen the paywall on close
-      // (freshness window enforced by the listener; flag consumed there).
-      try {
-        const at = Number(sessionStorage.getItem('xfit_paywall_return') || 0);
-        if (at && Date.now() - at < 10 * 60 * 1000) {
-          window.dispatchEvent(new CustomEvent('xfit:reopen-paywall'));
-        }
-      } catch { /* ignore */ }
-    }
+    if (!next) setAiPrefill(null);
   }, []);
 
   // Pages outside the AI provider (e.g. the Profile sheet) can open the
@@ -72,11 +61,13 @@ export default function AppLayout() {
   // Long-press the Uttar AI icon to tour the current tab. On pages without
   // tour stops, open Uttar AI with a contextual "explain this screen" ask.
   const [helpSteps, setHelpSteps] = useState(null);
+  const returnPaywallAtRef = useRef(0);
   // Guided "show me around" tours can be launched from anywhere (e.g. the
   // Pro paywall) by dispatching xfit:show-tour with { detail: { steps } }.
   useEffect(() => {
     const onShowTour = (event) => {
       const steps = event.detail?.steps;
+      if (event.detail?.returnToPaywall) returnPaywallAtRef.current = Date.now();
       if (Array.isArray(steps) && steps.length) setHelpSteps(steps);
     };
     window.addEventListener('xfit:show-tour', onShowTour);
@@ -88,10 +79,12 @@ export default function AppLayout() {
   // reopens the paywall.
   const closeHelpTour = useCallback(() => {
     setHelpSteps(null);
-    try {
-      const at = Number(sessionStorage.getItem('xfit_paywall_return') || 0);
-      if (at && Date.now() - at < 10 * 60 * 1000) navigate('/profile');
-    } catch { /* ignore */ }
+    const at = returnPaywallAtRef.current;
+    returnPaywallAtRef.current = 0;
+    if (at && Date.now() - at < 10 * 60 * 1000) {
+      navigate('/profile');
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('xfit:reopen-paywall')), 650);
+    }
   }, [navigate]);
   // Solid bottom strip only on 3-button navigation phones; gesture
   // phones and iOS keep their clean transparent bar area.

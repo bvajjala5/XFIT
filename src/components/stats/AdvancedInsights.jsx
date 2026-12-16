@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore/lite';
-import { Crown, Download, Lock, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Crown, Lock, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { db } from '@/lib/firestore';
 import { useAuth } from '@/lib/AuthContext';
 import { coerceDate } from '@/lib/workoutLogs';
@@ -25,11 +25,6 @@ const BAND_FILL = [
   { min: -Infinity, cls: 'text-rose-400' },
 ];
 const bandCls = (value) => BAND_FILL.find((b) => value >= b.min).cls;
-
-function csvCell(value) {
-  const text = String(value ?? '');
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
 
 function InsightRow({ label, value, pill, detail }) {
   return (
@@ -157,39 +152,6 @@ export default function AdvancedInsights({ logs = [] }) {
     };
   }, [checkins, logs, nowMs]);
 
-  const exportCsv = () => {
-    const rows = [['Uttar Fitness advanced insights report']];
-    rows.push([]);
-    rows.push(['Daily check-ins (last 90 days)']);
-    rows.push(['Date', 'Readiness', 'Sleep (h)', 'Energy', 'Soreness', 'Stress'].map(csvCell).join(','));
-    for (const c of [...checkins].reverse()) {
-      rows.push([c.date || c.id, c.readiness ?? '', c.sleepHours ?? '', c.energy ?? '', c.soreness ?? '', c.stress ?? ''].map(csvCell).join(','));
-    }
-    rows.push([]);
-    rows.push(['Workouts (last 90 days)']);
-    rows.push(['Date', 'Workout', 'Minutes', 'Sets', 'Reps'].map(csvCell).join(','));
-    const cutoff90 = Date.now() - 90 * 24 * 60 * 60 * 1000;
-    for (const log of logs || []) {
-      const when = coerceDate(log?.completedDate || log?.completedAt);
-      if (!when || when.getTime() < cutoff90) continue;
-      const reps = (Array.isArray(log?.sets) ? log.sets : []).reduce((s, set) => s + leadingInt(set?.reps), 0);
-      rows.push([
-        localDateStr(when),
-        log?.workout_title || log?.title || '',
-        Math.round((Number(log?.duration_seconds) || 0) / 60),
-        Array.isArray(log?.sets) ? log.sets.length : 0,
-        reps,
-      ].map(csvCell).join(','));
-    }
-    const blob = new Blob([rows.map((r) => (Array.isArray(r) ? r.join('\n') : r)).join('\n')], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `uttar-fitness-report-${localDateStr()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const fmtDay = (key) => {
     const d = new Date(`${key}T12:00:00`);
     return Number.isNaN(d.getTime()) ? key : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -225,6 +187,7 @@ export default function AdvancedInsights({ logs = [] }) {
           {analysis.avgReadiness != null && (
             <p className="mr-1 hidden text-[11px] text-muted-foreground min-[420px]:block">avg {analysis.avgReadiness}/100 · {analysis.readiness.length} check-ins</p>
           )}
+          <span className="min-w-[76px] text-center text-[10px] font-medium text-muted-foreground">{chartWindow === 0 ? 'Last 14 days' : chartWindow === 1 ? 'Previous 14 days' : `${chartWindow * 2} weeks ago`}</span>
           <button type="button" aria-label="Show earlier days" disabled={pageStart === 0}
             onClick={() => setChartWindow((w) => Math.min(chartPages - 1, w + 1))}
             className="icon-button flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-40">
@@ -255,9 +218,6 @@ export default function AdvancedInsights({ logs = [] }) {
               </div>
             ))}
           </div>
-          <p className="mt-1 text-center text-[10px] text-muted-foreground">
-            {fmtDay(displaySlots[0].key)} \u2013 {fmtDay(displaySlots[displaySlots.length - 1].key)}
-          </p>
         </>
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">No check-ins in the last 90 days yet — complete a few daily check-ins and your trend appears here.</p>
@@ -341,9 +301,6 @@ export default function AdvancedInsights({ logs = [] }) {
           ))}
         </div>
       )}
-      <Button type="button" variant="secondary" className="w-full rounded-xl" onClick={exportCsv}>
-        <Download className="h-4 w-4" /> Export report (CSV)
-      </Button>
     </>
   );
 

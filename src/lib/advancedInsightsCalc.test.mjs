@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   addDaysKey,
+  buildInsightsCsv,
   consistencyAndSpacing,
   correlationPatterns,
   dailyVolumeByDate,
@@ -112,4 +113,18 @@ test('correlationPatterns only reports meaningful signals', () => {
   assert.ok(patterns.length >= 1)
   assert.equal(patterns[0].label, 'sleep')
   assert.ok(Math.abs(patterns[0].r) > 0.9)
+})
+
+
+test('buildInsightsCsv includes check-in and workout sections', () => {
+  const csv = buildInsightsCsv(
+    [checkinOn('2026-12-14', 80, { sleepHours: 7.5, energy: 4 })],
+    [logOn('2026-12-13', { reps: 30, minutes: 45 })],
+    NOW,
+  )
+  assert.ok(csv.includes('Daily check-ins (last 90 days)'))
+  assert.ok(csv.includes('2026-12-14,80,7.5,4'))
+  assert.ok(csv.includes('Workouts (last 90 days)'))
+  assert.ok(csv.includes('2026-12-13'))
+  assert.ok(csv.includes(',45,'))
 })
