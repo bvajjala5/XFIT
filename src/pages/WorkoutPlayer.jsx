@@ -876,6 +876,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         difficulty: logDifficulty || null,
         notes: workoutNotes.trim() || null,
       });
+      // Today-counts-as-trained now: drop today's pending workout reminder.
+      void import('@/lib/localReminders').then((m) => m.refreshReminderSchedule(user.uid)).catch(() => {});
       const workoutType = isCustom ? 'custom' : 'builtin';
       track('workout_logged', { workoutType, queued });
       trackCompleted();

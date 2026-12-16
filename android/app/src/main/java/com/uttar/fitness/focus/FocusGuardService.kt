@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
+import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -51,6 +52,7 @@ class FocusGuardService : Service() {
     private var overlay: View? = null
     private var seenResumeEvent = false
     private var lastForeground: String? = null
+    private var lastPermissionPromptAt = 0L
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -202,19 +204,67 @@ class FocusGuardService : Service() {
             hideOverlay()
             return
         }
-        val foreground = foregroundPackage() ?: return
-        when {
-            foreground == packageName -> hideOverlay()
-            // Recents / notification shade: keep whatever overlay state we
-            // have. Hiding here opened a bypass window — tapping the locked
-            // app in Recents resumed it before the next stats poll could
-            // re-raise the overlay, and the usage-stats event for that
-            // resume can lag seconds behind the tap.
-            foreground == "com.android.systemui" -> Unit
-            foreground in alwaysAllowed -> hideOverlay()
-            foreground in FocusGuardPrefs.lockedPackages(this) -> showOverlay()
-            else -> hideOverlay()
+        if (!Settings.canDrawOverlays(this)) {
+            // Overlay permission revoked mid-session: fail closed by sending
+            // the user to re-grant it (throttled), not by silently un-gating.
+            val now = System.currentTimeMillis()
+            if (now - lastPermissionPromptAt > 15000) {
+                lastPermissionPromptAt = now
+                try {
+                    startActivity(
+                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                } catch (_: Exception) {
+                }
+            }
+            return
         }
+        val foreground = foregroundPackage()
+        val locked = FocusGuardPrefs.lockedPackages(this)
+        val lockedForeground = foreground != null && foreground != packageName &&
+            foreground !in alwaysAllowed && foreground in locked
+        // Secondary signal: a locked app was used within the last 2.5s but
+        // its resume event has not flushed into the event stream yet (this
+        // is the Recents-tap gap). Only consulted when the foreground is
+        // unknown or SystemUI, never over a known-allowed app like the
+        // launcher, so the overlay does not flash over Home.
+        val recentLockedUse = (foreground == null || foreground == "com.android.systemui") &&
+            recentLockedUse(locked)
+        if (lockedForeground || recentLockedUse) {
+            showOverlay()
+            return
+        }
+        // Recents / notification shade: keep whatever overlay state we
+        // have. Hiding here opened a bypass window \u2014 tapping the locked
+        // app in Recents resumed it before the next stats poll could
+        // re-raise the overlay, and the usage-stats event for that
+        // resume can lag seconds behind the tap.
+        if (foreground == null || foreground == "com.android.systemui") return
+        hideOverlay()
+    }
+
+    private fun recentLockedUse(locked: Set<String>): Boolean {
+        if (locked.isEmpty()) return false
+        val stats = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return false
+        val now = System.currentTimeMillis()
+        return try {
+            stats.queryUsageStats(UsageStatsManager.INTERVAL_BEST, now - 3000, now)
+                ?.any { it.packageName in locked && it.lastTimeUsed > now - 2500 } ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Best-effort resurrection if the user swipes the app from Recents
+        // mid-session; START_STICKY also covers system kills.
+        try {
+            val restart = Intent(this, FocusGuardService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(restart) else startService(restart)
+        } catch (_: Exception) {
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     @Suppress("DEPRECATION")
@@ -384,7 +434,7 @@ class FocusGuardService : Service() {
 
     companion object {
         private const val NOTIFICATION_ID = 4201
-        private const val POLL_MS = 750L
+        private const val POLL_MS = 300L
         private const val POLL_WINDOW_MS = 15000L
         private const val FALLBACK_WINDOW_MS = 120_000L
         private const val EMERGENCY_HOLD_MS = 10_000L

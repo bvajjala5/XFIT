@@ -176,11 +176,11 @@ ${personalization.join('\n')}`
       {/* Header */}
       <div className="relative flex items-center justify-center">
         {step === 2 ? (
-          <Button variant="ghost" size="icon" className="absolute left-0 rounded-xl" onClick={() => setStep(1)} aria-label="Back to description">
+          <button type="button" onClick={() => setStep(1)} aria-label="Back to description" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground">
             <ChevronLeft className="w-5 h-5" />
-          </Button>
+          </button>
         ) : (
-          <Link to="/workouts" aria-label="Back to Workouts" className="absolute left-0 flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-secondary/60">
+          <Link to="/workouts" aria-label="Back to Workouts" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground">
             <ChevronLeft className="w-5 h-5" />
           </Link>
         )}

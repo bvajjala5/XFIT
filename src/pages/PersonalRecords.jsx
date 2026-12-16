@@ -53,7 +53,7 @@ export default function PersonalRecords() {
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 pb-10 pt-6">
       <div className="relative flex items-center justify-center mb-2">
-        <Link to="/profile" aria-label="Back to Profile" className="icon-button absolute left-0 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><ArrowLeft className="w-4 h-4" /></Link>
+        <Link to="/profile" aria-label="Back to Profile" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full"><ArrowLeft className="w-4 h-4" /></Link>
         <div className="w-10 h-10 rounded-2xl bg-yellow-500/20 flex items-center justify-center"><Trophy className="w-5 h-5 text-yellow-500" /></div>
         <div><h1 className="text-xl font-black">Personal Records</h1><p className="text-xs text-muted-foreground">Track your best performances</p></div>
       </div>

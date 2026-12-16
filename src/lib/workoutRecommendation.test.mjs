@@ -99,3 +99,26 @@ test('labels HIIT and run types consistently', () => {
   assert.equal(workoutTypeLabel({ type: 'hiit' }), 'HIIT')
   assert.equal(workoutTypeLabel({ type: 'run' }), 'Cardio')
 })
+
+
+test('equipment access boosts compatible workouts and sinks incompatible ones', () => {
+  const dumbbellWorkout = { id: 'db-press', title: 'Dumbbell Press', type: 'strength', difficulty: 'intermediate', duration: 30, equipment: 'Dumbbells' }
+  const baseProfile = { fitness_goal: 'build_muscle', experience_level: 'intermediate', session_minutes: 30 }
+  const unspecified = scoreWorkout(dumbbellWorkout, { profile: baseProfile })
+  const withBells = scoreWorkout(dumbbellWorkout, { profile: { ...baseProfile, equipment_access: ['dumbbells'] } })
+  const noEquipment = scoreWorkout(dumbbellWorkout, { profile: { ...baseProfile, equipment_access: ['none'] } })
+  assert.ok(withBells > unspecified)
+  assert.ok(noEquipment < unspecified)
+})
+
+test('recommendation skips gear workouts for a no-equipment user when an alternative exists', () => {
+  const list = [
+    { id: 'db-only', title: 'Dumbbell Only Session', type: 'strength', difficulty: 'intermediate', duration: 30, equipment: 'Dumbbells' },
+    { id: 'bodyweight', title: 'Bodyweight Session', type: 'strength', difficulty: 'intermediate', duration: 30, equipment: 'No equipment' },
+  ]
+  const workout = pickRecommendedWorkout(list, {
+    profile: { fitness_goal: 'build_muscle', experience_level: 'intermediate', session_minutes: 30, equipment_access: ['none'] },
+    dayKey: '2026-12-06',
+  })
+  assert.equal(workout.id, 'bodyweight')
+})

@@ -66,6 +66,29 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
   const goal = waterGoal()
   const alreadyAnsweredToday = (() => { try { return localStorage.getItem('xfit_checkin_done_date') === localDateStr() } catch { return false } })()
 
+  // Prefill today's earlier answers when reopening to update, instead of
+  // presenting blank defaults that hide what was already chosen.
+  useEffect(() => {
+    if (!open || !userId) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, 'users', userId, 'checkins', localDateStr()));
+        if (cancelled || !snap.exists()) return;
+        const d = snap.data() || {};
+        if (typeof d.sleepHours === 'number') { setSleepHours(d.sleepHours); setSleepTouched(true); }
+        if (Number.isInteger(d.sleepFeel)) setSleepFeel(d.sleepFeel);
+        if (Number.isInteger(d.energy)) setEnergy(d.energy);
+        if (d.nutritionOnTrack) setFood(d.nutritionOnTrack);
+        if (Number.isInteger(d.soreness)) setSoreness(d.soreness);
+        if (Number.isInteger(d.stress)) setStress(d.stress);
+        if (typeof d.jointPain === 'boolean') setJointPain(d.jointPain);
+        if (typeof d.hydrationGlasses === 'number') setWater(d.hydrationGlasses);
+      } catch { /* start blank */ }
+    })();
+    return () => { cancelled = true; };
+  }, [open, userId]);
+
   // Reset the sheet each time it opens (adjust state during render instead of
   // an effect so the reset lands in the same commit as the open change).
   const [prevOpen, setPrevOpen] = useState(open)
@@ -162,7 +185,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
     <AnimatePresence>
       {open && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[60] bg-black/60 flex items-end justify-center" onClick={() => onDismiss?.()}>
+          className={`fixed inset-0 z-[60] bg-black/60 flex ${result ? 'items-center justify-center p-5' : 'items-end justify-center'}`} onClick={() => onDismiss?.()}>
           <motion.div
             ref={contentRef}
             initial={reduceMotion ? { opacity: 0 } : { y: 60, opacity: 0 }} animate={reduceMotion ? { opacity: 1 } : { y: 0, opacity: 1 }} exit={reduceMotion ? { opacity: 0 } : { y: 60, opacity: 0 }}
@@ -176,8 +199,11 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
             onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-labelledby="daily-checkin-title"
             tabIndex={-1}
-            className="w-full sm:max-w-lg glass rounded-t-[1.75rem] border-b-0 px-5 mt-[max(0.5rem,env(safe-area-inset-top))] h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))] overflow-y-auto overscroll-contain focus:outline-none"
-            style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
+            className={result
+              ? 'w-full max-w-sm rounded-[1.75rem] border border-border/60 bg-card p-6 shadow-2xl focus:outline-none'
+              : 'w-full sm:max-w-lg glass rounded-t-[1.75rem] border-b-0 px-5 mt-[max(0.5rem,env(safe-area-inset-top))] h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))] overflow-y-auto overscroll-contain focus:outline-none'}
+            style={result ? undefined : { paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
+            {!result && (<>
             <div className="flex justify-center pt-2 pb-1 -mb-1 cursor-grab active:cursor-grabbing touch-none" onPointerDown={(e) => dragControls.start(e)} aria-hidden="true">
               <div className="h-1.5 w-10 rounded-full bg-border" />
             </div>
@@ -190,10 +216,10 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
               <button onClick={() => onDismiss?.()} aria-label="Close" className="w-11 h-11 -mr-2 flex items-center justify-center text-muted-foreground">
                 <X className="w-5 h-5" />
               </button>
-            </div>
+            </div></>)}
 
             {result ? (
-              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-center py-8 space-y-2">
+              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-center space-y-2">
                 <CheckCircle2 className="w-12 h-12 text-green-400 mx-auto" />
                 <p className="text-xl font-extrabold">{result.title}</p>
                 <p className="text-sm text-muted-foreground max-w-xs mx-auto">{result.body}</p>

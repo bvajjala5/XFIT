@@ -63,7 +63,7 @@ export default function Run() {
           <div className="absolute top-0 left-0 right-0 z-20 max-w-2xl mx-auto w-full pointer-events-none pt-[calc(1rem+var(--safe-top))] pb-4 pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] md:pt-[calc(2rem+var(--safe-top))] md:pb-8 md:pl-[calc(2rem+env(safe-area-inset-left))] md:pr-[calc(2rem+env(safe-area-inset-right))]">
             <div className="pointer-events-auto relative text-center">
               <button type="button" onClick={requestExit} aria-label="Back"
-                className="icon-button absolute left-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-2xl border-border/50 bg-card text-foreground shadow-lg">
+                className="icon-button absolute left-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-foreground shadow-lg">
                 <ChevronLeft className="w-6 h-6" />
               </button>
               <h1 className="text-2xl font-bold flex items-center justify-center gap-2 text-foreground drop-shadow-sm">

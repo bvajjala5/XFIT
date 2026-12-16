@@ -43,6 +43,32 @@ export function workoutTypeLabel(workout) {
   return TYPE_LABELS[type] || type.replace(/_/g, ' ') || 'Workout'
 }
 
+// Equipment the session needs, normalized to the equipment_access ids used
+// in onboarding/Profile ('dumbbells', 'bands', ...). Empty = bodyweight.
+const EQUIPMENT_SYNONYMS = [
+  [/dumbbell/i, 'dumbbells'],
+  [/resistance band/i, 'bands'],
+  [/kettlebell/i, 'kettlebell'],
+  [/barbell/i, 'barbell'],
+  [/pull[- ]?up/i, 'pullup_bar'],
+  [/\bgym\b/i, 'barbell'],
+  [/\bmat\b/i, 'mat'],
+]
+
+export function workoutEquipmentTokens(workout) {
+  const parts = [workout?.equipment]
+  if (Array.isArray(workout?.exercises)) {
+    for (const ex of workout.exercises) parts.push(ex?.equipment)
+  }
+  const text = parts.filter(Boolean).join(' ').toLowerCase()
+  const tokens = new Set()
+  if (!text) return tokens
+  for (const [pattern, id] of EQUIPMENT_SYNONYMS) {
+    if (pattern.test(text)) tokens.add(id)
+  }
+  return tokens
+}
+
 function workoutMinutes(workout) {
   // The catalog duration is the intended session length and is stable even when
   // exercise-level timing is being edited. Fall back to the player's planned
@@ -85,6 +111,20 @@ export function scoreWorkout(workout, {
     ? profile.preferred_types.map(normalizeType)
     : []
   if (preferred.includes(type)) score += 3
+
+  // Equipment compatibility: strongly prefer sessions the person can
+  // actually do with what they told us they have (onboarding/Profile).
+  const owned = new Set(
+    (Array.isArray(profile?.equipment_access) ? profile.equipment_access : []).filter((id) => id !== 'none'),
+  )
+  const needed = workoutEquipmentTokens(workout)
+  if (needed.size) {
+    if (owned.size) {
+      score += [...needed].some((id) => owned.has(id)) ? 2 : -4
+    } else if (Array.isArray(profile?.equipment_access) && profile.equipment_access.includes('none')) {
+      score -= 4
+    }
+  }
 
   const level = LEVELS[String(profile?.experience_level || '').toLowerCase()]
   const workoutLevel = LEVELS[String(workout?.difficulty || '').toLowerCase()]

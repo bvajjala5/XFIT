@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(UttarFocusGuardPlugin.class);
+        registerPlugin(NavModePlugin.class);
         super.onCreate(savedInstanceState);
         openFocusIfRequested(getIntent());
     }

@@ -73,7 +73,7 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
               {isPro ? (
                 <>You&rsquo;re on Pro until <span className="font-semibold text-foreground">{formatProEndsOn(proUntil)}</span> · {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left.</>
               ) : (
-                'Planned at $5/month — not purchasable yet, and no payment is taken in this build.'
+                'Planned at $5/month — not purchasable yet, and no payment is taken in this build. The final price is shown in your local currency at checkout.'
               )}
             </p>
           </div>

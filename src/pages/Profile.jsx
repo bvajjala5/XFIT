@@ -14,6 +14,7 @@ import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/data
 import { UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan';
 import useProPlan from '@/hooks/useProPlan';
 import ProPaywallSheet from '@/components/profile/ProPaywallSheet';
+import { remindersEnabled, setRemindersEnabled, ensureReminderPermission, refreshReminderSchedule, cancelReminders } from '@/lib/localReminders';
 import { USER_DATA_COLLECTIONS, nestedCollectionsFor } from '@/lib/userDataInventory';
 import { avatarImageUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
@@ -24,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import GlassCard from '@/components/shared/GlassCard';
 import BrandLoader from '@/components/brand/BrandLoader';
-import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Crown } from 'lucide-react';
+import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Crown, Bell } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { track } from '@/lib/usageAnalytics';
@@ -356,6 +357,7 @@ export default function Profile() {
 
   const plan = useProPlan();
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [remindersOn, setRemindersOn] = useState(() => remindersEnabled());
 
   return (
     <div className="overflow-x-hidden p-4 md:p-8 max-w-2xl mx-auto space-y-6">
@@ -428,6 +430,43 @@ export default function Profile() {
             </Button>
           </div>
         )}
+      </GlassCard>
+      <GlassCard className="space-y-2">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2"><Bell className="w-4 h-4 text-accent-ink" /> Reminders</p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Workout &amp; meal reminders</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+              At your usual workout time, and at breakfast, lunch and dinner when you haven&rsquo;t logged yet.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={remindersOn}
+            aria-label="Workout and meal reminders"
+            onClick={async () => {
+              if (remindersOn) {
+                setRemindersOn(false);
+                setRemindersEnabled(false);
+                await cancelReminders();
+                return;
+              }
+              const granted = await ensureReminderPermission();
+              if (!granted) {
+                toast.error('Notifications are off', { description: 'Allow notifications for Uttar Fitness in Android Settings > Apps > Uttar Fitness > Notifications, then try again.' });
+                return;
+              }
+              setRemindersEnabled(true);
+              setRemindersOn(true);
+              toast.success('Workout & meal reminders on');
+              if (user?.uid) await refreshReminderSchedule(user.uid);
+            }}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${remindersOn ? 'bg-primary' : 'bg-secondary'}`}
+          >
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-background shadow transition-all ${remindersOn ? 'left-6' : 'left-1'}`} />
+          </button>
+        </div>
       </GlassCard>
       <GlassCard id="profile-settings" className={`scroll-mt-24 transition-shadow ${location.hash === '#profile-settings' ? 'ring-2 ring-primary/60' : ''}`}>
         <div className="flex items-center justify-between mb-4">

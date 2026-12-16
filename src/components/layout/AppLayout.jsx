@@ -17,6 +17,7 @@ import { useSocialEnabled } from '@/lib/socialConfig';
 import { PageTour, tourStepsForPathname } from '@/components/home/GuidedTour';
 import { describeLocation } from '@/lib/appNavigation';
 import { hapticImpactLight } from '@/lib/nativeApp';
+import { detectThreeButtonNav } from '@/lib/navMode';
 
 // Profile opens from the Home avatar instead of a tab. Rank is opt-in so
 // people who ignore the leaderboard never see a button they don't use.
@@ -51,6 +52,34 @@ export default function AppLayout() {
   // Long-press the Uttar AI icon to tour the current tab. On pages without
   // tour stops, open Uttar AI with a contextual "explain this screen" ask.
   const [helpSteps, setHelpSteps] = useState(null);
+  // Solid bottom strip only on 3-button navigation phones; gesture
+  // phones and iOS keep their clean transparent bar area.
+  const [threeButtonNav, setThreeButtonNav] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    detectThreeButtonNav().then((v) => { if (!cancelled) setThreeButtonNav(v); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  // Keep scheduled local reminders (workout/meal) current while the app
+  // is used: recompute on mount and whenever the app returns to focus.
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    const refresh = () => {
+      void import('@/lib/localReminders')
+        .then((m) => m.refreshReminderSchedule(user.uid))
+        .catch(() => {});
+    };
+    refresh();
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [user?.uid]);
+
   // Hide the floating tab bar while the software keyboard is up: with
   // adjustResize the fixed nav would otherwise ride on top of the keys.
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -214,7 +243,7 @@ export default function AppLayout() {
           Content already pads by --safe-top/--safe-bottom; sheets (z-80+)
           paint over these. */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[70] bg-background" style={{ height: 'var(--safe-top)' }} />
-      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-background" style={{ height: 'var(--safe-bottom)' }} />
+      {threeButtonNav && <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-background" style={{ height: 'var(--safe-bottom)' }} />}
       <InstallBanner />
       <UttarAILauncher open={aiOpen} onOpenChange={onAIOpenChange} activeTab={activeTab} aiActive={aiOpen} prefill={aiPrefill} />
       {helpSteps && <PageTour steps={helpSteps} onClose={() => setHelpSteps(null)} />}

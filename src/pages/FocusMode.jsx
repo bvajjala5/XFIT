@@ -289,7 +289,7 @@ export default function FocusMode() {
   return (
     <div className="mx-auto w-full max-w-xl space-y-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-6">
       <header className="relative flex items-center justify-center">
-        <Link to="/profile" aria-label="Back to Profile" className="icon-button absolute left-0 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+        <Link to="/profile" aria-label="Back to Profile" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div className="min-w-0 px-12 text-center">
