@@ -255,9 +255,15 @@ export function PageTour({ steps, onClose, onStepChange }) {
 
     // Cross-page stops (step.path): navigate first; the 300ms poll
     // re-measures and spotlights the anchor once the page renders it.
-    if (step.path && `${location.pathname}${location.search}` !== step.path) {
-      navigate(step.path, { replace: true });
-      return;
+    // Query-less paths compare by pathname only — otherwise activator
+    // clicks that set search params (e.g. ?tab=nutrition) look like a
+    // mismatch and the navigation below strips them right back off.
+    if (step.path) {
+      const here = step.path.includes('?') ? `${location.pathname}${location.search}` : location.pathname;
+      if (here !== step.path) {
+        navigate(step.path, { replace: true });
+        return;
+      }
     }
 
     setHasNext(nextCandidate(stepIndex + 1) !== -1);
@@ -308,7 +314,11 @@ export function PageTour({ steps, onClose, onStepChange }) {
         // Click each activator at most once per step attempt: plain
         // buttons (e.g. "Log Food" opening a dialog) have no aria state,
         // so re-clicking every poll would toggle their dialog open/shut.
-        if (clickedSet.has(sel)) continue;
+        // Stateful tab/toggle activators are exempt — their aria guard
+        // above already prevents toggling, and they may need a re-click
+        // if an earlier state change was undone.
+        const isStateful = el.hasAttribute('aria-selected') || el.hasAttribute('aria-expanded');
+        if (!isStateful && clickedSet.has(sel)) continue;
         try { el.click(); clickedAny = true; clickedSet.add(sel); } catch { /* ignore */ }
       }
       if (clickedAny) clickedForStep.current.set(stepIndex, clickedSet);
