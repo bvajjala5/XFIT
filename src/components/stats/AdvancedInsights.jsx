@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore/lite';
-import { Crown, Download, Lock, TrendingUp } from 'lucide-react';
+import { Crown, Download, Lock, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { db } from '@/lib/firestore';
 import { useAuth } from '@/lib/AuthContext';
 import { coerceDate } from '@/lib/workoutLogs';
@@ -68,6 +68,7 @@ export default function AdvancedInsights({ logs = [] }) {
   const plan = useProPlan();
   const isPro = plan?.plan === 'pro';
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [chartWindow, setChartWindow] = useState(0); // 0 = most recent 14 days
   const [nowMs] = useState(() => Date.now());
 
   const { data: checkins = [], isLoading } = useQuery({
@@ -196,42 +197,61 @@ export default function AdvancedInsights({ logs = [] }) {
 
   const readinessByDate = new Map(analysis.readiness.map((e) => [e.date, e.value]));
   const todayKey = localDateStr(new Date(nowMs));
-  const daySlots = Array.from({ length: 90 }, (_, i) => {
-    const key = localDateStr(new Date(nowMs - (89 - i) * 24 * 60 * 60 * 1000));
-    return { key, value: readinessByDate.get(key) ?? null, isToday: key === todayKey };
+  const CHART_PAGE_DAYS = 14;
+  const chartPages = Math.ceil(90 / CHART_PAGE_DAYS);
+  const pageEnd = 90 - chartWindow * CHART_PAGE_DAYS;
+  const pageStart = Math.max(0, pageEnd - CHART_PAGE_DAYS);
+  const daySlots = Array.from({ length: pageEnd - pageStart }, (_, i) => {
+    const key = localDateStr(new Date(nowMs - (pageEnd - 1 - i) * 24 * 60 * 60 * 1000));
+    return {
+      key,
+      value: readinessByDate.get(key) ?? null,
+      isToday: key === todayKey,
+      label: new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' }),
+    };
   });
 
   const chart = (
     <div>
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold">Readiness — last 90 days</p>
-        {analysis.avgReadiness != null && (
-          <p className="text-[11px] text-muted-foreground">avg {analysis.avgReadiness}/100 · {analysis.readiness.length} check-ins</p>
-        )}
+        <div className="flex items-center gap-1.5">
+          {analysis.avgReadiness != null && (
+            <p className="mr-1 hidden text-[11px] text-muted-foreground min-[420px]:block">avg {analysis.avgReadiness}/100 · {analysis.readiness.length} check-ins</p>
+          )}
+          <button type="button" aria-label="Show earlier days" disabled={pageStart === 0}
+            onClick={() => setChartWindow((w) => Math.min(chartPages - 1, w + 1))}
+            className="icon-button flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-40">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button type="button" aria-label="Show newer days" disabled={chartWindow === 0}
+            onClick={() => setChartWindow((w) => Math.max(0, w - 1))}
+            className="icon-button flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-40">
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
       {analysis.readiness.length ? (
         <>
-          <div className="mt-2 flex items-end gap-[2px]" role="img" aria-label={`Readiness over the last 90 days, average ${analysis.avgReadiness} of 100`}>
+          <div key={chartWindow} className="mt-2 flex items-end gap-[3px]" role="img" aria-label={`Readiness ${fmtDay(daySlots[0]?.key || '')} to ${fmtDay(daySlots[daySlots.length - 1]?.key || '')}, average ${analysis.avgReadiness} of 100`}>
             {daySlots.map((slot, i) => (
               <div key={slot.key} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                <span className={`h-3 text-[8px] font-semibold tabular-nums ${slot.isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{i >= 83 && slot.value != null ? slot.value : ''}</span>
+                <span className={`h-3 text-[9px] font-semibold tabular-nums ${slot.isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{slot.value ?? '\u2013'}</span>
                 <div
                   title={slot.value != null ? `${fmtDay(slot.key)}: readiness ${slot.value}` : `${fmtDay(slot.key)}: no check-in`}
                   className={`flex h-14 w-full items-end overflow-hidden rounded-md bg-secondary/50 ${slot.isToday ? 'ring-1 ring-primary/50' : ''}`}
                 >
                   {slot.value != null && (
-                    <div className={`w-full rounded-md ${bandCls(slot.value)}`} style={{ height: `${Math.max(10, slot.value)}%` }} />
+                    <div className={`adv-bar-fill w-full rounded-md ${bandCls(slot.value)}`} style={{ height: `${Math.max(10, slot.value)}%`, animationDelay: `${i * 45}ms` }} />
                   )}
                 </div>
-                <span className={`h-3 text-[8px] ${slot.isToday ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>{slot.isToday ? 'Today' : ''}</span>
+                <span className={`h-3 text-[9px] ${slot.isToday ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>{slot.isToday ? 'Today' : slot.label}</span>
               </div>
             ))}
           </div>
-          <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
-            <span>{fmtDay(daySlots[0].key)}</span>
-            <span>dashed line = your average</span>
-            <span>Today</span>
-          </div>
+          <p className="mt-1 text-center text-[10px] text-muted-foreground">
+            {fmtDay(daySlots[0].key)} \u2013 {fmtDay(daySlots[daySlots.length - 1].key)}
+          </p>
         </>
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">No check-ins in the last 90 days yet — complete a few daily check-ins and your trend appears here.</p>
@@ -334,7 +354,7 @@ export default function AdvancedInsights({ logs = [] }) {
   );
 
   return (
-    <GlassCard className="space-y-4">
+    <GlassCard data-tour="advanced-insights" className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-bold">
           <Crown className="h-4 w-4 text-amber-500" aria-hidden="true" /> Advanced insights

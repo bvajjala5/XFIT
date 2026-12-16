@@ -384,7 +384,7 @@ export default function Profile() {
   return (
     <div className="overflow-x-hidden p-4 md:p-8 max-w-2xl mx-auto space-y-6">
       <div className="text-center space-y-3">
-        <div className="relative mx-auto h-20 w-20">
+        <div className="relative mx-auto h-20 w-20" data-tour="pro-crown">
           <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-primary/20">
             {userData?.profile_picture ? <img src={avatarImageUrl(userData.profile_picture)} alt="Profile" className="h-full w-full object-cover" referrerPolicy="no-referrer"/> : <User className="w-8 h-8 text-accent-ink"/>}
           </div>
@@ -412,7 +412,7 @@ export default function Profile() {
           <GlassCard className="text-center"><Flame className="w-4 h-4 text-accent-ink mx-auto mb-1"/><div className="text-xl font-bold">{totalCals}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
         </div>
       </div>
-      <GlassCard id="subscription" className="scroll-mt-24 space-y-2">
+      <GlassCard id="subscription" data-tour="pro-subscription" className="scroll-mt-24 space-y-2">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2"><Crown className="w-4 h-4 text-accent-ink" /> Subscription</p>
         {plan === null ? (
           <p className="text-sm text-muted-foreground">Checking your plan…</p>

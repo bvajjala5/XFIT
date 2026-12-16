@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 /**
  * Guided tours: the Uttar AI emblem "flies" from point to point, spotlighting
@@ -180,6 +181,8 @@ function rectsEqual(a, b) {
 
 export function PageTour({ steps, onClose }) {
   const reduceMotion = useReducedMotion();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState(null);
   // While the check-in sheet is open, the tour steps aside instead of covering
@@ -246,6 +249,13 @@ export function PageTour({ steps, onClose }) {
     if (!step) return;
     if (failedSteps.current.has(stepIndex)) return;
 
+    // Cross-page stops (step.path): navigate first; the 300ms poll
+    // re-measures and spotlights the anchor once the page renders it.
+    if (step.path && `${location.pathname}${location.search}` !== step.path) {
+      navigate(step.path, { replace: true });
+      return;
+    }
+
     setHasNext(nextCandidate(stepIndex + 1) !== -1);
     syncDots(stepIndex);
 
@@ -303,7 +313,7 @@ export function PageTour({ steps, onClose }) {
     // Already on last shown step, or nothing was ever shown.
     if (prevShown >= 0) return;
     onClose();
-  }, [stepIndex, steps, onClose, reduceMotion, nextCandidate, syncDots, rect]);
+  }, [stepIndex, steps, onClose, reduceMotion, nextCandidate, syncDots, rect, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(measure);
@@ -428,7 +438,7 @@ export function PageTour({ steps, onClose }) {
                 onClick={next}
                 className="inline-flex min-h-[36px] items-center gap-0.5 rounded-xl primary-gradient px-3 text-xs font-semibold text-primary-foreground transition-transform active:scale-95"
               >
-                {last ? 'Start exploring' : 'Next'} <ChevronRight className="h-3.5 w-3.5" />
+                {last ? (step.doneLabel || 'Start exploring') : 'Next'} <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>

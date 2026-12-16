@@ -19,6 +19,43 @@ const BENEFITS = [
   'Gold crown on your avatar',
 ];
 
+export const PRO_TOUR_STEPS = [
+  {
+    path: '/profile',
+    selector: '[data-tour="pro-subscription"]',
+    title: 'Your plan lives here',
+    text: 'Free is 50 AI credits a day. Pro is 500 a day \u2014 and when AI gets busy, Pro goes through first. Your end date and days left show right here.',
+  },
+  {
+    path: '/profile',
+    selector: '[data-tour="pro-crown"]',
+    title: 'The gold crown',
+    text: 'Pro members wear this little crown on their avatar everywhere in the app \u2014 a small flex for keeping the habit going.',
+  },
+  {
+    path: '/insights?view=stats',
+    selector: '[data-tour="advanced-insights"]',
+    activate: '[data-tour-tab="insights-stats"]',
+    title: 'Advanced Insights (Pro)',
+    text: '90-day readiness trends, pattern correlations, strain balance, recovery window, consistency, top PRs and a CSV report export. Free accounts see a locked preview here.',
+  },
+  {
+    path: '/insights',
+    selector: '[data-tour="nutrition-tab"]',
+    activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="nutrition"]'],
+    title: 'AI meal-photo logging',
+    text: 'Tap Add food, then \u201cLog from a photo\u201d \u2014 snap a plate and Uttar AI fills in the foods and macros for you to review. Every snap counts as one credit.',
+  },
+  {
+    path: '/workouts',
+    selector: '[data-tour="workout-card"]',
+    activate: '[data-tour="browse-toggle"]',
+    title: 'Camera form-check',
+    text: 'Open any workout and start it, then use the camera form-check to count reps and check your form. Pro gets priority access and a much bigger daily pool for this.',
+    doneLabel: 'Back to Pro',
+  },
+];
+
 /**
  * Full-screen "coming soon" Uttar Pro paywall, opened from the Profile
  * Subscription card. No payment exists in this build: subscribe stays
@@ -48,15 +85,7 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
     try { sessionStorage.setItem('xfit_paywall_return', String(Date.now())); } catch { /* ignore */ }
     onClose();
     setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('xfit:open-ai', {
-        detail: {
-          prefill: {
-            prompt: 'I\u2019m looking at the Uttar Pro coming-soon paywall. Show me around: explain each Pro feature (my plan and credits, priority access when AI is busy, camera form-check and rep counting, AI meal-photo logging, Advanced Insights, and progress-photo feedback) and exactly where to find it in the app. Keep it concise \u2014 one short bullet per feature, with buttons to jump to each screen.',
-            mode: 'chat',
-            autoSend: true,
-          },
-        },
-      }));
+      window.dispatchEvent(new CustomEvent('xfit:show-tour', { detail: { steps: PRO_TOUR_STEPS } }));
     }, 350);
   };
 

@@ -363,6 +363,18 @@ html.theme-transition *::after {
   transform-origin: 50% 50%;
   animation: brand-u-spin 1.5s linear infinite;
 }
+@keyframes adv-bar-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.adv-bar-fill {
+  animation: adv-bar-grow 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: bottom;
+}
+@media (prefers-reduced-motion: reduce) {
+  .adv-bar-fill { animation: none; }
+}
+
 @keyframes brand-u-spin {
   to { transform: rotate(360deg); }
 }

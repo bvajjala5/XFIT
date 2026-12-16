@@ -68,9 +68,31 @@ export default function AppLayout() {
     return () => window.removeEventListener('xfit:open-ai', onOpenAI);
   }, [openAI]);
 
+
   // Long-press the Uttar AI icon to tour the current tab. On pages without
   // tour stops, open Uttar AI with a contextual "explain this screen" ask.
   const [helpSteps, setHelpSteps] = useState(null);
+  // Guided "show me around" tours can be launched from anywhere (e.g. the
+  // Pro paywall) by dispatching xfit:show-tour with { detail: { steps } }.
+  useEffect(() => {
+    const onShowTour = (event) => {
+      const steps = event.detail?.steps;
+      if (Array.isArray(steps) && steps.length) setHelpSteps(steps);
+    };
+    window.addEventListener('xfit:show-tour', onShowTour);
+    return () => window.removeEventListener('xfit:show-tour', onShowTour);
+  }, []);
+
+  // Closing a tour that was launched with a pending paywall return (the
+  // Pro features tour) navigates back to Profile, whose mount effect then
+  // reopens the paywall.
+  const closeHelpTour = useCallback(() => {
+    setHelpSteps(null);
+    try {
+      const at = Number(sessionStorage.getItem('xfit_paywall_return') || 0);
+      if (at && Date.now() - at < 10 * 60 * 1000) navigate('/profile');
+    } catch { /* ignore */ }
+  }, [navigate]);
   // Solid bottom strip only on 3-button navigation phones; gesture
   // phones and iOS keep their clean transparent bar area.
   const [threeButtonNav, setThreeButtonNav] = useState(false);
@@ -265,7 +287,7 @@ export default function AppLayout() {
       {threeButtonNav && <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-background" style={{ height: 'var(--safe-bottom)' }} />}
       <InstallBanner />
       <UttarAILauncher open={aiOpen} onOpenChange={onAIOpenChange} activeTab={activeTab} aiActive={aiOpen} prefill={aiPrefill} />
-      {helpSteps && <PageTour steps={helpSteps} onClose={() => setHelpSteps(null)} />}
+      {helpSteps && <PageTour steps={helpSteps} onClose={closeHelpTour} />}
       {/* Desktop sidebar */}
       <nav aria-label="Main navigation" className="hidden md:flex fixed left-[max(1rem,var(--safe-left))] top-[max(1rem,var(--safe-top))] bottom-[max(1rem,var(--safe-bottom))] w-[76px] flex-col items-center gap-2 overflow-y-auto scrollbar-none rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
         <button
