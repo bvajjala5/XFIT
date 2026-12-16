@@ -5,6 +5,7 @@ import AppLayout from '@/components/layout/AppLayout'
 import ScrollToTop from '@/components/layout/ScrollToTop'
 import NotFound from '@/components/shared/NotFound'
 import ProfileSheet from '@/components/layout/ProfileSheet'
+import { TourHost } from '@/components/home/GuidedTour';
 import Login from '@/pages/Login'
 import Landing from '@/pages/Landing'
 import BrandLoader from '@/components/brand/BrandLoader'
@@ -211,6 +212,7 @@ export default function App() {
           } />
         </Routes>
       )}
+      <TourHost />
     </>
   )
 }

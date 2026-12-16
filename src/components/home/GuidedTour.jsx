@@ -449,6 +449,38 @@ export function PageTour({ steps, onClose }) {
   );
 }
 
+/** Always-mounted tour host (App root). AppLayout can be absent on direct
+ * /profile loads (no background route), which previously left tours
+ * launched from the Profile sheet with no listener and no renderer. */
+export function TourHost() {
+  const navigate = useNavigate();
+  const [steps, setSteps] = useState(null);
+  const returnPaywallAtRef = useRef(0);
+
+  useEffect(() => {
+    const onShowTour = (event) => {
+      const next = event.detail?.steps;
+      if (event.detail?.returnToPaywall) returnPaywallAtRef.current = Date.now();
+      if (Array.isArray(next) && next.length) setSteps(next);
+    };
+    window.addEventListener('xfit:show-tour', onShowTour);
+    return () => window.removeEventListener('xfit:show-tour', onShowTour);
+  }, []);
+
+  const close = useCallback(() => {
+    setSteps(null);
+    const at = returnPaywallAtRef.current;
+    returnPaywallAtRef.current = 0;
+    if (at && Date.now() - at < 10 * 60 * 1000) {
+      navigate('/profile');
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('xfit:reopen-paywall')), 650);
+    }
+  }, [navigate]);
+
+  if (!steps) return null;
+  return <PageTour steps={steps} onClose={close} />;
+}
+
 /** First-run Home tour: arms shortly after mount, once per device. */
 export default function GuidedTour({ onClose }) {
   const [armed, setArmed] = useState(false);
