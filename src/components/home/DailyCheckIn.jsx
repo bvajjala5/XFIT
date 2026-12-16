@@ -53,6 +53,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
   const dragControls = useDragControls()
   const [sleepHours, setSleepHours] = useState(7.5)
   const [sleepTouched, setSleepTouched] = useState(false)
+  const sleepTouchedRef = useRef(false)
   const [sleepFeel, setSleepFeel] = useState(null)
   const [energy, setEnergy] = useState(null)
   const [food, setFood] = useState(null)
@@ -76,14 +77,16 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
         const snap = await getDoc(doc(db, 'users', userId, 'checkins', localDateStr()));
         if (cancelled || !snap.exists()) return;
         const d = snap.data() || {};
-        if (typeof d.sleepHours === 'number') { setSleepHours(d.sleepHours); setSleepTouched(true); }
-        if (Number.isInteger(d.sleepFeel)) setSleepFeel(d.sleepFeel);
-        if (Number.isInteger(d.energy)) setEnergy(d.energy);
-        if (d.nutritionOnTrack) setFood(d.nutritionOnTrack);
-        if (Number.isInteger(d.soreness)) setSoreness(d.soreness);
-        if (Number.isInteger(d.stress)) setStress(d.stress);
-        if (typeof d.jointPain === 'boolean') setJointPain(d.jointPain);
-        if (typeof d.hydrationGlasses === 'number') setWater(d.hydrationGlasses);
+        // Functional guards: never overwrite an answer the user just tapped
+        // while this fetch was in flight.
+        if (typeof d.sleepHours === 'number' && !sleepTouchedRef.current) { setSleepHours(d.sleepHours); setSleepTouched(true); sleepTouchedRef.current = true }
+        if (Number.isInteger(d.sleepFeel)) setSleepFeel((prev) => prev ?? d.sleepFeel);
+        if (Number.isInteger(d.energy)) setEnergy((prev) => prev ?? d.energy);
+        if (d.nutritionOnTrack) setFood((prev) => prev ?? d.nutritionOnTrack);
+        if (Number.isInteger(d.soreness)) setSoreness((prev) => prev ?? d.soreness);
+        if (Number.isInteger(d.stress)) setStress((prev) => prev ?? d.stress);
+        if (typeof d.jointPain === 'boolean') setJointPain((prev) => prev || d.jointPain)
+        if (typeof d.hydrationGlasses === 'number') setWater((prev) => prev || d.hydrationGlasses);
       } catch { /* start blank */ }
     })();
     return () => { cancelled = true; };
@@ -260,7 +263,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
                 </div>
                 <Row title="Sleep" hint={sleepTouched ? `${sleepHours} h` : 'Slide to set hours'}>
                   <input type="range" min="3" max="12" step="0.5" value={sleepHours} aria-label="Hours slept"
-                    onChange={(e) => { setSleepHours(Number(e.target.value)); setSleepTouched(true) }}
+                    onChange={(e) => { setSleepHours(Number(e.target.value)); setSleepTouched(true); sleepTouchedRef.current = true }}
                     className="w-full accent-[hsl(var(--primary))] h-8" />
                   <div className="flex gap-1.5">
                     {SLEEP_FEEL.map(([Icon, l], i) => (
