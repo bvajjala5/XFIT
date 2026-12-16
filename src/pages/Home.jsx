@@ -350,7 +350,7 @@ export default function Home() {
       {currentPopup === null && !showOnboarding && (
         <GuidedTour onClose={() => setCurrentPopup(computeNextPopup('checkin', user?.uid))} />
       )}
-      <WeeklyRecap logs={logs} />
+      <WeeklyRecap logs={logs} userData={userDoc} />
       <NotificationSetup userId={user?.uid} open={currentPopup === 'notifications'} onDismiss={() => advancePopup('notifications')} />
 
       {/* Greeting + quote. The quote sits under the name so the right side of

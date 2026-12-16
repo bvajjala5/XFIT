@@ -6,6 +6,14 @@ import { db } from '@/lib/firestore';
 import { useAuth } from '@/lib/AuthContext';
 import { coerceDate } from '@/lib/workoutLogs';
 import { localDateStr } from '@/lib/utils';
+import {
+  consistencyAndSpacing,
+  correlationPatterns,
+  leadingInt,
+  readinessAfterVolume,
+  recoveryWindow,
+  workloadRatio,
+} from '@/lib/advancedInsightsCalc';
 import useProPlan from '@/hooks/useProPlan';
 import GlassCard from '@/components/shared/GlassCard';
 import { Button } from '@/components/ui/button';
@@ -18,36 +26,41 @@ const BAND_FILL = [
 ];
 const bandCls = (value) => BAND_FILL.find((b) => value >= b.min).cls;
 
-function pearson(pairs) {
-  const n = pairs.length;
-  if (n < 8) return null;
-  const meanX = pairs.reduce((s, p) => s + p[0], 0) / n;
-  const meanY = pairs.reduce((s, p) => s + p[1], 0) / n;
-  let num = 0;
-  let denX = 0;
-  let denY = 0;
-  for (const [x, y] of pairs) {
-    num += (x - meanX) * (y - meanY);
-    denX += (x - meanX) ** 2;
-    denY += (y - meanY) ** 2;
-  }
-  if (!denX || !denY) return null;
-  return { r: num / Math.sqrt(denX * denY), n };
-}
-
-function leadingInt(value) {
-  const match = String(value ?? '').match(/\d+(\.\d+)?/);
-  return match ? Number(match[0]) : 0;
-}
-
 function csvCell(value) {
   const text = String(value ?? '');
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+function InsightRow({ label, value, pill, detail }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-secondary/40 p-3">
+      <div className="min-w-0">
+        <p className="text-[11px] font-semibold text-muted-foreground">{label}</p>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{detail}</p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="text-lg font-black tabular-nums leading-tight">{value}</p>
+        {pill && (
+          <span className="mt-1 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-accent-ink">
+            {pill}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const ACWR_ZONES = {
+  optimal: 'Optimal zone',
+  caution: 'Caution',
+  overreaching: 'Overreaching',
+  building: 'Building back',
+  insufficient: 'Needs history',
+};
+
 /**
- * Pro-tier analytics layer (Stats tab): 90-day readiness trend and
- * correlations, training volume, top PRs, and a CSV report export.
+ * Pro-tier analytics layer (Stats tab). All formulas live in
+ * advancedInsightsCalc.js (unit-tested); this component only renders.
  * Free users see a locked teaser — existing basic stats stay free.
  */
 export default function AdvancedInsights({ logs = [] }) {
@@ -72,52 +85,54 @@ export default function AdvancedInsights({ logs = [] }) {
   });
 
   const analysis = useMemo(() => {
+    const now = new Date(nowMs);
     const readiness = checkins
       .filter((c) => Number.isFinite(Number(c.readiness)))
       .map((c) => ({ date: c.date || c.id, value: Math.round(Number(c.readiness)) }))
       .sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
-    const correlations = [];
-    const sleepPairs = checkins
-      .filter((c) => Number.isFinite(Number(c.readiness)) && Number.isFinite(Number(c.sleepHours)))
-      .map((c) => [Number(c.readiness), Number(c.sleepHours)]);
-    const sleepCorr = pearson(sleepPairs);
-    if (sleepCorr) correlations.push({ label: 'sleep', ...sleepCorr });
-    const energyPairs = checkins
-      .filter((c) => Number.isFinite(Number(c.readiness)) && Number.isFinite(Number(c.energy)))
-      .map((c) => [Number(c.readiness), Number(c.energy)]);
-    const energyCorr = pearson(energyPairs);
-    if (energyCorr) correlations.push({ label: 'morning energy rating', ...energyCorr });
-    correlations.sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
-
     const cutoff30 = nowMs - 30 * 24 * 60 * 60 * 1000;
     let minutes30 = 0;
     let reps30 = 0;
-    let tonnage30 = 0;
     let workouts30 = 0;
     const prByExercise = new Map();
     for (const log of logs || []) {
       const when = coerceDate(log?.completedDate || log?.completedAt || log?.createdAt);
-      const in30 = when && when.getTime() >= cutoff30;
-      if (in30) {
-        workouts30 += 1;
-        minutes30 += (Number(log?.duration_seconds) || 0) / 60;
-        for (const set of Array.isArray(log?.sets) ? log.sets : []) {
-          const reps = leadingInt(set?.reps);
-          const weight = Number(set?.weight) || 0;
-          reps30 += reps;
-          tonnage30 += reps * weight;
-          const name = String(set?.exercise || '').trim();
-          if (name) {
-            const cur = prByExercise.get(name) || { name, maxWeight: 0, maxReps: 0 };
-            if (weight > cur.maxWeight) cur.maxWeight = weight;
-            if (set?.mode === 'reps' && reps > cur.maxReps) cur.maxReps = reps;
-            prByExercise.set(name, cur);
-          }
+      if (!when || when.getTime() < cutoff30) continue;
+      workouts30 += 1;
+      minutes30 += (Number(log?.duration_seconds) || 0) / 60;
+      for (const set of Array.isArray(log?.sets) ? log.sets : []) {
+        const reps = leadingInt(set?.reps);
+        const weight = Number(set?.weight) || 0;
+        reps30 += reps;
+        const name = String(set?.exercise || '').trim();
+        if (name) {
+          const cur = prByExercise.get(name) || { name, maxWeight: 0, maxReps: 0 };
+          if (weight > cur.maxWeight) cur.maxWeight = weight;
+          if (set?.mode === 'reps' && reps > cur.maxReps) cur.maxReps = reps;
+          prByExercise.set(name, cur);
         }
       }
     }
     const topPrs = [...prByExercise.values()]
+      .filter((pr) => pr.maxWeight > 0 || pr.maxReps > 0)
+      .sort((a, b) => (b.maxWeight - a.maxWeight) || (b.maxReps - a.maxReps))
+      .slice(0, 5);
+    // PRs should consider all history, not only the last 30 days: rescan all logs.
+    const allPrs = new Map();
+    for (const log of logs || []) {
+      for (const set of Array.isArray(log?.sets) ? log.sets : []) {
+        const name = String(set?.exercise || '').trim();
+        if (!name) continue;
+        const reps = leadingInt(set?.reps);
+        const weight = Number(set?.weight) || 0;
+        const cur = allPrs.get(name) || { name, maxWeight: 0, maxReps: 0 };
+        if (weight > cur.maxWeight) cur.maxWeight = weight;
+        if (set?.mode === 'reps' && reps > cur.maxReps) cur.maxReps = reps;
+        allPrs.set(name, cur);
+      }
+    }
+    const topPrsAllTime = [...allPrs.values()]
       .filter((pr) => pr.maxWeight > 0 || pr.maxReps > 0)
       .sort((a, b) => (b.maxWeight - a.maxWeight) || (b.maxReps - a.maxReps))
       .slice(0, 5);
@@ -126,7 +141,19 @@ export default function AdvancedInsights({ logs = [] }) {
       ? Math.round(readiness.reduce((s, e) => s + e.value, 0) / readiness.length)
       : null;
 
-    return { readiness, correlations, workouts30, minutes30: Math.round(minutes30), reps30, tonnage30: Math.round(tonnage30), topPrs, avgReadiness };
+    return {
+      readiness,
+      avgReadiness,
+      correlations: correlationPatterns(checkins),
+      volumeInsight: readinessAfterVolume(checkins, logs),
+      acwr: workloadRatio(logs, now),
+      recovery: recoveryWindow(checkins, logs, now),
+      consistency: consistencyAndSpacing(checkins, logs, now),
+      workouts30,
+      minutes30: Math.round(minutes30),
+      reps30,
+      topPrs: topPrsAllTime.length ? topPrsAllTime : topPrs,
+    };
   }, [checkins, logs, nowMs]);
 
   const exportCsv = () => {
@@ -162,6 +189,11 @@ export default function AdvancedInsights({ logs = [] }) {
     URL.revokeObjectURL(url);
   };
 
+  const fmtDay = (key) => {
+    const d = new Date(`${key}T12:00:00`);
+    return Number.isNaN(d.getTime()) ? key : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  };
+
   const chart = (
     <div>
       <div className="flex items-baseline justify-between gap-2">
@@ -171,25 +203,57 @@ export default function AdvancedInsights({ logs = [] }) {
         )}
       </div>
       {analysis.readiness.length ? (
-        <svg viewBox="0 0 300 64" preserveAspectRatio="none" className="mt-2 h-16 w-full" role="img" aria-label={`Readiness trend over the last 90 days, average ${analysis.avgReadiness} of 100`}>
-          {analysis.readiness.map((entry, i) => {
-            const h = Math.max(3, entry.value * 0.6);
-            const w = Math.max(1, 300 / analysis.readiness.length - 0.6);
-            return <rect key={`${entry.date}-${i}`} x={i * (300 / analysis.readiness.length)} y={64 - h} width={w} height={h} rx={0.8} fill="currentColor" className={bandCls(entry.value)} />;
-          })}
-          {analysis.avgReadiness != null && (
-            <line x1="0" x2="300" y1={64 - analysis.avgReadiness * 0.6} y2={64 - analysis.avgReadiness * 0.6} stroke="currentColor" strokeWidth="0.7" strokeDasharray="3 3" className="text-muted-foreground" />
-          )}
-        </svg>
+        <>
+          <svg viewBox="0 0 300 64" preserveAspectRatio="none" className="mt-2 h-16 w-full" role="img" aria-label={`Readiness trend over the last 90 days, average ${analysis.avgReadiness} of 100`}>
+            {analysis.readiness.map((entry, i) => {
+              const h = Math.max(3, entry.value * 0.6);
+              const w = Math.max(1, 300 / analysis.readiness.length - 0.6);
+              return (
+                <rect key={`${entry.date}-${i}`} x={i * (300 / analysis.readiness.length)} y={64 - h} width={w} height={h} rx={0.8} fill="currentColor" className={bandCls(entry.value)}>
+                  <title>{`${fmtDay(entry.date)}: readiness ${entry.value}`}</title>
+                </rect>
+              );
+            })}
+            {analysis.avgReadiness != null && (
+              <line x1="0" x2="300" y1={64 - analysis.avgReadiness * 0.6} y2={64 - analysis.avgReadiness * 0.6} stroke="currentColor" strokeWidth="0.7" strokeDasharray="3 3" className="text-muted-foreground" />
+            )}
+          </svg>
+          <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+            <span>{fmtDay(analysis.readiness[0].date)}</span>
+            <span>dashed line = your average</span>
+            <span>Today</span>
+          </div>
+        </>
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">No check-ins in the last 90 days yet — complete a few daily check-ins and your trend appears here.</p>
       )}
     </div>
   );
 
+  const v = analysis.volumeInsight;
+  const volumeBanner = v && (
+    <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed">
+      <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+      <span>
+        {v.diff > 0 ? (
+          <>Your readiness <strong>drops {v.pct}%</strong> the day after high-volume sessions (avg {v.highAvg} vs {v.moderateAvg} after moderate days) — consider lighter mobility work after heavy volume days.</>
+        ) : v.diff < 0 ? (
+          <>Your readiness holds up well after heavy days (avg {v.highAvg} vs {v.moderateAvg} after moderate days) — recovery is keeping pace.</>
+        ) : (
+          <>Readiness is about the same after heavy and moderate days in your data (avg {v.highAvg}) — volume alone isn&rsquo;t dragging you down.</>
+        )}
+      </span>
+    </div>
+  );
+
+  const acwr = analysis.acwr;
+  const recovery = analysis.recovery;
+  const consistency = analysis.consistency;
+
   const body = (
     <>
       {chart}
+      {volumeBanner}
       {analysis.correlations.length > 0 && (
         <div className="space-y-1">
           <p className="text-sm font-semibold">Patterns spotted</p>
@@ -197,12 +261,36 @@ export default function AdvancedInsights({ logs = [] }) {
             <p key={c.label} className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
               <TrendingUp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" aria-hidden="true" />
               <span>
-                Readiness tracks with <span className="font-semibold text-foreground">{c.label}</span> across {c.n} check-ins (correlation {c.r.toFixed(2)}). Correlation isn't causation — just a pattern in your data.
+                Readiness tracks with <span className="font-semibold text-foreground">{c.label}</span> across {c.n} check-ins (correlation {c.r.toFixed(2)}). Correlation isn&rsquo;t causation — just a pattern in your data.
               </span>
             </p>
           ))}
         </div>
       )}
+      <div className="space-y-2">
+        <InsightRow
+          label="Strain balance (7d vs 28d)"
+          value={acwr.ratio != null ? `${acwr.ratio}x` : '—'}
+          pill={ACWR_ZONES[acwr.zone]}
+          detail={acwr.ratio != null
+            ? `Last 7 days: ${acwr.acute} min vs your usual ${acwr.chronicWeekly} min/week. Sweet spot is 0.8–1.3x; above 1.5x signals overreaching.`
+            : `Log workouts for a few weeks and your strain balance appears here (last 7 days vs your 28-day baseline).`}
+        />
+        <InsightRow
+          label="Recovery window"
+          value={{ peak: 'Peak window', deload: 'Deload', easy: 'Easy day', steady: 'Moderate', unknown: '\u2014' }[recovery.status] || '—'}
+          pill={recovery.gainPct != null && recovery.gainPct > 0 ? `+${recovery.gainPct}% after rest` : null}
+          detail={recovery.detail}
+        />
+        <InsightRow
+          label="Consistency (28d)"
+          value={`${consistency.score}/100`}
+          pill={consistency.spacing ? `${consistency.spacing.diff > 0 ? '+' : ''}${consistency.spacing.diff} pts spaced` : null}
+          detail={consistency.spacing
+            ? `Your readiness averages ${consistency.spacing.spacedAvg} on strength days spaced 48h+ apart vs ${consistency.spacing.closeAvg} when closer together.`
+            : `${consistency.activeDays} of the last 28 days had a check-in or workout. Space strength days 48h apart — the pattern shows after a few weeks of data.`}
+        />
+      </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         {[
           ['Workouts (30d)', analysis.workouts30],
@@ -262,7 +350,7 @@ export default function AdvancedInsights({ logs = [] }) {
             </span>
             <p className="text-sm font-bold">Advanced Insights is a Pro feature</p>
             <p className="max-w-xs text-[11px] leading-relaxed text-muted-foreground">
-              90-day readiness trends, pattern correlations, volume &amp; PR analytics, and report export.
+              90-day readiness trends, pattern correlations, strain balance, and report export.
             </p>
             <Button type="button" size="sm" className="mt-1 rounded-xl" onClick={() => setPaywallOpen(true)}>
               <Crown className="h-3.5 w-3.5" /> See Uttar Pro
