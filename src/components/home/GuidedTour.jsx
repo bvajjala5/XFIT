@@ -368,7 +368,11 @@ export function PageTour({ steps, onClose, onStepChange }) {
   const step = steps[stepIndex];
   if (!step) return null;
 
-  const last = !hasNext;
+  // Declared cross-page stops ahead count as "there is a next step" even
+  // when they are not candidates from this page yet (their anchors live
+  // on the destination page) — otherwise the button flips to the final
+  // label one stop early and the remaining stops become unreachable.
+  const last = !hasNext && !steps.slice(stepIndex + 1).some((s) => s.path);
   const next = () => {
     if (last) { onClose(); return; }
     const i = nextCandidate(stepIndex + 1);
