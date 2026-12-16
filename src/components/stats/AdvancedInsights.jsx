@@ -21,9 +21,9 @@ import { Button } from '@/components/ui/button';
 import ProPaywallSheet from '@/components/profile/ProPaywallSheet';
 
 const BAND_FILL = [
-  { min: 75, cls: 'text-emerald-400' },
-  { min: 50, cls: 'text-amber-400' },
-  { min: -Infinity, cls: 'text-rose-400' },
+  { min: 75, cls: 'bg-emerald-400' },
+  { min: 50, cls: 'bg-amber-400' },
+  { min: -Infinity, cls: 'bg-rose-400' },
 ];
 const bandCls = (value) => BAND_FILL.find((b) => value >= b.min).cls;
 
@@ -209,15 +209,10 @@ export default function AdvancedInsights({ logs = [] }) {
   // day is always the first bar you see without touching the arrows.
   // On the latest window, trim leading (oldest) empty days so sparse
   // histories look full immediately.
-  const displaySlots = (() => {
-    const trimmed = chartWindow !== 0
-      ? chronologicalSlots
-      : (() => {
-          const firstFilled = chronologicalSlots.findIndex((slot) => slot.value != null);
-          return firstFilled > 0 ? chronologicalSlots.slice(firstFilled) : chronologicalSlots;
-        })();
-    return [...trimmed].reverse();
-  })();
+  // Fixed 14 narrow slots (like the readiness card), newest first.
+  // Sparse histories simply show faint empty tracks on the right —
+  // trimming would stretch the few real bars across the whole card.
+  const displaySlots = [...chronologicalSlots].reverse();
 
   const chart = (
     <div>
@@ -242,9 +237,9 @@ export default function AdvancedInsights({ logs = [] }) {
       </div>
       {analysis.readiness.length ? (
         <>
-          <div key={chartWindow} className="mt-2 flex items-end gap-[3px]" role="img" aria-label={`Readiness chart, newest first. Today: ${displaySlots.find((s2) => s2.isToday)?.value ?? 'no check-in'}, average ${analysis.avgReadiness} of 100`}>
+          <div key={chartWindow} className="mt-2 flex items-end justify-center gap-[3px]" role="img" aria-label={`Readiness chart, newest first. Today: ${displaySlots.find((s2) => s2.isToday)?.value ?? 'no check-in'}, average ${analysis.avgReadiness} of 100`}>
             {displaySlots.map((slot, i) => (
-              <div key={slot.key} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+              <div key={slot.key} className="flex w-6 flex-col items-center gap-1">
                 <span className={`h-3 text-[9px] font-semibold tabular-nums ${slot.isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{slot.value ?? '\u2013'}</span>
                 <div
                   title={slot.value != null ? `${fmtDay(slot.key)}: readiness ${slot.value}` : `${fmtDay(slot.key)}: no check-in`}
