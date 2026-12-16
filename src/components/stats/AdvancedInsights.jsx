@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore/lite';
-import { Crown, Lock, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Crown, Lock, Unlock, TrendingUp, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { db } from '@/lib/firestore';
 import { useAuth } from '@/lib/AuthContext';
 import { coerceDate } from '@/lib/workoutLogs';
@@ -63,6 +64,36 @@ export default function AdvancedInsights({ logs = [] }) {
   const plan = useProPlan();
   const isPro = plan?.plan === 'pro';
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(null);
+  const [demoPhase, setDemoPhase] = useState('idle'); // idle | lock | unlock | done
+  const reduceMotion = useReducedMotion();
+
+  // Tour demo: when the Pro tour spotlights this card, animate the lock
+  // open and reveal the real content (free accounts only; Pro already
+  // sees it). Late-mounted observers ask the host for the current step.
+  useEffect(() => {
+    if (isPro) return undefined;
+    let t1;
+    let t2;
+    const onStep = (event) => {
+      const selector = String(event.detail?.selector || '');
+      if (selector.includes('advanced-insights')) {
+        setDemoPhase('lock');
+        const lockMs = reduceMotion ? 150 : 700;
+        t1 = setTimeout(() => setDemoPhase('unlock'), lockMs);
+        t2 = setTimeout(() => setDemoPhase('done'), lockMs + 600);
+      } else {
+        setDemoPhase('idle');
+      }
+    };
+    window.addEventListener('xfit:tour-step', onStep);
+    window.dispatchEvent(new CustomEvent('xfit:tour-request-current'));
+    return () => {
+      window.removeEventListener('xfit:tour-step', onStep);
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [isPro, reduceMotion]);
   const [chartWindow, setChartWindow] = useState(0); // 0 = most recent 14 days
   const [nowMs] = useState(() => Date.now());
 
@@ -163,8 +194,9 @@ export default function AdvancedInsights({ logs = [] }) {
   const chartPages = Math.ceil(90 / CHART_PAGE_DAYS);
   const pageEnd = 90 - chartWindow * CHART_PAGE_DAYS;
   const pageStart = Math.max(0, pageEnd - CHART_PAGE_DAYS);
-  const daySlots = Array.from({ length: pageEnd - pageStart }, (_, i) => {
-    const key = localDateStr(new Date(nowMs - (pageEnd - 1 - i) * 24 * 60 * 60 * 1000));
+  const chronologicalSlots = Array.from({ length: pageEnd - pageStart }, (_, i) => {
+    const globalIndex = pageStart + i; // 0 = 89 days ago ... 89 = today
+    const key = localDateStr(new Date(nowMs - (89 - globalIndex) * 24 * 60 * 60 * 1000));
     return {
       key,
       value: readinessByDate.get(key) ?? null,
@@ -173,10 +205,18 @@ export default function AdvancedInsights({ logs = [] }) {
     };
   });
 
+  // Newest first: today leads at the start of the chart, so the current
+  // day is always the first bar you see without touching the arrows.
+  // On the latest window, trim leading (oldest) empty days so sparse
+  // histories look full immediately.
   const displaySlots = (() => {
-    if (chartWindow !== 0) return daySlots;
-    const firstFilled = daySlots.findIndex((slot) => slot.value != null);
-    return firstFilled > 0 ? daySlots.slice(firstFilled) : daySlots;
+    const trimmed = chartWindow !== 0
+      ? chronologicalSlots
+      : (() => {
+          const firstFilled = chronologicalSlots.findIndex((slot) => slot.value != null);
+          return firstFilled > 0 ? chronologicalSlots.slice(firstFilled) : chronologicalSlots;
+        })();
+    return [...trimmed].reverse();
   })();
 
   const chart = (
@@ -202,7 +242,7 @@ export default function AdvancedInsights({ logs = [] }) {
       </div>
       {analysis.readiness.length ? (
         <>
-          <div key={chartWindow} className="mt-2 flex items-end gap-[3px]" role="img" aria-label={`Readiness ${fmtDay(displaySlots[0]?.key || '')} to ${fmtDay(displaySlots[displaySlots.length - 1]?.key || '')}, average ${analysis.avgReadiness} of 100`}>
+          <div key={chartWindow} className="mt-2 flex items-end gap-[3px]" role="img" aria-label={`Readiness chart, newest first. Today: ${displaySlots.find((s2) => s2.isToday)?.value ?? 'no check-in'}, average ${analysis.avgReadiness} of 100`}>
             {displaySlots.map((slot, i) => (
               <div key={slot.key} className="flex min-w-0 flex-1 flex-col items-center gap-1">
                 <span className={`h-3 text-[9px] font-semibold tabular-nums ${slot.isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{slot.value ?? '\u2013'}</span>
@@ -304,22 +344,37 @@ export default function AdvancedInsights({ logs = [] }) {
     </>
   );
 
+  const demoActive = demoPhase !== 'idle';
+  const effectiveOpen = demoActive || (userOpen ?? isPro);
+  const showBody = isPro || demoPhase === 'done';
+
   return (
     <GlassCard data-tour="advanced-insights" className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-bold">
           <Crown className="h-4 w-4 text-amber-500" aria-hidden="true" /> Advanced insights
         </h3>
-        {isPro ? (
-          <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-600 dark:text-amber-400">Pro</span>
-        ) : (
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-ink">Pro feature</span>
-        )}
+        <div className="flex items-center gap-1.5">
+          {isPro ? (
+            <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-600 dark:text-amber-400">Pro</span>
+          ) : (
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-ink">Pro feature</span>
+          )}
+          <button
+            type="button"
+            aria-expanded={effectiveOpen}
+            aria-label={effectiveOpen ? 'Collapse Advanced insights' : 'Expand Advanced insights'}
+            onClick={() => setUserOpen(!effectiveOpen)}
+            className="icon-button flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground"
+          >
+            <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${effectiveOpen ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
       </div>
 
-      {isLoading ? (
+      {!effectiveOpen ? null : isLoading ? (
         <div className="h-24 animate-pulse rounded-xl bg-secondary/40" aria-hidden="true" />
-      ) : isPro ? (
+      ) : showBody ? (
         body
       ) : (
         <div className="relative">
@@ -334,10 +389,19 @@ export default function AdvancedInsights({ logs = [] }) {
               <div key={i} className="h-14 rounded-xl bg-secondary/40" />
             ))}
           </div>
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-accent-ink">
-              <Lock className="h-5 w-5" aria-hidden="true" />
-            </span>
+          <div className={`absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center transition-opacity duration-500 ${demoPhase === 'unlock' || demoPhase === 'done' ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={demoPhase === 'lock' ? 'lock' : 'unlock'}
+                initial={{ scale: 0.6, opacity: 0, rotate: -10 }}
+                animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                exit={{ scale: 0.6, opacity: 0, rotate: 8 }}
+                transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 20 }}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-accent-ink"
+              >
+                {demoPhase === 'lock' ? <Lock className="h-5 w-5" aria-hidden="true" /> : <Unlock className="h-5 w-5" aria-hidden="true" />}
+              </motion.span>
+            </AnimatePresence>
             <p className="text-sm font-bold">Advanced Insights is a Pro feature</p>
             <p className="max-w-xs text-[11px] leading-relaxed text-muted-foreground">
               90-day readiness trends, pattern correlations, strain balance, and report export.

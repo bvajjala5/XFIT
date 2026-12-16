@@ -512,6 +512,7 @@ export function TourHost() {
   const navigate = useNavigate();
   const [steps, setSteps] = useState(null);
   const returnPaywallAtRef = useRef(0);
+  const currentTourStepRef = useRef(null);
 
   useEffect(() => {
     const onShowTour = (event) => {
@@ -519,16 +520,27 @@ export function TourHost() {
       if (event.detail?.returnToPaywall) returnPaywallAtRef.current = Date.now();
       if (Array.isArray(next) && next.length) setSteps(next);
     };
+    const onRequestCurrent = () => {
+      if (currentTourStepRef.current) {
+        window.dispatchEvent(new CustomEvent('xfit:tour-step', { detail: currentTourStepRef.current }));
+      }
+    };
     window.addEventListener('xfit:show-tour', onShowTour);
-    return () => window.removeEventListener('xfit:show-tour', onShowTour);
+    window.addEventListener('xfit:tour-request-current', onRequestCurrent);
+    return () => {
+      window.removeEventListener('xfit:show-tour', onShowTour);
+      window.removeEventListener('xfit:tour-request-current', onRequestCurrent);
+    };
   }, []);
 
   const handleStepChange = useCallback((index, step) => {
-    window.dispatchEvent(new CustomEvent('xfit:tour-step', { detail: { index, selector: step?.selector || null } }));
+    currentTourStepRef.current = { index, selector: step?.selector || null };
+    window.dispatchEvent(new CustomEvent('xfit:tour-step', { detail: currentTourStepRef.current }));
   }, []);
 
   const close = useCallback(() => {
     setSteps(null);
+    currentTourStepRef.current = null;
     window.dispatchEvent(new CustomEvent('xfit:tour-step', { detail: { index: -1, selector: null } }));
     const at = returnPaywallAtRef.current;
     returnPaywallAtRef.current = 0;
