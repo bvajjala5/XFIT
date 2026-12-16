@@ -1,3 +1,4 @@
+import AdvancedInsights from '@/components/stats/AdvancedInsights';
 import { useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
@@ -109,6 +110,8 @@ export default function Stats({ embedded = false } = {}) {
         previousWeekWorkouts={previousWeekWorkouts}
         totalMinutes={totalMins}
       />
+
+      <AdvancedInsights logs={logs} />
 
       <div data-tour="stats-overview" className="grid grid-cols-3 gap-3">
         {[

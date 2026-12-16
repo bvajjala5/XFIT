@@ -7,6 +7,8 @@ import {
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { db } from '@/lib/firestore';
 import { useAuth } from '@/lib/AuthContext';
+import useProPlan from '@/hooks/useProPlan';
+import ProPaywallSheet from '@/components/profile/ProPaywallSheet';
 import { localDateStr } from '@/lib/utils';
 import { callAI, isAIProxyConfigured } from '@/lib/ai';
 import { Input } from '@/components/ui/input';
@@ -173,6 +175,14 @@ export default function ProgressCheckIns({ userId }) {
   const [preparing, setPreparing] = useState(false);
   const [aiOptIn, setAiOptIn] = useState(readAiOptIn);
   const [feedbackById, setFeedbackById] = useState({});
+  const plan = useProPlan();
+  const isPro = plan?.plan === 'pro';
+  const photoFeedbackLimit = isPro ? 25 : 4;
+  const photoMonthKey = `xfit_photo_feedback_${new Date().toISOString().slice(0, 7)}`;
+  const [photoFeedbackUsed, setPhotoFeedbackUsed] = useState(() => {
+    try { return Number(localStorage.getItem(photoMonthKey)) || 0; } catch { return 0; }
+  });
+  const [paywallOpen, setPaywallOpen] = useState(false);
   const [feedbackLoadingId, setFeedbackLoadingId] = useState(null);
   const unit = userData?.weight_unit === 'kg'
     || (typeof localStorage !== 'undefined' && localStorage.getItem('xfit_weight_unit') === 'kg')
@@ -229,6 +239,11 @@ export default function ProgressCheckIns({ userId }) {
 
   const requestFeedback = async (entry) => {
     if (!aiOptIn || !entry?.photo || feedbackLoadingId) return;
+    if (photoFeedbackUsed >= photoFeedbackLimit) {
+      toast.error(`Monthly AI photo feedback limit reached (${photoFeedbackLimit} this month)`, isPro ? undefined : { description: 'Uttar Pro raises this to 25 a month.' });
+      if (!isPro) setPaywallOpen(true);
+      return;
+    }
     const image = dataUrlToImagePart(entry.photo);
     if (!image) {
       toast.error('This photo can’t be sent for feedback. Try re-saving it.');
@@ -264,6 +279,11 @@ export default function ProgressCheckIns({ userId }) {
         timeoutMs: 30000,
       });
       setFeedbackById((prev) => ({ ...prev, [entry.id]: String(text || '').trim() }));
+      setPhotoFeedbackUsed((prev) => {
+        const next = prev + 1;
+        try { localStorage.setItem(photoMonthKey, String(next)); } catch { /* ignore */ }
+        return next;
+      });
     } catch (error) {
       toast.error(error?.message || 'Could not get AI feedback');
     } finally {
@@ -503,6 +523,11 @@ export default function ProgressCheckIns({ userId }) {
             Tap <span className="font-semibold text-accent-ink">AI feedback</span> on a photo check-in to get private suggestions. Photos are only sent when you tap.
           </p>
         )}
+        {aiOptIn && (
+          <p className="text-[10px] text-muted-foreground">
+            {photoFeedbackUsed} of {photoFeedbackLimit} AI photo feedbacks used this month{isPro ? '' : ' \u00b7 Pro raises this to 25'}
+          </p>
+        )}
         {isLoading ? (
           <div className="h-24 animate-pulse rounded-2xl bg-secondary/40" />
         ) : entries.length === 0 ? (
@@ -523,6 +548,14 @@ export default function ProgressCheckIns({ userId }) {
           ))
         )}
       </div>
+      <ProPaywallSheet
+        open={paywallOpen}
+        onClose={() => setPaywallOpen(false)}
+        email={userData?.email || ''}
+        isPro={isPro}
+        proUntil={plan?.proUntil || null}
+        daysLeft={plan?.daysLeft || 0}
+      />
     </div>
   );
 }
