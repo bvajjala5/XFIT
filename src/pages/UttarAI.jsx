@@ -383,6 +383,7 @@ export default function UttarAI({ onClose, prefill = null }) {
   const [confirmClear, setConfirmClear] = useState(false)
   const scrollRef = useRef(null)
   const inputRef = useRef(null)
+  const autoSentRef = useRef(null)
 
   // A prefill from another screen lands in the composer. Using render-time
   // state adjustment keeps effects free of synchronous setState.
@@ -462,6 +463,16 @@ export default function UttarAI({ onClose, prefill = null }) {
       if (second !== null) cancelAnimationFrame(second)
     }
   }, [prefill, appliedPrefill])
+
+  // One-shot auto-send for guided entry points (e.g. the Pro paywall's
+  // "Show me the Pro features" ask): fires once per prefill object.
+  useEffect(() => {
+    if (!appliedPrefill?.autoSend || !appliedPrefill?.prompt) return undefined;
+    if (autoSentRef.current === appliedPrefill) return undefined;
+    autoSentRef.current = appliedPrefill;
+    const t = setTimeout(() => { void send(appliedPrefill.prompt); }, 450);
+    return () => clearTimeout(t);
+  }, [appliedPrefill, send]);
 
   function systemFor(selectedMode) {
     const base = selectedMode === 'chat' ? CHAT_SYSTEM : selectedMode === 'plan' ? PLAN_SYSTEM : WORKOUT_SYSTEM

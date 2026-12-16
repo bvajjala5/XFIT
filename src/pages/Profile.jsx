@@ -357,6 +357,28 @@ export default function Profile() {
 
   const plan = useProPlan();
   const [paywallOpen, setPaywallOpen] = useState(false);
+  // Return-to-paywall after the "Show me the Pro features" AI tour:
+  // reopen when the coach closes, or on mount if the tour navigated away
+  // and this sheet is opened again within the freshness window.
+  useEffect(() => {
+    const fresh = () => {
+      try {
+        const at = Number(sessionStorage.getItem('xfit_paywall_return') || 0);
+        return at > 0 && Date.now() - at < 10 * 60 * 1000;
+      } catch { return false; }
+    };
+    const reopen = () => { if (fresh()) setPaywallOpen(true); };
+    window.addEventListener('xfit:reopen-paywall', reopen);
+    let timer;
+    if (fresh()) {
+      try { sessionStorage.removeItem('xfit_paywall_return'); } catch { /* ignore */ }
+      timer = setTimeout(() => setPaywallOpen(true), 450);
+    }
+    return () => {
+      window.removeEventListener('xfit:reopen-paywall', reopen);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
   const [remindersOn, setRemindersOn] = useState(() => remindersEnabled());
 
   return (

@@ -46,8 +46,27 @@ export default function AppLayout() {
   }, []);
   const onAIOpenChange = useCallback((next) => {
     setAiOpen(next);
-    if (!next) setAiPrefill(null);
+    if (!next) {
+      setAiPrefill(null);
+      // Return-to-paywall handoff: if the Pro paywall's "show me around"
+      // opened the coach, signal Profile to reopen the paywall on close
+      // (freshness window enforced by the listener; flag consumed there).
+      try {
+        const at = Number(sessionStorage.getItem('xfit_paywall_return') || 0);
+        if (at && Date.now() - at < 10 * 60 * 1000) {
+          window.dispatchEvent(new CustomEvent('xfit:reopen-paywall'));
+        }
+      } catch { /* ignore */ }
+    }
   }, []);
+
+  // Pages outside the AI provider (e.g. the Profile sheet) can open the
+  // coach by dispatching this event with { detail: { prefill } }.
+  useEffect(() => {
+    const onOpenAI = (event) => openAI(event.detail?.prefill || null);
+    window.addEventListener('xfit:open-ai', onOpenAI);
+    return () => window.removeEventListener('xfit:open-ai', onOpenAI);
+  }, [openAI]);
 
   // Long-press the Uttar AI icon to tour the current tab. On pages without
   // tour stops, open Uttar AI with a contextual "explain this screen" ask.

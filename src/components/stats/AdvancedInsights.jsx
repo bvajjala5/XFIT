@@ -194,6 +194,13 @@ export default function AdvancedInsights({ logs = [] }) {
     return Number.isNaN(d.getTime()) ? key : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   };
 
+  const readinessByDate = new Map(analysis.readiness.map((e) => [e.date, e.value]));
+  const todayKey = localDateStr(new Date(nowMs));
+  const daySlots = Array.from({ length: 90 }, (_, i) => {
+    const key = localDateStr(new Date(nowMs - (89 - i) * 24 * 60 * 60 * 1000));
+    return { key, value: readinessByDate.get(key) ?? null, isToday: key === todayKey };
+  });
+
   const chart = (
     <div>
       <div className="flex items-baseline justify-between gap-2">
@@ -204,22 +211,24 @@ export default function AdvancedInsights({ logs = [] }) {
       </div>
       {analysis.readiness.length ? (
         <>
-          <svg viewBox="0 0 300 64" preserveAspectRatio="none" className="mt-2 h-16 w-full" role="img" aria-label={`Readiness trend over the last 90 days, average ${analysis.avgReadiness} of 100`}>
-            {analysis.readiness.map((entry, i) => {
-              const h = Math.max(3, entry.value * 0.6);
-              const w = Math.max(1, 300 / analysis.readiness.length - 0.6);
-              return (
-                <rect key={`${entry.date}-${i}`} x={i * (300 / analysis.readiness.length)} y={64 - h} width={w} height={h} rx={0.8} fill="currentColor" className={bandCls(entry.value)}>
-                  <title>{`${fmtDay(entry.date)}: readiness ${entry.value}`}</title>
-                </rect>
-              );
-            })}
-            {analysis.avgReadiness != null && (
-              <line x1="0" x2="300" y1={64 - analysis.avgReadiness * 0.6} y2={64 - analysis.avgReadiness * 0.6} stroke="currentColor" strokeWidth="0.7" strokeDasharray="3 3" className="text-muted-foreground" />
-            )}
-          </svg>
+          <div className="mt-2 flex items-end gap-[2px]" role="img" aria-label={`Readiness over the last 90 days, average ${analysis.avgReadiness} of 100`}>
+            {daySlots.map((slot, i) => (
+              <div key={slot.key} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                <span className={`h-3 text-[8px] font-semibold tabular-nums ${slot.isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{i >= 83 && slot.value != null ? slot.value : ''}</span>
+                <div
+                  title={slot.value != null ? `${fmtDay(slot.key)}: readiness ${slot.value}` : `${fmtDay(slot.key)}: no check-in`}
+                  className={`flex h-14 w-full items-end overflow-hidden rounded-md bg-secondary/50 ${slot.isToday ? 'ring-1 ring-primary/50' : ''}`}
+                >
+                  {slot.value != null && (
+                    <div className={`w-full rounded-md ${bandCls(slot.value)}`} style={{ height: `${Math.max(10, slot.value)}%` }} />
+                  )}
+                </div>
+                <span className={`h-3 text-[8px] ${slot.isToday ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>{slot.isToday ? 'Today' : ''}</span>
+              </div>
+            ))}
+          </div>
           <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
-            <span>{fmtDay(analysis.readiness[0].date)}</span>
+            <span>{fmtDay(daySlots[0].key)}</span>
             <span>dashed line = your average</span>
             <span>Today</span>
           </div>

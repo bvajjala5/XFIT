@@ -19,7 +19,7 @@ export function normalizeAIPrefill(value) {
   const raw = typeof value.prompt === 'string' ? value.prompt : typeof value.text === 'string' ? value.text : '';
   const prompt = raw.trim();
   const mode = MODES.has(value.mode) ? value.mode : undefined;
-  return prompt || mode ? { prompt, mode } : null;
+  return prompt || mode ? { prompt, mode, autoSend: value.autoSend === true } : null;
 }
 
 export function UttarAIProvider({ onOpen, children }) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Crown, Check, X } from 'lucide-react';
+import { Crown, Check, X, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import GlassCard from '@/components/shared/GlassCard';
 import useFocusTrap from '@/hooks/useFocusTrap';
@@ -44,12 +44,28 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
   );
   const mailto = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
 
+  const handleShowFeatures = () => {
+    try { sessionStorage.setItem('xfit_paywall_return', String(Date.now())); } catch { /* ignore */ }
+    onClose();
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('xfit:open-ai', {
+        detail: {
+          prefill: {
+            prompt: 'I\u2019m looking at the Uttar Pro coming-soon paywall. Show me around: explain each Pro feature (my plan and credits, priority access when AI is busy, camera form-check and rep counting, AI meal-photo logging, Advanced Insights, and progress-photo feedback) and exactly where to find it in the app. Keep it concise \u2014 one short bullet per feature, with buttons to jump to each screen.',
+            mode: 'chat',
+            autoSend: true,
+          },
+        },
+      }));
+    }, 350);
+  };
+
   // Portalled to <body> (like DailyCheckIn/UttarAI): rendered deep inside
   // Profile/ProfileSheet, an ancestor can become the containing block for
   // position:fixed and leave a sliver of the screen underneath uncovered.
   return createPortal(
     <div ref={sheetRef} role="dialog" aria-modal="true" aria-labelledby="pro-paywall-title"
-      className="fixed inset-0 z-[90] flex flex-col bg-background">
+      className="animate-in fade-in-0 slide-in-from-bottom-4 fixed inset-0 z-[90] flex flex-col bg-background duration-300">
       <div className="shrink-0 border-b border-border/40 bg-background" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="flex h-14 items-center gap-3 px-4">
           <button type="button" onClick={onClose} aria-label="Back to profile"
@@ -133,7 +149,10 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
               className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
               {isPro ? 'Contact support' : 'Get 30 days free — email us'}
             </a>
-            <p className="px-1 text-center text-[11px] leading-relaxed text-muted-foreground">
+            <Button type="button" variant="secondary" className="min-h-[48px] w-full rounded-xl" onClick={handleShowFeatures}>
+            <Sparkles className="h-4 w-4" /> Show me the Pro features
+          </Button>
+          <p className="px-1 text-center text-[11px] leading-relaxed text-muted-foreground">
               {isPro ? (
                 <>Questions about your plan? Email {CONTACT_EMAIL}.</>
               ) : (
