@@ -13,6 +13,7 @@ const BENEFITS = [
   `${UTTAR_PRO_DAILY_LIMIT} AI credits a day (free plan: ${FREE_DAILY_AI_LIMIT})`,
   'Priority access when AI is busy — Pro goes through even when free is full',
   'Priority camera form-check and rep counting',
+  'AI meal-photo logging — snap a plate, we fill in the macros',
   'Advanced insights — 90-day trends, correlations and report export',
   'Resets daily at midnight UTC — unused credits do not roll over',
   'Gold crown on your avatar',
