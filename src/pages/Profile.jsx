@@ -381,7 +381,7 @@ export default function Profile() {
       </div>
       <div className="space-y-2">
         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">All-time totals</p>
-        {logsError && <p role="alert" className="text-xs text-destructive">Couldn&rsquo;t load workouts. Refresh the page to try again.</p>}
+        {logsError && <p role="alert" className="text-xs text-destructive">Couldn&rsquo;t load workouts right now. Check your connection and try again later.</p>}
         <div className="grid grid-cols-3 gap-3">
           <GlassCard className="text-center"><Dumbbell className="text-accent-ink w-4 h-4 mx-auto mb-1"/><div className="text-xl font-bold">{logs.length}</div><div className="text-[10px] text-muted-foreground">Workouts</div></GlassCard>
           <GlassCard className="text-center"><Clock className="w-4 h-4 text-accent-ink mx-auto mb-1"/><div className="text-xl font-bold">{totalMins}</div><div className="text-[10px] text-muted-foreground">Minutes</div></GlassCard>

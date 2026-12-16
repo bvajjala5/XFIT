@@ -49,6 +49,8 @@ class FocusGuardService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var alwaysAllowed: Set<String> = emptySet()
     private var overlay: View? = null
+    private var seenResumeEvent = false
+    private var lastForeground: String? = null
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -163,20 +165,27 @@ class FocusGuardService : Service() {
         val stats = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
         val now = System.currentTimeMillis()
         val events = stats.queryEvents(now - POLL_WINDOW_MS, now)
+        var lastResumed: String? = null
         if (events != null) {
             val event = UsageEvents.Event()
-            var lastResumed: String? = null
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
                 if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
                     lastResumed = event.packageName
                 }
             }
-            if (lastResumed != null) return lastResumed
         }
-        // No resume event in the window (e.g. the locked app was already in
-        // front when the session armed). Fall back to the most recently used
-        // package from the interval stats.
+        if (lastResumed != null) {
+            seenResumeEvent = true
+            lastForeground = lastResumed
+            return lastResumed
+        }
+        // No resume event inside the window. The interval-stats fallback is
+        // only trustworthy before we have ever observed a resume (session
+        // armed while the locked app was already in front); afterwards it
+        // would resurrect stale "most recently used" apps over the launcher,
+        // so keep reporting the last actually-observed foreground instead.
+        if (seenResumeEvent) return lastForeground
         return try {
             @Suppress("DEPRECATION")
             stats.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - FALLBACK_WINDOW_MS, now)
@@ -194,11 +203,18 @@ class FocusGuardService : Service() {
             return
         }
         val foreground = foregroundPackage() ?: return
-        if (foreground in alwaysAllowed || foreground !in FocusGuardPrefs.lockedPackages(this)) {
-            hideOverlay()
-            return
+        when {
+            foreground == packageName -> hideOverlay()
+            // Recents / notification shade: keep whatever overlay state we
+            // have. Hiding here opened a bypass window — tapping the locked
+            // app in Recents resumed it before the next stats poll could
+            // re-raise the overlay, and the usage-stats event for that
+            // resume can lag seconds behind the tap.
+            foreground == "com.android.systemui" -> Unit
+            foreground in alwaysAllowed -> hideOverlay()
+            foreground in FocusGuardPrefs.lockedPackages(this) -> showOverlay()
+            else -> hideOverlay()
         }
-        showOverlay()
     }
 
     @Suppress("DEPRECATION")
@@ -369,7 +385,7 @@ class FocusGuardService : Service() {
     companion object {
         private const val NOTIFICATION_ID = 4201
         private const val POLL_MS = 750L
-        private const val POLL_WINDOW_MS = 3000L
+        private const val POLL_WINDOW_MS = 15000L
         private const val FALLBACK_WINDOW_MS = 120_000L
         private const val EMERGENCY_HOLD_MS = 10_000L
     }

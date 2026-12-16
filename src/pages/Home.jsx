@@ -406,7 +406,7 @@ export default function Home() {
             <h2 className="font-semibold">This week</h2>
             {streak > 0 && <span className="text-sm text-muted-foreground">{streak} day streak</span>}
           </div>
-          {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts. Refresh the page to try again.</p>}
+          {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts right now. Check your connection and try again later.</p>}
           <div className="grid grid-cols-3 divide-x divide-border/50">
             {[
               ['Workouts', weekWorkouts, goalWorkouts],

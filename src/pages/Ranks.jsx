@@ -675,7 +675,7 @@ export default function Ranks() {
   if (!socialEnabled) {
     return (
       <div className="mx-auto max-w-2xl space-y-5 p-4 pb-8 md:p-8">
-        <header>
+        <header className="text-center">
           <h1 className="text-2xl font-black md:text-3xl">Rank</h1>
           <p className="text-sm text-muted-foreground">Opt-in leaderboards</p>
         </header>
@@ -693,7 +693,7 @@ export default function Ranks() {
   if (!joined || !hasClaimedProfile) {
     return (
       <div className="mx-auto max-w-2xl space-y-5 p-4 pb-8 md:p-8">
-        <header>
+        <header className="text-center">
           <h1 className="text-2xl font-black md:text-3xl">Rank</h1>
           <p className="text-sm text-muted-foreground">Opt-in leaderboards</p>
         </header>
@@ -767,7 +767,7 @@ export default function Ranks() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 p-4 pb-8 md:p-8">
-      <header>
+      <header className="text-center">
         <h1 className="text-2xl font-black md:text-3xl">Rank</h1>
         <p className="text-sm text-muted-foreground">
           @{profile?.handle} · Level {profile?.level || 1} · {profile?.xpTotal || 0} XP · {profile?.streakDays || 0}-day streak

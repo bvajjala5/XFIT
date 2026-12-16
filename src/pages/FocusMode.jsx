@@ -288,11 +288,11 @@ export default function FocusMode() {
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-6">
-      <header className="flex items-center gap-3">
-        <Link to="/profile" aria-label="Back to Profile" className="icon-button flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+      <header className="relative flex items-center justify-center">
+        <Link to="/profile" aria-label="Back to Profile" className="icon-button absolute left-0 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 px-12 text-center">
           <h1 className="text-xl font-black leading-tight md:text-2xl">Focus Mode</h1>
           <p className="truncate text-xs text-muted-foreground">
             {active
@@ -303,7 +303,7 @@ export default function FocusMode() {
           </p>
         </div>
         {lockingAvailable && !active && selectedApps.length > 0 && (
-          <span className="shrink-0 rounded-full bg-secondary/70 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
+          <span className="absolute right-0 shrink-0 rounded-full bg-secondary/70 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
             {selectedApps.length} app{selectedApps.length === 1 ? '' : 's'}
           </span>
         )}

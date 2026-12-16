@@ -27,7 +27,7 @@ const waterGoal = () => { try { return Number(localStorage.getItem('xfit_water_g
 
 function Row({ title, hint, children }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <div className="flex items-baseline justify-between">
         <h3 className="text-sm font-semibold">{title}</h3>
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
@@ -40,7 +40,7 @@ function Row({ title, hint, children }) {
 function Choice({ active, onClick, children, className = '' }) {
   return (
     <button type="button" onClick={onClick}
-      className={`flex-1 min-h-[44px] rounded-xl text-sm transition-all active:scale-95 ${active ? 'bg-primary/20 ring-2 ring-primary text-foreground font-semibold' : 'bg-secondary/60 text-muted-foreground'} ${className}`}>
+      className={`flex-1 min-h-[40px] rounded-xl text-sm transition-all active:scale-95 ${active ? 'bg-primary/20 ring-2 ring-primary text-foreground font-semibold' : 'bg-secondary/60 text-muted-foreground'} ${className}`}>
       {children}
     </button>
   )
@@ -182,7 +182,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
               <div className="h-1.5 w-10 rounded-full bg-border" />
             </div>
 
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-3">
               <div>
                 <h2 id="daily-checkin-title" className="text-xl font-extrabold tracking-tight">Check-in</h2>
                 <p className="text-xs text-muted-foreground">Takes 20 seconds. Skip anything you like.</p>
@@ -202,20 +202,19 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
                     <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" /> {aiTip}
                   </p>
                 )}
-                <p className="text-[10px] leading-relaxed text-muted-foreground max-w-xs mx-auto">Optional suggestion only. Uttar AI never changed your plan or saved anything for you.</p>
-                <button onClick={() => onDismiss?.()} className="mt-5 w-full min-h-[48px] rounded-2xl primary-gradient text-primary-foreground font-semibold">Done</button>
+                <button onClick={() => onDismiss?.()} className="mt-5 w-full min-h-[44px] rounded-2xl primary-gradient text-primary-foreground font-semibold">Done</button>
               </motion.div>
             ) : (
-              <div className="space-y-5">
+              <div className="space-y-3">
                 {guided && (
-                  <div className="flex items-start gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-[11px] leading-relaxed text-foreground/85">
+                  <div className="flex items-start gap-2 rounded-xl border border-primary/25 bg-primary/10 p-2.5 text-[11px] leading-relaxed text-foreground/85">
                     <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" aria-hidden="true" />
                     <span>
                       <strong className="font-semibold">Uttar AI:</strong> This is your daily check-in. Tap how you slept, your energy, soreness and stress — there are no wrong answers, and you can skip anything you&rsquo;re unsure about. Saving gives you a readiness score I use for today&rsquo;s workout.
                     </span>
                   </div>
                 )}
-                <div className="rounded-xl bg-secondary/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
+                <div className="rounded-xl bg-secondary/40 px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
                   {hcConnected ? (
                     <>Google Health Connect is linked on this phone — last night&rsquo;s sleep filled in automatically when available. Your answers add how you feel today, and Uttar AI uses them to personalize today&rsquo;s workout.</>
                   ) : hcSupported ? (
@@ -241,7 +240,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
                     {SLEEP_FEEL.map(([Icon, l], i) => (
                       <Choice key={l} active={sleepFeel === i + 1} onClick={() => setSleepFeel(i + 1)}>
                         <Icon className="w-5 h-5 mx-auto" strokeWidth={1.75} />
-                        <span className="block text-[10px] mt-1">{l}</span>
+                        <span className="block text-[10px] mt-0.5">{l}</span>
                       </Choice>
                     ))}
                   </div>
@@ -275,7 +274,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
                     {SORE.map(([l, v]) => <Choice key={v} active={soreness === v} onClick={() => setSoreness(v)} className="text-xs">{l}</Choice>)}
                   </div>
                   <button type="button" onClick={() => setJointPain(!jointPain)} aria-pressed={jointPain}
-                    className={`w-full min-h-[44px] rounded-xl text-sm transition-all ${jointPain ? 'bg-red-500/15 ring-2 ring-red-400/60 text-foreground font-semibold' : 'bg-secondary/60 text-muted-foreground'}`}>
+                    className={`w-full min-h-[40px] rounded-xl text-sm transition-all ${jointPain ? 'bg-red-500/15 ring-2 ring-red-400/60 text-foreground font-semibold' : 'bg-secondary/60 text-muted-foreground'}`}>
                     {jointPain ? 'Joint pain: yes' : 'Any joint pain?'}
                   </button>
                 </Row>
@@ -284,7 +283,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
                   <div className="flex flex-wrap gap-0.5">
                     {Array.from({ length: Math.max(goal, water) }, (_, i) => (
                       <button key={i} type="button" onClick={() => setGlasses(i < water ? i : i + 1)} aria-label={`${i + 1} glasses`}
-                        className="w-10 h-11 rounded-xl flex items-center justify-center active:scale-90 transition-transform">
+                        className="h-10 w-10 rounded-xl flex items-center justify-center active:scale-90 transition-transform">
                         <Droplets className={`w-6 h-6 ${i < water ? 'text-blue-400 fill-blue-400/30' : 'text-muted-foreground/40'}`} />
                       </button>
                     ))}
@@ -297,7 +296,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
                 </button>
                 {!alreadyAnsweredToday && (
                   <button onClick={skipToday}
-                    className="w-full min-h-[44px] rounded-2xl text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/60 active:scale-[0.98]">
+                    className="w-full min-h-[40px] rounded-2xl text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/60 active:scale-[0.98]">
                     Skip for today
                   </button>
                 )}

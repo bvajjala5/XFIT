@@ -152,9 +152,9 @@ export default function WeeklyPlan() {
 
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pt-6 pb-28 space-y-5">
-      <header className="flex items-center gap-1">
-        <Link to="/home" aria-label="Back" className="icon-button -ml-3 w-11 h-11 rounded-full"><ChevronLeft className="w-6 h-6" /></Link>
-        <div>
+      <header className="relative flex items-center justify-center py-1">
+        <Link to="/workouts" aria-label="Back to Workouts" className="icon-button absolute left-0 flex h-11 w-11 items-center justify-center rounded-full"><ChevronLeft className="w-6 h-6" /></Link>
+        <div className="px-12 text-center">
           <h1 className="text-3xl font-extrabold tracking-tight">Weekly plan</h1>
           <p className="text-sm text-muted-foreground">Pick a split, then change any day you like.</p>
         </div>

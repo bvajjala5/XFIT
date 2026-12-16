@@ -186,7 +186,7 @@ export default function NotificationsButton() {
         <AlertDialogContent className="bg-card border-border max-h-[min(90dvh,40rem)] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>Notifications</AlertDialogTitle>
-            <AlertDialogDescription>Reminders and gifts. No workout/meal CRUD alerts.</AlertDialogDescription>
+            <AlertDialogDescription className="sr-only">Your reminders and gifts</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-2 py-1">
             {notifications.length === 0 ? (

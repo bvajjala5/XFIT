@@ -86,7 +86,7 @@ export default function Stats({ embedded = false } = {}) {
 
   const content = (
     <>
-      {logsError && <p role="alert" className="mb-4 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive">Couldn&rsquo;t load workouts. Refresh the page to try again.</p>}
+      {logsError && <p role="alert" className="mb-4 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive">Couldn&rsquo;t load workouts right now. Check your connection and try again later.</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Showing <span className="font-bold text-foreground">{rangeLabel}</span></p>
@@ -283,7 +283,7 @@ export default function Stats({ embedded = false } = {}) {
 
   return (
     <div className="max-w-2xl mx-auto px-4 pt-7 pb-28 space-y-6">
-      <h1 className="text-2xl font-bold">Stats</h1>
+      <h1 className="text-center text-2xl font-bold">Stats</h1>
       {content}
     </div>
   );

@@ -84,14 +84,19 @@ ReactDOM.createRoot(container).render(
             <App />
           </ErrorBoundary>
           <Toaster
-            richColors
             position="top-center"
             closeButton
+            offset={{ top: 'calc(var(--safe-top, 0px) + 14px)' }}
+            mobileOffset={{ top: 'calc(var(--safe-top, 0px) + 14px)', left: 12, right: 12 }}
             toastOptions={{
               classNames: {
-                toast: 'rounded-2xl border border-border/60 bg-card/95 text-foreground shadow-lg backdrop-blur-md',
+                toast: 'rounded-2xl border border-border/60 bg-card text-foreground shadow-lg',
                 title: 'text-sm font-semibold text-foreground',
                 description: 'text-xs text-muted-foreground',
+                success: 'text-emerald-500',
+                error: 'text-rose-500',
+                warning: 'text-amber-500',
+                info: 'text-sky-500',
                 closeButton: 'border-border/60 bg-card text-muted-foreground hover:text-foreground hover:bg-secondary',
                 actionButton: 'bg-primary text-primary-foreground rounded-lg font-semibold',
                 cancelButton: 'bg-secondary text-foreground rounded-lg',

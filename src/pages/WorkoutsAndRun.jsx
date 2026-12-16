@@ -157,9 +157,12 @@ export default function WorkoutsAndRun() {
     <div className="max-w-2xl mx-auto px-4 pt-5 pb-2 space-y-4 md:pb-8">
 
       {/* ── Header ───────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-black flex items-center gap-2">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <Link to="/plan" className="soft-button min-h-[44px] justify-self-start text-xs">
+          Plan
+        </Link>
+        <div className="min-w-0 text-center">
+          <h1 className="text-xl font-black flex items-center justify-center gap-2">
             <Dumbbell className="w-5 h-5 text-accent-ink"/> Workouts
           </h1>
           <p className="text-muted-foreground text-xs mt-0.5">
@@ -170,14 +173,9 @@ export default function WorkoutsAndRun() {
                 : `${allWorkouts.length} workouts available`}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Link to="/plan" className="soft-button min-h-[44px] text-xs">
-            Plan
-          </Link>
-          <Link to="/builder" className="soft-button min-h-[44px] border-primary/25 bg-primary/10 text-xs text-accent-ink hover:bg-primary/20">
-            + Build
-          </Link>
-        </div>
+        <Link to="/builder" className="soft-button min-h-[44px] justify-self-end border-primary/25 bg-primary/10 text-xs text-accent-ink hover:bg-primary/20">
+          + Build
+        </Link>
       </div>
 
       {/* ── Run tracker (kept above the fold) ────────────────── */}

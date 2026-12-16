@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import GlassCard from '@/components/shared/GlassCard'
@@ -26,7 +26,7 @@ const EXAMPLE_PROMPTS = [
 ]
 
 export default function CustomWorkoutBuilder() {
-  const { user } = useAuth()
+  const { user, userData } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -43,6 +43,18 @@ export default function CustomWorkoutBuilder() {
     if (!prompt.trim()) { toast.error('Describe your workout first'); return }
     setLoading(true)
     try {
+      const equipmentLabels = { none: 'no equipment (bodyweight only)', dumbbells: 'dumbbells', bands: 'resistance bands', kettlebell: 'kettlebell', barbell: 'barbell/gym access', pullup_bar: 'pull-up bar', mat: 'yoga mat' }
+      const personalization = []
+      if (Array.isArray(userData?.equipment_access) && userData.equipment_access.length) {
+        personalization.push(`Equipment available: ${userData.equipment_access.map((id) => equipmentLabels[id] || id).join(', ')}`)
+      } else {
+        personalization.push('Equipment available: not specified \u2014 keep exercises adaptable with bodyweight options noted')
+      }
+      if (userData?.fitness_goal) personalization.push(`Fitness goal: ${String(userData.fitness_goal).replace(/_/g, ' ')}`)
+      if (userData?.experience_level) personalization.push(`Experience level: ${userData.experience_level}`)
+      if (Array.isArray(userData?.preferred_types) && userData.preferred_types.length) personalization.push(`Preferred training: ${userData.preferred_types.join(', ')}`)
+      if (userData?.session_minutes) personalization.push(`Preferred session length: ${userData.session_minutes} minutes`)
+      if (userData?.training_days) personalization.push(`Trains ${userData.training_days} days per week`)
       const systemPrompt = `You are a personal trainer AI that creates structured workouts.
 Given a workout description, respond ONLY with valid JSON (no markdown fences, no extra text) in this exact shape:
 {
@@ -74,7 +86,9 @@ Rules:
 - duration_seconds: how long to perform the exercise (or null if pure reps)
 - reps: can be a number string like "12" or a range like "8-12" or "To failure"
 - Include 5-15 exercises appropriate to the description
-- Be realistic with timing and difficulty`
+- Be realistic with timing and difficulty
+Personalize for this person (use their equipment for every exercise choice; offer bodyweight swaps only when an exercise needs gear they do not have):
+${personalization.join('\n')}`
       const text = await callAI({ system: systemPrompt, messages: [{ role: 'user', content: prompt }], maxTokens: 1500, allowMock: false, mode: 'builder' })
       const result = parseAIResponse(text)
       if (!result) throw new Error('The AI did not return a usable workout.')
@@ -160,14 +174,18 @@ Rules:
   return (
     <div className="p-4 md:p-8 max-w-2xl mx-auto space-y-6 pb-2 md:pb-8">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        {step === 2 && (
-          <Button variant="ghost" size="icon" className="rounded-xl" onClick={() => setStep(1)}>
+      <div className="relative flex items-center justify-center">
+        {step === 2 ? (
+          <Button variant="ghost" size="icon" className="absolute left-0 rounded-xl" onClick={() => setStep(1)} aria-label="Back to description">
             <ChevronLeft className="w-5 h-5" />
           </Button>
+        ) : (
+          <Link to="/workouts" aria-label="Back to Workouts" className="absolute left-0 flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-secondary/60">
+            <ChevronLeft className="w-5 h-5" />
+          </Link>
         )}
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+        <div className="px-10 text-center">
+          <h1 className="text-2xl font-bold flex items-center justify-center gap-2">
             <Pencil className="w-6 h-6 text-accent-ink" />
             {step === 1 ? 'Build Workout' : isPlan ? 'Preview Weekly Plan' : 'Preview & Edit'}
           </h1>

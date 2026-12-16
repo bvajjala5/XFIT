@@ -86,7 +86,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
       : 'Log today’s check-in';
 
     const fallback = logsUnavailable
-      ? 'Couldn’t load your workouts right now. Refresh the page to check your weekly progress.'
+      ? 'Couldn’t load your workouts right now. Check your connection and try again later to see your weekly progress.'
       : todayLogged
         ? 'Workout done. Recovery counts too — come back ready tomorrow.'
         : !checkedIn
@@ -209,7 +209,6 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">Read-only. It comes back when your focus changes. Nothing here saves anything.</p>
     </section>
   );
 }

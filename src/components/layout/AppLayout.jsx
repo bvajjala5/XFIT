@@ -51,6 +51,16 @@ export default function AppLayout() {
   // Long-press the Uttar AI icon to tour the current tab. On pages without
   // tour stops, open Uttar AI with a contextual "explain this screen" ask.
   const [helpSteps, setHelpSteps] = useState(null);
+  // Hide the floating tab bar while the software keyboard is up: with
+  // adjustResize the fixed nav would otherwise ride on top of the keys.
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const onResize = () => setKeyboardOpen(vv.height < window.innerHeight * 0.75);
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, []);
   const longPressRef = useRef({ timer: null, fired: false });
   const handleHelp = useCallback(() => {
     const steps = tourStepsForPathname(location.pathname);
@@ -199,6 +209,12 @@ export default function AppLayout() {
   return (
     <div className="min-h-dvh-screen">
       <Wallpaper />
+      {/* Solid strips behind the system bars so they read as one themed
+          bar (Google-app style) instead of transparent over the wallpaper.
+          Content already pads by --safe-top/--safe-bottom; sheets (z-80+)
+          paint over these. */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[70] bg-background" style={{ height: 'var(--safe-top)' }} />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-background" style={{ height: 'var(--safe-bottom)' }} />
       <InstallBanner />
       <UttarAILauncher open={aiOpen} onOpenChange={onAIOpenChange} activeTab={activeTab} aiActive={aiOpen} prefill={aiPrefill} />
       {helpSteps && <PageTour steps={helpSteps} onClose={() => setHelpSteps(null)} />}
@@ -252,7 +268,7 @@ export default function AppLayout() {
 
       {/* Floating split navigation: a frosted capsule for the four main tabs
           and a detached accent circle for Uttar AI, above the home bar. */}
-      <nav aria-label="Main navigation" className="fixed bottom-[calc(var(--safe-bottom)+8px)] left-[max(1rem,var(--safe-left))] right-[max(1rem,var(--safe-right))] z-50 flex items-center gap-[11px] md:hidden" style={{ transform: 'translateZ(0)', backfaceVisibility: 'hidden' }}>
+      <nav aria-label="Main navigation" className={`fixed bottom-[calc(var(--safe-bottom)+8px)] left-[max(1rem,var(--safe-left))] right-[max(1rem,var(--safe-right))] z-50 flex items-center gap-[11px] transition-all duration-200 md:hidden ${keyboardOpen ? 'pointer-events-none opacity-0' : ''}`} style={{ transform: keyboardOpen ? 'translateY(160%)' : 'translateZ(0)', backfaceVisibility: 'hidden' }}>
         <div className="nav-pill">
           {navItems.map(renderMobileNav)}
         </div>
