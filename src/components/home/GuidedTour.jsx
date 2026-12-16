@@ -162,7 +162,7 @@ function findVisible(selector) {
 }
 
 /** The flying-mascot + bubble + spotlight engine. Renders while mounted. */
-const MAX_ACTIVATE_TRIES = 20;
+const MAX_ACTIVATE_TRIES = 60;
 
 function activateSelectors(step) {
   if (Array.isArray(step?.activate)) return step.activate;
@@ -296,7 +296,7 @@ export function PageTour({ steps, onClose, onStepChange }) {
     const activates = activateSelectors(step);
     const attempts = attemptsForStep.current.get(stepIndex) || 0;
     if (activates.length > 0 && attempts < MAX_ACTIVATE_TRIES) {
-      attemptsForStep.current.set(stepIndex, attempts + 1);
+      let clickedAny = false;
       for (const sel of activates) {
         const el = document.querySelector(sel);
         if (!el) continue;
@@ -304,8 +304,13 @@ export function PageTour({ steps, onClose, onStepChange }) {
         const selected = el.getAttribute('aria-selected');
         // Already active/open — don't toggle it closed.
         if (expanded === 'true' || selected === 'true') continue;
-        try { el.click(); } catch { /* ignore */ }
+        try { el.click(); clickedAny = true; } catch { /* ignore */ }
       }
+      // Only count attempts that actually clicked something. Polls firing
+      // while the destination chunk/tab is still mounting (or rapid scroll
+      // events during navigation) must not burn the budget and fail steps
+      // that would have appeared moments later.
+      if (clickedAny) attemptsForStep.current.set(stepIndex, attempts + 1);
       return;
     }
 
