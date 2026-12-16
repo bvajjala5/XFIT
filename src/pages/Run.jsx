@@ -75,17 +75,19 @@ export default function Run() {
         )}
       </AnimatePresence>
 
-      <div className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,var(--safe-top))] z-40 md:right-[max(2rem,env(safe-area-inset-right))] md:top-[max(2rem,var(--safe-top))]">
-        <button
-          type="button"
-          onClick={requestExit}
-          aria-label="Leave run tracker"
-          title="Leave"
-          className="icon-button h-11 w-11 rounded-2xl border-border/50 bg-card text-foreground shadow-lg"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
+      {runActive && (
+        <div className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,var(--safe-top))] z-40 md:right-[max(2rem,env(safe-area-inset-right))] md:top-[max(2rem,var(--safe-top))]">
+          <button
+            type="button"
+            onClick={requestExit}
+            aria-label="Leave run tracker"
+            title="Leave"
+            className="icon-button h-11 w-11 rounded-full text-foreground shadow-lg"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
         {summary ? (

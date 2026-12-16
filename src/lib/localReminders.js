@@ -7,15 +7,18 @@
 // saved. Web/non-native builds are a no-op.
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore/lite';
+import { collection, doc, getDoc, getDocs, limit, orderBy, query } from 'firebase/firestore/lite';
 import { db } from '@/lib/firestore';
 import { normalizeWorkoutLog, coerceDate } from '@/lib/workoutLogs';
 import { localDateStr } from '@/lib/utils';
+import { FREE_DAILY_AI_LIMIT, formatProEndsOn, planSummary } from '@/lib/proPlan';
 
 const ENABLED_KEY = 'xfit_reminders_enabled';
 const ID_BASE = 1000;
 const HORIZON_DAYS = 7;
-// slot index within a day: 0 workout, 1 breakfast, 2 lunch, 3 dinner
+// slot index within a day: 0 workout, 1 breakfast, 2 lunch, 3 dinner,
+// 4 check-in (20:00), 5 Sunday week-in-review (18:00, Sundays only).
+const PRO_EXPIRY_ID = 1901;
 const MEAL_SLOTS = [
   { meal: 'breakfast', hour: 8, minute: 30, title: 'Log your breakfast', body: 'A quick breakfast log keeps your nutrition insights accurate.' },
   { meal: 'lunch', hour: 13, minute: 0, title: 'Log your lunch', body: 'You haven’t logged lunch yet — a quick entry keeps your day on track.' },
@@ -52,8 +55,9 @@ export async function ensureReminderPermission() {
 function allReminderIds() {
   const ids = [];
   for (let day = 0; day < HORIZON_DAYS; day += 1) {
-    for (let slot = 0; slot < 4; slot += 1) ids.push(ID_BASE + day * 10 + slot);
+    for (let slot = 0; slot < 6; slot += 1) ids.push(ID_BASE + day * 10 + slot);
   }
+  ids.push(PRO_EXPIRY_ID);
   return ids;
 }
 
@@ -107,6 +111,28 @@ async function fetchTodayMealsLogged(uid) {
   }
 }
 
+async function fetchTodayCheckinDone(uid) {
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'checkins', localDateStr()));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
+async function fetchPlanSummary(uid) {
+  const readAll = async (name) => {
+    try {
+      const snap = await getDocs(collection(db, 'users', uid, name));
+      return snap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+    } catch {
+      return [];
+    }
+  };
+  const [gifts, notifications] = await Promise.all([readAll('gifts'), readAll('notifications')]);
+  return planSummary(gifts, notifications);
+}
+
 /**
  * Rebuilds the next 7 days of reminders from current data. Safe to call
  * often (app open, foreground, after a workout): it cancels the previous
@@ -118,7 +144,7 @@ export async function refreshReminderSchedule(uid) {
     const perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted') return;
 
-    const [logs, mealsToday] = await Promise.all([fetchRecentLogs(uid), fetchTodayMealsLogged(uid)]);
+    const [logs, mealsToday, checkinDoneToday, plan] = await Promise.all([fetchRecentLogs(uid), fetchTodayMealsLogged(uid), fetchTodayCheckinDone(uid), fetchPlanSummary(uid)]);
     const workoutHour = usualWorkoutHour(logs);
     const todayKey = localDateStr();
     const doneToday = logs.some((log) => {
@@ -140,6 +166,28 @@ export async function refreshReminderSchedule(uid) {
           schedule: { at: workoutAt, allowWhileIdle: true },
         });
       }
+      const checkinAt = atHour(offset, 20, 0);
+      if (checkinAt > now && !(offset === 0 && checkinDoneToday)) {
+        scheduled.push({
+          id: ID_BASE + offset * 10 + 4,
+          title: 'Daily check-in',
+          body: 'Take 20 seconds to check in — your readiness score shapes today’s training.',
+          schedule: { at: checkinAt, allowWhileIdle: true },
+        });
+      }
+      const recapAt = atHour(offset, 18, 0);
+      const logsLast7 = logs.filter((log) => {
+        const when = coerceDate(log?.completedDate || log?.completedAt);
+        return when && when.getTime() >= now.getTime() - 7 * 24 * 60 * 60 * 1000;
+      }).length;
+      if (recapAt > now && recapAt.getDay() === 0 && logsLast7 > 0) {
+        scheduled.push({
+          id: ID_BASE + offset * 10 + 5,
+          title: 'Your week in review',
+          body: 'See this week’s workouts, minutes and calories in Insights.',
+          schedule: { at: recapAt, allowWhileIdle: true },
+        });
+      }
       MEAL_SLOTS.forEach((slot, i) => {
         const at = atHour(offset, slot.hour, slot.minute);
         if (at <= now) return;
@@ -151,6 +199,20 @@ export async function refreshReminderSchedule(uid) {
           schedule: { at, allowWhileIdle: true },
         });
       });
+    }
+    // One-off heads-up 3 days before gifted/paid Pro coverage ends.
+    if (plan.plan === 'pro' && plan.proUntil) {
+      const remindAt = new Date(plan.proUntil);
+      remindAt.setDate(remindAt.getDate() - 3);
+      remindAt.setHours(9, 0, 0, 0);
+      if (remindAt > now) {
+        scheduled.push({
+          id: PRO_EXPIRY_ID,
+          title: 'Your Uttar Pro ends soon',
+          body: `Uttar Pro ends on ${formatProEndsOn(plan.proUntil)} \u2014 your daily allowance returns to ${FREE_DAILY_AI_LIMIT} credits after that.`,
+          schedule: { at: remindAt, allowWhileIdle: true },
+        });
+      }
     }
     if (scheduled.length) await LocalNotifications.schedule({ notifications: scheduled });
   } catch {

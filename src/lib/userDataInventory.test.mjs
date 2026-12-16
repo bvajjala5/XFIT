@@ -30,10 +30,10 @@ function collect(pattern) {
 }
 
 // `collection(db, 'users', uid, 'workouts')` and `doc(db, 'users', uid, ...)`
-const USER_SUBCOLLECTION = /'users'\s*,\s*[^,]+?\s*,\s*'([A-Za-z0-9_]+)'/g
+const USER_SUBCOLLECTION = /'users'\s*,\s*[^,\n]+?\s*,\s*'([A-Za-z0-9_]+)'/g
 // `collection(db, 'users', uid, 'foodLogs', dateId, 'entries')`
 const NESTED_SUBCOLLECTION =
-  /'users'\s*,\s*[^,]+?\s*,\s*'([A-Za-z0-9_]+)'\s*,\s*[^,]+?\s*,\s*'([A-Za-z0-9_]+)'/g
+  /'users'\s*,\s*[^,\n]+?\s*,\s*'([A-Za-z0-9_]+)'\s*,\s*[^,\n]+?\s*,\s*'([A-Za-z0-9_]+)'/g
 
 test('user data inventory is a clean list of collection names', () => {
   assert.ok(USER_DATA_COLLECTIONS.length > 0)

@@ -435,16 +435,16 @@ export default function Profile() {
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2"><Bell className="w-4 h-4 text-accent-ink" /> Reminders</p>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-medium">Workout &amp; meal reminders</p>
+            <p className="text-sm font-medium">Workout, meal &amp; check-in reminders</p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-              At your usual workout time, and at breakfast, lunch and dinner when you haven&rsquo;t logged yet.
+              At your usual workout time, meal times if unlogged, a daily check-in nudge, a Sunday week-in-review, and a heads-up before Pro ends.
             </p>
           </div>
           <button
             type="button"
             role="switch"
             aria-checked={remindersOn}
-            aria-label="Workout and meal reminders"
+            aria-label="Phone reminders"
             onClick={async () => {
               if (remindersOn) {
                 setRemindersOn(false);
@@ -459,7 +459,7 @@ export default function Profile() {
               }
               setRemindersEnabled(true);
               setRemindersOn(true);
-              toast.success('Workout & meal reminders on');
+              toast.success('Phone reminders on');
               if (user?.uid) await refreshReminderSchedule(user.uid);
             }}
             className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${remindersOn ? 'bg-primary' : 'bg-secondary'}`}
