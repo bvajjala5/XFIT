@@ -13,6 +13,11 @@ export const AI_DAILY_LIMIT = 50;
 // so a forged client-side record can never mint a bigger allowance.
 export const UTTAR_PRO_DAILY_LIMIT = 500;
 export const UTTAR_PRO_GIFT_DAYS = 30;
+// Play Billing subscription product (created in Play Console at launch).
+// The worker writes users/{uid}/subscription/current only after verifying
+// the purchase token against the Play Developer API; clients can never
+// write that doc (see firestore.rules), so its presence is trustworthy.
+export const PRO_PRODUCT_ID = 'uttar_pro_monthly';
 // Global circuit breaker: total AI calls across ALL users per UTC day.
 // Per-user caps alone cannot stop aggregate exhaustion of the shared
 // Gemini project quota, so free traffic stops at AI_GLOBAL_DAILY_LIMIT
@@ -89,10 +94,26 @@ export function acceptedProGiftTimes(giftsById, notifications) {
   return times;
 }
 
+/**
+ * Paid-coverage end (ms) from a server-written subscription doc, or 0.
+ * Only the exact expected shape counts; absurd far-future expiries are
+ * rejected so a corrupt doc can never mint long coverage.
+ */
+export function paidProUntilMs(subscription, nowMs = Date.now()) {
+  if (!subscription || subscription.source !== 'play_billing') return 0;
+  if (subscription.productId !== PRO_PRODUCT_ID) return 0;
+  const expiry = Number(subscription.expiryTimeMs);
+  if (!Number.isFinite(expiry) || expiry <= 0) return 0;
+  if (expiry > nowMs + 400 * DAY_MS) return 0;
+  return expiry;
+}
+
 /** Today's daily limit for a set of docs: Pro while coverage is active. */
-export function limitForEntitlements(giftsById, notifications, now = new Date()) {
+export function limitForEntitlements(giftsById, notifications, now = new Date(), subscription = null) {
   const nowMs = now.getTime();
-  const proUntil = computeProUntilMs(acceptedProGiftTimes(giftsById, notifications), nowMs);
+  const giftUntil = computeProUntilMs(acceptedProGiftTimes(giftsById, notifications), nowMs);
+  const paidUntil = paidProUntilMs(subscription, nowMs);
+  const proUntil = Math.max(giftUntil, paidUntil);
   const isPro = proUntil > nowMs;
   return {
     limit: isPro ? UTTAR_PRO_DAILY_LIMIT : AI_DAILY_LIMIT,
@@ -107,9 +128,10 @@ export function limitForEntitlements(giftsById, notifications, now = new Date())
  */
 export async function resolveAiDailyLimit(client, uid, { now = new Date() } = {}) {
   try {
-    const [giftDocs, notificationDocs] = await Promise.all([
+    const [giftDocs, notificationDocs, subSnap] = await Promise.all([
       client.runQuery('gifts', { parentPath: `users/${uid}`, limit: 100 }),
       client.runQuery('notifications', { parentPath: `users/${uid}`, limit: 200 }),
+      client.getDoc(`users/${uid}/subscription/current`).catch(() => null),
     ]);
     const giftsById = new Map();
     for (const doc of giftDocs || []) {
@@ -120,7 +142,8 @@ export async function resolveAiDailyLimit(client, uid, { now = new Date() } = {}
       ...(doc?.data || {}),
       id: doc?.path ? String(doc.path).split('/').pop() : doc?.data?.id,
     }));
-    return { ...limitForEntitlements(giftsById, notifications, now), degraded: false };
+    const subscription = subSnap?.exists ? subSnap.data : null;
+    return { ...limitForEntitlements(giftsById, notifications, now, subscription), degraded: false };
   } catch (error) {
     console.error('AI entitlement check failed (free limit):', error?.message || 'unknown');
     return { limit: AI_DAILY_LIMIT, isPro: false, proUntil: null, degraded: true };

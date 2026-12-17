@@ -12,6 +12,7 @@ import {
   consumeGlobalAiQuota,
   isValidProGift,
   limitForEntitlements,
+  paidProUntilMs,
   resolveAiDailyLimit,
 } from './aiLimit.js';
 
@@ -141,6 +142,7 @@ test('limitForEntitlements is Pro only while coverage is active', () => {
 
 test('resolveAiDailyLimit reads gifts+notifications and fails safe to free', async () => {
   const client = {
+    async getDoc() { return { exists: false, data: null, updateTime: null }; },
     async runQuery(collectionId) {
       if (collectionId === 'gifts') {
         return [{ path: 'users/alice/gifts/g1', data: validGift }];
@@ -157,10 +159,51 @@ test('resolveAiDailyLimit reads gifts+notifications and fails safe to free', asy
 
   const broken = {
     async runQuery() { throw new Error('Firestore unavailable'); },
+    async getDoc() { throw new Error('Firestore unavailable'); },
   };
   const fallenBack = await resolveAiDailyLimit(broken, 'alice', { now: NOW });
   assert.equal(fallenBack.limit, AI_DAILY_LIMIT);
   assert.equal(fallenBack.degraded, true);
+});
+
+test('paidProUntilMs only honours the exact server-written shape', () => {
+  const future = NOW_MS + 20 * DAY;
+  const good = { source: 'play_billing', productId: 'uttar_pro_monthly', expiryTimeMs: future };
+  assert.equal(paidProUntilMs(good, NOW_MS), future);
+  assert.equal(paidProUntilMs(null, NOW_MS), 0);
+  assert.equal(paidProUntilMs({ ...good, source: 'client' }, NOW_MS), 0);
+  assert.equal(paidProUntilMs({ ...good, productId: 'uttar_pro_yearly' }, NOW_MS), 0);
+  assert.equal(paidProUntilMs({ ...good, expiryTimeMs: NOW_MS + 500 * DAY }, NOW_MS), 0);
+  assert.equal(paidProUntilMs({ ...good, expiryTimeMs: 'soon' }, NOW_MS), 0);
+});
+
+test('limitForEntitlements grants Pro from an active paid subscription alone', () => {
+  const active = { source: 'play_billing', productId: 'uttar_pro_monthly', expiryTimeMs: NOW_MS + 10 * DAY };
+  const paid = limitForEntitlements(new Map(), [], NOW, active);
+  assert.equal(paid.isPro, true);
+  assert.equal(paid.limit, UTTAR_PRO_DAILY_LIMIT);
+  assert.equal(paid.proUntil, new Date(NOW_MS + 10 * DAY).toISOString());
+
+  const expired = { ...active, expiryTimeMs: NOW_MS - DAY };
+  const free = limitForEntitlements(new Map(), [], NOW, expired);
+  assert.equal(free.isPro, false);
+  assert.equal(free.limit, AI_DAILY_LIMIT);
+});
+
+test('resolveAiDailyLimit honours a paid subscription doc', async () => {
+  const client = {
+    async getDoc() {
+      return {
+        exists: true,
+        data: { source: 'play_billing', productId: 'uttar_pro_monthly', expiryTimeMs: NOW_MS + 5 * DAY },
+        updateTime: 't1',
+      };
+    },
+    async runQuery() { return []; },
+  };
+  const resolved = await resolveAiDailyLimit(client, 'alice', { now: NOW });
+  assert.equal(resolved.isPro, true);
+  assert.equal(resolved.limit, UTTAR_PRO_DAILY_LIMIT);
 });
 
 test('consumeAiQuota honours a raised (Pro) limit', async () => {

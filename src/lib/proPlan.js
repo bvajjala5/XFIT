@@ -8,6 +8,7 @@
 export const FREE_DAILY_AI_LIMIT = 50;
 export const UTTAR_PRO_DAILY_LIMIT = 500;
 export const UTTAR_PRO_GIFT_DAYS = 30;
+export const PRO_PRODUCT_ID = 'uttar_pro_monthly';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -41,12 +42,22 @@ export function computeProUntilMs(acceptedAtMsList, nowMs = Date.now()) {
   return until;
 }
 
+/** Paid-coverage end (ms) from the server-written subscription doc, or 0. */
+export function paidProUntilMs(subscription, nowMs = Date.now()) {
+  if (!subscription || subscription.source !== 'play_billing') return 0;
+  if (subscription.productId !== PRO_PRODUCT_ID) return 0;
+  const expiry = Number(subscription.expiryTimeMs);
+  if (!Number.isFinite(expiry) || expiry <= 0 || expiry > nowMs + 400 * DAY_MS) return 0;
+  return expiry;
+}
+
 /**
  * @param {Array<object>} gifts gift docs ({ id, ...fields })
  * @param {Array<object>} notifications notification docs ({ id, type, giftId, responded, respondedAt })
- * @returns {{ plan: 'pro'|'free', dailyLimit: number, proUntil: Date|null, daysLeft: number }}
+ * @param {object|null} subscription server-written users/{uid}/subscription/current doc
+ * @returns {{ plan: 'pro'|'free', dailyLimit: number, proUntil: Date|null, daysLeft: number, subscriptionUntil: Date|null, viaPaid: boolean }}
  */
-export function planSummary(gifts = [], notifications = [], now = new Date()) {
+export function planSummary(gifts = [], notifications = [], now = new Date(), subscription = null) {
   const giftsById = new Map();
   for (const gift of gifts || []) {
     if (gift?.id) giftsById.set(String(gift.id), gift);
@@ -59,13 +70,16 @@ export function planSummary(gifts = [], notifications = [], now = new Date()) {
     if (ms != null) acceptedAt.push(ms);
   }
   const nowMs = now.getTime();
-  const until = computeProUntilMs(acceptedAt, nowMs);
+  const paidUntil = paidProUntilMs(subscription, nowMs);
+  const until = Math.max(computeProUntilMs(acceptedAt, nowMs), paidUntil);
   const isPro = until > nowMs;
   return {
     plan: isPro ? 'pro' : 'free',
     dailyLimit: isPro ? UTTAR_PRO_DAILY_LIMIT : FREE_DAILY_AI_LIMIT,
     proUntil: until > 0 ? new Date(until) : null,
     daysLeft: isPro ? Math.max(1, Math.ceil((until - nowMs) / DAY_MS)) : 0,
+    subscriptionUntil: paidUntil > 0 ? new Date(paidUntil) : null,
+    viaPaid: paidUntil > nowMs,
   };
 }
 

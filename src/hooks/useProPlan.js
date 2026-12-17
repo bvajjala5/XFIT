@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { collection, getDocs } from 'firebase/firestore/lite';
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore/lite';
 import { db } from '@/lib/firestore';
 import { useAuth } from '@/lib/AuthContext';
 import { planSummary } from '@/lib/proPlan';
@@ -26,7 +26,12 @@ export default function useProPlan() {
         }
       };
       const [gifts, notifications] = await Promise.all([readAll('gifts'), readAll('notifications')]);
-      return planSummary(gifts, notifications);
+      let subscription = null;
+      try {
+        const snap = await getDoc(doc(db, 'users', uid, 'subscription', 'current'));
+        if (snap.exists()) subscription = { id: snap.id, ...(snap.data() || {}) };
+      } catch { /* no paid subscription yet */ }
+      return planSummary(gifts, notifications, new Date(), subscription);
     },
   });
   return data || null;

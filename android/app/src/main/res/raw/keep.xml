@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the notification small icon: it is referenced by name at runtime
+     (smallIcon: 'ic_notification' in src/lib/localReminders.js), so the
+     resource shrinker cannot see the reference and would strip it. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification" />

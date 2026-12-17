@@ -6,6 +6,7 @@ import {
   UTTAR_PRO_GIFT_DAYS,
   formatProEndsOn,
   planSummary,
+  paidProUntilMs,
 } from './proPlan.js'
 
 const NOW = new Date('2026-12-15T12:00:00.000Z')
@@ -72,6 +73,22 @@ test('pending, declined, expired, and forged gifts stay free', () => {
   // Gift record with tampered values
   const forged = { ...gift('g1'), dailyLimit: 99999 }
   assert.equal(planSummary([forged], [accepted('g1', '2026-12-14T12:00:00.000Z')], NOW).plan, 'free')
+})
+
+test('paid subscription doc grants Pro on its own (mirror of worker)', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000
+  const NOW_MS = NOW.getTime()
+  const expiry = NOW_MS + 12 * DAY_MS
+  const sub = { source: 'play_billing', productId: 'uttar_pro_monthly', expiryTimeMs: expiry }
+  const summary = planSummary([], [], NOW, sub)
+  assert.equal(summary.plan, 'pro')
+  assert.equal(summary.viaPaid, true)
+  assert.equal(summary.proUntil.getTime(), expiry)
+  assert.equal(summary.subscriptionUntil.getTime(), expiry)
+  // Expired or forged shapes fall back to free.
+  assert.equal(planSummary([], [], NOW, { ...sub, expiryTimeMs: NOW_MS - DAY_MS }).plan, 'free')
+  assert.equal(planSummary([], [], NOW, { ...sub, source: 'client' }).plan, 'free')
+  assert.equal(paidProUntilMs({ ...sub, expiryTimeMs: NOW_MS + 500 * DAY_MS }, NOW_MS), 0)
 })
 
 test('formatProEndsOn renders a stable short date', () => {

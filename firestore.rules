@@ -46,13 +46,20 @@ service cloud.firestore {
       allow read: if isOwner(uid);
       allow write: if false;
     }
+    // Paid Pro subscriptions: written only by the AI worker after verifying
+    // the purchase token with Google Play (see docs/PRO_BILLING_PLAN.md).
+    // Clients may read their own doc (Profile plan display) but never write.
+    match /users/{uid}/subscription/{docId} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
     match /users/{uid}/{collection}/{docId} {
       allow read, write: if isOwner(uid)
-        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily', 'gifts']);
+        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily', 'gifts', 'subscription']);
     }
     match /users/{uid}/{collection}/{docId}/{rest=**} {
       allow read, write: if isOwner(uid)
-        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily', 'gifts']);
+        && !(collection in ['xpEvents', 'xpHealthDaily', 'xpDaily', 'gifts', 'subscription']);
     }
 
     // Following someone writes a doc into THEIR followers list, keyed by your uid.
