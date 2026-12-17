@@ -163,6 +163,7 @@ export async function refreshReminderSchedule(uid) {
           id: ID_BASE + offset * 10,
           title: 'Time for your workout',
           body: 'You usually train around now — ready when you are.',
+          smallIcon: 'ic_notification',
           schedule: { at: workoutAt, allowWhileIdle: true },
         });
       }
@@ -172,6 +173,7 @@ export async function refreshReminderSchedule(uid) {
           id: ID_BASE + offset * 10 + 4,
           title: 'Daily check-in',
           body: 'Take 20 seconds to check in — your readiness score shapes today’s training.',
+          smallIcon: 'ic_notification',
           schedule: { at: checkinAt, allowWhileIdle: true },
         });
       }
@@ -185,6 +187,7 @@ export async function refreshReminderSchedule(uid) {
           id: ID_BASE + offset * 10 + 5,
           title: 'Your week in review',
           body: 'See this week’s workouts, minutes and calories in Insights.',
+          smallIcon: 'ic_notification',
           schedule: { at: recapAt, allowWhileIdle: true },
         });
       }
@@ -196,6 +199,7 @@ export async function refreshReminderSchedule(uid) {
           id: ID_BASE + offset * 10 + 1 + i,
           title: slot.title,
           body: slot.body,
+          smallIcon: 'ic_notification',
           schedule: { at, allowWhileIdle: true },
         });
       });
@@ -210,6 +214,7 @@ export async function refreshReminderSchedule(uid) {
           id: PRO_EXPIRY_ID,
           title: 'Your Uttar Pro ends soon',
           body: `Uttar Pro ends on ${formatProEndsOn(plan.proUntil)} \u2014 your daily allowance returns to ${FREE_DAILY_AI_LIMIT} credits after that.`,
+          smallIcon: 'ic_notification',
           schedule: { at: remindAt, allowWhileIdle: true },
         });
       }
