@@ -12,6 +12,10 @@
 
         </activity>
 
+        <!-- Focus lock gate activity: covers Recents/SystemUI, which the
+             overlay window cannot draw over. Own task, hidden from Recents. -->
+        <activity android:name=".focus.FocusLockActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTask" android:taskAffinity="${applicationId}.focuslock" android:theme="@style/AppTheme.FocusLock" />
+
         <!-- Focus guard watcher (Play declaration required: specialUse). -->
         <service android:name=".focus.FocusGuardService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated focus sessions: detects when chosen distracting apps are opened and shows a lock screen until the user completes a fitness activity in Uttar Fitness."/>
@@ -47,6 +51,13 @@
         <intent>
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <!-- Focus guard: resolving the home launcher (Recents host) also
+             needs visibility; without HOME here the launcher is filtered
+             out and only FallbackHome resolves. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.HOME"/>
         </intent>
     </queries>
 </manifest>
