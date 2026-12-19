@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import GoogleIcon from './GoogleIcon'
 import AgeGateDialog from './AgeGateDialog'
 import { hasAgeConfirmation, saveAgeBracket } from '@/lib/ageGate'
+import { isNativeApp } from '@/lib/platform'
 
 const VARIANTS = {
   primary: 'bg-[hsl(var(--accent-solid))] text-primary-foreground hover:brightness-95 shadow-lg shadow-primary/20',
@@ -46,7 +47,9 @@ export default function GoogleSignInButton({
         setLoading(false)
         return
       }
-      const message = "Couldn't sign in. Check that pop-ups are allowed, or try again in a moment."
+      const message = isNativeApp()
+        ? "Couldn't sign in. Make sure a Google account is added on this device, then try again."
+        : "Couldn't sign in. Check that pop-ups are allowed, or try again in a moment."
       setError(message)
       onError?.(message)
       setLoading(false)
