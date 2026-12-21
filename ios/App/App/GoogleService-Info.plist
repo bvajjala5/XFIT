@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>694479131683-jme5i67dksbc4g561fpe0rrmpkuddocd.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.694479131683-jme5i67dksbc4g561fpe0rrmpkuddocd</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>694479131683-7dcq4r72l04nded5ocs3fab86n0gtsv8.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyCZbixSgsKlu4jUFJa9fC24Rzg28o2SfK4</string>
+	<key>GCM_SENDER_ID</key>
+	<string>694479131683</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.uttar.fitness</string>
+	<key>PROJECT_ID</key>
+	<string>xfit-723dd</string>
+	<key>STORAGE_BUCKET</key>
+	<string>xfit-723dd.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:694479131683:ios:9dfc5e1b141b5164c3cd96</string>
+</dict>
+</plist>
