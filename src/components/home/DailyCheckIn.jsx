@@ -8,7 +8,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore/lite'
 import { localDateStr } from '@/lib/utils'
 import { track } from '@/lib/usageAnalytics'
 import { useAuth } from '@/lib/AuthContext'
-import { isHealthConnectSupported } from '@/lib/nativeHealth'
+import { isHealthSyncSupported } from '@/lib/nativeHealth'
 import { isHealthDeviceConnected } from '@/lib/healthDevice'
 import useFocusTrap from '@/hooks/useFocusTrap'
 import useGroundedInsight from '@/hooks/useGroundedInsight'
@@ -103,7 +103,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
 
   // Health Connect state for this device/account, mirroring the Health tab:
   // the local marker proves this phone holds the grants.
-  const hcSupported = isHealthConnectSupported()
+  const hcSupported = isHealthSyncSupported()
   const accountConnected = Boolean(userData?.health_connected_at)
     || Object.values(userData?.health_metrics || {}).some((state) => state === 'granted')
   const hcConnected = hcSupported && accountConnected && isHealthDeviceConnected(userId)

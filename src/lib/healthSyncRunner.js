@@ -31,6 +31,7 @@ import {
 } from './healthSync';
 import {
   isHealthConnectSupported,
+  isHealthSyncSupported,
   readMetric,
   requestHealthPermissions,
   revokeHealthPermissions,
@@ -120,7 +121,7 @@ export async function syncHealthForUser({
   updateUser,
 } = {}) {
   if (!uid) return { status: 'skipped', reason: 'signed_out' };
-  if (!isHealthConnectSupported()) {
+  if (!isHealthSyncSupported()) {
     return { status: 'skipped', reason: 'unsupported' };
   }
 
@@ -170,7 +171,7 @@ export async function syncHealthForUser({
  * web/iOS, on unlinked devices, and inside the throttle window.
  */
 export async function maybeAutoSyncHealth(uid, { updateUser } = {}) {
-  if (!uid || !isHealthConnectSupported()) return { status: 'skipped', reason: 'unsupported' };
+  if (!uid || !isHealthSyncSupported()) return { status: 'skipped', reason: 'unsupported' };
   if (!isHealthDeviceConnected(uid)) return { status: 'skipped', reason: 'not_connected' };
   const lastSyncMs = readHealthLastSyncMs();
   if (lastSyncMs && Date.now() - lastSyncMs < AUTO_SYNC_MIN_INTERVAL_MS) {
@@ -197,7 +198,7 @@ export async function connectHealth({
   updateUser,
 } = {}) {
   if (!uid) return { ok: false, reason: 'signed_out' };
-  if (!isHealthConnectSupported()) return { ok: false, reason: 'unsupported' };
+  if (!isHealthSyncSupported()) return { ok: false, reason: 'unsupported' };
 
   const permission = await requestHealthPermissions();
   if (!permission.ok) return permission;
@@ -225,15 +226,17 @@ export async function connectHealth({
     return { ok: false, reason: 'denied', metricStates };
   }
 
+  const platform = isHealthConnectSupported() ? 'android' : 'ios';
+  const sourceKey = platform === 'ios' ? 'apple' : 'google';
   const sources = normalizeHealthSources(userData.health_sources);
-  if (!sources.includes('google')) sources.push('google');
+  if (!sources.includes(sourceKey)) sources.push(sourceKey);
 
   await updateUser?.({
     health_sources: sources,
     health_metrics: metricStates,
     health_connected_at: userData.health_connected_at || new Date(now),
     health_last_sync_at: new Date(now),
-    health_sync_platform: 'android',
+    health_sync_platform: platform,
   });
 
   return { ok: true, sync, metricStates };
@@ -321,7 +324,7 @@ export async function disconnectHealthForUser({
       health_last_sync_at: deleteField(),
       health_sync_platform: deleteField(),
       health_sources: normalizeHealthSources(userData.health_sources).filter(
-        (key) => key !== 'google',
+        (key) => key !== 'google' && key !== 'apple',
       ),
     },
     { merge: true },

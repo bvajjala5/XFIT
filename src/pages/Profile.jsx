@@ -20,7 +20,7 @@ import { USER_DATA_COLLECTIONS, nestedCollectionsFor } from '@/lib/userDataInven
 import { avatarImageUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
 import HealthConnectCard from '@/components/health/HealthConnectCard';
-import { isHealthConnectSupported } from '@/lib/nativeHealth';
+import { isHealthSyncSupported } from '@/lib/nativeHealth';
 import { isNativeApp } from '@/lib/platform';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -779,11 +779,11 @@ export default function Profile() {
       </GlassCard>
         <div id="health-data" className="space-y-3 scroll-mt-24">
           <HealthConnectCard />
-          {!isHealthConnectSupported() && (
+          {!isHealthSyncSupported() && (
             <GlassCard className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Health data</p>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Choose a health-app preference. In the Android app you can connect Google Health (Health Connect); Apple Health isn&rsquo;t available in the web app. Your pick is saved on this device and in your profile.
+                Choose a health-app preference. In the Android and iPhone apps you can connect your health app; the web app can&rsquo;t read health data. Your pick is saved on this device and in your profile.
               </p>
               <div className="space-y-2 pt-1">
                 {HEALTH_SOURCES.map(({ key, label, service, platform, description }) => {
@@ -813,7 +813,7 @@ export default function Profile() {
               </div>
               <p className="text-[10px] leading-relaxed text-muted-foreground">
                 Health sync is opt-in, read-only and on-device. Google Health (Health Connect) works in the
-                Android app; Apple Health is not available in the web app — choosing it only saves your preference. Nothing is read silently in the background.
+                Android app and Apple Health works in the iPhone app; the web app can&rsquo;t read health data. Nothing is read silently in the background.
               </p>
             </GlassCard>
           )}
@@ -868,7 +868,7 @@ export default function Profile() {
                 </button>
                 <p className="text-[10px] leading-relaxed text-muted-foreground">90-day readiness, workouts and patterns in one CSV file.{plan?.plan !== 'pro' ? ' Uttar Pro feature.' : ''}</p>
                 <div className="border-t border-border/30" />
-                <p className="text-[10px] leading-relaxed text-muted-foreground">On Android, Google Health (Health Connect) sync is available in the Android app. Apple Health is not available in the web app — selecting it only saves your preference. Sync stays opt-in, read-only and on-device, asks for permission explicitly, and is never read silently in the background.</p>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">On Android, Google Health (Health Connect) sync is available in the Android app; on iPhone, Apple Health sync is available in the iOS app. The web app can&rsquo;t read health data. Sync stays opt-in, read-only and on-device, asks for permission explicitly, and is never read silently in the background.</p>
               </div>
             )}
           </GlassCard>

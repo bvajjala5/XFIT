@@ -24,7 +24,8 @@ import { HEALTH_METRICS, MANUAL_SOURCE, metricByKey, syncableMetrics } from '@/l
 import { HEALTH_STATUS_COPY, localDateKey } from '@/lib/healthSync';
 import {
   HEALTH_CONNECT_STORE_URL,
-  isHealthConnectSupported,
+  isHealthSyncSupported,
+  isIosHealthSupported,
   openHealthConnectSettings,
 } from '@/lib/nativeHealth';
 import {
@@ -59,10 +60,9 @@ function StatusChip({ state }) {
 }
 
 /**
- * Native Android connect/disconnect UI for Health Connect.
- *
- * Renders nothing on the web and on iOS: the website keeps the existing
- * preference toggle, and HealthKit is a separate release.
+ * Native connect/disconnect UI for the platform health store:
+ * Health Connect on Android, Apple Health (HealthKit) on iOS — one
+ * card, platform-routed. Renders nothing on the web.
  */
 export default function HealthConnectCard({ className = '' } = {}) {
   const { user, userData, updateUserData, refreshUserData } = useAuth();
@@ -91,7 +91,11 @@ export default function HealthConnectCard({ className = '' } = {}) {
     return () => { cancelled = true; };
   }, [user?.uid]);
 
-  if (!isHealthConnectSupported()) return null;
+  if (!isHealthSyncSupported()) return null;
+  const iosHealth = isIosHealthSupported();
+  const brandName = iosHealth ? 'Apple Health' : 'Google Health';
+  const storeName = iosHealth ? 'Apple Health' : 'Health Connect';
+  const provider = iosHealth ? 'apple' : 'google';
 
   const metricStates = userData?.health_metrics || {};
   const anyGranted = Object.values(metricStates).some((state) => state === 'granted');
@@ -109,7 +113,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
   const connect = async () => {
     if (!user) return;
     setWorking(true);
-    track('health_permission_prompted', { provider: 'google' });
+    track('health_permission_prompted', { provider });
     try {
       const result = await connectHealth({
         uid: user.uid,
@@ -119,26 +123,28 @@ export default function HealthConnectCard({ className = '' } = {}) {
 
       if (result.ok) {
         setDeviceConnected(true);
-        track('health_permission_granted', { provider: 'google' });
+        track('health_permission_granted', { provider });
         if (result.sync?.status === 'written') {
-          track('health_sync_completed', { provider: 'google' });
-          toast.success('Google Health connected');
+          track('health_sync_completed', { provider });
+          toast.success(`${brandName} connected`);
         } else {
           // Permission granted, but the store returned no readings yet.
           // Say so plainly instead of implying a sync happened.
-          toast.success('Google Health connected — no health data yet');
+          toast.success(`${brandName} connected — no health data yet`);
         }
       } else if (result.reason === 'denied') {
-        track('health_permission_denied', { provider: 'google' });
+        track('health_permission_denied', { provider });
         toast('No access granted', {
-          description: 'You can allow individual metrics in Health Connect settings.',
+          description: `You can allow individual metrics in ${storeName} settings.`,
         });
       } else if (result.reason === 'unavailable' || result.reason === 'unsupported') {
-        toast.error('Health Connect is not available', {
-          description: 'Install Health Connect from the Play Store, then try again.',
+        toast.error(`${storeName} is not available`, {
+          description: iosHealth
+            ? 'Open the Apple Health app to check availability, then try again.'
+            : 'Install Health Connect from the Play Store, then try again.',
         });
       } else {
-        toast.error('Could not connect Health Connect');
+        toast.error(`Could not connect ${storeName}`);
       }
     } catch (error) {
       console.error('Health connect failed:', error);
@@ -166,7 +172,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
       } else if (result.status === 'empty') {
         toast('Nothing new to sync');
       } else if (result.status === 'unavailable') {
-        toast.error('Health Connect is not available');
+        toast.error(`${storeName} is not available`);
       } else {
         toast.error('Sync skipped');
       }
@@ -191,7 +197,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
       if (result.ok) {
         toast.success(
           replaceLabel
-            ? `Replaced your manual ${replaceLabel} entry — the next sync writes the Health Connect value.`
+            ? `Replaced your manual ${replaceLabel} entry — the next sync writes the ${storeName} value.`
             : 'Replaced your manual entry.',
         );
         const log = await loadHealthLog(user.uid, localDateKey());
@@ -218,7 +224,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
       toast.success(
         result.healthLogsCleaned > 0
           ? `Disconnected. Removed health data from ${result.healthLogsCleaned} day(s).`
-          : 'Disconnected from Health Connect',
+          : `Disconnected from ${storeName}`,
       );
     } catch (error) {
       console.error('Health disconnect failed:', error);
@@ -237,9 +243,9 @@ export default function HealthConnectCard({ className = '' } = {}) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm font-semibold">
-            Google Health
+            {brandName}
             <span className="rounded-full bg-secondary/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-              Health Connect
+              {storeName}
             </span>
           </p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
@@ -289,7 +295,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
               disabled={working}
               className="h-10 rounded-xl px-4 text-xs"
             >
-              {working ? 'Connecting…' : elsewhere ? 'Connect on this phone' : 'Connect Google Health'}
+              {working ? 'Connecting…' : elsewhere ? 'Connect on this phone' : `Connect ${brandName}`}
             </Button>
             <a
               href={PRIVACY_URL}
@@ -299,6 +305,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
             >
               <ShieldCheck className="h-3.5 w-3.5" /> Privacy policy
             </a>
+            {!iosHealth && (
             <a
               href={HEALTH_CONNECT_STORE_URL}
               target="_blank"
@@ -307,6 +314,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
             >
               Health Connect not installed?
             </a>
+            )}
           </div>
         </>
       )}
@@ -337,7 +345,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
                     className="h-8 shrink-0 px-2 text-[10px]"
                     onClick={() => setReplaceConfirm({ field: metric.field })}
                   >
-                    Use Health Connect for this?
+                    Use {storeName} for this?
                   </Button>
                 </div>
               ))}
@@ -346,7 +354,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
 
           {HEALTH_METRICS.some((metric) => metric.enabled === false) && (
             <p className="text-[10px] leading-relaxed text-muted-foreground">
-              Active calories aren&rsquo;t synced from Health Connect, so that card stays manual.
+              Active calories aren&rsquo;t synced from {storeName}, so that card stays manual.
             </p>
           )}
 
@@ -366,7 +374,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
               variant="ghost"
               onClick={async () => {
                 const result = await openHealthConnectSettings();
-                if (!result.ok) toast.error("Couldn't open Health Connect settings");
+                if (!result.ok) toast.error(`Couldn't open ${storeName} settings`);
               }}
               className="h-10 rounded-xl px-3 text-xs text-muted-foreground"
             >

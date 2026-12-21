@@ -31,6 +31,9 @@ export const USER_DATA_COLLECTIONS = Object.freeze([
   // written by the Admin Control Hub / server, read by the app.
   'notifications',
   'gifts',
+  // Paid Pro subscription state, written only by the Worker after Play
+  // verification (users/{uid}/subscription/current); read by the app.
+  'subscription',
   // Per-day AI usage counters written by the Worker (users/{uid}/aiUsage/{day}).
   'aiUsage',
 ])

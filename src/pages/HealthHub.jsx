@@ -19,7 +19,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { localDateStr } from '@/lib/utils';
 import { computeXpPreview } from '@/lib/xpPreview';
-import { isHealthConnectSupported } from '@/lib/nativeHealth';
+import { isHealthSyncSupported } from '@/lib/nativeHealth';
 import { connectHealth, readHealthLastSyncMs } from '@/lib/healthSyncRunner';
 import { isHealthDeviceConnected } from '@/lib/healthDevice';
 import { toast } from 'sonner';
@@ -566,17 +566,17 @@ export default function HealthHub({ embedded = false } = {}) {
         }
       </div>
       <XpPreviewCard preview={xpPreview} />
-      {isHealthConnectSupported() && (
+      {isHealthSyncSupported() && (
         <GlassCard data-tour="sync-card" className="flex items-center gap-3 py-3">
           <Activity className="text-accent-ink h-4 w-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold">
-              {healthConnected ? 'Health Connect auto-sync' : 'Connect Health Connect'}
+              {healthConnected ? 'Health auto-sync' : 'Connect health sync'}
             </p>
             <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
               {healthConnected
                 ? `Read-only and on this device. Steps, distance, heart rate, sleep and weight refresh automatically — ${lastSyncLabel.toLowerCase()}.`
-                : 'Access is granted per device. Allow Google Health on this phone and your metrics sync automatically from then on.'}
+                : 'Access is granted per device. Allow health access on this phone and your metrics sync automatically from then on.'}
             </p>
           </div>
           {!healthConnected && (

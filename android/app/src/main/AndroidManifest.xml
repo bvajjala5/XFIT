@@ -14,7 +14,7 @@
 
         <!-- Focus lock gate activity: covers Recents/SystemUI, which the
              overlay window cannot draw over. Own task, hidden from Recents. -->
-        <activity android:name=".focus.FocusLockActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTask" android:taskAffinity="${applicationId}.focuslock" android:theme="@style/AppTheme.FocusLock" />
+        <activity android:name=".focus.FocusLockActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTask" android:taskAffinity="${applicationId}.focuslock" android:theme="@style/AppTheme.FocusLock"/>
 
         <!-- Focus guard watcher (Play declaration required: specialUse). -->
         <service android:name=".focus.FocusGuardService" android:exported="false" android:foregroundServiceType="specialUse">

@@ -37,6 +37,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Uttar Fitness uses the camera for form-check during workouts and to photograph meals and progress.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Uttar Fitness reads your Apple Health data (steps, heart rate, sleep, weight, blood oxygen and distance) only after you allow it, to fill your health dashboard. Read-only.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Uttar Fitness uses your location while recording a run to track pace and distance.</string>
 	<key>NSMicrophoneUsageDescription</key>

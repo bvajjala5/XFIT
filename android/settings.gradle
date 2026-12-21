@@ -3,3 +3,8 @@ include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
 apply from: 'capacitor.settings.gradle'
+
+// NOTE: @capgo/capacitor-health is iOS-only in this app (HealthKit);
+// its Android module needs AGP 9/Kotlin plumbing we deliberately do
+// not ship. `cap sync android` may re-add the include — remove it
+// again if the Android build fails evaluating :capgo-capacitor-health.

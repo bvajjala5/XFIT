@@ -19,3 +19,8 @@ project(':capacitor-local-notifications').projectDir = new File('../node_modules
 
 include ':capacitor-status-bar'
 project(':capacitor-status-bar').projectDir = new File('../node_modules/@capacitor/status-bar/android')
+
+
+// @capgo/capacitor-health intentionally excluded on Android (iOS-only
+// usage; its Android module needs AGP 9/Kotlin plumbing we do not ship).
+// `cap sync android` regenerates this file and may re-add it — remove again.

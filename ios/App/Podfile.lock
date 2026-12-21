@@ -36,6 +36,8 @@ PODS:
     - Capacitor
   - CapacitorStatusBar (8.0.4):
     - Capacitor
+  - CapgoCapacitorHealth (9.0.1):
+    - Capacitor
   - FirebaseAppCheckInterop (12.19.0)
   - FirebaseAuth (12.19.0):
     - FirebaseAppCheckInterop (~> 12.19.0)
@@ -104,6 +106,7 @@ DEPENDENCIES:
   - "CapacitorHealthFitness (from `../../node_modules/@capacitor/health-fitness`)"
   - "CapacitorLocalNotifications (from `../../node_modules/@capacitor/local-notifications`)"
   - "CapacitorStatusBar (from `../../node_modules/@capacitor/status-bar`)"
+  - "CapgoCapacitorHealth (from `../../node_modules/@capgo/capacitor-health`)"
 
 SPEC REPOS:
   trunk:
@@ -141,6 +144,8 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/local-notifications"
   CapacitorStatusBar:
     :path: "../../node_modules/@capacitor/status-bar"
+  CapgoCapacitorHealth:
+    :path: "../../node_modules/@capgo/capacitor-health"
 
 SPEC CHECKSUMS:
   AppAuth: 3a08d0739dfbebc98104f5baa69d23201122bfd9
@@ -153,6 +158,7 @@ SPEC CHECKSUMS:
   CapacitorHealthFitness: f129e8eae7c8ecc4d663078f86f5806e5e300cdf
   CapacitorLocalNotifications: e0747a329ddde3074d52dc74a003688af90e42be
   CapacitorStatusBar: ff844df1f126da6c4fbc4028272425fa3a91e7e3
+  CapgoCapacitorHealth: e817fd89af8fa3a3d16ae42664b2cf39fb0b6dd0
   FirebaseAppCheckInterop: bd4b791ffaed7ae719304af6369d243ddee5e4a0
   FirebaseAuth: 8c38236f67e5e3dd6aacf3e0c46b3eed31e9c820
   FirebaseAuthInterop: f1ad187a0052276ad49a990538accfdf36fc595d
@@ -168,6 +174,6 @@ SPEC CHECKSUMS:
   PromisesSwift: 217dea0fd5d2ad65222a109c48698add13cc1c5b
   RecaptchaInterop: 11e0b637842dfb48308d242afc3f448062325aba
 
-PODFILE CHECKSUM: 743832d5599b1a38c73e9eb8c4f3ece161602dc3
+PODFILE CHECKSUM: db400c6b7a3878e4de2c2d05c26ab96e8f686202
 
 COCOAPODS: 1.17.0
