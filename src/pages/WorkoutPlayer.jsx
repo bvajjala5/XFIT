@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { db } from '@/lib/firestore';
+import { maybePromptForReview } from '@/lib/reviewPrompt';
 import { doc, getDoc } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
@@ -626,7 +627,13 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       setPendingNext(null);
       setTransitionLeft(0); transitionLeftRef.current = 0;
       finishedRef.current = true;
-      if (!completionIdRef.current) completionIdRef.current = makeCompletionId();
+      if (!completionIdRef.current) {
+        completionIdRef.current = makeCompletionId();
+        // Rating ask at the happiest moment (workout just finished);
+        // the prompt module enforces count + cooldown and delays are
+        // handled by the platform sheet itself.
+        window.setTimeout(() => { void maybePromptForReview(); }, 2500);
+      }
       speakText('Workout complete. You crushed it today.', voiceEnabled);
       void hapticSuccess();
       setIsComplete(true);
