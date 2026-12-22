@@ -64,6 +64,24 @@ async function listAllAuthUsers() {
   return users
 }
 
+/**
+ * Review/test automation accounts land in Firebase Auth whenever Google
+ * (or a tester) exercises the app: Firebase Test Lab sign-ins
+ * (@cloudtestlabaccounts.com), "dummy" tester accounts, and generated
+ * name.number@gmail.com accounts that signed in once and never built a
+ * profile. Flagging them keeps the new-user stats about real people;
+ * nothing is deleted — the Users list can still show them on demand.
+ */
+function isBotAccount(email = '', { hasProfile = false, createdAt = null, lastSignInAt = null } = {}) {
+  const e = String(email).toLowerCase()
+  if (e.endsWith('@cloudtestlabaccounts.com') || e.includes('cloudtestlab')) return true
+  if (e.includes('dummy')) return true
+  const generatedGmail = /^[a-z]+\.[a-z]+\.\d{5,}@gmail\.com$/.test(e)
+  const sameDay =
+    createdAt && lastSignInAt && String(createdAt).slice(0, 10) === String(lastSignInAt).slice(0, 10)
+  return generatedGmail && !hasProfile && sameDay
+}
+
 function shapeAuthUser(record) {
   const claims = record.customClaims || {}
   const provider = record.providerData?.[0]?.providerId || 'password'
@@ -76,6 +94,7 @@ function shapeAuthUser(record) {
     emailVerified: Boolean(record.emailVerified),
     disabled: Boolean(record.disabled),
     provider,
+    isBot: isBotAccount(record.email || ''),
     role: claims.admin === true ? 'admin' : 'user',
     createdAt: toISO(record.metadata?.creationTime),
     lastSignInAt: toISO(record.metadata?.lastSignInTime),
@@ -128,15 +147,21 @@ async function getMergedUsers(force = false) {
   const merged = authUsers.map((record) => {
     const base = shapeAuthUser(record)
     const profile = profiles.get(record.uid) || {}
+    const hasProfile = profiles.has(record.uid)
     return {
       ...base,
+      isBot: isBotAccount(base.email, {
+        hasProfile,
+        createdAt: base.createdAt,
+        lastSignInAt: base.lastSignInAt,
+      }),
       fullName: profile.full_name || base.displayName || '',
       profilePicture: profile.profile_picture || base.photoURL || '',
       fitnessGoal: profile.fitness_goal || '',
       experienceLevel: profile.experience_level || '',
       distanceUnit: profile.distance_unit || '',
       onboardingComplete: profile.onboarding_complete === true,
-      hasProfile: profiles.has(record.uid),
+      hasProfile,
     }
   })
 
@@ -154,7 +179,10 @@ export function getConfig() {
 }
 
 export async function getOverview() {
-  const users = await getMergedUsers()
+  const allUsers = await getMergedUsers()
+  // "New users" means people: review/test bots are counted separately
+  // and excluded from every headline stat and the activity feed.
+  const users = allUsers.filter((user) => !user.isBot)
   const now = Date.now()
 
   const stats = {
@@ -165,6 +193,7 @@ export async function getOverview() {
     new7d: users.filter((user) => user.createdAt && now - Date.parse(user.createdAt) < 7 * DAY_MS).length,
     new24h: users.filter((user) => user.createdAt && now - Date.parse(user.createdAt) < DAY_MS).length,
     onboarded: users.filter((user) => user.onboardingComplete).length,
+    bots: allUsers.length - users.length,
   }
 
   // New sign-ups per day for the last 14 days.
@@ -212,6 +241,7 @@ export async function listUsers(params = {}) {
     search = '',
     role = 'all',
     status = 'all',
+    bots = 'hide',
     page = 1,
     pageSize = 25,
     refresh = false,
@@ -235,6 +265,9 @@ export async function listUsers(params = {}) {
   }
   if (status === 'active') filtered = filtered.filter((user) => !user.disabled)
   else if (status === 'suspended') filtered = filtered.filter((user) => user.disabled)
+  const botCount = users.filter((user) => user.isBot).length
+  if (bots === 'hide') filtered = filtered.filter((user) => !user.isBot)
+  else if (bots === 'only') filtered = filtered.filter((user) => user.isBot)
 
   const total = filtered.length
   const size = Math.min(Math.max(Number(pageSize) || 25, 1), 200)
@@ -245,6 +278,7 @@ export async function listUsers(params = {}) {
   return {
     users: filtered.slice(start, start + size),
     total,
+    botCount,
     page: current,
     pageSize: size,
     pages,

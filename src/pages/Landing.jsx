@@ -35,7 +35,7 @@ import {
 const PRIMARY_BUTTON = 'inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[hsl(var(--accent-solid))] px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:brightness-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
 const SECONDARY_BUTTON = 'inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-card/60 px-6 text-sm font-semibold text-foreground transition-all hover:bg-secondary/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.uttar.fitness&pcampaignid=web_share'
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.uttar.fitness&pcampaignid=web_share&utm_source=website&utm_medium=landing&utm_campaign=launch_dec2026'
 
 const STORE_SHOTS = [
   { src: '/store/01-daily-goals.jpg', alt: 'Uttar Fitness home screen with daily goals, streak and weekly progress' },

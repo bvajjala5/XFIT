@@ -11,6 +11,7 @@ export default function Users({ refreshKey, onSelectUser, onError }) {
   const [debounced, setDebounced] = useState('')
   const [role, setRole] = useState('all')
   const [status, setStatus] = useState('all')
+  const [showBots, setShowBots] = useState(false)
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -22,13 +23,13 @@ export default function Users({ refreshKey, onSelectUser, onError }) {
 
   useEffect(() => {
     setPage(1)
-  }, [debounced, role, status])
+  }, [debounced, role, status, showBots])
 
   useEffect(() => {
     let alive = true
     setLoading(true)
     api
-      .listUsers({ search: debounced, role, status, page, pageSize: PAGE_SIZE, refresh: false })
+      .listUsers({ search: debounced, role, status, bots: showBots ? 'show' : 'hide', page, pageSize: PAGE_SIZE, refresh: false })
       .then((result) => {
         if (alive) setData(result)
       })
@@ -39,7 +40,7 @@ export default function Users({ refreshKey, onSelectUser, onError }) {
     return () => {
       alive = false
     }
-  }, [debounced, role, status, page, refreshKey, onError])
+  }, [debounced, role, status, showBots, page, refreshKey, onError])
 
   const users = data?.users ?? []
   const total = data?.total ?? 0
@@ -78,9 +79,17 @@ export default function Users({ refreshKey, onSelectUser, onError }) {
             </select>
           </label>
 
+          <label className="select-field">
+            <span>Test accounts</span>
+            <select value={showBots ? 'show' : 'hide'} onChange={(event) => setShowBots(event.target.value === 'show')}>
+              <option value="hide">Hidden</option>
+              <option value="show">Show</option>
+            </select>
+          </label>
+
           <div className="toolbar-spacer" />
           <span className="result-count">
-            {loading ? <Spinner label="Loading users" /> : `${total} ${total === 1 ? 'user' : 'users'}`}
+            {loading ? <Spinner label="Loading users" /> : `${total} ${total === 1 ? 'user' : 'users'}${!showBots && data?.botCount ? ` · ${data.botCount} bots hidden` : ''}`}
           </span>
         </div>
 
