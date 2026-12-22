@@ -35,6 +35,54 @@ import {
 const PRIMARY_BUTTON = 'inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[hsl(var(--accent-solid))] px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:brightness-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
 const SECONDARY_BUTTON = 'inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-card/60 px-6 text-sm font-semibold text-foreground transition-all hover:bg-secondary/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
 
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.uttar.fitness&pcampaignid=web_share'
+
+const STORE_SHOTS = [
+  { src: '/store/01-daily-goals.jpg', alt: 'Uttar Fitness home screen with daily goals, streak and weekly progress' },
+  { src: '/store/02-guided-workouts.jpg', alt: 'Uttar Fitness guided workouts library with suggested sessions' },
+  { src: '/store/03-ask-uttar-ai.jpg', alt: 'Uttar AI coach chat inside Uttar Fitness' },
+  { src: '/store/04-health-readiness.jpg', alt: 'Health readiness score, steps, heart rate and sleep in Uttar Fitness' },
+  { src: '/store/05-calories-nutrition.jpg', alt: 'Meal and macro tracking in Uttar Fitness' },
+  { src: '/store/06-weekly-progress.jpg', alt: 'Weekly progress summary and stats in Uttar Fitness' },
+  { src: '/store/07-progress-checkins.jpg', alt: 'Private progress check-ins with measurements and photos in Uttar Fitness' },
+  { src: '/store/08-body-weight.jpg', alt: 'Body weight trends in Uttar Fitness' },
+]
+
+/** Store download badges: live on Google Play today, App Store coming soon. */
+function StoreButtons({ className = '' }) {
+  return (
+    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
+      <a
+        href={PLAY_STORE_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex h-12 items-center gap-2.5 rounded-xl bg-foreground px-4 text-background shadow-lg shadow-black/10 transition-all hover:brightness-110 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        aria-label="Download Uttar Fitness on Google Play"
+      >
+        <Play className="h-5 w-5 fill-current" aria-hidden="true" />
+        <span className="flex flex-col items-start leading-none">
+          <span className="text-[9px] font-semibold uppercase tracking-wider opacity-70">Download on</span>
+          <span className="text-[15px] font-bold leading-tight">Google Play</span>
+        </span>
+      </a>
+      <span
+        aria-disabled="true"
+        title="Coming soon"
+        className="inline-flex h-12 cursor-default items-center gap-2.5 rounded-xl border border-border bg-card/60 px-4 text-muted-foreground"
+      >
+        <Smartphone className="h-5 w-5" aria-hidden="true" />
+        <span className="flex flex-col items-start leading-none">
+          <span className="text-[9px] font-semibold uppercase tracking-wider opacity-70">Download on the</span>
+          <span className="text-[15px] font-bold leading-tight">App Store</span>
+        </span>
+        <span className="ml-1 rounded-full bg-secondary px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+          Soon
+        </span>
+      </span>
+    </div>
+  )
+}
+
 const FEATURES = [
   {
     icon: Camera,
@@ -312,6 +360,8 @@ export default function Landing() {
               <GoogleSignInButton className="sm:w-auto" label="Continue with Google" variant="outline" />
             </div>
 
+            <StoreButtons className="mt-5 justify-center" />
+
             <p className="mx-auto mt-4 text-xs text-muted-foreground">
               No account needed for the demo · Free to start · No credit card
             </p>
@@ -324,6 +374,27 @@ export default function Landing() {
               ))}
             </div>
           </div>
+        </section>
+
+        {/* ── Store screenshots ─────────────────────────────────── */}
+        <section aria-label="App screenshots" className="mx-auto max-w-6xl px-4 pb-6 sm:px-6">
+          <Reveal>
+            <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex w-max gap-3 sm:gap-4">
+                {STORE_SHOTS.map(({ src, alt }) => (
+                  <img
+                    key={src}
+                    src={src}
+                    alt={alt}
+                    width={540}
+                    height={960}
+                    loading="lazy"
+                    className="h-[320px] w-auto shrink-0 rounded-[1.4rem] border border-border/50 bg-card shadow-lg shadow-black/5 sm:h-[400px]"
+                  />
+                ))}
+              </div>
+            </div>
+          </Reveal>
         </section>
 
         {/* ── Trust strip ───────────────────────────────────────── */}
@@ -602,6 +673,7 @@ export default function Landing() {
                   Continue with Google
                 </Link>
               </div>
+              <StoreButtons className="mt-5 justify-center" />
               <p className="mt-4 text-xs text-muted-foreground">
                 Free to start · No credit card · Works offline
               </p>
