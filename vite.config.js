@@ -57,6 +57,8 @@ export default defineConfig({
           '**/vendor-firestore-*.js',
           '**/vendor-zxing-*.js',
           '**/vendor-firebase-messaging-*.js',
+          // Landing pull-up loop (3.5 MB): lazy-loaded media, never precached.
+          '**/pullup-loop.webp',
         ],
         maximumFileSizeToCacheInBytes: 800 * 1024,
         runtimeCaching: [
