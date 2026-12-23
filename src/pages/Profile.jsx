@@ -21,6 +21,7 @@ import { avatarImageUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
 import HealthConnectCard from '@/components/health/HealthConnectCard';
 import { isHealthSyncSupported } from '@/lib/nativeHealth';
+import { EQUIPMENT_OPTIONS, normalizeEquipmentIds } from '@/lib/equipment';
 import { isNativeApp } from '@/lib/platform';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -42,15 +43,7 @@ const PREFERRED_TYPES = [
   { id: 'mobility', label: 'Mobility' },
 ];
 
-const EQUIPMENT_OPTIONS = [
-  { id: 'none', label: 'No equipment' },
-  { id: 'dumbbells', label: 'Dumbbells' },
-  { id: 'bands', label: 'Resistance bands' },
-  { id: 'kettlebell', label: 'Kettlebell' },
-  { id: 'barbell', label: 'Barbell / gym' },
-  { id: 'pullup_bar', label: 'Pull-up bar' },
-  { id: 'mat', label: 'Yoga mat' },
-];
+// Equipment taxonomy lives in src/lib/equipment.js (shared with onboarding).
 
 // One inventory for export and account deletion so the two stay in sync lives
 // in src/lib/userDataInventory.js, guarded by its test.
@@ -211,7 +204,7 @@ export default function Profile() {
         fitness_goal: userData.fitness_goal || '',
         experience_level: userData.experience_level || '',
         preferred_types: userData.preferred_types || [],
-        equipment_access: Array.isArray(userData.equipment_access) ? userData.equipment_access : [],
+        equipment_access: normalizeEquipmentIds(Array.isArray(userData.equipment_access) ? userData.equipment_access : []),
         distance_unit: userData.distance_unit || 'miles',
       });
     }

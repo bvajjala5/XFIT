@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
+import { equipmentLabel } from '@/lib/equipment';
 import { useQueryClient } from '@tanstack/react-query'
 import GlassCard from '@/components/shared/GlassCard'
 import { Button } from '@/components/ui/button'
@@ -43,10 +44,9 @@ export default function CustomWorkoutBuilder() {
     if (!prompt.trim()) { toast.error('Describe your workout first'); return }
     setLoading(true)
     try {
-      const equipmentLabels = { none: 'no equipment (bodyweight only)', dumbbells: 'dumbbells', bands: 'resistance bands', kettlebell: 'kettlebell', barbell: 'barbell/gym access', pullup_bar: 'pull-up bar', mat: 'yoga mat' }
       const personalization = []
       if (Array.isArray(userData?.equipment_access) && userData.equipment_access.length) {
-        personalization.push(`Equipment available: ${userData.equipment_access.map((id) => equipmentLabels[id] || id).join(', ')}`)
+        personalization.push(`Equipment available: ${userData.equipment_access.map((id) => equipmentLabel(id)).join(', ')}`)
       } else {
         personalization.push('Equipment available: not specified \u2014 keep exercises adaptable with bodyweight options noted')
       }

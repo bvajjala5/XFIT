@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  EQUIPMENT_OPTIONS,
+  equipmentLabel,
+  normalizeEquipmentIds,
+} from './equipment.js';
+import {
+  EXERCISE_VIDEOS,
+  videoEntryForExercise,
+} from './exerciseVideos.js';
+
+test('equipment taxonomy is the 9-item garage set with unique ids', () => {
+  assert.equal(EQUIPMENT_OPTIONS.length, 9);
+  assert.equal(new Set(EQUIPMENT_OPTIONS.map((o) => o.id)).size, 9);
+  assert.deepEqual(
+    EQUIPMENT_OPTIONS.map((o) => o.id),
+    ['none', 'power_rack', 'pull_up_bar', 'dip_bars', 'cable_pulley', 'barbell', 'dumbbells', 'plyo_box', 'medicine_ball'],
+  );
+});
+
+test('legacy stored ids normalize onto the new taxonomy', () => {
+  assert.deepEqual(normalizeEquipmentIds(['pullup_bar']), ['pull_up_bar']);
+  assert.deepEqual(normalizeEquipmentIds(['kettlebell', 'dumbbells']), ['dumbbells']);
+  assert.deepEqual(normalizeEquipmentIds(['bands', 'mat']), []);
+  assert.deepEqual(normalizeEquipmentIds(['none', 'barbell', 'barbell']), ['none', 'barbell']);
+  assert.deepEqual(normalizeEquipmentIds(null), []);
+});
+
+test('labels cover canonical and legacy ids', () => {
+  assert.equal(equipmentLabel('power_rack'), 'Power Rack / Squat Rack');
+  assert.equal(equipmentLabel('pullup_bar'), 'Pull-Up Bar');
+  assert.equal(equipmentLabel('kettlebell'), 'Kettlebell');
+});
+
+test('exercise video registry covers 50 unique exercises', () => {
+  assert.equal(EXERCISE_VIDEOS.length, 50);
+  assert.equal(new Set(EXERCISE_VIDEOS.map((e) => e.slug)).size, 50);
+  for (const entry of EXERCISE_VIDEOS) {
+    assert.equal(entry.file, null, `${entry.slug} should start unrecorded`);
+    for (const id of entry.equipment) {
+      assert.ok(
+        EQUIPMENT_OPTIONS.some((o) => o.id === id),
+        `${entry.slug} tags unknown equipment ${id}`,
+      );
+    }
+  }
+});
+
+test('lookup resolves names, slugs, and parenthetical variants', () => {
+  assert.equal(videoEntryForExercise('Standard Push-Up')?.slug, 'standard-push-up');
+  assert.equal(videoEntryForExercise('standard-push-up')?.slug, 'standard-push-up');
+  assert.equal(videoEntryForExercise('Barbell Romanian Deadlift (RDL)')?.slug, 'barbell-romanian-deadlift');
+  assert.equal(videoEntryForExercise('Chest/Tricep Dip')?.slug, 'chest-dip');
+  assert.equal(videoEntryForExercise('Nonexistent Move'), null);
+});

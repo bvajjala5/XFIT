@@ -24,6 +24,7 @@ import {
 import Wallpaper from '@/components/layout/Wallpaper'
 import BrandMark from '@/components/brand/BrandMark'
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton'
+import AppShowreel from '@/components/auth/AppShowreel'
 import usePreviewWallpaper from '@/hooks/usePreviewWallpaper'
 import usePageMeta from '@/hooks/usePageMeta'
 import {
@@ -536,23 +537,13 @@ export default function Landing() {
               </Link>
             </div>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              No mockups here — a real set, shot on my phone: dead hang to pull-up on the power cage, background stripped away. This is the training your workout player guides you through, rep by rep.
+              A quick look at the screens you&rsquo;ll live in: your home, health and stats, the workout library, and your profile. It drifts on its own — swipe or drag to explore at your pace.
             </p>
           </Reveal>
 
-          <figure className="relative mt-10 flex justify-center">
-            <div aria-hidden="true" className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20 blur-[100px]" />
-            <img
-              src="/images/pullup-loop.webp"
-              alt="Bhanu doing a pull-up on a power cage against a transparent background"
-              width={420}
-              height={746}
-              loading="lazy"
-              decoding="async"
-              className="relative h-[420px] w-auto max-w-full drop-shadow-2xl sm:h-[520px]"
-            />
-            <figcaption className="sr-only">Looping clip of a pull-up on a power cage with the gym background removed.</figcaption>
-          </figure>
+          <div className="mt-10">
+            <AppShowreel />
+          </div>
         </section>
 
         {/* ── How it works ──────────────────────────────────────── */}

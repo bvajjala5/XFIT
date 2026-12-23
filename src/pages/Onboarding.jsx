@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/AuthContext';
 import {
   ArrowRight, ArrowLeft, Target, Gauge, Heart, Dumbbell,
   Flower2, Zap, HeartPulse, PersonStanding, Sparkles, Home, TrendingUp, User,
-  Clock, CalendarDays,
+  Clock, CalendarDays, LayoutGrid, ArrowDownUp, Cable, Weight, Box, CircleDot,
 } from 'lucide-react';
 import {
   goalsToPersist,
@@ -15,6 +15,7 @@ import {
 } from '@/lib/profileGoals';
 import { toast } from 'sonner';
 import { HEALTH_CONNECT_PROMPT } from '@/lib/healthConnect';
+import { EQUIPMENT_OPTIONS, normalizeEquipmentIds } from '@/lib/equipment';
 
 const levels = [
   {id:'beginner',label:'Beginner',desc:'New to working out'},
@@ -29,15 +30,21 @@ const workoutTypes = [
   {id:'mobility',label:'Mobility',icon:PersonStanding},
 ];
 
-const equipmentOptions = [
-  { id: 'none', label: 'No equipment', icon: PersonStanding },
-  { id: 'dumbbells', label: 'Dumbbells', icon: Dumbbell },
-  { id: 'bands', label: 'Bands', icon: Zap },
-  { id: 'kettlebell', label: 'Kettlebell', icon: Dumbbell },
-  { id: 'barbell', label: 'Barbell / gym', icon: Dumbbell },
-  { id: 'pullup_bar', label: 'Pull-up bar', icon: TrendingUp },
-  { id: 'mat', label: 'Yoga mat', icon: Flower2 },
-];
+const EQUIPMENT_ICONS = {
+  none: PersonStanding,
+  power_rack: LayoutGrid,
+  pull_up_bar: TrendingUp,
+  dip_bars: ArrowDownUp,
+  cable_pulley: Cable,
+  barbell: Weight,
+  dumbbells: Dumbbell,
+  plyo_box: Box,
+  medicine_ball: CircleDot,
+};
+const equipmentOptions = EQUIPMENT_OPTIONS.map((option) => ({
+  ...option,
+  icon: EQUIPMENT_ICONS[option.id] || Zap,
+}));
 const timeOptions = [
   {id:15,label:'15 min',desc:'Quick sessions'},
   {id:30,label:'30 min',desc:'Most days'},
@@ -68,7 +75,7 @@ export default function Onboarding({ onComplete }) {
   const [level, setLevel] = useState(() => userData?.experience_level || '');
   const [daysPerWeek, setDaysPerWeek] = useState(() => userData?.training_days || 3);
   const [types, setTypes] = useState(() => Array.isArray(userData?.preferred_types) ? userData.preferred_types : []);
-  const [equipment, setEquipment] = useState(() => Array.isArray(userData?.equipment_access) ? userData.equipment_access : []);
+  const [equipment, setEquipment] = useState(() => normalizeEquipmentIds(Array.isArray(userData?.equipment_access) ? userData.equipment_access : []));
   const [minutes, setMinutes] = useState(30);
   const [goalData, setGoalData] = useState(() => hydrateProfileGoals(userData?.goals));
   // Goals this run actually changed. Untouched defaults are not written back:

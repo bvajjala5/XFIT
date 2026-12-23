@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/lib/AuthContext'
+import { equipmentLabel } from '@/lib/equipment';
 import { db } from '@/lib/firestore'
 import { doc, getDoc } from 'firebase/firestore/lite'
 import { localDateStr } from '@/lib/utils'
@@ -148,8 +149,7 @@ function buildContext(userData, checkin = null, planInfo = null) {
     parts.push(`Preferred training: ${userData.preferred_types.join(', ')}`)
   }
   if (Array.isArray(userData.equipment_access) && userData.equipment_access.length) {
-    const labels = { none: 'no equipment', dumbbells: 'dumbbells', bands: 'resistance bands', kettlebell: 'kettlebell', barbell: 'barbell/gym', pullup_bar: 'pull-up bar', mat: 'yoga mat' }
-    parts.push(`Equipment available: ${userData.equipment_access.map((id) => labels[id] || id).join(', ')}`)
+    parts.push(`Equipment available: ${userData.equipment_access.map((id) => equipmentLabel(id)).join(', ')}`)
   } else {
     parts.push('Equipment available: not specified (ask before building a workout if it matters)')
   }

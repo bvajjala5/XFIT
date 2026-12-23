@@ -8,6 +8,7 @@
 // equally good sessions rotate instead of one always winning.
 
 import { plannedWorkoutMinutes } from './exerciseTiming.js'
+import { normalizeEquipmentIds } from './equipment.js';
 
 const GOAL_WEIGHTS = {
   lose_weight: { hiit: 6, cardio: 6, strength: 2, mobility: 1, yoga: 1 },
@@ -44,15 +45,18 @@ export function workoutTypeLabel(workout) {
 }
 
 // Equipment the session needs, normalized to the equipment_access ids used
-// in onboarding/Profile ('dumbbells', 'bands', ...). Empty = bodyweight.
+// in onboarding/Profile (see equipment.js). Empty = bodyweight.
 const EQUIPMENT_SYNONYMS = [
   [/dumbbell/i, 'dumbbells'],
-  [/resistance band/i, 'bands'],
-  [/kettlebell/i, 'kettlebell'],
+  [/kettlebell/i, 'dumbbells'],
   [/barbell/i, 'barbell'],
-  [/pull[- ]?up/i, 'pullup_bar'],
+  [/pull[- ]?up/i, 'pull_up_bar'],
+  [/power rack|squat rack/i, 'power_rack'],
+  [/dip station|dip bars/i, 'dip_bars'],
+  [/cable|pulley|lat pulldown/i, 'cable_pulley'],
+  [/plyo|jump box|step box/i, 'plyo_box'],
+  [/medicine ball|slam ball/i, 'medicine_ball'],
   [/\bgym\b/i, 'barbell'],
-  [/\bmat\b/i, 'mat'],
 ]
 
 export function workoutEquipmentTokens(workout) {
@@ -115,7 +119,9 @@ export function scoreWorkout(workout, {
   // Equipment compatibility: strongly prefer sessions the person can
   // actually do with what they told us they have (onboarding/Profile).
   const owned = new Set(
-    (Array.isArray(profile?.equipment_access) ? profile.equipment_access : []).filter((id) => id !== 'none'),
+    normalizeEquipmentIds(Array.isArray(profile?.equipment_access) ? profile.equipment_access : []).filter(
+      (id) => id !== 'none',
+    ),
   )
   const needed = workoutEquipmentTokens(workout)
   if (needed.size) {
