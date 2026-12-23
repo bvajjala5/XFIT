@@ -507,18 +507,20 @@ export default function WorkoutsAndRun() {
 
       {/* Exercise detail sheet */}
       {selectedExercise && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
+        <div className="fixed inset-0 z-[70]">
           <button
             type="button"
             aria-label="Close exercise details"
             onClick={() => setSelectedExercise(null)}
             className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
           />
+          <div className="pointer-events-none absolute inset-0 overflow-y-auto">
+            <div className="flex min-h-full items-center justify-center p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-label={selectedExercise.name}
-            className="glass relative max-h-[88dvh] w-full max-w-sm space-y-3 overflow-y-auto rounded-t-3xl p-4 sm:rounded-3xl"
+            className="glass pointer-events-auto relative w-full max-w-sm space-y-3 rounded-3xl p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -539,6 +541,8 @@ export default function WorkoutsAndRun() {
               </button>
             </div>
             <ExerciseDemo exerciseName={selectedExercise.name} />
+          </div>
+            </div>
           </div>
         </div>
       )}
