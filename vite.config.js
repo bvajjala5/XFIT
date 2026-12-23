@@ -44,10 +44,10 @@ export default defineConfig({
         categories: ['fitness', 'health', 'sports'],
       },
       workbox: {
-        // Bumped to v3 after a poisoned precache (HTML cached under JS URLs
-        // fetched during a deploy window) showed same-revision entries are
-        // never refetched. A new cacheId abandons the old cache entirely.
-        cacheId: 'xfit-pwa-v3',
+        // Bumped to v4: laptop clients stuck on the old bundle kept the
+        // clipped exercise sheet after the m-auto fix — abandon the v3
+        // precache entirely so the next visit refetches everything.
+        cacheId: 'xfit-pwa-v4',
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
         globIgnores: [
