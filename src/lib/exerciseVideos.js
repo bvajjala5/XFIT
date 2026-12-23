@@ -84,6 +84,11 @@ const ALT_SIDE_FILES = {
 for (const entry of EXERCISE_VIDEOS) {
   if (ALT_SIDE_FILES[entry.slug]) entry.fileAlt = ALT_SIDE_FILES[entry.slug];
 }
+// Ballistic moves loop forward-only (crossfade seam baked into the
+// file); everything else ping-pongs, which reads fine for cyclic reps.
+for (const entry of EXERCISE_VIDEOS) {
+  entry.loop = ['burpee', 'jump-squat'].includes(entry.slug) ? 'forward' : 'pingpong';
+}
 
 function normalizeExerciseName(name) {
   return String(name || '')

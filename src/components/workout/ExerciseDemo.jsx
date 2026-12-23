@@ -225,7 +225,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
         <Tabs.Content value="demo" className="outline-none">
           <div
-            className={`relative w-full rounded-2xl overflow-hidden bg-white/5 ${isVector ? 'aspect-[10/11]' : 'aspect-square'}`}
+            className={`relative rounded-2xl overflow-hidden bg-white/5 ${selfFile ? (compact ? 'mx-auto aspect-[4/5] h-full max-h-[300px] w-auto' : 'aspect-[4/5] w-full') : isVector ? 'aspect-[10/11] w-full' : 'aspect-square w-full'}`}
           >
             {selfFile ? (
               <>
@@ -236,7 +236,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                   src={selfPoster}
                   alt={`${exerciseName} demo (still frame)`}
                   draggable={false}
-                  className="absolute inset-0 h-full w-full object-contain"
+                  className="absolute inset-0 h-full w-full object-cover object-[center_35%]"
                 />
               ) : (
                 <img
@@ -246,9 +246,12 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                   loading="lazy"
                   decoding="async"
                   draggable={false}
-                  className="absolute inset-0 h-full w-full object-contain"
+                  className="absolute inset-0 h-full w-full object-cover object-[center_35%]"
                 />
               )}
+              <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
+                <Sparkles className="h-3 w-3" /> Real demo
+              </span>
               </>
             ) : vitalSrc ? (
               <video
@@ -327,9 +330,6 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                   {alt === 1 ? 'Main side' : 'Other side'}
                 </button>
               )}
-              <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-primary/15 px-2.5 text-[10px] font-semibold text-accent-ink">
-                <Sparkles className="h-3 w-3" /> Real demo
-              </span>
             </div>
           ) : vitalSrc ? (
             <div className="mt-2 flex items-center justify-center gap-2">

@@ -1370,7 +1370,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
           {/* The camera panel is the live demo while it is open, so the vector loop steps aside. */}
           {showMedia && !poseEnabled && (
-            <div className="flex min-h-0 flex-1 items-center justify-center py-[var(--player-gap)]">
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden py-[var(--player-gap)]">
               <WorkoutDemo compact exerciseName={visibleExercise?.name} nextExerciseName={exercises[visibleIndex + 1]?.name} />
             </div>
           )}
