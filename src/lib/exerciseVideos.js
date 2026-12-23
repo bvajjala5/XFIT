@@ -84,10 +84,10 @@ const ALT_SIDE_FILES = {
 for (const entry of EXERCISE_VIDEOS) {
   if (ALT_SIDE_FILES[entry.slug]) entry.fileAlt = ALT_SIDE_FILES[entry.slug];
 }
-// Ballistic moves loop forward-only (crossfade seam baked into the
-// file); everything else ping-pongs, which reads fine for cyclic reps.
+// Every clip loops forward-only with a crossfade seam baked into the
+// file — never backwards (ping-pong played reps in reverse).
 for (const entry of EXERCISE_VIDEOS) {
-  entry.loop = ['burpee', 'jump-squat', 'walking-lunge'].includes(entry.slug) ? 'forward' : 'pingpong';
+  entry.loop = 'forward';
 }
 // Landscape-shot clip (phone rotated during filming): the demo frame
 // switches to a wide aspect so the whole body stays in shot.
