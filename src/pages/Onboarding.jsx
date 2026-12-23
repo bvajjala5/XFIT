@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/AuthContext';
 import {
   ArrowRight, ArrowLeft, Target, Gauge, Heart, Dumbbell,
   Flower2, Zap, HeartPulse, PersonStanding, Sparkles, Home, TrendingUp, User,
-  Clock, CalendarDays, LayoutGrid, ArrowDownUp, Cable, Weight, Box, CircleDot,
+  Clock, CalendarDays, LayoutGrid, ArrowDownUp, Cable, Weight, Box, CircleDot, RectangleHorizontal,
 } from 'lucide-react';
 import {
   goalsToPersist,
@@ -37,6 +37,7 @@ const EQUIPMENT_ICONS = {
   dip_bars: ArrowDownUp,
   cable_pulley: Cable,
   barbell: Weight,
+  bench: RectangleHorizontal,
   dumbbells: Dumbbell,
   plyo_box: Box,
   medicine_ball: CircleDot,

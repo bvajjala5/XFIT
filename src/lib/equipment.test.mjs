@@ -10,12 +10,12 @@ import {
   videoEntryForExercise,
 } from './exerciseVideos.js';
 
-test('equipment taxonomy is the 9-item garage set with unique ids', () => {
-  assert.equal(EQUIPMENT_OPTIONS.length, 9);
-  assert.equal(new Set(EQUIPMENT_OPTIONS.map((o) => o.id)).size, 9);
+test('equipment taxonomy is the 10-item garage set with unique ids', () => {
+  assert.equal(EQUIPMENT_OPTIONS.length, 10);
+  assert.equal(new Set(EQUIPMENT_OPTIONS.map((o) => o.id)).size, 10);
   assert.deepEqual(
     EQUIPMENT_OPTIONS.map((o) => o.id),
-    ['none', 'power_rack', 'pull_up_bar', 'dip_bars', 'cable_pulley', 'barbell', 'dumbbells', 'plyo_box', 'medicine_ball'],
+    ['none', 'power_rack', 'pull_up_bar', 'dip_bars', 'cable_pulley', 'barbell', 'bench', 'dumbbells', 'plyo_box', 'medicine_ball'],
   );
 });
 
@@ -52,5 +52,12 @@ test('lookup resolves names, slugs, and parenthetical variants', () => {
   assert.equal(videoEntryForExercise('standard-push-up')?.slug, 'standard-push-up');
   assert.equal(videoEntryForExercise('Barbell Romanian Deadlift (RDL)')?.slug, 'barbell-romanian-deadlift');
   assert.equal(videoEntryForExercise('Chest/Tricep Dip')?.slug, 'chest-dip');
+  assert.equal(videoEntryForExercise('Pseudo Planche Push-Up')?.slug, 'pseudo-planche-push-up');
+  assert.equal(videoEntryForExercise('Decline Push-Up'), null);
+  assert.equal(videoEntryForExercise('Barbell Bench Press')?.slug, 'barbell-bench-press');
+  assert.equal(videoEntryForExercise('Dumbbell Incline Press')?.slug, 'dumbbell-incline-press');
+  assert.equal(videoEntryForExercise('Barbell Floor Press'), null);
+  assert.ok(videoEntryForExercise('Barbell Hip Thrust')?.equipment.includes('bench'));
+  assert.ok(!videoEntryForExercise('Dumbbell Bulgarian Split Squat')?.equipment.includes('plyo_box'));
   assert.equal(videoEntryForExercise('Nonexistent Move'), null);
 });

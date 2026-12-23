@@ -9,6 +9,7 @@
 
 import { plannedWorkoutMinutes } from './exerciseTiming.js'
 import { normalizeEquipmentIds } from './equipment.js';
+import { videoEntryForExercise } from './exerciseVideos.js';
 
 const GOAL_WEIGHTS = {
   lose_weight: { hiit: 6, cardio: 6, strength: 2, mobility: 1, yoga: 1 },
@@ -58,6 +59,61 @@ const EQUIPMENT_SYNONYMS = [
   [/medicine ball|slam ball/i, 'medicine_ball'],
   [/\bgym\b/i, 'barbell'],
 ]
+
+function equipmentTokensFromText(text) {
+  const tokens = new Set()
+  const lowered = String(text || '').toLowerCase()
+  if (!lowered) return tokens
+  for (const [pattern, id] of EQUIPMENT_SYNONYMS) {
+    if (pattern.test(lowered)) tokens.add(id)
+  }
+  return tokens
+}
+
+/**
+ * Equipment tags one exercise needs: the demo-video registry wins when
+ * the exercise is registered; otherwise tokenize its equipment text.
+ * Empty set = bodyweight (always doable).
+ */
+export function exerciseEquipmentTags(exercise) {
+  const entry = videoEntryForExercise(exercise?.name)
+  if (entry) return new Set(entry.equipment)
+  return equipmentTokensFromText(exercise?.equipment)
+}
+
+/**
+ * Subset rule for suggestions: a workout fully fits when every
+ * exercise's tags are a subset of what the user owns. `swappable` is
+ * the narrow middle ground — at most two exercises, each missing
+ * exactly one piece (bench → plyo box style substitutions).
+ */
+export function workoutEquipmentFit(workout, ownedIds = []) {
+  const owned = new Set(normalizeEquipmentIds(ownedIds).filter((id) => id !== 'none'))
+  const exercises = Array.isArray(workout?.exercises) && workout.exercises.length
+    ? workout.exercises
+    : [workout]
+  let anyNeeded = false
+  let unsatisfiable = 0
+  let swappable = true
+  const missing = new Set()
+  for (const exercise of exercises) {
+    const tags = exerciseEquipmentTags(exercise)
+    if (tags.size) anyNeeded = true
+    const exMissing = [...tags].filter((id) => !owned.has(id))
+    if (exMissing.length) {
+      unsatisfiable += 1
+      exMissing.forEach((id) => missing.add(id))
+      if (exMissing.length > 1) swappable = false
+    }
+  }
+  return {
+    anyNeeded,
+    unsatisfiable,
+    missing: [...missing],
+    fullySatisfiable: anyNeeded && unsatisfiable === 0,
+    swappable: anyNeeded && unsatisfiable > 0 && unsatisfiable <= 2 && swappable,
+  }
+}
 
 export function workoutEquipmentTokens(workout) {
   const parts = [workout?.equipment]
@@ -123,10 +179,14 @@ export function scoreWorkout(workout, {
       (id) => id !== 'none',
     ),
   )
-  const needed = workoutEquipmentTokens(workout)
-  if (needed.size) {
-    if (owned.size) {
-      score += [...needed].some((id) => owned.has(id)) ? 2 : -4
+  const fit = workoutEquipmentFit(workout, Array.isArray(profile?.equipment_access) ? profile.equipment_access : [])
+  if (fit.anyNeeded) {
+    if (fit.fullySatisfiable) {
+      score += 4
+    } else if (owned.size && fit.swappable) {
+      score += 1
+    } else if (owned.size) {
+      score -= 4
     } else if (Array.isArray(profile?.equipment_access) && profile.equipment_access.includes('none')) {
       score -= 4
     }

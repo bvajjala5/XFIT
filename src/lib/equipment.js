@@ -10,6 +10,7 @@ export const EQUIPMENT_OPTIONS = Object.freeze([
   { id: 'dip_bars', label: 'Dip Station / Bars' },
   { id: 'cable_pulley', label: 'Cable Pulley System' },
   { id: 'barbell', label: 'Barbell & Weight Plates' },
+  { id: 'bench', label: 'Weight Bench' },
   { id: 'dumbbells', label: 'Dumbbells' },
   { id: 'plyo_box', label: 'Plyo Box' },
   { id: 'medicine_ball', label: 'Medicine Ball / Slam Ball' },

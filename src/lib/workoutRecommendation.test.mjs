@@ -95,6 +95,26 @@ test('returns null when the library is empty or everything is planned', () => {
   assert.equal(pickRecommendedWorkout(WORKOUTS, { plannedIds: WORKOUTS.map((w) => w.id) }), null)
 })
 
+test('subset rule: fully-owned beats one-missing-piece beats incompatible', () => {
+  const workout = {
+    id: 'barbell-day',
+    title: 'Barbell Day',
+    type: 'strength',
+    difficulty: 'intermediate',
+    duration: 45,
+    exercises: [{ name: 'Barbell Back Squat' }, { name: 'Barbell Bench Press' }],
+  }
+  const base = { fitness_goal: 'build_muscle', experience_level: 'intermediate', session_minutes: 45 }
+  const full = scoreWorkout(workout, { profile: { ...base, equipment_access: ['barbell', 'power_rack', 'bench'] } })
+  const swap = scoreWorkout(workout, { profile: { ...base, equipment_access: ['barbell', 'power_rack'] } })
+  const lacking = scoreWorkout(workout, { profile: { ...base, equipment_access: ['dumbbells'] } })
+  const none = scoreWorkout(workout, { profile: { ...base, equipment_access: ['none'] } })
+  assert.ok(full > swap, 'full subset should outrank one-missing-piece')
+  assert.ok(swap > lacking, 'one-missing-piece should outrank incompatible')
+  assert.ok(lacking < full)
+  assert.ok(none < swap)
+})
+
 test('labels HIIT and run types consistently', () => {
   assert.equal(workoutTypeLabel({ type: 'hiit' }), 'HIIT')
   assert.equal(workoutTypeLabel({ type: 'run' }), 'Cardio')

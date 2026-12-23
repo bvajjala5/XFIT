@@ -31,14 +31,14 @@ mountain-climbers, bicycle-crunch
 
 **Batch 2 — remaining bodyweight (15):**
 wide-push-up, diamond-push-up, pike-push-up, archer-push-up,
-decline-push-up, scapular-push-up, jump-squat, walking-lunge,
+pseudo-planche-push-up, scapular-push-up, jump-squat, walking-lunge,
 side-lunge, curtsy-lunge, single-leg-glute-bridge, wall-sit,
 side-plank, hollow-body-hold, leg-raises
 
-**Batch 3 — barbell + rack (12):**
+**Batch 3 — barbell + bench + rack (12):**
 barbell-back-squat, barbell-romanian-deadlift, barbell-bent-over-row,
-barbell-overhead-press, barbell-hip-thrust, barbell-reverse-lunge,
-barbell-floor-press, pull-up, chin-up, hanging-knee-raise,
+barbell-overhead-press, barbell-hip-thrust, barbell-bench-press,
+dumbbell-incline-press, pull-up, chin-up, hanging-knee-raise,
 hanging-leg-raise, chest-dip
 
 **Batch 4 — cable / dumbbell / plyo (13):**
@@ -47,9 +47,18 @@ cable-bicep-curl, cable-woodchopper, dumbbell-goblet-squat,
 dumbbell-lateral-raise, dumbbell-hammer-curl, dumbbell-single-arm-row,
 dumbbell-bulgarian-split-squat, box-jump, step-up, medicine-ball-slam
 
+## Equipment filter rule (implemented in workoutRecommendation.js)
+
+Suggestions score by exercise-level subset: a workout whose every
+exercise's equipment tags are ⊆ what the user owns ranks highest;
+workouts missing exactly one piece on 1–2 exercises (the swap zone,
+e.g. bench → plyo box for hip thrusts) rank next; the rest sink.
+Bodyweight (`none`) is always satisfiable. Registry tags in
+`src/lib/exerciseVideos.js` are the per-exercise source of truth.
+
 ## Equipment taxonomy (1.6.10)
 
 `none` Bodyweight/None (always available) · `power_rack` ·
-`pull_up_bar` · `dip_bars` · `cable_pulley` · `barbell` · `dumbbells` ·
-`plyo_box` · `medicine_ball`. Stored legacy ids (`pullup_bar`,
+`pull_up_bar` · `dip_bars` · `cable_pulley` · `barbell` · `bench` ·
+`dumbbells` · `plyo_box` · `medicine_ball`. Stored legacy ids (`pullup_bar`,
 `kettlebell`, `bands`, `mat`) normalize in `src/lib/equipment.js`.
