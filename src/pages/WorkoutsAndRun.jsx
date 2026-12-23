@@ -471,7 +471,7 @@ export default function WorkoutsAndRun() {
                           loading="lazy"
                           decoding="async"
                           draggable={false}
-                          className="absolute inset-0 h-full w-full object-contain"
+                          className="absolute inset-0 h-full w-full object-cover object-[center_35%]"
                         />
                       ) : (
                         <span className="absolute inset-0 flex items-center justify-center text-muted-foreground/40">

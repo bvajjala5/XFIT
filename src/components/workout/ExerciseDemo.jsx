@@ -414,7 +414,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
         </div>
       )}
 
-      {!compact && (
+      {!compact && !selfFile && (
         <p className="text-[10px] text-center text-muted-foreground">
           Showing: {demoName} · {vitalSrc ? 'Vital 1080p demo' : gifActive ? 'Smooth demo: ExerciseDB · Photos: ' : isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
           {!vitalSrc && <><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline">Free Exercise DB</a>{gifActive ? <span> (GIF via ExerciseDB)</span> : null}</>}
