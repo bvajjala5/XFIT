@@ -38,7 +38,7 @@ test('exercise video registry covers 50 unique exercises', () => {
   assert.equal(new Set(EXERCISE_VIDEOS.map((e) => e.slug)).size, 50);
   for (const entry of EXERCISE_VIDEOS) {
     if (entry.equipment.length === 0) {
-      assert.match(entry.file || '', /\.webp$/, `${entry.slug} should have a recorded demo`);
+      assert.match(entry.file || '', /\.webp(\?.*)?$/, `${entry.slug} should have a recorded demo`);
     } else {
       assert.equal(entry.file, null, `${entry.slug} unrecorded until its batch is filmed`);
     }
@@ -60,8 +60,8 @@ test('loop modes: ballistic forward, others pingpong; scapular is wide', () => {
 });
 
 test('unilateral entries carry other-side takes', () => {
-  assert.match(videoEntryForExercise('Side Plank')?.fileAlt || '', /side-plank-b\.webp$/);
-  assert.match(videoEntryForExercise('Single-Leg Glute Bridge')?.fileAlt || '', /single-leg-glute-bridge-b\.webp$/);
+  assert.match(videoEntryForExercise('Side Plank')?.fileAlt || '', /side-plank-b\.webp(\?.*)?$/);
+  assert.match(videoEntryForExercise('Single-Leg Glute Bridge')?.fileAlt || '', /single-leg-glute-bridge-b\.webp(\?.*)?$/);
   assert.equal(videoEntryForExercise('Burpee')?.fileAlt, null);
 });
 

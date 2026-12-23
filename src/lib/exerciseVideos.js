@@ -75,11 +75,11 @@ export const EXERCISE_VIDEOS = Object.freeze([
 // file set powers web + Android without bloating the APK.
 const VIDEO_BASE = 'https://xfit-bpe.pages.dev/videos';
 for (const entry of EXERCISE_VIDEOS) {
-  if (entry.equipment.length === 0) entry.file = `${VIDEO_BASE}/${entry.slug}.webp`;
+  if (entry.equipment.length === 0) entry.file = `${VIDEO_BASE}/${entry.slug}.webp?v=2`;
 }
 const ALT_SIDE_FILES = {
-  'single-leg-glute-bridge': `${VIDEO_BASE}/single-leg-glute-bridge-b.webp`,
-  'side-plank': `${VIDEO_BASE}/side-plank-b.webp`,
+  'single-leg-glute-bridge': `${VIDEO_BASE}/single-leg-glute-bridge-b.webp?v=2`,
+  'side-plank': `${VIDEO_BASE}/side-plank-b.webp?v=2`,
 };
 for (const entry of EXERCISE_VIDEOS) {
   if (ALT_SIDE_FILES[entry.slug]) entry.fileAlt = ALT_SIDE_FILES[entry.slug];
