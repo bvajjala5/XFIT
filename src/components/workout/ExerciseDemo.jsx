@@ -225,7 +225,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
         <Tabs.Content value="demo" className="outline-none">
           <div
-            className={`relative rounded-2xl overflow-hidden bg-white/5 ${selfFile ? (compact ? 'mx-auto aspect-[4/5] h-full max-h-[300px] w-auto' : 'aspect-[4/5] w-full') : isVector ? 'aspect-[10/11] w-full' : 'aspect-square w-full'}`}
+            className={`relative rounded-2xl overflow-hidden bg-white/5 ${selfFile ? (selfEntry.wide ? (compact ? 'mx-auto aspect-[16/10] h-full max-h-[240px] w-auto' : 'aspect-[16/10] w-full') : (compact ? 'mx-auto aspect-[4/5] h-full max-h-[300px] w-auto' : 'aspect-[4/5] w-full')) : isVector ? 'aspect-[10/11] w-full' : 'aspect-square w-full'}`}
           >
             {selfFile ? (
               <>
@@ -249,9 +249,6 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                   className="absolute inset-0 h-full w-full object-cover object-[center_35%]"
                 />
               )}
-              <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
-                <Sparkles className="h-3 w-3" /> Real demo
-              </span>
               </>
             ) : vitalSrc ? (
               <video

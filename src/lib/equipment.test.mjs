@@ -51,6 +51,13 @@ test('exercise video registry covers 50 unique exercises', () => {
   }
 });
 
+test('loop modes: ballistic forward, others pingpong; scapular is wide', () => {
+  assert.equal(videoEntryForExercise('Burpee')?.loop, 'forward');
+  assert.equal(videoEntryForExercise('Jump Squat')?.loop, 'forward');
+  assert.equal(videoEntryForExercise('Standard Push-Up')?.loop, 'pingpong');
+  assert.equal(videoEntryForExercise('Scapular Push-Up')?.wide, true);
+});
+
 test('unilateral entries carry other-side takes', () => {
   assert.match(videoEntryForExercise('Side Plank')?.fileAlt || '', /side-plank-b\.webp$/);
   assert.match(videoEntryForExercise('Single-Leg Glute Bridge')?.fileAlt || '', /single-leg-glute-bridge-b\.webp$/);

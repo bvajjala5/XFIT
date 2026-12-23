@@ -89,6 +89,11 @@ for (const entry of EXERCISE_VIDEOS) {
 for (const entry of EXERCISE_VIDEOS) {
   entry.loop = ['burpee', 'jump-squat'].includes(entry.slug) ? 'forward' : 'pingpong';
 }
+// Landscape-shot clip (phone rotated during filming): the demo frame
+// switches to a wide aspect so the whole body stays in shot.
+for (const entry of EXERCISE_VIDEOS) {
+  if (entry.slug === 'scapular-push-up') entry.wide = true;
+}
 
 function normalizeExerciseName(name) {
   return String(name || '')
