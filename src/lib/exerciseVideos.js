@@ -87,7 +87,7 @@ for (const entry of EXERCISE_VIDEOS) {
 // Ballistic moves loop forward-only (crossfade seam baked into the
 // file); everything else ping-pongs, which reads fine for cyclic reps.
 for (const entry of EXERCISE_VIDEOS) {
-  entry.loop = ['burpee', 'jump-squat'].includes(entry.slug) ? 'forward' : 'pingpong';
+  entry.loop = ['burpee', 'jump-squat', 'walking-lunge'].includes(entry.slug) ? 'forward' : 'pingpong';
 }
 // Landscape-shot clip (phone rotated during filming): the demo frame
 // switches to a wide aspect so the whole body stays in shot.

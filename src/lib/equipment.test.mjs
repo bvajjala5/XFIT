@@ -54,6 +54,7 @@ test('exercise video registry covers 50 unique exercises', () => {
 test('loop modes: ballistic forward, others pingpong; scapular is wide', () => {
   assert.equal(videoEntryForExercise('Burpee')?.loop, 'forward');
   assert.equal(videoEntryForExercise('Jump Squat')?.loop, 'forward');
+  assert.equal(videoEntryForExercise('Walking Lunge')?.loop, 'forward');
   assert.equal(videoEntryForExercise('Standard Push-Up')?.loop, 'pingpong');
   assert.equal(videoEntryForExercise('Scapular Push-Up')?.wide, true);
 });
