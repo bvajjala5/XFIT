@@ -514,13 +514,12 @@ export default function WorkoutsAndRun() {
             onClick={() => setSelectedExercise(null)}
             className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
           />
-          <div className="pointer-events-none absolute inset-0 overflow-y-auto">
-            <div className="flex min-h-full items-center justify-center p-4">
+          <div className="pointer-events-none absolute inset-0 flex overflow-y-auto p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-label={selectedExercise.name}
-            className="glass pointer-events-auto relative w-full max-w-sm space-y-3 rounded-3xl p-4"
+            className="glass pointer-events-auto relative m-auto w-full max-w-sm space-y-3 rounded-3xl p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -542,7 +541,6 @@ export default function WorkoutsAndRun() {
             </div>
             <ExerciseDemo exerciseName={selectedExercise.name} />
           </div>
-            </div>
           </div>
         </div>
       )}
