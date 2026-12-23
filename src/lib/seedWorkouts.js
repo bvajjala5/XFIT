@@ -1,22 +1,44 @@
 import { db } from './firestore';
 import { getDoc, setDoc, deleteDoc, doc } from 'firebase/firestore/lite';
 
+// Built-in library v2 (1.6.10): curated bodyweight workouts built from
+// the self-shot exercise registry (src/lib/exerciseVideos.js), replacing
+// the original stock-photo library. Equipment batches append here as
+// their demo clips land. Every exercise name matches a registry entry
+// exactly so demos resolve to the real clips.
 export const BUILTIN_WORKOUTS = [
-  { id:'hiit-cardio', title:'Athletic HIIT Cardio', category:'full_body', type:'hiit', duration:30, difficulty:'advanced', calories_estimate:420, equipment:'None', description:'High-intensity interval training to torch calories and boost endurance.', image_url:'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=400&q=80', exercises:[{name:'Burpees',reps:15,duration:45},{name:'Jump Squats',reps:20,duration:45},{name:'Mountain Climbers',duration:60},{name:'High Knees',duration:60},{name:'Box Jumps',reps:12,duration:45}] },
-  { id:'full-body-strength', title:'Full Body Strength', category:'full_body', type:'strength', duration:45, difficulty:'intermediate', calories_estimate:350, equipment:'Dumbbells', description:'Compound movements for total body strength and muscle building.', image_url:'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&q=80', exercises:[{name:'Deadlift',sets:4,reps:8,weight:'moderate'},{name:'Bench Press',sets:4,reps:10,weight:'moderate'},{name:'Pull-ups',sets:3,reps:8},{name:'Overhead Press',sets:3,reps:10,weight:'moderate'}] },
-  { id:'mobility-reset', title:'Mobility Reset', category:'recovery', type:'mobility', duration:20, difficulty:'beginner', calories_estimate:100, equipment:'Yoga mat', description:'Restore movement quality and reduce tension throughout your body.', image_url:'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=400&q=80', exercises:[{name:'Hip Flexor Stretch',duration:60},{name:'Thoracic Rotation',duration:60},{name:'Pigeon Pose',duration:90},{name:'Cat-Cow',reps:20,duration:60}] },
-  { id:'yoga-meditation', title:'Mindful Meditation Flow', category:'mindfulness', type:'yoga', duration:15, difficulty:'beginner', calories_estimate:50, equipment:'Yoga mat', description:'Calm the mind and center yourself with guided meditation.', image_url:'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=400&q=80', exercises:[{name:'Seated Breathing',duration:120},{name:'Sun Salutation',reps:3,duration:180},{name:'Warrior I',duration:60},{name:'Savasana',duration:180}] },
-  { id:'vinyasa-flow', title:'Vinyasa Power Flow', category:'full_body', type:'yoga', duration:35, difficulty:'intermediate', calories_estimate:200, equipment:'Yoga mat', description:'Dynamic yoga flow to build strength and flexibility simultaneously.', image_url:'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=400&q=80', exercises:[{name:'Sun Salutations',reps:5,duration:300},{name:'Warrior Series',duration:180},{name:'Balance Poses',duration:120},{name:'Core Work',duration:120},{name:'Final Stretch',duration:120}] },
-  { id:'quick-cardio', title:'Quick Cardio Burst', category:'full_body', type:'cardio', duration:15, difficulty:'beginner', calories_estimate:180, equipment:'None', description:'Get your heart pumping with this short, effective cardio session.', image_url:'https://images.unsplash.com/photo-1538805060514-97d9cc17730c?w=400&q=80', exercises:[{name:'Jumping Jacks',duration:60},{name:'High Knees',duration:60},{name:'Jump Rope',duration:60},{name:'Skaters',duration:60}] },
-  { id:'inferno-hiit', title:'Inferno HIIT Burn', category:'full_body', type:'hiit', duration:40, difficulty:'advanced', calories_estimate:480, equipment:'None', description:'Maximum intensity intervals for elite conditioning and fat burn.', image_url:'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=400&q=80', exercises:[{name:'Sprint Intervals',duration:30},{name:'Burpee Broad Jumps',reps:10,duration:45},{name:'Plyo Push-Ups',reps:15,duration:45},{name:'Jump Lunges',reps:20,duration:45}] },
-  { id:'power-strength', title:'Power Strength', category:'upper_body', type:'strength', duration:50, difficulty:'advanced', calories_estimate:380, equipment:'Barbell, Dumbbells', description:'Heavy compound lifts for serious strength gains.', image_url:'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&q=80', exercises:[{name:'Back Squat',sets:5,reps:5,weight:'heavy'},{name:'Romanian Deadlift',sets:4,reps:6,weight:'heavy'},{name:'Barbell Row',sets:4,reps:8,weight:'heavy'}] },
-  { id:'core-crusher', title:'Core Crusher', category:'core', type:'strength', duration:5, difficulty:'intermediate', calories_estimate:40, equipment:'None', description:'Build a rock-solid core with this targeted abdominal routine.', image_url:'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&q=80', exercises:[{name:'Plank',duration:60},{name:'Russian Twists',reps:30,duration:60},{name:'Bicycle Crunches',reps:30,duration:60},{name:'Dead Bug',reps:20,duration:60},{name:'Ab Rollouts',reps:15,duration:60}] },
-  { id:'recovery-flow', title:'Recovery Flow', category:'recovery', type:'mobility', duration:30, difficulty:'beginner', calories_estimate:80, equipment:'Yoga mat, foam roller', description:'Active recovery to reduce soreness and improve next-day performance.', image_url:'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=400&q=80', exercises:[{name:'Foam Rolling',duration:180},{name:'Hip Flexor Stretch',duration:90},{name:'Chest Opener',duration:60},{name:'Spinal Twist',duration:90}] },
-  { id:'sprint-intervals', title:'Sprint Intervals', category:'full_body', type:'cardio', duration:20, difficulty:'intermediate', calories_estimate:280, equipment:'None', description:'Structured sprint and recovery intervals to maximize cardiovascular fitness.', image_url:'https://images.unsplash.com/photo-1538805060514-97d9cc17730c?w=400&q=80', exercises:[{name:'Warm-up Jog',duration:120},{name:'Sprint',duration:30},{name:'Rest',duration:60},{name:'Sprint',duration:30},{name:'Rest',duration:60}] },
-  { id:'upper-body-blast', title:'Upper Body Blast', category:'upper_body', type:'strength', duration:35, difficulty:'intermediate', calories_estimate:310, equipment:'Dumbbells, Pull-up bar', description:'Sculpt your upper body with this complete push/pull routine.', image_url:'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&q=80', exercises:[{name:'Push-Ups',reps:20,duration:60},{name:'Dumbbell Rows',sets:3,reps:12,weight:'moderate'},{name:'Lateral Raises',sets:3,reps:15,weight:'light'},{name:'Bicep Curls',sets:3,reps:12,weight:'moderate'}] },
+  { id:'bw-foundations', title:'Full Body Foundations', category:'full_body', type:'strength', duration:25, difficulty:'beginner', calories_estimate:180, equipment:'None', description:'The essential movements, done well. Squat, push, lunge, bridge, plank — a complete session with zero equipment.', exercises:[{name:'Bodyweight Squat',sets:3,reps:12},{name:'Standard Push-Up',sets:3,reps:10},{name:'Reverse Lunge',sets:3,reps:8},{name:'Glute Bridge',sets:3,reps:15},{name:'Forearm Plank',sets:3,duration:40},{name:'Dead Bug',sets:3,reps:10}] },
+  { id:'bw-push-power', title:'Push Power', category:'upper_body', type:'strength', duration:30, difficulty:'intermediate', calories_estimate:220, equipment:'None', description:'Six push-up variations that build a stronger chest, shoulders and triceps — no equipment, all angles.', exercises:[{name:'Standard Push-Up',sets:4,reps:12},{name:'Wide Push-Up',sets:3,reps:12},{name:'Diamond Push-Up',sets:3,reps:10},{name:'Pike Push-Up',sets:3,reps:8},{name:'Archer Push-Up',sets:3,reps:6},{name:'Scapular Push-Up',sets:2,reps:10}] },
+  { id:'bw-legs-glutes', title:'Legs & Glutes', category:'full_body', type:'strength', duration:35, difficulty:'intermediate', calories_estimate:280, equipment:'None', description:'Squat, lunge and bridge patterns for strong legs and glutes, finishing with a wall sit burner.', exercises:[{name:'Bodyweight Squat',sets:3,reps:15},{name:'Jump Squat',sets:3,reps:12},{name:'Reverse Lunge',sets:3,reps:10},{name:'Side Lunge',sets:2,reps:10},{name:'Curtsy Lunge',sets:2,reps:8},{name:'Single-Leg Glute Bridge',sets:3,reps:12},{name:'Wall Sit',sets:2,duration:45},{name:'Standing Calf Raise',sets:3,reps:20}] },
+  { id:'bw-core-crusher', title:'Core Crusher', category:'core', type:'strength', duration:20, difficulty:'beginner', calories_estimate:140, equipment:'None', description:'Planks, dead bugs and hollow holds for a rock-solid core — quality reps, zero equipment.', exercises:[{name:'Forearm Plank',sets:3,duration:45},{name:'Side Plank',sets:3,duration:30},{name:'Dead Bug',sets:3,reps:12},{name:'Hollow Body Hold',sets:3,duration:30},{name:'Bicycle Crunch',sets:3,reps:20},{name:'Leg Raises',sets:3,reps:12}] },
+  { id:'bw-hiit-sweat', title:'HIIT Sweat Session', category:'full_body', type:'hiit', duration:25, difficulty:'advanced', calories_estimate:320, equipment:'None', description:'High-intensity intervals: jumps, climbers and burpees built to spike your heart rate and torch calories.', exercises:[{name:'Jump Squat',sets:4,reps:15},{name:'Mountain Climbers',sets:4,duration:40},{name:'Burpee',sets:4,reps:10},{name:'Standard Push-Up',sets:4,reps:12},{name:'Walking Lunge',sets:3,reps:20},{name:'Bicycle Crunch',sets:3,reps:20}] },
+  { id:'bw-starter-strength', title:'Starter Strength', category:'full_body', type:'strength', duration:20, difficulty:'beginner', calories_estimate:120, equipment:'None', description:'A gentle on-ramp: five foundational moves at an easy pace. Perfect first week of training.', exercises:[{name:'Bodyweight Squat',sets:2,reps:10},{name:'Scapular Push-Up',sets:2,reps:8},{name:'Glute Bridge',sets:2,reps:12},{name:'Dead Bug',sets:2,reps:8},{name:'Forearm Plank',sets:2,duration:30}] },
+  { id:'bw-glute-focus', title:'Glute Focus', category:'full_body', type:'strength', duration:25, difficulty:'intermediate', calories_estimate:190, equipment:'None', description:'Bridges and lunges that put glutes first — single-leg work included for balanced strength.', exercises:[{name:'Glute Bridge',sets:4,reps:15},{name:'Single-Leg Glute Bridge',sets:3,reps:12},{name:'Reverse Lunge',sets:3,reps:10},{name:'Curtsy Lunge',sets:3,reps:8},{name:'Standing Calf Raise',sets:3,reps:15}] },
+  { id:'bw-pushup-progression', title:'Push-Up Progression', category:'upper_body', type:'strength', duration:20, difficulty:'beginner', calories_estimate:150, equipment:'None', description:'Climb the push-up ladder from scapular control to pseudo planche leans, one variation at a time.', exercises:[{name:'Scapular Push-Up',sets:2,reps:10},{name:'Standard Push-Up',sets:3,reps:12},{name:'Wide Push-Up',sets:3,reps:10},{name:'Diamond Push-Up',sets:3,reps:8},{name:'Archer Push-Up',sets:3,reps:6},{name:'Pseudo Planche Push-Up',sets:2,reps:6}] },
+  { id:'bw-core-calm', title:'Core & Calm', category:'core', type:'strength', duration:15, difficulty:'beginner', calories_estimate:90, equipment:'None', description:'Slow, controlled core work for easy days and active recovery between harder sessions.', exercises:[{name:'Dead Bug',sets:2,reps:10},{name:'Hollow Body Hold',sets:2,duration:20},{name:'Side Plank',sets:2,duration:20},{name:'Glute Bridge',sets:2,reps:12},{name:'Wall Sit',sets:2,duration:30}] },
+  { id:'bw-burn-express', title:'Full Body Burn — Express', category:'full_body', type:'hiit', duration:15, difficulty:'intermediate', calories_estimate:210, equipment:'None', description:'Fifteen minutes, five moves, no hiding. Burpees, jumps, climbers, push-ups and crunches back to back.', exercises:[{name:'Burpee',sets:3,reps:8},{name:'Jump Squat',sets:3,reps:12},{name:'Mountain Climbers',sets:3,duration:30},{name:'Standard Push-Up',sets:3,reps:10},{name:'Bicycle Crunch',sets:2,reps:20}] },
 ];
 
-const SEEDED_KEY = 'xfit_workouts_seeded_v3';
+// Retired stock-library ids. Remote copies in Firestore are filtered out
+// for every user (workoutLibrary.js) and deleted by the dev seed below,
+// so history deep-links to them degrade gracefully instead of vanishing
+// silently for everyone else.
+export const RETIRED_WORKOUT_IDS = Object.freeze([
+  'hiit-cardio',
+  'full-body-strength',
+  'mobility-reset',
+  'yoga-meditation',
+  'vinyasa-flow',
+  'quick-cardio',
+  'inferno-hiit',
+  'power-strength',
+  'core-crusher',
+  'recovery-flow',
+  'sprint-intervals',
+  'upper-body-blast',
+]);
+
+const SEEDED_KEY = 'xfit_workouts_seeded_v4';
 
 export async function seedWorkouts(uid) {
   // Only attempt seeding for the dev account — regular users can't write to /workouts
@@ -34,9 +56,12 @@ export async function seedWorkouts(uid) {
         await setDoc(ref, w);
       }
     }
-    // 'Locked In' was retired: remove the old copy from the shared library (admin account only).
-    const old = doc(db, 'workouts', 'locked-in');
-    if ((await getDoc(old)).exists()) await deleteDoc(old);
+    // Retired stock library (and the older 'locked-in'): remove remote
+    // copies so the shared library matches the bundled catalog.
+    for (const id of [...RETIRED_WORKOUT_IDS, 'locked-in']) {
+      const old = doc(db, 'workouts', id);
+      if ((await getDoc(old)).exists()) await deleteDoc(old);
+    }
   } catch(e) {
     console.warn('Seed workouts error:', e);
   }

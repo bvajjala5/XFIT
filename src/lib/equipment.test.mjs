@@ -37,7 +37,11 @@ test('exercise video registry covers 50 unique exercises', () => {
   assert.equal(EXERCISE_VIDEOS.length, 50);
   assert.equal(new Set(EXERCISE_VIDEOS.map((e) => e.slug)).size, 50);
   for (const entry of EXERCISE_VIDEOS) {
-    assert.equal(entry.file, null, `${entry.slug} should start unrecorded`);
+    if (entry.equipment.length === 0) {
+      assert.match(entry.file || '', /\.webp$/, `${entry.slug} should have a recorded demo`);
+    } else {
+      assert.equal(entry.file, null, `${entry.slug} unrecorded until its batch is filmed`);
+    }
     for (const id of entry.equipment) {
       assert.ok(
         EQUIPMENT_OPTIONS.some((o) => o.id === id),
@@ -45,6 +49,12 @@ test('exercise video registry covers 50 unique exercises', () => {
       );
     }
   }
+});
+
+test('unilateral entries carry other-side takes', () => {
+  assert.match(videoEntryForExercise('Side Plank')?.fileAlt || '', /side-plank-b\.webp$/);
+  assert.match(videoEntryForExercise('Single-Leg Glute Bridge')?.fileAlt || '', /single-leg-glute-bridge-b\.webp$/);
+  assert.equal(videoEntryForExercise('Burpee')?.fileAlt, null);
 });
 
 test('lookup resolves names, slugs, and parenthetical variants', () => {

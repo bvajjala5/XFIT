@@ -12,6 +12,9 @@ import { toast } from 'sonner';
 import { shareCustomWorkout } from '@/lib/workoutShareLink';
 import { track } from '@/lib/usageAnalytics';
 import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation';
+import { EXERCISE_VIDEOS } from '@/lib/exerciseVideos';
+import { equipmentLabel } from '@/lib/equipment';
+import ExerciseDemo from '@/components/workout/ExerciseDemo';
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { localDateStr } from '@/lib/utils';
@@ -36,6 +39,8 @@ export default function WorkoutsAndRun() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [browseOpen, setBrowseOpen] = useState(false);
   const [sharingId, setSharingId] = useState(null);
+  const [searchMode, setSearchMode] = useState('workouts');
+  const [selectedExercise, setSelectedExercise] = useState(null);
 
   const { data: workouts = [], isLoading: workoutsLoading } = useQuery({
     queryKey: ['workouts'],
@@ -96,6 +101,12 @@ export default function WorkoutsAndRun() {
   // Counts the panel filters only; the search box has its own control.
   const filterCount = (type !== 'All' ? 1 : 0) + (difficulty !== 'All' ? 1 : 0) + (muscleGroup !== 'All' ? 1 : 0) + (quick ? 1 : 0);
   const resetFilters = () => { setSearch(''); setType('All'); setDifficulty('All'); setMuscleGroup('All'); setQuick(''); };
+
+  const exerciseResults = EXERCISE_VIDEOS.filter((entry) => {
+    if (!search.trim()) return true;
+    const q = search.trim().toLowerCase();
+    return entry.name.toLowerCase().includes(q) || entry.slug.includes(q.replace(/\s+/g, '-'));
+  });
 
   const recommended = !isFiltered ? pickRecommendedWorkout(allWorkouts, {
     profile: userData,
@@ -286,7 +297,7 @@ export default function WorkoutsAndRun() {
 
       {(browseOpen || isFiltered) && (
         <>
-          {!isLoading && !search && (
+          {searchMode === 'workouts' && !isLoading && !search && (
             <div className="flex flex-wrap gap-2">
               {[
                 { key: 'short', label: 'Short (10–20 min)' },
@@ -312,14 +323,34 @@ export default function WorkoutsAndRun() {
             </div>
           )}
 
+          {/* ── Search mode toggle: workouts vs individual exercises ── */}
+          <div className="flex rounded-full border border-border/60 bg-card/60 p-1" role="group" aria-label="Search mode">
+            {[['workouts', 'Workouts'], ['exercises', 'Exercises']].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={searchMode === key}
+                onClick={() => setSearchMode(key)}
+                className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  searchMode === key
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           {/* ── Search + filter toggle ───────────────────────────── */}
           <div className="flex items-center gap-2">
             <div data-tour="workout-search" className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
               <Input value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Search workouts..."
+                placeholder={searchMode === 'exercises' ? 'Search exercises...' : 'Search workouts...'}
                 className="pl-9 bg-card border-border/60 h-10"/>
             </div>
+            {searchMode === 'workouts' && (
             <button
               type="button" data-tour="workout-filters"
               onClick={() => setFiltersOpen(open => !open)}
@@ -339,10 +370,11 @@ export default function WorkoutsAndRun() {
                 </span>
               )}
             </button>
+            )}
           </div>
 
           {/* Active filters */}
-          {isFiltered && (
+          {searchMode === 'workouts' && isFiltered && (
             <div className="flex flex-wrap items-center gap-2">
               {activeFilters.map((f) => (
                 <button
@@ -367,7 +399,7 @@ export default function WorkoutsAndRun() {
           )}
 
           {/* Collapsible filters — hidden by default so the grid fits the screen */}
-          {filtersOpen && (
+          {searchMode === 'workouts' && filtersOpen && (
             <div id="workout-filters" className="space-y-3 rounded-2xl glass p-3">
               <div>
                 <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Type</p>
@@ -415,8 +447,52 @@ export default function WorkoutsAndRun() {
               ))}
             </div>
           )}
+          {/* Exercise grid (search-by-exercise mode) */}
+          {searchMode === 'exercises' && (
+            exerciseResults.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
+                <p>No exercises found</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {exerciseResults.map((entry) => (
+                  <button
+                    key={entry.slug}
+                    type="button"
+                    onClick={() => setSelectedExercise(entry)}
+                    className="glass overflow-hidden rounded-2xl text-left transition-transform active:scale-[0.99]"
+                  >
+                    <span className="relative block aspect-square w-full overflow-hidden bg-white/5">
+                      {entry.file ? (
+                        <img
+                          src={entry.file.replace('.webp', '-poster.png')}
+                          alt={`${entry.name} demo`}
+                          loading="lazy"
+                          decoding="async"
+                          draggable={false}
+                          className="absolute inset-0 h-full w-full object-contain"
+                        />
+                      ) : (
+                        <span className="absolute inset-0 flex items-center justify-center text-muted-foreground/40">
+                          <Dumbbell className="h-10 w-10" />
+                        </span>
+                      )}
+                    </span>
+                    <span className="block p-3">
+                      <span className="block truncate text-sm font-bold">{entry.name}</span>
+                      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                        {entry.equipment.length ? entry.equipment.map((id) => equipmentLabel(id)).join(' · ') : 'Bodyweight'}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )
+          )}
+
           {/* Workout grid */}
-          {!isLoading && filtered.length === 0 ? (
+          {searchMode === 'workouts' && (!isLoading && filtered.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
               <p>No workouts found</p>
@@ -425,8 +501,46 @@ export default function WorkoutsAndRun() {
             <div className="grid grid-cols-2 gap-3">
               {filtered.map((w, i) => <WorkoutCard key={w.id} workout={w} index={i} isCustom={w.isCustom} onDelete={handleDeleteWorkout} onShare={handleShareWorkout} sharing={sharingId === w.id}/>)}
             </div>
-          )}
+          ))}
         </>
+      )}
+
+      {/* Exercise detail sheet */}
+      {selectedExercise && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
+          <button
+            type="button"
+            aria-label="Close exercise details"
+            onClick={() => setSelectedExercise(null)}
+            className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedExercise.name}
+            className="glass relative w-full max-w-sm space-y-3 rounded-t-3xl p-4 sm:rounded-3xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-base font-bold">{selectedExercise.name}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {selectedExercise.equipment.length
+                    ? selectedExercise.equipment.map((id) => equipmentLabel(id)).join(' · ')
+                    : 'Bodyweight — no equipment'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedExercise(null)}
+                aria-label="Close exercise details"
+                className="soft-button h-9 w-9 shrink-0 px-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ExerciseDemo exerciseName={selectedExercise.name} />
+          </div>
+        </div>
       )}
     </div>
   );

@@ -59,6 +59,8 @@ export default defineConfig({
           '**/vendor-firebase-messaging-*.js',
           // Landing pull-up loop (3.5 MB): lazy-loaded media, never precached.
           '**/pullup-loop.webp',
+          // Self-shot exercise demos: fetched on demand per exercise.
+          '**/videos/**',
         ],
         maximumFileSizeToCacheInBytes: 800 * 1024,
         runtimeCaching: [

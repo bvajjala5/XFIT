@@ -9,8 +9,8 @@
 // Equipment tags use the canonical ids from equipment.js; [] means
 // bodyweight-only (no equipment needed).
 
-const bw = (slug, name) => ({ slug, name, equipment: [], file: null });
-const eq = (slug, name, equipment) => ({ slug, name, equipment, file: null });
+const bw = (slug, name) => ({ slug, name, equipment: [], file: null, fileAlt: null });
+const eq = (slug, name, equipment) => ({ slug, name, equipment, file: null, fileAlt: null });
 
 export const EXERCISE_VIDEOS = Object.freeze([
   // 25 bodyweight (no equipment)
@@ -70,6 +70,20 @@ export const EXERCISE_VIDEOS = Object.freeze([
   eq('step-up', 'Step-Up', ['plyo_box']),
   eq('medicine-ball-slam', 'Medicine Ball Slam', ['medicine_ball']),
 ]);
+
+// Recorded clips are served from the website (public/videos), so one
+// file set powers web + Android without bloating the APK.
+const VIDEO_BASE = 'https://xfit-bpe.pages.dev/videos';
+for (const entry of EXERCISE_VIDEOS) {
+  if (entry.equipment.length === 0) entry.file = `${VIDEO_BASE}/${entry.slug}.webp`;
+}
+const ALT_SIDE_FILES = {
+  'single-leg-glute-bridge': `${VIDEO_BASE}/single-leg-glute-bridge-b.webp`,
+  'side-plank': `${VIDEO_BASE}/side-plank-b.webp`,
+};
+for (const entry of EXERCISE_VIDEOS) {
+  if (ALT_SIDE_FILES[entry.slug]) entry.fileAlt = ALT_SIDE_FILES[entry.slug];
+}
 
 function normalizeExerciseName(name) {
   return String(name || '')

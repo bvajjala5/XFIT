@@ -5,6 +5,7 @@ import MuscleMapModel from '@/components/workout/MuscleMapModel';
 import JumpSquatDemo from '@/components/workout/JumpSquatDemo';
 import { createMatcher } from '@/lib/exerciseLookup';
 import { findBestExerciseDbMatch } from '@/lib/exercisedb';
+import { videoEntryForExercise } from '@/lib/exerciseVideos';
 
 // Exercises with a bundled procedural vector loop. These need no image download,
 // so they work offline and follow the chosen accent immediately.
@@ -94,6 +95,11 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const current = matches?.[Math.min(alt, (matches?.length || 1) - 1)] || null;
   const isVector = !!current && VECTOR_DEMOS.has(current.id);
   const vitalSrc = findVitalDemo(exerciseName) || (current ? findVitalDemo(current.name) : null);
+  // Self-shot demo (registry): our own clips outrank every stock source.
+  // alt=1 flips to the other-side take for unilateral exercises.
+  const selfEntry = videoEntryForExercise(exerciseName);
+  const selfFile = selfEntry ? (alt === 1 && selfEntry.fileAlt ? selfEntry.fileAlt : selfEntry.file) : null;
+  const selfPoster = selfEntry?.file ? selfEntry.file.replace('.webp', '-poster.png') : null;
 
   // New exercise → reset demo state.
   const [prevName, setPrevName] = useState(exerciseName);
@@ -137,6 +143,11 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
   // Warm the browser cache for the next exercise so its demo appears instantly.
   useEffect(() => {
+    const nextSelf = videoEntryForExercise(nextExerciseName);
+    if (nextSelf?.file) { const img = new Image(); img.src = nextSelf.file; }
+  }, [nextExerciseName]);
+
+  useEffect(() => {
     if (!matcher || !nextExerciseName) return;
     const next = matcher.find(nextExerciseName);
     if (next && !VECTOR_DEMOS.has(next.id)) next.frames.forEach((url) => { const img = new Image(); img.src = url; });
@@ -178,12 +189,12 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   if (!exerciseName) return null;
 
   // No demo available (or it failed to load) → the original muscle diagram, exactly as before.
-  if (!vitalSrc && (indexFailed || (!isVector && imgFailed) || (matches && matches.length === 0))) {
+  if (!selfFile && !vitalSrc && (indexFailed || (!isVector && imgFailed) || (matches && matches.length === 0))) {
     return <MuscleMapModel exerciseName={exerciseName} scale={compact ? 0.72 : 1} />;
   }
 
   // Still loading the index (or photos): reserve the space so the layout doesn't jump.
-  if (!vitalSrc && (!matches || !current || (!isVector && !ready))) {
+  if (!selfFile && !vitalSrc && (!matches || !current || (!isVector && !ready))) {
     return <div className={`mx-auto rounded-2xl bg-white/5 animate-pulse ${compact ? 'w-[var(--player-demo,210px)] max-w-full aspect-[10/11]' : 'w-full max-w-sm aspect-[3/2]'}`} aria-hidden="true" />;
   }
 
@@ -216,7 +227,30 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
           <div
             className={`relative w-full rounded-2xl overflow-hidden bg-white/5 ${isVector ? 'aspect-[10/11]' : 'aspect-square'}`}
           >
-            {vitalSrc ? (
+            {selfFile ? (
+              <>
+                {/* Soft backdrop lift so dark clothing stays readable on dark themes. */}
+                <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.10),transparent_72%)]" />
+              {reduced && selfPoster ? (
+                <img
+                  src={selfPoster}
+                  alt={`${exerciseName} demo (still frame)`}
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full object-contain"
+                />
+              ) : (
+                <img
+                  key={selfFile}
+                  src={selfFile}
+                  alt={`${exerciseName} demo`}
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full object-contain"
+                />
+              )}
+              </>
+            ) : vitalSrc ? (
               <video
                 key={vitalSrc}
                 src={vitalSrc}
@@ -281,7 +315,23 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
             )}
           </div>
 
-          {vitalSrc ? (
+          {selfFile ? (
+            <div className="mt-2 flex items-center justify-center gap-2">
+              {selfEntry.fileAlt && (
+                <button
+                  type="button"
+                  onClick={() => setAlt((a) => 1 - a)}
+                  aria-pressed={alt === 1}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+                >
+                  {alt === 1 ? 'Main side' : 'Other side'}
+                </button>
+              )}
+              <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-primary/15 px-2.5 text-[10px] font-semibold text-accent-ink">
+                <Sparkles className="h-3 w-3" /> Real demo
+              </span>
+            </div>
+          ) : vitalSrc ? (
             <div className="mt-2 flex items-center justify-center gap-2">
               <button
                 type="button"
