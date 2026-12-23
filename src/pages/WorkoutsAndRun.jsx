@@ -463,7 +463,7 @@ export default function WorkoutsAndRun() {
                     onClick={() => setSelectedExercise(entry)}
                     className="glass overflow-hidden rounded-2xl text-left transition-transform active:scale-[0.99]"
                   >
-                    <span className="relative block aspect-square w-full overflow-hidden bg-white/5">
+                    <span className="relative block aspect-[9/16] w-full overflow-hidden bg-white/5">
                       {entry.file ? (
                         <img
                           src={entry.file.replace('.webp', '-poster.png')}
@@ -518,7 +518,7 @@ export default function WorkoutsAndRun() {
             role="dialog"
             aria-modal="true"
             aria-label={selectedExercise.name}
-            className="glass relative w-full max-w-sm space-y-3 rounded-t-3xl p-4 sm:rounded-3xl"
+            className="glass relative max-h-[88dvh] w-full max-w-sm space-y-3 overflow-y-auto rounded-t-3xl p-4 sm:rounded-3xl"
           >
             <div className="flex items-start justify-between gap-3">
               <div>

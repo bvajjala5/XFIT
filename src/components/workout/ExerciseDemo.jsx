@@ -225,7 +225,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
         <Tabs.Content value="demo" className="outline-none">
           <div
-            className={`relative rounded-2xl overflow-hidden bg-white/5 ${selfFile ? (selfEntry.wide ? (compact ? 'mx-auto aspect-[16/10] h-full max-h-[240px] w-auto' : 'aspect-[16/10] w-full') : (compact ? 'mx-auto aspect-[4/5] h-full max-h-[300px] w-auto' : 'aspect-[4/5] w-full')) : isVector ? 'aspect-[10/11] w-full' : 'aspect-square w-full'}`}
+            className={`relative rounded-2xl overflow-hidden bg-white/5 ${selfFile ? (selfEntry.wide ? (compact ? 'mx-auto aspect-[16/9] h-full max-h-[240px] w-auto' : 'aspect-[16/9] w-full') : (compact ? 'mx-auto aspect-[9/16] h-full max-h-[300px] w-auto' : 'mx-auto aspect-[9/16] w-full max-w-[340px]')) : isVector ? 'aspect-[10/11] w-full' : 'aspect-square w-full'}`}
           >
             {selfFile ? (
               <>
