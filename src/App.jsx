@@ -152,7 +152,7 @@ export default function App() {
         <Route path="/changelog" element={<Suspense fallback={<LoadingScreen />}><Changelog /></Suspense>} />
         <Route path="/status" element={<Suspense fallback={<LoadingScreen />}><Status /></Suspense>} />
 
-        {/* Preview page for Vital 1080p animation pack (website only). */}
+        {/* Preview page for Vital Animations free pack (480p default; website only). */}
         <Route path="/vital-demo" element={<Suspense fallback={<LoadingScreen />}><VitalDemo /></Suspense>} />
 
         {/* Profile always opens as the full-screen sheet, wherever it is opened from. */}

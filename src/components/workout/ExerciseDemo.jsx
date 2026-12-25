@@ -6,36 +6,11 @@ import JumpSquatDemo from '@/components/workout/JumpSquatDemo';
 import { createMatcher } from '@/lib/exerciseLookup';
 import { findBestExerciseDbMatch } from '@/lib/exercisedb';
 import { videoEntryForExercise } from '@/lib/exerciseVideos';
+import { vitalDemoForExercise } from '@/lib/vitalDemos';
 
 // Exercises with a bundled procedural vector loop. These need no image download,
 // so they work offline and follow the chosen accent immediately.
 const VECTOR_DEMOS = new Set(['Freehand_Jump_Squat']);
-
-// Local Vital 1080p preview pack (website demo). Matched by normalized name.
-const VITAL_DEMOS = (() => {
-  const entries = [
-    ['0028', 'lever lying leg curl'],
-    ['0036', 'dumbbell biceps curl'],
-    ['0085', 'barbell clean-grip front squat'],
-    ['0151', 'lever chest press'],
-    ['0154', 'dumbbell incline one arm lateral raise'],
-    ['0168', 'lever leg extension'],
-    ['0194', 'close-grip push-up (on knees)'],
-    ['0211', 'nordic hamstring curl'],
-    ['0262', 'triceps dip'],
-  ];
-  const norm = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const map = new Map();
-  for (const [id, name] of entries) map.set(norm(name), `/vital-demos/1080/${id}.mp4`);
-  // Friendly aliases matching common workout naming.
-  map.set(norm('close grip push up on knees'), '/vital-demos/1080/0194.mp4');
-  map.set(norm('barbell clean grip front squat'), '/vital-demos/1080/0085.mp4');
-  return map;
-})();
-const normVital = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-function findVitalDemo(name) {
-  return VITAL_DEMOS.get(normVital(name)) || null;
-}
 
 const isWeb = () => typeof window !== 'undefined' && !window?.Capacitor?.isNativePlatform?.();
 
@@ -94,7 +69,8 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const matches = useMemo(() => (matcher ? matcher.findAll(exerciseName) : null), [matcher, exerciseName]);
   const current = matches?.[Math.min(alt, (matches?.length || 1) - 1)] || null;
   const isVector = !!current && VECTOR_DEMOS.has(current.id);
-  const vitalSrc = findVitalDemo(exerciseName) || (current ? findVitalDemo(current.name) : null);
+  const vital = vitalDemoForExercise(exerciseName) || (current ? vitalDemoForExercise(current.name) : null);
+  const vitalSrc = vital?.video || null;
   // Self-shot demo (registry): our own clips outrank every stock source.
   // alt=1 flips to the other-side take for unilateral exercises.
   const selfEntry = videoEntryForExercise(exerciseName);
@@ -110,6 +86,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
     setShowGif(false);
     setGifState({ status: 'idle', match: null, error: '' });
     setPlaying(true);
+    setVitalPlaying(true);
   }
 
   // Download both photos before animating, so we never flash a half-loaded frame.
@@ -203,7 +180,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const hasFrames = !!current?.frames?.length;
   const primary = current?.primary || [];
   const secondary = current?.secondary || [];
-  const demoName = current?.name || exerciseName;
+  const demoName = vital?.name || current?.name || exerciseName;
 
   return (
     <div className={`mx-auto ${compact ? 'w-[var(--player-demo,210px)] max-w-full space-y-[var(--player-gap,8px)]' : 'w-full max-w-sm space-y-4'}`}>
@@ -341,7 +318,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                 {vitalPlaying ? 'Pause' : 'Play'}
               </button>
               <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-primary/15 px-2.5 text-[10px] font-semibold text-accent-ink">
-                <Sparkles className="h-3 w-3" /> Vital 1080p
+                <Sparkles className="h-3 w-3" /> Vital 480p
               </span>
             </div>
           ) : !isVector && isWeb() && hasFrames ? (
@@ -413,7 +390,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
       {!compact && !selfFile && (
         <p className="text-[10px] text-center text-muted-foreground">
-          Showing: {demoName} · {vitalSrc ? 'Vital 1080p demo' : gifActive ? 'Smooth demo: ExerciseDB · Photos: ' : isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
+          Showing: {demoName} · {vitalSrc ? 'Vital 480p demo' : gifActive ? 'Smooth demo: ExerciseDB · Photos: ' : isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
           {!vitalSrc && <><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline">Free Exercise DB</a>{gifActive ? <span> (GIF via ExerciseDB)</span> : null}</>}
         </p>
       )}

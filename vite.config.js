@@ -73,6 +73,13 @@ export default defineConfig({
             urlPattern: /^https:\/\/images\.unsplash\.com\/.*/i,
             handler: 'CacheFirst',
             options: { cacheName: 'image-cache', expiration: { maxEntries: 50, maxAgeSeconds: 86400 * 7 } }
+          },
+          {
+            // Vital free-pack 480p clips: small and reusable across the exercise
+            // browser, workout detail and player, so keep them on device.
+            urlPattern: /\/vital-demos\/480\/.*\.mp4$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'vital-demos', expiration: { maxEntries: 12, maxAgeSeconds: 86400 * 30 } }
           }
         ]
       }

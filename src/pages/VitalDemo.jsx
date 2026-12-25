@@ -104,7 +104,7 @@ function ExerciseCard({ ex, index, quality }) {
 export default function VitalDemo() {
   const [exercises, setExercises] = useState([]);
   const [error, setError] = useState('');
-  const [quality, setQuality] = useState('1080');
+  const [quality, setQuality] = useState('480');
 
   useEffect(() => {
     let alive = true;
@@ -131,7 +131,7 @@ export default function VitalDemo() {
             <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Vital animations preview</p>
             <h1 className="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">{quality}p exercise demo pack</h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Previewing {count || '…'} free-pack Vital animations at {quality}p. Compare quality vs file size before buying.
+              Previewing {count || '…'} free-pack Vital animations at {quality}p. 480p is the default used by the app's demo player; switch to 1080p to compare quality vs file size.
             </p>
             <div className="mt-4 inline-flex rounded-2xl border border-white/10 bg-white/5 p-1">
               {['480', '1080'].map((q) => (
@@ -166,7 +166,7 @@ export default function VitalDemo() {
         )}
 
         <p className="mt-8 pb-4 text-center text-[11px] text-muted-foreground">
-          Preview page for animation quality check. Videos: Vital free pack ({quality}p). 1080p = {`6.9MB`} total, 480p = {`1.8MB`} total (9 clips).
+          Preview page for the Vital Animations free pack ({quality}p). 480p = {`1.8MB`} total, 1080p = {`6.9MB`} total (9 clips).
         </p>
       </div>
     </div>

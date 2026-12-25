@@ -13,6 +13,7 @@ import { shareCustomWorkout } from '@/lib/workoutShareLink';
 import { track } from '@/lib/usageAnalytics';
 import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation';
 import { EXERCISE_VIDEOS } from '@/lib/exerciseVideos';
+import { VITAL_DEMOS } from '@/lib/vitalDemos';
 import { equipmentLabel } from '@/lib/equipment';
 import ExerciseDemo from '@/components/workout/ExerciseDemo';
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
@@ -22,6 +23,11 @@ import { localDateStr } from '@/lib/utils';
 const TYPES = ['All','hiit','strength','cardio','yoga','mobility'];
 const DIFFICULTIES = ['All','beginner','intermediate','advanced'];
 const MUSCLE_GROUPS = ['All','Chest','Back','Shoulders','Arms','Core','Legs','Glutes'];
+// Searchable exercise cards: our 50-exercise registry plus Vital's nine free-pack
+// demos (480p), so the bundled Vital clips can be previewed from the Exercises tab.
+const ALL_EXERCISES = [...EXERCISE_VIDEOS, ...VITAL_DEMOS];
+const exerciseEquipmentText = (entry) => entry.equipmentLabel
+  || (entry.equipment?.length ? entry.equipment.map((id) => equipmentLabel(id)).join(' · ') : 'Bodyweight');
 
 // Compact filter chip shared by the collapsible panel.
 const chipClass = (active) => `pill-button text-xs capitalize ${
@@ -102,7 +108,7 @@ export default function WorkoutsAndRun() {
   const filterCount = (type !== 'All' ? 1 : 0) + (difficulty !== 'All' ? 1 : 0) + (muscleGroup !== 'All' ? 1 : 0) + (quick ? 1 : 0);
   const resetFilters = () => { setSearch(''); setType('All'); setDifficulty('All'); setMuscleGroup('All'); setQuick(''); };
 
-  const exerciseResults = EXERCISE_VIDEOS.filter((entry) => {
+  const exerciseResults = ALL_EXERCISES.filter((entry) => {
     if (!search.trim()) return true;
     const q = search.trim().toLowerCase();
     return entry.name.toLowerCase().includes(q) || entry.slug.includes(q.replace(/\s+/g, '-'));
@@ -456,37 +462,48 @@ export default function WorkoutsAndRun() {
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {exerciseResults.map((entry) => (
-                  <button
-                    key={entry.slug}
-                    type="button"
-                    onClick={() => setSelectedExercise(entry)}
-                    className="glass overflow-hidden rounded-2xl text-left transition-transform active:scale-[0.99]"
-                  >
-                    <span className="relative block aspect-[9/16] w-full overflow-hidden bg-white/5">
-                      {entry.file ? (
-                        <img
-                          src={entry.file.replace('.webp', '-poster.png')}
-                          alt={`${entry.name} demo`}
-                          loading="lazy"
-                          decoding="async"
-                          draggable={false}
-                          className="absolute inset-0 h-full w-full object-cover object-[center_35%]"
-                        />
-                      ) : (
-                        <span className="absolute inset-0 flex items-center justify-center text-muted-foreground/40">
-                          <Dumbbell className="h-10 w-10" />
-                        </span>
-                      )}
-                    </span>
-                    <span className="block p-3">
-                      <span className="block truncate text-sm font-bold">{entry.name}</span>
-                      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                        {entry.equipment.length ? entry.equipment.map((id) => equipmentLabel(id)).join(' · ') : 'Bodyweight'}
+                {exerciseResults.map((entry) => {
+                  const isVital = !!entry.video;
+                  const poster = entry.file
+                    ? entry.file.replace('.webp', '-poster.png')
+                    : entry.poster;
+                  return (
+                    <button
+                      key={entry.slug}
+                      type="button"
+                      onClick={() => setSelectedExercise(entry)}
+                      className="glass overflow-hidden rounded-2xl text-left transition-transform active:scale-[0.99]"
+                    >
+                      <span className={`relative block w-full overflow-hidden ${isVital ? 'aspect-square bg-white' : 'aspect-[9/16] bg-white/5'}`}>
+                        {poster ? (
+                          <img
+                            src={poster}
+                            alt={`${entry.name} demo`}
+                            loading="lazy"
+                            decoding="async"
+                            draggable={false}
+                            className={`absolute inset-0 h-full w-full ${isVital ? 'object-contain' : 'object-cover object-[center_35%]'}`}
+                          />
+                        ) : (
+                          <span className="absolute inset-0 flex items-center justify-center text-muted-foreground/40">
+                            <Dumbbell className="h-10 w-10" />
+                          </span>
+                        )}
+                        {isVital && (
+                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur-sm">
+                            <Sparkles className="h-2.5 w-2.5" /> Vital 480p
+                          </span>
+                        )}
                       </span>
-                    </span>
-                  </button>
-                ))}
+                      <span className="block p-3">
+                        <span className="block truncate text-sm font-bold">{entry.name}</span>
+                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                          {exerciseEquipmentText(entry)}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )
           )}
@@ -525,9 +542,10 @@ export default function WorkoutsAndRun() {
               <div>
                 <p className="text-base font-bold">{selectedExercise.name}</p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {selectedExercise.equipment.length
-                    ? selectedExercise.equipment.map((id) => equipmentLabel(id)).join(' · ')
-                    : 'Bodyweight — no equipment'}
+                  {selectedExercise.equipmentLabel
+                    || (selectedExercise.equipment.length
+                      ? selectedExercise.equipment.map((id) => equipmentLabel(id)).join(' · ')
+                      : 'Bodyweight — no equipment')}
                 </p>
               </div>
               <button

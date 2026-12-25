@@ -1,6 +1,8 @@
 
 function getMuscles(name = '') {
   const n = name.toLowerCase();
+  if (n.includes('leg curl') || n.includes('nordic') || n.includes('hamstring')) return { primary: ['ham_l', 'ham_r'], secondary: ['glute_l', 'glute_r'] };
+  if (n.includes('leg extension')) return { primary: ['quad_l', 'quad_r'], secondary: ['glute_l', 'glute_r'] };
   if (n.includes('bicep') || n.includes('curl')) return { primary: ['biceps_l','biceps_r'], secondary: [] };
   if (n.includes('tricep') || n.includes('dip')) return { primary: ['triceps_l','triceps_r'], secondary: [] };
   if (n.includes('push-up')||n.includes('pushup')||n.includes('bench press')||n.includes('chest')||n.includes('fly')) return { primary: ['chest_l','chest_r'], secondary: ['triceps_l','triceps_r','front_delt_l','front_delt_r'] };

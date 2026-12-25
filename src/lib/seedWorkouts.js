@@ -2,10 +2,10 @@ import { db } from './firestore';
 import { getDoc, setDoc, deleteDoc, doc } from 'firebase/firestore/lite';
 
 // Built-in library v2 (1.6.10): curated bodyweight workouts built from
-// the self-shot exercise registry (src/lib/exerciseVideos.js), replacing
-// the original stock-photo library. Equipment batches append here as
-// their demo clips land. Every exercise name matches a registry entry
-// exactly so demos resolve to the real clips.
+// the self-shot exercise registry (src/lib/exerciseVideos.js), plus a Vital
+// Animations circuit using the nine clips from Vital's free pack (480p).
+// Equipment batches append here as their demo clips land. Every exercise name
+// matches a registry entry exactly so demos resolve to the real clips.
 export const BUILTIN_WORKOUTS = [
   { id:'bw-foundations', title:'Full Body Foundations', category:'full_body', type:'strength', duration:25, difficulty:'beginner', calories_estimate:180, equipment:'None', description:'The essential movements, done well. Squat, push, lunge, bridge, plank — a complete session with zero equipment.', exercises:[{name:'Bodyweight Squat',sets:3,reps:12},{name:'Standard Push-Up',sets:3,reps:10},{name:'Reverse Lunge',sets:3,reps:8},{name:'Glute Bridge',sets:3,reps:15},{name:'Forearm Plank',sets:3,duration:40},{name:'Dead Bug',sets:3,reps:10}] },
   { id:'bw-push-power', title:'Push Power', category:'upper_body', type:'strength', duration:30, difficulty:'intermediate', calories_estimate:220, equipment:'None', description:'Six push-up variations that build a stronger chest, shoulders and triceps — no equipment, all angles.', exercises:[{name:'Standard Push-Up',sets:4,reps:12},{name:'Wide Push-Up',sets:3,reps:12},{name:'Diamond Push-Up',sets:3,reps:10},{name:'Pike Push-Up',sets:3,reps:8},{name:'Archer Push-Up',sets:3,reps:6},{name:'Scapular Push-Up',sets:2,reps:10}] },
@@ -17,6 +17,10 @@ export const BUILTIN_WORKOUTS = [
   { id:'bw-pushup-progression', title:'Push-Up Progression', category:'upper_body', type:'strength', duration:20, difficulty:'beginner', calories_estimate:150, equipment:'None', description:'Climb the push-up ladder from scapular control to pseudo planche leans, one variation at a time.', exercises:[{name:'Scapular Push-Up',sets:2,reps:10},{name:'Standard Push-Up',sets:3,reps:12},{name:'Wide Push-Up',sets:3,reps:10},{name:'Diamond Push-Up',sets:3,reps:8},{name:'Archer Push-Up',sets:3,reps:6},{name:'Pseudo Planche Push-Up',sets:2,reps:6}] },
   { id:'bw-core-calm', title:'Core & Calm', category:'core', type:'strength', duration:15, difficulty:'beginner', calories_estimate:90, equipment:'None', description:'Slow, controlled core work for easy days and active recovery between harder sessions.', exercises:[{name:'Dead Bug',sets:2,reps:10},{name:'Hollow Body Hold',sets:2,duration:20},{name:'Side Plank',sets:2,duration:20},{name:'Glute Bridge',sets:2,reps:12},{name:'Wall Sit',sets:2,duration:30}] },
   { id:'bw-burn-express', title:'Full Body Burn — Express', category:'full_body', type:'hiit', duration:15, difficulty:'intermediate', calories_estimate:210, equipment:'None', description:'Fifteen minutes, five moves, no hiding. Burpees, jumps, climbers, push-ups and crunches back to back.', exercises:[{name:'Burpee',sets:3,reps:8},{name:'Jump Squat',sets:3,reps:12},{name:'Mountain Climbers',sets:3,duration:30},{name:'Standard Push-Up',sets:3,reps:10},{name:'Bicycle Crunch',sets:2,reps:20}] },
+  // All nine exercises from Vital Animations' free pack. Every name resolves to
+  // a bundled 480p clip (src/lib/vitalDemos.js), so each move plays its Vital
+  // demo in the workout detail, player and exercise browser.
+  { id:'vital-gym-circuit', title:'Vital Gym Circuit', category:'full_body', type:'strength', duration:35, difficulty:'intermediate', calories_estimate:300, equipment:'Leverage machines, dumbbells, barbell, bench, dip bars', description:'All nine Vital Animations exercises in one full-body gym session — front squat, leg extension, leg curl, Nordic curl, chest press, lateral raise, dips, close-grip push-ups and biceps curls. Every move plays its Vital 480p demo.', exercises:[{name:'Barbell Clean-Grip Front Squat',sets:4,reps:6},{name:'Lever Leg Extension',sets:3,reps:12},{name:'Lever Lying Leg Curl',sets:3,reps:12},{name:'Nordic Hamstring Curl',sets:3,reps:8},{name:'Lever Chest Press',sets:3,reps:10},{name:'Dumbbell Incline One Arm Lateral Raise',sets:3,reps:12},{name:'Triceps Dip',sets:3,reps:10},{name:'Close-Grip Push-Up (On Knees)',sets:3,reps:12},{name:'Dumbbell Biceps Curl',sets:3,reps:12}] },
 ];
 
 // Retired stock-library ids. Remote copies in Firestore are filtered out

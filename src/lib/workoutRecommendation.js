@@ -10,6 +10,7 @@
 import { plannedWorkoutMinutes } from './exerciseTiming.js'
 import { normalizeEquipmentIds } from './equipment.js';
 import { videoEntryForExercise } from './exerciseVideos.js';
+import { vitalDemoForExercise } from './vitalDemos.js';
 
 const GOAL_WEIGHTS = {
   lose_weight: { hiit: 6, cardio: 6, strength: 2, mobility: 1, yoga: 1 },
@@ -78,6 +79,8 @@ function equipmentTokensFromText(text) {
 export function exerciseEquipmentTags(exercise) {
   const entry = videoEntryForExercise(exercise?.name)
   if (entry) return new Set(entry.equipment)
+  const vital = vitalDemoForExercise(exercise?.name)
+  if (vital) return new Set(vital.equipmentIds)
   return equipmentTokensFromText(exercise?.equipment)
 }
 
