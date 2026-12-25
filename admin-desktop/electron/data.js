@@ -1,4 +1,5 @@
 import { getAuth, getDb, getProjectId, isConfigured, ENV_PATH } from './firebase.js'
+import { isBotAccount } from './bots.js'
 
 // Aggregate-only product analytics. Kept in its own module so the renderer
 // never sees any raw documents.
@@ -18,6 +19,8 @@ const USER_SUBCOLLECTIONS = [
   'runs',
   'weightLogs',
   'checkins',
+  'progressCheckins',
+  'schedule',
   'followers',
   'customFoods',
   'analyticsDays',
@@ -64,27 +67,11 @@ async function listAllAuthUsers() {
   return users
 }
 
-/**
- * Review/test automation accounts land in Firebase Auth whenever Google
- * (or a tester) exercises the app: Firebase Test Lab sign-ins
- * (@cloudtestlabaccounts.com), "dummy" tester accounts, and generated
- * name.number@gmail.com accounts that signed in once and never built a
- * profile. Flagging them keeps the new-user stats about real people;
- * nothing is deleted — the Users list can still show them on demand.
- */
-function isBotAccount(email = '', { hasProfile = false, createdAt = null, lastSignInAt = null } = {}) {
-  const e = String(email).toLowerCase()
-  if (e.endsWith('@cloudtestlabaccounts.com') || e.includes('cloudtestlab')) return true
-  if (e.includes('dummy')) return true
-  const generatedGmail = /^[a-z]+\.[a-z]+\.\d{5,}@gmail\.com$/.test(e)
-  const sameDay =
-    createdAt && lastSignInAt && String(createdAt).slice(0, 10) === String(lastSignInAt).slice(0, 10)
-  return generatedGmail && !hasProfile && sameDay
-}
-
 function shapeAuthUser(record) {
   const claims = record.customClaims || {}
   const provider = record.providerData?.[0]?.providerId || 'password'
+  const createdAt = toISO(record.metadata?.creationTime)
+  const lastSignInAt = toISO(record.metadata?.lastSignInTime)
   return {
     uid: record.uid,
     email: record.email || '',
@@ -94,10 +81,10 @@ function shapeAuthUser(record) {
     emailVerified: Boolean(record.emailVerified),
     disabled: Boolean(record.disabled),
     provider,
-    isBot: isBotAccount(record.email || ''),
+    isBot: isBotAccount(record.email || '', { createdAt, lastSignInAt }),
     role: claims.admin === true ? 'admin' : 'user',
-    createdAt: toISO(record.metadata?.creationTime),
-    lastSignInAt: toISO(record.metadata?.lastSignInTime),
+    createdAt,
+    lastSignInAt,
   }
 }
 
@@ -151,7 +138,6 @@ async function getMergedUsers(force = false) {
     return {
       ...base,
       isBot: isBotAccount(base.email, {
-        hasProfile,
         createdAt: base.createdAt,
         lastSignInAt: base.lastSignInAt,
       }),
@@ -318,15 +304,17 @@ export async function getUser(uid) {
     recentWorkouts = []
   }
 
-  let plan = { tier: 'free', dailyLimit: 50, proUntil: null, daysLeft: 0 }
+  let plan = { tier: 'free', dailyLimit: 50, proUntil: null, daysLeft: 0, viaPaid: false }
   try {
-    const [giftSnap, notifSnap] = await Promise.all([
+    const [giftSnap, notifSnap, subscriptionSnap] = await Promise.all([
       db.collection(`users/${uid}/gifts`).limit(100).get(),
       db.collection(`users/${uid}/notifications`).limit(200).get(),
+      db.doc(`users/${uid}/subscription/current`).get().catch(() => null),
     ])
     plan = computeProPlan(
       giftSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
       notifSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+      subscriptionSnap?.exists ? subscriptionSnap.data() : null,
     )
   } catch {
     // Keep the free-plan default; the drawer can still gift.
@@ -334,7 +322,9 @@ export async function getUser(uid) {
 
   let aiUsage = { today: 0, last30Days: 0, limit: plan.tier === 'pro' ? UTTAR_PRO_DAILY_LIMIT : 50 }
   try {
-    const usageSnap = await db.collection(`users/${uid}/aiUsage`).limit(62).get()
+    // Read enough recent history to cover 30 days (and any legacy gaps)
+    // without requiring a descending __name__ index, then sort locally.
+    const usageSnap = await db.collection(`users/${uid}/aiUsage`).limit(400).get()
     const todayKey = new Date().toISOString().slice(0, 10)
     const cutoff = Date.now() - 30 * DAY_MS
     let last30Days = 0
@@ -381,8 +371,17 @@ export async function setSuspended({ uid, suspended }) {
 // days from when they accept (free tier is 50/day).
 const UTTAR_PRO_DAILY_LIMIT = 500
 const UTTAR_PRO_GIFT_DAYS = 30
+const PRO_PRODUCT_ID = 'uttar_pro_monthly'
 
-function computeProPlan(gifts, notifications) {
+function paidProUntilMs(subscription, nowMs) {
+  if (!subscription || subscription.source !== 'play_billing') return 0
+  if (subscription.productId !== PRO_PRODUCT_ID) return 0
+  const expiry = Number(subscription.expiryTimeMs)
+  if (!Number.isFinite(expiry) || expiry <= 0 || expiry > nowMs + 400 * DAY_MS) return 0
+  return expiry
+}
+
+function computeProPlan(gifts, notifications, subscription = null) {
   const byId = new Map((gifts || []).map((g) => [String(g.id), g]))
   const times = []
   for (const n of notifications || []) {
@@ -395,15 +394,18 @@ function computeProPlan(gifts, notifications) {
     if (Number.isFinite(t)) times.push(t)
   }
   const now = Date.now()
-  let until = 0
+  let giftUntil = 0
   const valid = times.filter((t) => t <= now + DAY_MS && t >= now - 366 * DAY_MS).sort((a, b) => a - b)
-  for (const t of valid) until = Math.max(until, t) + UTTAR_PRO_GIFT_DAYS * DAY_MS
+  for (const t of valid) giftUntil = Math.max(giftUntil, t) + UTTAR_PRO_GIFT_DAYS * DAY_MS
+  const paidUntil = paidProUntilMs(subscription, now)
+  const until = Math.max(giftUntil, paidUntil)
   const isPro = until > now
   return {
     tier: isPro ? 'pro' : 'free',
     dailyLimit: isPro ? UTTAR_PRO_DAILY_LIMIT : 50,
     proUntil: until > 0 ? new Date(until).toISOString() : null,
     daysLeft: isPro ? Math.max(1, Math.ceil((until - now) / DAY_MS)) : 0,
+    viaPaid: paidUntil > now,
   }
 }
 

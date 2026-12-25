@@ -193,7 +193,7 @@ export default function Analytics({ refreshKey, onError }) {
       <Note tone={data.sample ? 'warning' : 'info'} icon={data.sample ? AlertTriangle : ShieldCheck}>
         {data.sample
           ? 'Sample-only analytics — every figure below is synthetic aggregate data for preview, not real user data.'
-          : 'Privacy-safe aggregates only. No document IDs, UIDs, raw health values, food names, prompts, or message content are read into this view.'}
+          : 'Privacy-safe aggregates only. Test/review accounts are excluded, and no document IDs, UIDs, raw health values, food names, prompts, or message content are read into this view.'}
       </Note>
 
       <Section
@@ -253,7 +253,7 @@ export default function Analytics({ refreshKey, onError }) {
           <Metric label="Completion rate" value={engagement.completionRate} format={fmt.percent} tone="green" />
           <Metric label="Drop-offs" value={engagement.dropOffs} tone="amber" />
           <Metric label="Avg duration" value={engagement.avgWorkoutDurationSeconds} format={fmt.seconds} tone="cyan" icon={Clock} />
-          <Metric label="Workout docs" value={engagement.workoutDocuments} hint="Aggregate count" />
+          <Metric label="Workout logs" value={engagement.workoutDocuments} hint="User sessions, runs excluded" />
           <Metric label="Custom created" value={engagement.customCreated} />
           <Metric label="Custom shared" value={engagement.customShared} />
           <Metric label="Custom imported" value={engagement.customImported} />
@@ -275,8 +275,9 @@ export default function Analytics({ refreshKey, onError }) {
           <Metric label="DAU" value={retention.dau} hint="Active today" tone="green" icon={Users} />
           <Metric label="WAU" value={retention.wau} hint="Last 7 days" tone="green" />
           <Metric label="MAU" value={retention.mau} hint="Last 30 days" tone="green" />
-          <Metric label="Sign-ups" value={retention.signups} hint="Auth metadata" tone="purple" />
-          <Metric label="New · 7 days" value={retention.signups7d} tone="purple" />
+          <Metric label="Sign-ups" value={retention.signups} hint="Auth metadata · test excluded" tone="purple" />
+          <Metric label="New · 7 days" value={retention.signups7d} hint="Test accounts excluded" tone="purple" />
+          <Metric label="Test accounts excluded" value={retention.testAccountsExcluded} hint="Hidden from all totals" tone="amber" />
           <Metric label="Returning users" value={retention.returningUsers} hint="Active on 2+ days in the last 30" tone="cyan" />
           <Metric label="Zero activity" value={retention.zeroActivityUsers} hint="No telemetry days" tone="amber" />
           <Metric label="Zero 7d after signup" value={retention.zeroActivityAfterSignup7d} hint="Signed up ≥7d ago, no telemetry" tone="amber" />
@@ -322,7 +323,7 @@ export default function Analytics({ refreshKey, onError }) {
         </Note>
         <div className="stat-grid">
           <Metric label="Food logs" value={nutrition.foodLogs} icon={UtensilsCrossed} />
-          <Metric label="Logs / active day" value={nutrition.foodLogsPerActiveDay} format={(v) => Number(v).toFixed(1)} tone="cyan" />
+          <Metric label="Entries / active day" value={nutrition.foodLogsPerActiveDay} format={(v) => Number(v).toFixed(1)} hint="Food entries per logging day" tone="cyan" />
           <Metric label="Food log docs" value={nutrition.foodLogDocuments} hint="Count only" />
           <Metric label="Corrections saved" value={nutrition.correctionsSaved} />
           <Metric label="Corrections reset" value={nutrition.correctionsReset} />
@@ -343,7 +344,7 @@ export default function Analytics({ refreshKey, onError }) {
         <div className="stat-grid">
           <Metric label="Offline queued writes" value={reliability.offlineQueuedWrites} icon={RefreshCw} />
           <Metric label="Write failures" value={reliability.writeFailures} tone="red" />
-          <Metric label="AI provider error rate" value={reliability.aiProviderErrorRate} format={fmt.percent} tone="red" />
+          <Metric label="AI provider error rate" value={reliability.aiProviderErrorRate} format={fmt.percent} hint="Failed / completed calls (rate limits separate)" tone="red" />
           <Metric label="Export requested" value={reliability.exportRequested} />
           <Metric label="Export succeeded" value={reliability.exportSucceeded} tone="green" />
           <Metric label="Export failed" value={reliability.exportFailed} tone="red" />
@@ -380,6 +381,7 @@ export default function Analytics({ refreshKey, onError }) {
           Scanned: analyticsDays {fmt.integer(data.scanned?.analyticsDays ?? 0)} · workouts{' '}
           {fmt.integer(data.scanned?.workouts ?? 0)} · runs {fmt.integer(data.scanned?.runs ?? 0)} · entries{' '}
           {fmt.integer(data.scanned?.entries ?? 0)} · auth users {fmt.integer(data.scanned?.authUsers ?? 0)}
+          {data.scanned?.authTestAccounts ? ` (+${fmt.integer(data.scanned.authTestAccounts)} test excluded)` : ''}
         </span>
         <span>Read limit: {fmt.integer(data.limits?.docsPerCollection ?? 20000)} docs per collection</span>
         {data.warnings?.length ? (

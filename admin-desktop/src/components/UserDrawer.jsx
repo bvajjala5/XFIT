@@ -24,6 +24,8 @@ const COUNT_LABELS = {
   runs: 'Runs',
   weightLogs: 'Weight logs',
   checkins: 'Check-ins',
+  progressCheckins: 'Progress check-ins',
+  schedule: 'Scheduled days',
   followers: 'Followers',
   customFoods: 'Custom foods',
   analyticsDays: 'Analytics days',
@@ -121,6 +123,16 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
   const sendGift = () => {
     if (!data) return
     if (data.plan?.tier === 'pro' && data.plan.proUntil) {
+      if (data.plan.viaPaid) {
+        setConfirm({
+          action: 'gift',
+          tone: 'success',
+          label: 'Send gift anyway',
+          title: 'Send a gift during a paid plan?',
+          message: `${data.email || uid} has a paid Uttar Pro subscription through ${formatDate(data.plan.proUntil)}. A gift adds 30 days from acceptance, but paid coverage still runs to its own end date — the gift only extends Pro if it outlasts the paid period.`,
+        })
+        return
+      }
       const extended = new Date(Date.parse(data.plan.proUntil) + 30 * 24 * 60 * 60 * 1000)
       setConfirm({
         action: 'gift',
@@ -217,7 +229,8 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
               </p>
               {data.plan?.tier === 'pro' ? (
                 <p className="field-hint">
-                  Currently <strong>Uttar Pro</strong> until {formatDate(data.plan.proUntil)} · {data.plan.daysLeft} days left. Another accepted gift stacks +30 days.
+                  Currently <strong>Uttar Pro</strong> until {formatDate(data.plan.proUntil)} · {data.plan.daysLeft} days left.
+                  {data.plan.viaPaid ? ' Paid subscription active.' : ' Another accepted gift stacks +30 days.'}
                 </p>
               ) : (
                 <p className="field-hint">Currently on the <strong>free</strong> plan (50 AI uses/day).</p>
@@ -285,7 +298,7 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
                   {data.recentWorkouts.map((workout) => (
                     <li key={workout.id}>
                       <div>
-                        <p className="workout-name">{workout.name || workout.title || 'Workout'}</p>
+                        <p className="workout-name">{workout.workout_title || workout.title || workout.name || 'Workout'}</p>
                         <p className="workout-meta">{formatDate(workout.completedAt)}</p>
                       </div>
                       <div className="workout-stats">

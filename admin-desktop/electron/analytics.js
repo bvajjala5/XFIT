@@ -7,6 +7,7 @@
 // independently so a missing collection cannot break the page.
 
 import { getAuth, getDb, getProjectId } from './firebase.js'
+import { isBotAccount } from './bots.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 // Read-side hygiene only: skip obvious test/demo fragments and legacy rows so
@@ -15,7 +16,7 @@ const MIN_WORKOUT_SECONDS = 10
 const MIN_RUN_METERS = 100
 const MIN_RUN_SECONDS = 30
 const LEGACY_WORKOUT_TITLES = new Set(['locked in'])
-const TINY_RUN_TITLE = /^run\s*[—-]?\s*0\.0\d\s*km$/i
+const RUN_MIRROR_TITLE = /^run\s*[—-]/i
 
 function envNumber(name, fallback, min, max) {
   const raw = process.env[name]
@@ -152,7 +153,23 @@ function sortedBuckets(map, limit = 8) {
 
 /* ── Source readers. Each returns plain aggregates only. ─────────────────── */
 
-async function readTelemetry() {
+function ownedByHuman(doc, humanUids, depth = 2) {
+  let ref = doc.ref
+  for (let i = 0; i < depth; i += 1) ref = ref?.parent
+  // After `depth` parent hops we should be on the users/{uid} document.
+  if (!ref || ref.parent?.id !== 'users') return null
+  if (humanUids && !humanUids.has(ref.id)) return null
+  return ref.id
+}
+
+function isRunMirror(data = {}) {
+  const title = typeof (data.workout_title || data.title) === 'string'
+    ? (data.workout_title || data.title)
+    : ''
+  return data.type === 'run' || data.workout_type === 'run' || RUN_MIRROR_TITLE.test(title.trim())
+}
+
+async function readTelemetry(humanUids) {
   const db = getDb()
   const snap = await db
     .collectionGroup('analyticsDays')
@@ -166,13 +183,14 @@ async function readTelemetry() {
   let docs = 0
 
   snap.forEach((doc) => {
+    // The parent of `users/{uid}/analyticsDays` is the user document. The UID
+    // is used only to derive distinct-user counts below, never returned.
+    const uid = ownedByHuman(doc, humanUids)
+    if (!uid) return
     docs += 1
     const data = doc.data() || {}
     const day = /^\d{4}-\d{2}-\d{2}$/.test(doc.id) ? doc.id : null
-    // The parent of `users/{uid}/analyticsDays` is the user document. The UID
-    // is used only to derive distinct-user counts below, never returned.
-    const uid = doc.ref?.parent?.parent?.id
-    if (uid && day) {
+    if (day) {
       if (!userDays.has(uid)) userDays.set(uid, new Set())
       userDays.get(uid).add(day)
     }
@@ -202,23 +220,33 @@ async function readTelemetry() {
 
 async function readAuth() {
   const auth = getAuth()
-  const records = []
+  const allRecords = []
   let pageToken
   do {
     // eslint-disable-next-line no-await-in-loop
     const page = await auth.listUsers(1000, pageToken)
-    records.push(...page.users)
+    allRecords.push(...page.users)
     pageToken = page.pageToken
-  } while (pageToken && records.length < MAX_DOCS)
+  } while (pageToken && allRecords.length < MAX_DOCS)
 
   const uids = new Set()
+  const records = []
   const signupsByDay = {}
   const now = Date.now()
   let new7d = 0
   let new24h = 0
-  for (const record of records) {
+  let bots = 0
+
+  for (const record of allRecords) {
+    const createdAt = record.metadata?.creationTime || null
+    const lastSignInAt = record.metadata?.lastSignInTime || null
+    if (isBotAccount(record.email || '', { createdAt, lastSignInAt })) {
+      bots += 1
+      continue
+    }
+    records.push(record)
     uids.add(record.uid)
-    const createdMs = Date.parse(record.metadata?.creationTime || '')
+    const createdMs = Date.parse(createdAt || '')
     if (!Number.isFinite(createdMs)) continue
     const day = dateKeyFromMs(createdMs)
     if (day) signupsByDay[day] = (signupsByDay[day] || 0) + 1
@@ -226,14 +254,23 @@ async function readAuth() {
     if (now - createdMs < DAY_MS) new24h += 1
   }
 
-  return { total: records.length, new7d, new24h, signupsByDay, records: records.map((r) => ({ uid: r.uid, createdMs: Date.parse(r.metadata?.creationTime || '') })), uids }
+  return {
+    total: records.length,
+    allTotal: allRecords.length,
+    bots,
+    new7d,
+    new24h,
+    signupsByDay,
+    records: records.map((r) => ({ uid: r.uid, createdMs: Date.parse(r.metadata?.creationTime || '') })),
+    uids,
+  }
 }
 
-async function readWorkouts() {
+async function readWorkouts(humanUids) {
   const db = getDb()
   const snap = await db
     .collectionGroup('workouts')
-    .select('name', 'title', 'workout_title', 'duration_seconds')
+    .select('name', 'title', 'workout_title', 'workout_type', 'type', 'duration_seconds')
     .limit(MAX_DOCS)
     .get()
 
@@ -241,12 +278,19 @@ async function readWorkouts() {
   let durationSum = 0
   let durationCount = 0
   let counted = 0
+  let docs = 0
   snap.forEach((doc) => {
+    // Only `users/{uid}/workouts` logs. The top-level `workouts` collection is
+    // the built-in workout library, and run saves mirror into workouts as
+    // type "run" — neither is a completed workout session.
+    if (!ownedByHuman(doc, humanUids)) return
     const data = doc.data() || {}
+    if (isRunMirror(data)) return
+    docs += 1
     const seconds = numeric(data.duration_seconds, { max: 24 * 3600 })
     if (seconds !== null && seconds < MIN_WORKOUT_SECONDS) return
     const title = safeTitle(data.workout_title || data.title || data.name)
-    if (title && !LEGACY_WORKOUT_TITLES.has(title.toLowerCase()) && !TINY_RUN_TITLE.test(title)) {
+    if (title && !LEGACY_WORKOUT_TITLES.has(title.toLowerCase())) {
       titles[title] = (titles[title] || 0) + 1
     }
     counted += 1
@@ -257,14 +301,14 @@ async function readWorkouts() {
   })
 
   return {
-    docs: snap.size,
+    docs,
     counted,
     avgDurationSeconds: durationCount ? round(durationSum / durationCount, 0) : null,
     top: sortedBuckets(titles, 10).map((item) => ({ name: item.label, count: item.count })),
   }
 }
 
-async function readRuns() {
+async function readRuns(humanUids) {
   const db = getDb()
   const snap = await db
     .collectionGroup('runs')
@@ -279,8 +323,11 @@ async function readRuns() {
   let paceSum = 0
   let paceCount = 0
   let counted = 0
+  let docs = 0
 
   snap.forEach((doc) => {
+    if (!ownedByHuman(doc, humanUids)) return
+    docs += 1
     const data = doc.data() || {}
     const meters = numeric(data.distance, { max: 1_000_000 })
     const seconds = numeric(data.elapsed ?? data.duration_seconds, { max: 24 * 3600 })
@@ -310,7 +357,7 @@ async function readRuns() {
   })
 
   return {
-    docs: snap.size,
+    docs,
     counted,
     avgDistanceMeters: distanceCount ? round(distanceSum / distanceCount, 0) : null,
     avgDurationSeconds: durationCount ? round(durationSum / durationCount, 0) : null,
@@ -318,29 +365,45 @@ async function readRuns() {
   }
 }
 
-async function readEntries() {
+async function readEntries(humanUids) {
   const db = getDb()
   // Food entries can hold raw food names; only source/loggedAt are projected.
   const snap = await db.collectionGroup('entries').select('source', 'loggedAt').limit(MAX_DOCS).get()
   const sources = {}
   const days = new Set()
+  let docs = 0
   snap.forEach((doc) => {
+    // Path: users/{uid}/foodLogs/{yyyy-mm-dd}/entries/{id}. We can derive the
+    // user from the parent chain and the logging day from the parent doc id.
+    const dateDoc = doc.ref?.parent?.parent
+    const foodLogs = dateDoc?.parent
+    const userDoc = foodLogs?.parent
+    if (!userDoc || userDoc.parent?.id !== 'users' || foodLogs?.id !== 'foodLogs') return
+    if (humanUids && !humanUids.has(userDoc.id)) return
+    docs += 1
     const data = doc.data() || {}
     addBucket(sources, data.source)
-    const stamp = data.loggedAt?.toDate ? data.loggedAt.toDate() : data.loggedAt
-    const ms = stamp instanceof Date ? stamp.getTime() : typeof stamp === 'number' ? stamp : Date.parse(stamp || '')
-    if (Number.isFinite(ms)) {
-      const day = dateKeyFromMs(ms)
-      if (day) days.add(day)
+    let day = /^\d{4}-\d{2}-\d{2}$/.test(dateDoc.id) ? dateDoc.id : null
+    if (!day) {
+      const stamp = data.loggedAt?.toDate ? data.loggedAt.toDate() : data.loggedAt
+      const ms = stamp instanceof Date ? stamp.getTime() : typeof stamp === 'number' ? stamp : Date.parse(stamp || '')
+      if (Number.isFinite(ms)) day = dateKeyFromMs(ms)
     }
+    if (day) days.add(day)
   })
-  return { docs: snap.size, sources, activeDays: days.size }
+  return { docs, sources, activeDays: days.size }
 }
 
-async function countHealthLogs() {
+async function readHealthLogs(humanUids) {
   const db = getDb()
-  const snap = await db.collectionGroup('healthLogs').count().get()
-  return snap.data().count
+  // Count-only: project just the date key so raw health values never enter
+  // the main process aggregation.
+  const snap = await db.collectionGroup('healthLogs').select('date').limit(MAX_DOCS).get()
+  let count = 0
+  snap.forEach((doc) => {
+    if (ownedByHuman(doc, humanUids)) count += 1
+  })
+  return count
 }
 
 /* ── Section builders ───────────────────────────────────────────────────── */
@@ -364,7 +427,13 @@ function buildUttarAi(telemetry) {
     section.successRate = round((successes / requests) * 100, 1)
   }
 
-  const modes = mergedBreakdown(telemetry, ['ai_request', 'ai_request_success', 'ai_request_failure'], 'mode')
+  // Count each request once from `ai_request` only. Success/failure events
+  // duplicate the same request's mode buckets and would triple-count tokens.
+  const modes = { ...breakdown(telemetry, 'ai_request', 'mode') }
+  const modeSum = Object.values(modes).reduce((sum, value) => sum + value, 0)
+  if (requests !== null && requests > modeSum) {
+    modes.other = (modes.other || 0) + (requests - modeSum)
+  }
   const modeKeys = Object.keys(modes)
   if (modeKeys.length) {
     const tokens = {}
@@ -420,6 +489,7 @@ function buildRetention(telemetry, auth) {
     signups: auth?.total ?? null,
     signups7d: auth?.new7d ?? null,
     signups24h: auth?.new24h ?? null,
+    testAccountsExcluded: auth?.bots ?? null,
     returningUsers: null,
     streakBuckets: [
       { label: '1', count: 0 },
@@ -435,8 +505,9 @@ function buildRetention(telemetry, auth) {
   if (telemetry) {
     const now = Date.now()
     const today = dateKeyFromMs(now)
-    const week = dateKeyFromMs(now - 7 * DAY_MS)
-    const month = dateKeyFromMs(now - 30 * DAY_MS)
+    // Inclusive windows: today plus the previous 6 / 29 days.
+    const week = dateKeyFromMs(now - 6 * DAY_MS)
+    const month = dateKeyFromMs(now - 29 * DAY_MS)
     const userDays = [...telemetry.userDays.values()]
 
     section.dau = userDays.filter((days) => days.has(today)).length
@@ -523,8 +594,8 @@ function buildNutritionHealth(telemetry, entries, healthLogDocuments) {
     healthLogDocuments: healthLogDocuments ?? null,
     healthBanner: 'Health data is shown only as counts. Raw health values are never displayed here.',
   })
-  if (section.foodLogs !== null && telemetry?.docs) {
-    section.foodLogsPerActiveDay = round(section.foodLogs / telemetry.docs, 1)
+  if (entries?.docs && entries?.activeDays) {
+    section.foodLogsPerActiveDay = round(entries.docs / entries.activeDays, 1)
   }
   section.instrumented = Boolean(telemetry?.docs || entries?.docs || healthLogDocuments)
   return section
@@ -547,6 +618,7 @@ function buildReliability(telemetry) {
   const appVersions = environmentBreakdown(telemetry, 'appVersion')
 
   const requests = count(telemetry, 'ai_request')
+  const successes = count(telemetry, 'ai_request_success')
   const failures = count(telemetry, 'ai_request_failure')
   const section = baseSection({
     offlineQueuedWrites: count(telemetry, 'workout_log_queued'),
@@ -571,7 +643,12 @@ function buildReliability(telemetry) {
     appVersions: appVersions.buckets,
     environmentSource: platforms.source,
   })
-  if (requests > 0 && failures !== null) {
+  const completedCalls = (successes ?? 0) + (failures ?? 0)
+  if (completedCalls > 0 && failures !== null) {
+    // Provider failures among calls that reached an outcome; rate limits are
+    // reported separately and are not Gemini errors.
+    section.aiProviderErrorRate = round((failures / completedCalls) * 100, 1)
+  } else if (requests > 0 && failures !== null) {
     section.aiProviderErrorRate = round((failures / requests) * 100, 1)
   }
   section.instrumented = Boolean(telemetry?.docs)
@@ -593,13 +670,16 @@ function guard(name, warnings, fallback, fn) {
 
 export async function getAnalytics() {
   const warnings = []
-  const [telemetry, auth, workouts, runs, entries, healthLogDocuments] = await Promise.all([
-    safeRead('analyticsDays', warnings, readTelemetry),
-    safeRead('Auth users', warnings, readAuth),
-    safeRead('workouts', warnings, readWorkouts),
-    safeRead('runs', warnings, readRuns),
-    safeRead('entries', warnings, readEntries),
-    safeRead('healthLogs', warnings, countHealthLogs),
+  // Auth first so every other reader can exclude test/review bots and
+  // orphaned telemetry UIDs consistently.
+  const auth = await safeRead('Auth users', warnings, readAuth)
+  const humanUids = auth?.uids ?? null
+  const [telemetry, workouts, runs, entries, healthLogDocuments] = await Promise.all([
+    safeRead('analyticsDays', warnings, () => readTelemetry(humanUids)),
+    safeRead('workouts', warnings, () => readWorkouts(humanUids)),
+    safeRead('runs', warnings, () => readRuns(humanUids)),
+    safeRead('entries', warnings, () => readEntries(humanUids)),
+    safeRead('healthLogs', warnings, () => readHealthLogs(humanUids)),
   ])
 
   return {
@@ -613,6 +693,7 @@ export async function getAnalytics() {
       runs: runs?.docs ?? null,
       entries: entries?.docs ?? null,
       authUsers: auth?.total ?? null,
+      authTestAccounts: auth?.bots ?? null,
     },
     sections: {
       uttarAi: guard('Uttar AI', warnings, baseSection(), () => buildUttarAi(telemetry)),

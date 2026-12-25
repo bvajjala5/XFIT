@@ -42,7 +42,7 @@ export default function Overview({ refreshKey, onSelectUser, onError }) {
     <div className="stack">
       <div className="stat-grid">
         <StatCard icon={Users} label="Total users" value={stats.total} hint={`${stats.onboarded} onboarded${stats.bots ? ` · ${stats.bots} test/bot excluded` : ''}`} tone="accent" />
-        <StatCard icon={UserCheck} label="Active" value={stats.active} hint="Not suspended" tone="green" />
+        <StatCard icon={UserCheck} label="Enabled" value={stats.active} hint="Not suspended" tone="green" />
         <StatCard icon={ShieldCheck} label="Admins" value={stats.admins} hint="Custom claim" tone="purple" />
         <StatCard icon={Ban} label="Suspended" value={stats.suspended} hint="Sign-in disabled" tone="red" />
         <StatCard icon={UserPlus} label="New · 7 days" value={stats.new7d} hint={`${stats.new24h} in last 24h`} tone="cyan" />

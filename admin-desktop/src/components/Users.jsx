@@ -89,7 +89,7 @@ export default function Users({ refreshKey, onSelectUser, onError }) {
 
           <div className="toolbar-spacer" />
           <span className="result-count">
-            {loading ? <Spinner label="Loading users" /> : `${total} ${total === 1 ? 'user' : 'users'}${!showBots && data?.botCount ? ` · ${data.botCount} bots hidden` : ''}`}
+            {loading ? <Spinner label="Loading users" /> : `${total} ${total === 1 ? 'user' : 'users'}${!showBots && data?.botCount ? ` · ${data.botCount} test accounts hidden` : ''}`}
           </span>
         </div>
 
