@@ -9,6 +9,7 @@ async function withStorage(run) {
   globalThis.sessionStorage = {
     getItem: (key) => (store.has(key) ? store.get(key) : null),
     setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
   }
   try {
     return await run(store)
@@ -68,5 +69,19 @@ test('auto is a valid preview mode and never touches the saved app theme', async
     assert.equal(setPublicWallpaper('auto'), 'auto')
     assert.equal(store.get('xfit-public-wallpaper'), 'auto')
     assert.equal(store.has('xfit-theme'), false)
+  })
+})
+
+test('resetting the preview clears the session choice and notifies listeners', async () => {
+  await withStorage(async (store) => {
+    const { getPublicWallpaper, resetPublicWallpaper, setPublicWallpaper, subscribePublicWallpaper } = await import('./publicWallpaper.js?case=reset')
+    setPublicWallpaper('cosmic')
+    const seen = []
+    const unsubscribe = subscribePublicWallpaper((value) => seen.push(value))
+    assert.equal(resetPublicWallpaper(), 'alabaster')
+    assert.equal(getPublicWallpaper(), 'alabaster')
+    assert.equal(store.has('xfit-public-wallpaper'), false)
+    assert.deepEqual(seen, ['alabaster'])
+    unsubscribe()
   })
 })

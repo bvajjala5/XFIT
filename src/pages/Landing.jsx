@@ -15,6 +15,7 @@ import {
   LineChart,
   Lock,
   Play,
+  Share,
   ShieldCheck,
   Smartphone,
   UsersRound,
@@ -25,8 +26,10 @@ import Wallpaper from '@/components/layout/Wallpaper'
 import BrandMark from '@/components/brand/BrandMark'
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton'
 import AppShowreel from '@/components/auth/AppShowreel'
+import IOSInstallSheet from '@/components/shared/IOSInstallSheet'
 import usePreviewWallpaper from '@/hooks/usePreviewWallpaper'
 import usePageMeta from '@/hooks/usePageMeta'
+import { readIOSInstallContext } from '@/lib/iosInstall'
 import {
   PhoneFrame,
   WorkoutsMock,
@@ -48,8 +51,43 @@ const STORE_SHOTS = [
   { src: '/store/08-body-weight.jpg', alt: 'Body weight trends in Uttar Fitness' },
 ]
 
-/** Store download badges: live on Google Play today, App Store coming soon. */
-function StoreButtons({ className = '' }) {
+/** Store badges on Android/desktop; iPhone visitors get the live web-app path. */
+function StoreButtons({ className = '', iosContext, onShowInstall }) {
+  if (iosContext?.isIOS) {
+    // Inside an installed iPhone web app there is nothing to install.
+    if (iosContext.standalone) return null
+    return (
+      <div className={`flex flex-col items-center gap-2 ${className}`}>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <Link
+            to="/login"
+            className="inline-flex h-12 items-center gap-2.5 rounded-xl bg-[hsl(var(--accent-solid))] px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:brightness-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
+            <Smartphone className="h-4 w-4" aria-hidden="true" />
+            Start free on iPhone
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            onClick={onShowInstall}
+            className="inline-flex h-12 items-center gap-2 rounded-xl border border-border bg-card/60 px-4 text-sm font-semibold text-foreground transition-all hover:bg-secondary/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
+            <Share className="h-4 w-4" aria-hidden="true" />
+            Add to Home Screen
+          </button>
+        </div>
+        <p className="max-w-sm text-center text-[11px] leading-relaxed text-muted-foreground">
+          Free in Safari today — no App Store download needed. Apple Health sync will need the native iPhone app, coming later.
+        </p>
+        {iosContext.inAppBrowser && (
+          <p className="max-w-sm text-center text-[11px] font-medium leading-relaxed text-[hsl(var(--warn-text))]">
+            In Instagram or TikTok? Tap ••• → Open in Safari to sign in or install.
+          </p>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`}>
       <a
@@ -111,7 +149,7 @@ const FEATURES = [
   {
     icon: HeartPulse,
     title: 'Health in context',
-    copy: 'Sleep, steps, weight, heart rate, and recovery sit beside your training, so the whole picture makes sense. In the Android app, Health Connect connects per device — a new phone asks you to connect on that phone instead of pretending you already did.',
+    copy: 'Sleep, steps, weight, heart rate, and recovery sit beside your training, so the whole picture makes sense. On Android, Health Connect connects per phone — a new phone asks you to connect there instead of pretending you already did. On iPhone, the web app cannot read Apple Health yet; native sync is coming later.',
     detail: 'Read-only · per phone',
   },
   {
@@ -219,7 +257,7 @@ const FAQS = [
   },
   {
     q: 'Can I use it on my phone?',
-    a: 'Yes. Uttar Fitness is mobile-first and installs to your home screen, so it feels like a native app without an app-store download.',
+    a: 'Yes. On Android, install Uttar Fitness from Google Play. On iPhone, open this site in Safari and tap Share → Add to Home Screen — no App Store download needed. The iPhone web app cannot read Apple Health; native iPhone sync is coming later.',
   },
   {
     q: 'Can I import runs or export my data?',
@@ -288,6 +326,8 @@ function MobileCta() {
 }
 
 export default function Landing() {
+  const [iosInstallOpen, setIosInstallOpen] = useState(false)
+  const iosContext = readIOSInstallContext()
   // Shares the demo's preview wallpaper, so a theme picked in the demo also
   // recolours the landing page. The saved app preference stays untouched.
   usePreviewWallpaper()
@@ -360,7 +400,11 @@ export default function Landing() {
               <GoogleSignInButton className="sm:w-auto" label="Continue with Google" variant="outline" />
             </div>
 
-            <StoreButtons className="mt-5 justify-center" />
+            <StoreButtons
+              className="mt-5 justify-center"
+              iosContext={iosContext}
+              onShowInstall={() => setIosInstallOpen(true)}
+            />
 
             <p className="mx-auto mt-4 text-xs text-muted-foreground">
               No account needed for the demo · Free to start · No credit card
@@ -673,7 +717,11 @@ export default function Landing() {
                   Continue with Google
                 </Link>
               </div>
-              <StoreButtons className="mt-5 justify-center" />
+              <StoreButtons
+                className="mt-5 justify-center"
+                iosContext={iosContext}
+                onShowInstall={() => setIosInstallOpen(true)}
+              />
               <p className="mt-4 text-xs text-muted-foreground">
                 Free to start · No credit card · Works offline
               </p>
@@ -706,6 +754,12 @@ export default function Landing() {
           <p className="text-[11px] text-muted-foreground">© {new Date().getFullYear()} Uttar Fitness</p>
         </div>
       </footer>
+
+      <IOSInstallSheet
+        open={iosInstallOpen}
+        onClose={() => setIosInstallOpen(false)}
+        context={iosContext}
+      />
     </div>
   )
 }

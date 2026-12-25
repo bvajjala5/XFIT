@@ -9,10 +9,13 @@ import AppShowreel from '@/components/auth/AppShowreel';
 import { applyResolvedTheme } from '@/lib/theme';
 import usePublicWallpaper from '@/hooks/usePublicWallpaper';
 import { isNativeApp } from '@/lib/platform';
+import { readIOSInstallContext } from '@/lib/iosInstall';
 
 export default function Login() {
   const { authError } = useAuth();
   const native = isNativeApp();
+  const iosContext = readIOSInstallContext();
+  const showIOSBrowserTip = !native && iosContext.isIOS && !iosContext.isSafari;
 
   // Login is public: always alabaster. usePublicWallpaper restores the saved
   // wallpaper when this page unmounts, so the app still honours the preference.
@@ -51,6 +54,15 @@ export default function Login() {
         style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
       >
         <div className="mx-auto w-full max-w-sm space-y-2">
+          {showIOSBrowserTip && (
+            <div role="status" className="rounded-2xl border border-amber-300/70 bg-amber-50 px-4 py-2.5 text-left text-[11px] leading-relaxed text-amber-900">
+              {iosContext.inAppBrowser ? (
+                <><span className="font-semibold">Opening from Instagram or TikTok?</span> Tap ••• in the top corner, choose <span className="font-semibold">Open in Safari</span>, then sign in here.</>
+              ) : (
+                <><span className="font-semibold">On iPhone?</span> Open this page in Safari for the most reliable Google sign-in.</>
+              )}
+            </div>
+          )}
           {authError && (
             <div role="alert" className="rounded-2xl bg-destructive/10 px-4 py-2.5 text-center text-xs text-destructive">
               {authError}

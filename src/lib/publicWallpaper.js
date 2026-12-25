@@ -43,6 +43,20 @@ export function setPublicWallpaper(next) {
   return mode
 }
 
+/** Drop a visitor's preview choice (used when deleting an account). */
+export function resetPublicWallpaper() {
+  current = DEFAULT
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(STORAGE_KEY)
+    }
+  } catch {
+    /* Storage can be unavailable; the in-memory reset still applies. */
+  }
+  listeners.forEach((listener) => listener(DEFAULT))
+  return DEFAULT
+}
+
 export function subscribePublicWallpaper(listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)

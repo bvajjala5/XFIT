@@ -7,6 +7,7 @@ import { collection, getDocs, getDoc, deleteDoc, updateDoc, doc, limit, orderBy,
 import { useAuth } from '@/lib/AuthContext';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { clearAppCaches, clearUserLocalData } from '@/lib/cache';
+import { queryClientInstance } from '@/lib/query-client';
 import { getThemeMode, setThemeMode } from '@/lib/theme';
 import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
 import { localDateStr } from '@/lib/utils';
@@ -292,6 +293,7 @@ export default function Profile() {
       await deleteDoc(doc(db,'users',user.uid));
       await clearAppCaches();
       clearUserLocalData();
+      queryClientInstance.clear();
       await deleteUser(auth.currentUser);
       toast.success('Your account was deleted.');
       navigate('/', { replace: true });
@@ -299,6 +301,7 @@ export default function Profile() {
       console.error('Account deletion failed:', e);
       setDeletingAccount(false);
       clearUserLocalData();
+      queryClientInstance.clear();
       await clearAppCaches();
       if (e?.code === 'auth/requires-recent-login') {
         toast.error('For security, Google needs a recent sign-in before the account can be fully deleted. Please sign in again, then tap Delete account once more.');
