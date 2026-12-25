@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useAuth } from '@/lib/AuthContext'
+import { useEffect, useState } from 'react';
+import { preloadAuth, useAuth } from '@/lib/AuthContext'
 import { cn } from '@/lib/utils'
 import GoogleIcon from './GoogleIcon'
 import AgeGateDialog from './AgeGateDialog'
@@ -31,6 +31,11 @@ export default function GoogleSignInButton({
   const [error, setError] = useState('')
   const [ageGateOpen, setAgeGateOpen] = useState(false)
 
+  // Load the Auth SDK before the tap so the browser's popup allowance stays
+  // tied to the click event itself. Safe to call repeatedly (cached promise).
+  useEffect(() => { preloadAuth().catch(() => {}); }, [])
+  const warmAuth = () => { preloadAuth().catch(() => {}); }
+
   const doSignIn = async () => {
     if (loading) return
     setLoading(true)
@@ -47,9 +52,14 @@ export default function GoogleSignInButton({
         setLoading(false)
         return
       }
+      const blocked = err?.code === 'auth/popup-blocked'
       const message = isNativeApp()
         ? "Couldn't sign in. Make sure a Google account is added on this device, then try again."
-        : "Couldn't sign in. Check that pop-ups are allowed, or try again in a moment."
+        : blocked
+          ? "Your browser blocked the sign-in window. Allow pop-ups for this site, then tap Continue with Google again."
+          : "Couldn't sign in. Please try again in a moment."
+      if (blocked) console.warn('Google sign-in popup blocked:', err?.code)
+      else console.error('Google sign-in failed:', err?.code || err?.message || err)
       setError(message)
       onError?.(message)
       setLoading(false)
@@ -77,6 +87,10 @@ export default function GoogleSignInButton({
       <button
         type="button"
         onClick={handleClick}
+        onPointerEnter={warmAuth}
+        onPointerDown={warmAuth}
+        onTouchStart={warmAuth}
+        onFocus={warmAuth}
         disabled={loading}
         className={cn(
           'inline-flex h-12 w-full items-center justify-center gap-3 rounded-2xl px-5 text-sm font-semibold transition-all active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-60',

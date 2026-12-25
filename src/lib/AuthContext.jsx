@@ -19,18 +19,31 @@ async function getFirestoreApi() {
 // downloads it, so `firebase/auth` stays off the critical path; it is fetched
 // the moment a session is restored, a protected route opens, or sign-in starts.
 let authApiPromise = null;
+let authApiReady = null;
 function getAuthApi() {
   if (!authApiPromise) {
     authApiPromise = Promise.all([
       import('./firebase'),
       import('firebase/auth'),
-    ]).then(([firebase, sdk]) => ({
-      auth: firebase.auth,
-      googleProvider: firebase.googleProvider,
-      ...sdk,
-    }));
+    ]).then(([firebase, sdk]) => {
+      authApiReady = {
+        auth: firebase.auth,
+        googleProvider: firebase.googleProvider,
+        ...sdk,
+      };
+      return authApiReady;
+    });
   }
   return authApiPromise;
+}
+
+// Warm the Auth SDK before the visitor taps a sign-in button. Browsers only
+// allow a sign-in popup inside the original click gesture, so waiting for a
+// dynamic import after the click can lose the gesture and get the popup
+// blocked (Safari especially). The landing page still paints first because
+// callers warm this after mount or on pointer intent.
+export function preloadAuth() {
+  return getAuthApi();
 }
 
 // Register the native bridge directly from Capacitor core. Importing the
@@ -199,7 +212,11 @@ export const AuthProvider = ({ children }) => {
     // Native has no session hint on a fresh install, but it still needs the
     // listener so a restored IndexedDB session is picked up.
     if (hasSessionHint() || isNativeApp()) ensureAuth();
+    // Warm the auth chunks after first paint so the first Google tap happens
+    // inside a real user gesture instead of waiting on a dynamic import.
+    const warm = setTimeout(() => { preloadAuth().catch(() => {}); }, 0);
     return () => {
+      clearTimeout(warm);
       cancelledRef.current = true;
       unsubRef.current?.();
       unsubRef.current = null;
@@ -208,7 +225,9 @@ export const AuthProvider = ({ children }) => {
   }, [ensureAuth]);
 
   const signInWithGoogle = async () => {
-    const api = await getAuthApi();
+    // Use the already-warmed SDK synchronously when possible so signInWithPopup
+    // runs inside the click's user gesture (pop-up blockers reject awaits).
+    const api = authApiReady || await getAuthApi();
     // Start tracking auth before the handoff so the resolved session lands in
     // context (and localStorage gets the hint) even on a first-time visit.
     ensureAuth();
@@ -228,13 +247,13 @@ export const AuthProvider = ({ children }) => {
         result.credential.accessToken || undefined,
       );
       const u = (await api.signInWithCredential(api.auth, credential)).user;
-      await ensureUserDocument(u);
+      try { await ensureUserDocument(u); } catch (err) { console.warn('profile setup after sign-in failed:', err); }
       return u;
     }
 
     const result = await api.signInWithPopup(api.auth, api.googleProvider);
     const u = result.user;
-    await ensureUserDocument(u);
+    try { await ensureUserDocument(u); } catch (err) { console.warn('profile setup after sign-in failed:', err); }
     return u;
   };
 
