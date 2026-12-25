@@ -68,6 +68,7 @@ let users = SEED.map(
     hasProfile: onboarded || index % 3 !== 0,
     createdAt: daysAgo(createdDays, 8 + (index % 10)),
     lastSignInAt: daysAgo(lastSeenDays, 7 + (index % 12), 10 + (index % 40)),
+    lastActiveAt: daysAgo(Math.max(0, lastSeenDays - (index % 3 === 0 ? 2 : 0)), 9 + (index % 11), 15 + (index % 35)),
   }),
 )
 
@@ -308,6 +309,9 @@ function overview() {
   for (const user of users) {
     activity.push({ type: 'signup', uid: user.uid, email: user.email, name: user.fullName, at: user.createdAt })
     activity.push({ type: 'signin', uid: user.uid, email: user.email, name: user.fullName, at: user.lastSignInAt })
+    if (user.lastActiveAt && Date.parse(user.lastActiveAt) > Date.parse(user.lastSignInAt) + 60_000) {
+      activity.push({ type: 'active', uid: user.uid, email: user.email, name: user.fullName, at: user.lastActiveAt })
+    }
   }
   activity.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   return {

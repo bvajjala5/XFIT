@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Search, RefreshCw, ChevronLeft, ChevronRight, Users as UsersIcon, Eye } from 'lucide-react'
 import { api } from '../lib/api.js'
-import { formatDate, timeAgo, goalLabel } from '../lib/format.js'
+import { formatDate, formatDateTime, timeAgo, goalLabel } from '../lib/format.js'
 import { Avatar, Badge, Spinner, EmptyState } from './ui.jsx'
 
 const PAGE_SIZE = 12
@@ -109,7 +109,7 @@ export default function Users({ refreshKey, onSelectUser, onError }) {
                   <th>Status</th>
                   <th>Goal</th>
                   <th>Joined</th>
-                  <th>Last seen</th>
+                  <th>Last active</th>
                   <th aria-label="Actions" />
                 </tr>
               </thead>
@@ -133,7 +133,7 @@ export default function Users({ refreshKey, onSelectUser, onError }) {
                     </td>
                     <td className="cell-muted">{goalLabel(user.fitnessGoal)}</td>
                     <td className="cell-muted">{formatDate(user.createdAt)}</td>
-                    <td className="cell-muted">{timeAgo(user.lastSignInAt)}</td>
+                    <td className="cell-muted" title={user.lastActiveAt ? formatDateTime(user.lastActiveAt) : ''}>{timeAgo(user.lastActiveAt || user.lastSignInAt)}</td>
                     <td className="cell-actions">
                       <button type="button" className="icon-btn" onClick={() => onSelectUser(user.uid)} aria-label={`View ${user.fullName || user.email}`}>
                         <Eye size={15} />

@@ -38,6 +38,54 @@ function toISO(value) {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null
 }
 
+function milliseconds(value) {
+  if (!value) return NaN
+  if (value instanceof Date) return value.getTime()
+  if (typeof value === 'object' && typeof value.toDate === 'function') return value.toDate().getTime()
+  if (typeof value === 'number') return value
+  return Date.parse(value)
+}
+
+function latestISO(...values) {
+  let best = null
+  let bestMs = -Infinity
+  for (const value of values) {
+    const ms = milliseconds(value)
+    if (Number.isFinite(ms) && ms > bestMs) {
+      bestMs = ms
+      best = new Date(ms).toISOString()
+    }
+  }
+  return best
+}
+
+/**
+ * Latest recorded app activity per user from `users/{uid}/analyticsDays`.
+ * Firebase Auth's lastSignInTime only changes when the Google account signs
+ * in again, not when a persisted session keeps using the app, so it cannot
+ * be used as "last seen".
+ */
+async function fetchLastActivity() {
+  const db = getDb()
+  const map = new Map()
+  const snap = await db
+    .collectionGroup('analyticsDays')
+    .select('updatedAt')
+    .limit(20000)
+    .get()
+  snap.forEach((doc) => {
+    const uid = doc.ref?.parent?.parent?.id
+    if (!uid) return
+    const ms = milliseconds(doc.data()?.updatedAt)
+    if (!Number.isFinite(ms)) return
+    const previous = map.get(uid) || 0
+    if (ms > previous) map.set(uid, ms)
+  })
+  const out = new Map()
+  for (const [uid, ms] of map.entries()) out.set(uid, new Date(ms).toISOString())
+  return out
+}
+
 /** Firestore Timestamps / Dates are not structured-cloneable over IPC. */
 function serialize(value) {
   if (value == null) return value
@@ -123,10 +171,14 @@ async function getMergedUsers(force = false) {
     return cache.users
   }
 
-  const [authUsers, profiles] = await Promise.all([
+  const [authUsers, profiles, activity] = await Promise.all([
     listAllAuthUsers(),
     fetchProfiles().catch((error) => {
       console.error('[data] profile fetch failed (continuing with Auth data):', error.message)
+      return new Map()
+    }),
+    fetchLastActivity().catch((error) => {
+      console.error('[data] activity fetch failed (falling back to Auth sign-in):', error.message)
       return new Map()
     }),
   ])
@@ -141,6 +193,7 @@ async function getMergedUsers(force = false) {
         createdAt: base.createdAt,
         lastSignInAt: base.lastSignInAt,
       }),
+      lastActiveAt: latestISO(activity.get(record.uid), base.lastSignInAt),
       fullName: profile.full_name || base.displayName || '',
       profilePicture: profile.profile_picture || base.photoURL || '',
       fitnessGoal: profile.fitness_goal || '',
@@ -209,6 +262,9 @@ export async function getOverview() {
     if (user.lastSignInAt) {
       activity.push({ type: 'signin', uid: user.uid, email: user.email, name: user.fullName, at: user.lastSignInAt })
     }
+    if (user.lastActiveAt && Date.parse(user.lastActiveAt) > Date.parse(user.lastSignInAt || 0) + 60_000) {
+      activity.push({ type: 'active', uid: user.uid, email: user.email, name: user.fullName, at: user.lastActiveAt })
+    }
   }
   activity.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 
@@ -276,9 +332,18 @@ export async function getUser(uid) {
   const auth = getAuth()
   const db = getDb()
 
-  const [record, docSnap] = await Promise.all([auth.getUser(uid), db.doc(`users/${uid}`).get()])
+  const [record, docSnap, activitySnap] = await Promise.all([
+    auth.getUser(uid),
+    db.doc(`users/${uid}`).get(),
+    db.collection(`users/${uid}/analyticsDays`).select('updatedAt').limit(400).get().catch(() => null),
+  ])
   const base = shapeAuthUser(record)
   const profile = docSnap.exists ? serialize(docSnap.data()) : null
+  let lastActivityAt = null
+  activitySnap?.forEach((day) => {
+    lastActivityAt = latestISO(lastActivityAt, day.data()?.updatedAt)
+  })
+  const lastActiveAt = latestISO(lastActivityAt, base.lastSignInAt)
 
   const counts = {}
   await Promise.all(
@@ -339,7 +404,7 @@ export async function getUser(uid) {
     // Keep the zeroed defaults.
   }
 
-  return { ...base, profile, counts, recentWorkouts, plan, aiUsage }
+  return { ...base, lastActiveAt, profile, counts, recentWorkouts, plan, aiUsage }
 }
 
 export async function setRole({ uid, role }) {

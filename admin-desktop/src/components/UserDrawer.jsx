@@ -257,6 +257,7 @@ export default function UserDrawer({ uid, onClose, onChanged, onError }) {
                 <div><dt><Fingerprint size={14} /> UID</dt><dd className="mono">{data.uid}</dd></div>
                 <div><dt><Mail size={14} /> Provider</dt><dd>{data.provider}</dd></div>
                 <div><dt><CalendarClock size={14} /> Joined</dt><dd>{formatDateTime(data.createdAt)}</dd></div>
+                <div><dt><Activity size={14} /> Last active</dt><dd>{data.lastActiveAt ? `${formatDateTime(data.lastActiveAt)} · ${timeAgo(data.lastActiveAt)}` : 'No activity recorded'}</dd></div>
                 <div><dt><LogIn size={14} /> Last sign-in</dt><dd>{data.lastSignInAt ? `${formatDateTime(data.lastSignInAt)} · ${timeAgo(data.lastSignInAt)}` : 'Never'}</dd></div>
                 {data.phoneNumber ? <div><dt>Phone</dt><dd>{data.phoneNumber}</dd></div> : null}
               </dl>

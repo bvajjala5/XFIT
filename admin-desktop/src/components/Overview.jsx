@@ -75,7 +75,7 @@ export default function Overview({ refreshKey, onSelectUser, onError }) {
           <div className="card-head">
             <div>
               <h2 className="card-title">Recent activity</h2>
-              <p className="card-sub">Latest sign-ups and sign-ins</p>
+              <p className="card-sub">Latest sign-ups, sign-ins, and app activity</p>
             </div>
             <Clock size={15} className="card-head-icon" />
           </div>
@@ -90,11 +90,11 @@ export default function Overview({ refreshKey, onSelectUser, onError }) {
                     <span className="activity-text">
                       <span className="activity-name">{item.name || item.email || item.uid}</span>
                       <span className="activity-meta">
-                        {item.type === 'signup' ? 'Signed up' : 'Signed in'} · {timeAgo(item.at)}
+                        {item.type === 'signup' ? 'Signed up' : item.type === 'active' ? 'Used app' : 'Signed in'} · {timeAgo(item.at)}
                       </span>
                     </span>
                     <span className={`activity-icon activity-${item.type}`}>
-                      {item.type === 'signup' ? <UserPlus size={14} /> : <LogIn size={14} />}
+                      {item.type === 'signup' ? <UserPlus size={14} /> : item.type === 'active' ? <Activity size={14} /> : <LogIn size={14} />}
                     </span>
                   </button>
                 </li>

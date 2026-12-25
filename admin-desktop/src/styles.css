@@ -576,6 +576,11 @@ code {
   color: var(--green);
 }
 
+.activity-active {
+  background: rgba(167, 139, 250, 0.16);
+  color: var(--purple);
+}
+
 /* ── Toolbar & table ────────────────────────────────────────────────────── */
 
 .toolbar {
