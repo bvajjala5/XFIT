@@ -440,7 +440,6 @@ export default function ProgressCheckIns({ userId }) {
             ref={fileRef}
             type="file"
             accept="image/*"
-            capture="environment"
             className="sr-only"
             onChange={(event) => { void pickPhoto(event.target.files?.[0]); }}
           />

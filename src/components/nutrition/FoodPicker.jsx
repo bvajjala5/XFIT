@@ -585,16 +585,15 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
               {photoBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-ink" /> : <Camera className="h-3.5 w-3.5 text-accent-ink" />}
               <span className="flex-1">
                 <span className="block text-xs font-semibold text-accent-ink">{photoBusy ? 'Reading your photo…' : 'Log from a photo'}</span>
-                <span className="mt-0.5 block text-[10px] text-muted-foreground">Snap a plate without a barcode. The photo is sent to Uttar AI (Google Gemini) to identify foods and is not stored by Uttar Fitness. You review every item and amount.</span>
+                <span className="mt-0.5 block text-[10px] text-muted-foreground">Use a photo of a plate (camera or gallery). The photo is sent to Uttar AI (Google Gemini) to identify foods and is not stored by Uttar Fitness. You review every item and amount.</span>
               </span>
             </button>
             <input
               ref={photoInputRef}
               type="file"
               accept="image/*"
-              capture="environment"
               className="sr-only"
-              aria-label="Take or choose a food photo"
+              aria-label="Choose a food photo or take one"
               onChange={runPhotoParse}
             />
             {photoError && <p role="status" className="px-1 text-[11px] leading-relaxed text-amber-500">{photoError}</p>}
