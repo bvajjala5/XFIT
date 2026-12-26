@@ -29,8 +29,8 @@ import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommend
 import { equipmentCardNote, workoutEquipmentStatus } from '@/lib/workoutPersonalization'
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
-import { hapticImpactLight, hapticImpactMedium } from '@/lib/nativeApp'
-import { Footprints, Flame, Heart as HeartIcon, Moon, Droplets, Route, Plus, X, Trash2, RefreshCw } from 'lucide-react'
+import { hapticImpactLight } from '@/lib/nativeApp'
+import { Footprints, Flame, Heart as HeartIcon, Moon, Droplets, Route, Plus, X, Trash2 } from 'lucide-react'
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -251,9 +251,8 @@ export default function Home() {
   const openAI = useUttarAI()
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [sharingId, setSharingId] = useState(null)
-  const homeWidgetSeq = useRef(0)
   const [homeWidgets, setHomeWidgets] = useState(loadHomeWidgets)
-  const [editingWidgetId, setEditingWidgetId] = useState(null)
+  const [editMode, setEditMode] = useState(false)
   const [replacingWidgetId, setReplacingWidgetId] = useState(null)
   const [hiddenWorkoutIds, setHiddenWorkoutIds] = useState(loadHiddenWorkoutIds)
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
@@ -269,24 +268,24 @@ export default function Home() {
   const removeWidget = (id) => {
     const next = homeWidgets.filter((w) => w.id !== id)
     persistWidgets(next)
-    setEditingWidgetId(null)
   }
   const replaceWidget = (id, type) => {
     const next = homeWidgets.map((w) => w.id === id ? { ...w, type } : w)
     persistWidgets(next)
     setReplacingWidgetId(null)
-    setEditingWidgetId(null)
   }
   const addWidget = (type) => {
-    homeWidgetSeq.current += 1
-    const id = `w_${type}_${homeWidgetSeq.current}`
+    const n = homeWidgets.reduce((m, w) => {
+      const tail = Number(String(w.id || '').split('_').pop())
+      return Number.isFinite(tail) ? Math.max(m, tail) : m
+    }, 0) + 1
+    const id = `w_${type}_${n}`
     persistWidgets([...homeWidgets, { id, type }])
     setReplacingWidgetId(null)
-    setEditingWidgetId(null)
   }
-  const openWidgetEditor = (id) => {
-    void hapticImpactMedium()
-    setEditingWidgetId(id)
+  const toggleEditMode = () => {
+    void hapticImpactLight()
+    setEditMode((v) => !v)
   }
   const hideWorkoutFromHome = (id) => {
     const next = [...new Set([...hiddenWorkoutIds, id])]
@@ -559,31 +558,99 @@ export default function Home() {
   const visibleStartCustom = startCustom.filter(({ workout: w }) => !hiddenWorkoutIds.includes(w.id))
   const visibleRecommended = recommended && !hiddenWorkoutIds.includes(recommended.id) ? recommended : null
 
+  const WidgetPreview = ({ type }) => {
+    const def = widgetDef(type)
+    const metric = metricValue(type)
+    const shell = 'rounded-2xl border border-border/50 bg-card/90 p-3 h-full'
+    if (type === 'today') return (
+      <div className={shell}>
+        <div className="flex items-center gap-2 mb-2"><Circle className="w-4 h-4 text-muted-foreground" /><span className="text-xs font-semibold">Today</span></div>
+        <div className="h-2 w-3/4 rounded bg-secondary mb-1.5" />
+        <div className="h-2 w-1/2 rounded bg-secondary" />
+        <div className="mt-3 flex justify-end"><div className="h-7 w-16 rounded-full bg-primary/15" /></div>
+      </div>
+    )
+    if (type === 'this_week') return (
+      <div className={shell}>
+        <p className="text-xs font-semibold mb-3">This week</p>
+        <div className="grid grid-cols-3 gap-2">
+          {['Workouts','Minutes','Cal'].map((l) => (
+            <div key={l}><div className="h-4 w-6 rounded bg-foreground/15 mb-1" /><div className="h-1.5 w-full rounded bg-secondary" /><p className="text-[8px] text-muted-foreground mt-1">{l}</p></div>
+          ))}
+        </div>
+      </div>
+    )
+    if (type === 'coach') return (
+      <div className={shell}>
+        <div className="flex items-center gap-2 mb-2"><Sparkles className="w-4 h-4 text-accent-ink" /><span className="text-xs font-semibold">Daily Coach</span></div>
+        <div className="h-2 w-full rounded bg-secondary mb-1.5" />
+        <div className="h-2 w-5/6 rounded bg-secondary mb-1.5" />
+        <div className="h-8 w-full rounded-xl bg-primary/10 mt-2" />
+      </div>
+    )
+    if (type === 'start_workout') return (
+      <div className={shell}>
+        <p className="text-xs font-semibold mb-2">Start a workout</p>
+        {[1,2].map((i) => (
+          <div key={i} className="mb-1.5 flex items-center gap-2 rounded-xl border border-border/50 bg-background/60 px-2 py-1.5">
+            <div className="h-6 w-6 rounded-lg bg-primary/10" />
+            <div className="flex-1"><div className="h-2 w-16 rounded bg-foreground/15 mb-1" /><div className="h-1.5 w-10 rounded bg-secondary" /></div>
+          </div>
+        ))}
+      </div>
+    )
+    if (type === 'quick_links') return (
+      <div className={shell}>
+        <div className="grid grid-cols-3 gap-2 h-full items-center">
+          {['Plan','Ask AI','Run'].map((l) => (
+            <div key={l} className="rounded-xl border border-border/50 bg-background/60 py-3 text-center text-[9px] font-semibold text-accent-ink">{l}</div>
+          ))}
+        </div>
+      </div>
+    )
+    if (type === 'streak') return (
+      <div className={shell}><div className="flex items-center gap-2 text-muted-foreground mb-3"><Flame className="h-4 w-4 text-orange-400" /><span className="text-[10px] font-medium">Streak</span></div><p className="text-2xl font-bold">{streak || 0}</p><p className="text-[10px] text-muted-foreground">day streak</p></div>
+    )
+    if (type === 'weekly_minutes') return (
+      <div className={shell}><div className="flex items-center gap-2 text-muted-foreground mb-3"><Clock className="h-4 w-4 text-accent-ink" /><span className="text-[10px] font-medium">Weekly minutes</span></div><p className="text-2xl font-bold">{weekMinutes || 0}</p><p className="text-[10px] text-muted-foreground">this week</p></div>
+    )
+    if (metric) {
+      const Icon = metric.icon
+      return (
+        <div className={shell}>
+          <div className="flex items-center gap-2 text-muted-foreground mb-3"><Icon className={`h-4 w-4 ${metric.color}`} /><span className="text-[10px] font-medium">{metric.label}</span></div>
+          <p className="text-2xl font-bold">{metric.value}</p>
+          <p className="text-[10px] text-muted-foreground mt-1">{metric.suffix || 'Today'}</p>
+        </div>
+      )
+    }
+    return <div className={shell}><p className="text-xs font-semibold">{def.label}</p></div>
+  }
+
   const renderWidget = (widget) => {
     const type = widget.type
     const commonWrap = (child, extra = '') => (
       <div key={widget.id} className={`${WIDGET_SPAN[widgetSize(type)]} ${extra}`}>
-        <div className="relative group" onPointerDown={() => {}} >
-          <button
-            type="button"
-            aria-label={`Edit ${widgetDef(type).label} widget`}
-            className="absolute right-2 top-2 z-20 hidden h-8 w-8 items-center justify-center rounded-full bg-background/80 text-muted-foreground shadow-sm ring-1 ring-border/60 group-hover:flex"
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); openWidgetEditor(widget.id) }}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
-          <div
-            onPointerDown={(e) => {
-              const t = e.currentTarget
-              const timer = window.setTimeout(() => { void hapticImpactMedium(); setEditingWidgetId(widget.id) }, 420)
-              const clear = () => { window.clearTimeout(timer); t.removeEventListener('pointerup', clear); t.removeEventListener('pointerleave', clear); t.removeEventListener('pointercancel', clear); t.removeEventListener('pointermove', moved) }
-              const moved = (ev) => { if (Math.abs(ev.clientX - e.clientX) > 8 || Math.abs(ev.clientY - e.clientY) > 8) clear() }
-              t.addEventListener('pointerup', clear)
-              t.addEventListener('pointerleave', clear)
-              t.addEventListener('pointercancel', clear)
-              t.addEventListener('pointermove', moved)
-            }}
-          >
+        <div className={`relative ${editMode ? 'animate-[wiggle_.22s_ease-in-out_infinite]' : ''}`}>
+          {editMode && (
+            <button
+              type="button"
+              aria-label={`Remove ${widgetDef(type).label} widget`}
+              className="absolute -left-1.5 -top-1.5 z-30 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-md"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); void hapticImpactLight(); removeWidget(widget.id) }}
+            >
+              <span className="text-sm font-bold leading-none">−</span>
+            </button>
+          )}
+          {editMode && (
+            <button
+              type="button"
+              aria-label={`Replace ${widgetDef(type).label} widget`}
+              className="absolute inset-0 z-20 rounded-3xl ring-2 ring-primary/20"
+              onClick={() => { void hapticImpactLight(); setReplacingWidgetId(widget.id) }}
+            />
+          )}
+          <div className={editMode ? 'pointer-events-none select-none' : ''}>
             {child}
           </div>
         </div>
@@ -784,85 +851,92 @@ export default function Home() {
         </div>
         <div className="flex shrink-0 items-start gap-2">
           <GoalsTrackerButton logs={logs} />
-          <div className="flex flex-col items-center gap-1.5">
+          <div className="flex flex-col items-end gap-1.5">
             <ProfileAvatarLink />
-            <NotificationsButton />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleEditMode}
+                className={`inline-flex min-h-[32px] items-center rounded-full border px-2.5 text-[11px] font-semibold transition-colors ${editMode ? 'border-primary/40 bg-primary/15 text-accent-ink' : 'border-border/60 bg-card/80 text-muted-foreground hover:text-foreground'}`}
+              >
+                {editMode ? 'Done' : 'Edit widgets'}
+              </button>
+              <NotificationsButton />
+            </div>
           </div>
         </div>
       </header>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <p className="text-xs text-muted-foreground">Press and hold a card to edit</p>
-          <button
-            type="button"
-            onClick={() => { void hapticImpactLight(); setReplacingWidgetId('ADD') }}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-border/60 bg-card/80 px-3 text-xs font-semibold text-foreground hover:bg-secondary/60"
-          >
-            <Plus className="h-3.5 w-3.5" /> Add widget
-          </button>
-        </div>
+        {editMode && (
+          <div className="flex items-center justify-between px-1">
+            <p className="text-xs text-muted-foreground">Tap <span className="font-semibold text-red-500">−</span> to remove, or tap a card to replace.</p>
+            <button
+              type="button"
+              onClick={() => { void hapticImpactLight(); setReplacingWidgetId('ADD') }}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-border/60 bg-card/80 px-3 text-xs font-semibold text-foreground hover:bg-secondary/60"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add widget
+            </button>
+          </div>
+        )}
 
+        {editMode && <style>{`@keyframes wiggle{0%{transform:rotate(-1.1deg) translateY(0)}25%{transform:rotate(1.1deg) translateY(-1px)}50%{transform:rotate(-1.1deg) translateY(0)}75%{transform:rotate(1.1deg) translateY(1px)}100%{transform:rotate(-1.1deg) translateY(0)}}`}</style>}
         <div className="grid grid-cols-2 gap-3">
           {homeWidgets.map((widget) => renderWidget(widget))}
         </div>
       </div>
 
-      {editingWidgetId && (
-        <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center">
-          <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setEditingWidgetId(null)} />
-          <div className="relative w-full sm:max-w-sm glass rounded-t-3xl sm:rounded-3xl p-5 space-y-3" role="dialog" aria-modal="true" aria-label="Edit widget">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">Edit widget</h3>
-                <p className="text-xs text-muted-foreground">{widgetDef(homeWidgets.find((w) => w.id === editingWidgetId)?.type || 'today').label}</p>
+      {replacingWidgetId && (() => {
+        const currentType = replacingWidgetId === 'ADD' ? null : (homeWidgets.find((w) => w.id === replacingWidgetId)?.type || null)
+        const options = WIDGET_CATALOG
+        return (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+            <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setReplacingWidgetId(null)} />
+            <div className="relative w-full max-w-md glass rounded-3xl p-5 max-h-[88dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-label="Choose widget">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <h3 className="text-lg font-bold">{replacingWidgetId === 'ADD' ? 'Add widget' : 'Replace widget'}</h3>
+                  <p className="text-xs text-muted-foreground">Swipe to browse, then tap a widget.</p>
+                </div>
+                <button type="button" onClick={() => setReplacingWidgetId(null)} className="w-10 h-10 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"><X className="w-5 h-5" /></button>
               </div>
-              <button type="button" onClick={() => setEditingWidgetId(null)} className="w-10 h-10 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"><X className="w-5 h-5" /></button>
-            </div>
-            <button type="button" onClick={() => { void hapticImpactLight(); setReplacingWidgetId(editingWidgetId); }} className="w-full min-h-[48px] rounded-2xl border border-border/60 bg-card px-4 text-left text-sm font-semibold hover:bg-secondary/50 flex items-center gap-3">
-              <RefreshCw className="h-4 w-4 text-accent-ink" /> Replace widget
-            </button>
-            <button type="button" onClick={() => { void hapticImpactLight(); removeWidget(editingWidgetId); }} className="w-full min-h-[48px] rounded-2xl border border-red-500/25 bg-red-500/10 px-4 text-left text-sm font-semibold text-red-500 hover:bg-red-500/15 flex items-center gap-3">
-              <Trash2 className="h-4 w-4" /> Remove widget
-            </button>
-          </div>
-        </div>
-      )}
 
-      {replacingWidgetId && (
-        <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center">
-          <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setReplacingWidgetId(null)} />
-          <div className="relative w-full sm:max-w-lg glass rounded-t-3xl sm:rounded-3xl p-5 max-h-[85dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-label="Choose widget">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-lg font-bold">{replacingWidgetId === 'ADD' ? 'Add widget' : 'Replace with'}</h3>
-                <p className="text-xs text-muted-foreground">Choose a widget for your Home Screen.</p>
+              <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1 scrollbar-none" style={{ WebkitOverflowScrolling: 'touch' }}>
+                {options.map((opt) => {
+                  const selected = currentType === opt.type
+                  return (
+                    <button
+                      key={opt.type}
+                      type="button"
+                      onClick={() => {
+                        void hapticImpactLight()
+                        if (replacingWidgetId === 'ADD') addWidget(opt.type)
+                        else replaceWidget(replacingWidgetId, opt.type)
+                      }}
+                      className={`snap-center shrink-0 w-[220px] text-left rounded-3xl border p-2 transition-all ${selected ? 'border-primary ring-1 ring-primary bg-primary/5' : 'border-border/60 bg-card/40 hover:bg-secondary/40'}`}
+                    >
+                      <div className="h-[150px] overflow-hidden rounded-2xl pointer-events-none">
+                        <div className="origin-top-left scale-[0.92]" style={{ width: '108%' }}>
+                          <WidgetPreview type={opt.type} />
+                        </div>
+                      </div>
+                      <div className="px-1 pt-2 pb-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-semibold">{opt.label}</p>
+                          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{opt.size}</span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{opt.desc}</p>
+                      </div>
+                    </button>
+                  )
+                })}
               </div>
-              <button type="button" onClick={() => setReplacingWidgetId(null)} className="w-10 h-10 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"><X className="w-5 h-5" /></button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {WIDGET_CATALOG.map((opt) => (
-                <button
-                  key={opt.type}
-                  type="button"
-                  onClick={() => {
-                    void hapticImpactLight()
-                    if (replacingWidgetId === 'ADD') addWidget(opt.type)
-                    else replaceWidget(replacingWidgetId, opt.type)
-                  }}
-                  className="rounded-2xl border border-border/60 bg-card/70 p-3 text-left hover:bg-secondary/50 transition-colors min-h-[72px]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold">{opt.label}</p>
-                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{opt.size}</span>
-                  </div>
-                  <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{opt.desc}</p>
-                </button>
-              ))}
+              <p className="mt-3 text-center text-[11px] text-muted-foreground">Swipe sideways to see more widgets</p>
             </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
     </div>
   )
 }
