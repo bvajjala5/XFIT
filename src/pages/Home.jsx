@@ -257,9 +257,7 @@ export default function Home() {
   const [dragId, setDragId] = useState(null)
   const [dragOverId, setDragOverId] = useState(null)
   const dragRef = useRef({ id: null, pointerId: null, startX: 0, startY: 0, timer: null, active: false, moved: false, longPressed: false })
-  const homeWidgetsRef = useRef(homeWidgets)
   const suppressWidgetClickRef = useRef(false)
-  useEffect(() => { homeWidgetsRef.current = homeWidgets }, [homeWidgets])
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
   // Green check-in icon once today's check-in is saved (or was saved earlier).
@@ -626,7 +624,6 @@ export default function Home() {
       if (d.active) {
         setDragId(null)
         setDragOverId(null)
-        saveHomeWidgets(homeWidgetsRef.current)
       }
       dragRef.current = { id: null, pointerId: null, startX: 0, startY: 0, timer: null, active: false, moved: false, longPressed: false }
     }
