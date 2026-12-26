@@ -15,7 +15,7 @@ import { callAI } from '@/lib/ai'
 import { parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
 import { track } from '@/lib/usageAnalytics'
-import { VITAL_DEMOS } from '@/lib/vitalDemos'
+import { VITAL_DEMOS, vitalDemoForExercise } from '@/lib/vitalDemos'
 
 const EXAMPLE_PROMPTS = [
   '20 minute full body HIIT — no equipment, beginner friendly',
@@ -98,14 +98,20 @@ ${personalization.join('\n')}`
       if (!result) throw new Error('The AI did not return a usable workout.')
       track('custom_workout_generate_success')
 
+      const canonicalize = (name) => vitalDemoForExercise(name)?.name || name;
+      const normalizeExercises = (exs = []) => exs.map((ex) => ({ ...ex, name: canonicalize(ex.name) }));
       if (result.kind === 'plan') {
+        const fixedDays = (result.days || []).map((d) => ({
+          ...d,
+          exercises: Array.isArray(d.exercises) ? normalizeExercises(d.exercises) : d.exercises,
+        }));
         setIsPlan(true)
-        setPlanDays(result.days)
+        setPlanDays(fixedDays)
         setStep(2)
       } else {
         setIsPlan(false)
         setWorkoutName(result.workout.name || 'My Workout')
-        setExercises(result.workout.exercises)
+        setExercises(normalizeExercises(result.workout.exercises || []))
         setStep(2)
       }
     } catch (err) {
@@ -128,7 +134,7 @@ ${personalization.join('\n')}`
   function addExercise() {
     setExercises((prev) => [
       ...prev,
-      { id: `ex-new-${Date.now()}`, name: 'New Exercise', sets: 3, reps: '10', duration_seconds: null, rest_seconds: 30, animation: 'squat', notes: '' },
+      { id: `ex-new-${Date.now()}`, name: VITAL_DEMOS[0]?.name || 'Exercise', sets: 3, reps: '10', duration_seconds: null, rest_seconds: 30, notes: '' },
     ])
   }
 

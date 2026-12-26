@@ -87,11 +87,49 @@ for (const demo of VITAL_DEMOS) {
 }
 
 /** Match a Vital demo by exercise name, slug, or id. */
+const TOKENS = (s) => normalize(s).split(' ').filter(Boolean);
+
+function scoreMatch(query, candidateName) {
+  const q = TOKENS(query);
+  const c = TOKENS(candidateName);
+  if (q.length === 0 || c.length === 0) return 0;
+  const cSet = new Set(c);
+  let hits = 0;
+  for (const t of q) if (cSet.has(t)) hits++;
+  const coverage = hits / q.length;   // how much of the query is explained
+  const precision = hits / c.length;  // how much of the candidate is explained
+  // Require strong overlap both ways to avoid mapping a specific exercise name
+  // (e.g. "Scapular Push-Up") onto a different generic one ("Push-Up").
+  const extra = (q.length - hits) + (c.length - hits);
+  if (coverage === 1 && precision >= 0.34 && q.length >= 2) {
+    return coverage * 10 + precision * 3 - extra * 0.25;
+  }
+  if (coverage < 0.8 || precision < 0.5) return 0;
+  // Penalize leftover candidate/query tokens (extra modifiers matter).
+  return coverage * 10 + precision * 3 - extra * 0.5;
+}
+
+function fuzzyMatch(nameOrSlug) {
+  const raw = String(nameOrSlug || '').trim();
+  if (!raw) return null;
+  const norm = normalize(raw);
+  if (!norm) return null;
+  let best = null;
+  let bestScore = 0;
+  for (const entry of VITAL_DEMOS) {
+    const n = normalize(entry.name);
+    if (n === norm) return entry;
+    const score = scoreMatch(raw, entry.name);
+    if (score > bestScore) { best = entry; bestScore = score; }
+  }
+  return bestScore >= 8 ? best : null;
+}
+
 export function vitalDemoForExercise(nameOrSlug) {
   if (!nameOrSlug) return null;
   const raw = String(nameOrSlug).trim();
   if (!raw) return null;
-  return BY_ID.get(raw) || BY_NAME.get(normalize(raw)) || null;
+  return BY_ID.get(raw) || BY_NAME.get(normalize(raw)) || fuzzyMatch(raw) || null;
 }
 
 export function getVitalDemoById(id) {

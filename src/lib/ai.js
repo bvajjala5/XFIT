@@ -14,9 +14,9 @@ const EXERCISE_LIBRARY = {
   ],
   triceps: [
     { name: "Triceps Dip", sets: 3, reps: "12", duration_seconds: null, rest_seconds: 45, notes: "Keep elbows tucked" },
-    { name: "Dumbbell Lying Triceps Extension", sets: 3, reps: "10", duration_seconds: null, rest_seconds: 60, notes: "Lower with control" },
+    { name: "Dumbbell Skull Crusher", sets: 3, reps: "10", duration_seconds: null, rest_seconds: 60, notes: "Lower with control" },
     { name: "Cable Pushdown", sets: 3, reps: "15", duration_seconds: null, rest_seconds: 45, notes: "Lock out at the bottom" },
-    { name: "Dumbbell Seated Triceps Press", sets: 3, reps: "12", duration_seconds: null, rest_seconds: 45, notes: "Stay upright" },
+    { name: "Dumbbell Standing Triceps Extension", sets: 3, reps: "12", duration_seconds: null, rest_seconds: 45, notes: "Stay upright" },
   ],
   chest: [
     { name: "Close-Grip Push-Up", sets: 3, reps: "15", duration_seconds: null, rest_seconds: 60, notes: "Chest to floor" },
@@ -34,7 +34,7 @@ const EXERCISE_LIBRARY = {
     { name: "Dumbbell Standing Overhead Press", sets: 3, reps: "10", duration_seconds: null, rest_seconds: 60, notes: "Core tight" },
     { name: "Dumbbell One-Arm Lateral Raise", sets: 3, reps: "15", duration_seconds: null, rest_seconds: 45, notes: "Lead with elbows" },
     { name: "Dumbbell Front Raise", sets: 3, reps: "12", duration_seconds: null, rest_seconds: 45, notes: "Don't swing" },
-    { name: "Cable Rear Delt Row", sets: 3, reps: "15", duration_seconds: null, rest_seconds: 45, notes: "Pull to upper chest" },
+    { name: "Kneeling Cable Rear Delt Row With Rope", sets: 3, reps: "15", duration_seconds: null, rest_seconds: 45, notes: "Pull to upper chest" },
   ],
   quads: [
     { name: "Barbell Full Squat", sets: 3, reps: "12", duration_seconds: null, rest_seconds: 90, notes: "Depth is key" },
@@ -48,10 +48,10 @@ const EXERCISE_LIBRARY = {
     { name: "Barbell Straight Leg Deadlift", sets: 3, reps: "10", duration_seconds: null, rest_seconds: 90, notes: "Back flat" },
   ],
   glutes: [
-    { name: "Barbell Hip Thrust", sets: 4, reps: "12", duration_seconds: null, rest_seconds: 60, notes: "Squeeze at the top" },
+    { name: "Glute Bridge With Feet On Bench", sets: 4, reps: "12", duration_seconds: null, rest_seconds: 60, notes: "Squeeze at the top" },
     { name: "Feet-Elevated Glute Bridge", sets: 3, reps: "15", duration_seconds: null, rest_seconds: 45, notes: "Drive through heels" },
     { name: "Dumbbell Single Leg Split Squat", sets: 3, reps: "10 per leg", duration_seconds: null, rest_seconds: 60, notes: "Stay balanced" },
-    { name: "Cable Kickback", sets: 3, reps: "12 per leg", duration_seconds: null, rest_seconds: 45, notes: "Controlled movement" },
+    { name: "Dumbbell Standing Kickback", sets: 3, reps: "12 per leg", duration_seconds: null, rest_seconds: 45, notes: "Controlled movement" },
   ],
   core: [
     { name: "Side Plank", sets: 3, reps: "1", duration_seconds: 45, rest_seconds: 30, notes: "Keep body straight" },

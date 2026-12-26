@@ -15,6 +15,7 @@ import { cacheWorkout, findCachedWorkout } from '@/lib/workoutCache';
 import { firstNumber, normalizeExercise, plannedWorkoutSeconds, estimatedRepsSeconds, MIN_EXERCISE_SECONDS, MAX_EXERCISE_SECONDS } from '@/lib/exerciseTiming';
 import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 import { buildPrepQuery, normalizePrepMode } from '@/lib/workoutPrep';
+import { vitalDemoForExercise } from '@/lib/vitalDemos';
 import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking';
 import FormCheck from '@/components/workout/FormCheck';
 import WhyThisWorkout from '@/components/workout/WhyThisWorkout';
@@ -337,17 +338,36 @@ export default function WorkoutDetail() {
                 const mins = Math.floor(dur / 60), secs = dur % 60;
                 const displayTime = mins > 0 ? `${mins}m${secs > 0 ? ' ' + secs + 's' : ''}` : `${secs}s`;
                 const metric = isRepsMode ? `${reps} reps` : displayTime;
+                const demo = vitalDemoForExercise(ex.name);
 
                 return (
                   <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.04 }} className="glass rounded-xl p-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-accent-ink text-sm font-bold shrink-0">
-                          {i + 1}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#F7F7F8] ring-1 ring-black/5">
+                          {demo?.video ? (
+                            <video
+                              src={demo.video}
+                              poster={demo.poster}
+                              className="h-full w-full object-contain bg-[#F7F7F8]"
+                              autoPlay
+                              muted
+                              loop
+                              playsInline
+                              preload="metadata"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-primary/10 text-accent-ink text-sm font-bold">
+                              {i + 1}
+                            </div>
+                          )}
+                          <span className="absolute left-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 px-1 text-[9px] font-bold text-white">
+                            {i + 1}
+                          </span>
                         </div>
-                        <div>
-                          <div className="font-medium text-sm">{ex.name}</div>
+                        <div className="min-w-0">
+                          <div className="font-medium text-sm leading-snug">{demo?.name || ex.name}</div>
                           <div className="text-[11px] text-muted-foreground">
                             {ex.sets ? `${ex.sets} sets · ` : ''}
                             {ex.reps ? `${ex.reps} reps` : ''}
@@ -363,7 +383,7 @@ export default function WorkoutDetail() {
                           </button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <span className={`text-sm font-bold text-accent-ink ${isCustomized ? 'underline decoration-primary/50 underline-offset-4' : ''}`} title={isCustomized ? `Edited ${isRepsMode ? 'reps' : 'duration'}` : undefined}>
                           {metric}
                         </span>
