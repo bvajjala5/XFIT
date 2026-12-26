@@ -92,7 +92,7 @@ test('classifyWorkouts separates doable sessions and aggregates missing gear', (
   const groups = classifyWorkouts(list, NONE);
   assert.deepEqual(groups.compatible.map((entry) => entry.workout.id), ['bw']);
   assert.deepEqual(groups.incompatible.map((entry) => entry.workout.id), ['db', 'bench']);
-  assert.deepEqual(groups.missingLabels, ['Dumbbells', 'Weight Bench']);
+  assert.deepEqual(groups.missingLabels, ['Dumbbells', 'Bench']);
   assert.match(groups.warning, /These workouts include equipment you might not have:/);
   assert.match(groups.warning, /Dumbbells/);
   assert.equal(equipmentWarningText([]), '');

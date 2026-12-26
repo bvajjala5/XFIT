@@ -36,6 +36,7 @@ export async function saveAIWorkout(uid, workout, prompt = '', profile = {}) {
   const ref = doc(collection(db, 'users', uid, 'customWorkouts'))
   batch.set(ref, workoutDocFromAI(safeWorkout, prompt))
   await batch.commit()
+  try { window.dispatchEvent(new Event('xfit-goals-changed')) } catch { /* no-op */ }
   return ref.id
 }
 
@@ -76,5 +77,6 @@ export async function saveAIWeeklyPlan(uid, days, prompt = '', profile = {}) {
   }
 
   await batch.commit()
+  try { window.dispatchEvent(new Event('xfit-goals-changed')) } catch { /* no-op */ }
   return workoutIds
 }

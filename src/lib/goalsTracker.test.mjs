@@ -51,6 +51,7 @@ test('numeric rules beat the generic workout catch-all', () => {
   assert.equal(inferRule('eat 500 kcal'), 'calories')
   assert.equal(inferRule('strength workout'), 'strength')
   assert.deepEqual(RULE_PRIORITY, [
+    'meal_log', 'split', 'ai_workout',
     'steps', 'water', 'sleep', 'streak', 'minutes', 'calories', 'nutrition',
     'run', 'walk', 'strength', 'yoga', 'cardio', 'checkin', 'workout',
   ])

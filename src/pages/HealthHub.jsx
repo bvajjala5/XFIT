@@ -24,6 +24,7 @@ import { connectHealth, readHealthLastSyncMs } from '@/lib/healthSyncRunner';
 import { isHealthDeviceConnected } from '@/lib/healthDevice';
 import { toast } from 'sonner';
 import useFocusTrap from '@/hooks/useFocusTrap';
+import { hapticImpactLight } from '@/lib/nativeApp';
 
 const today = () => localDateStr();
 
@@ -405,6 +406,7 @@ export default function HealthHub({ embedded = false } = {}) {
   }
 
   const selectTab = (key) => {
+    void hapticImpactLight();
     setActiveTab(key);
     // Keep the URL reload-safe without adding history entries for every tap,
     // and preserve the parent Insights view while switching Health sections.

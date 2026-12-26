@@ -30,13 +30,16 @@ test('reps prep applies to every exercise with the first number of a range', () 
   assert.equal(prepared[0].mode, MODE_REPS)
   assert.equal(prepared[0].reps, 12)
   assert.equal(prepared[0].duration, 90)
-  assert.equal(prepared[0].rest_seconds, 15)
+  // Explicit rest is respected when provided (user can edit rest time).
+  assert.equal(prepared[0].rest_seconds, 75)
   assert.equal(prepared[1].mode, MODE_REPS)
   assert.equal(prepared[1].reps, 15)
 
   const withoutOverrides = prepareWorkoutExercises(exercises, { mode: MODE_REPS })
   assert.equal(withoutOverrides[0].reps, 8)
   assert.equal(withoutOverrides[1].reps, 10)
+  // Default reps-mode rest when no rest is specified.
+  assert.equal(prepareWorkoutExercises([{ name: 'Push-Up', reps: 10 }], { mode: MODE_REPS })[0].rest_seconds, 15)
 })
 
 test('time prep keeps duration sliders and the source mode', () => {

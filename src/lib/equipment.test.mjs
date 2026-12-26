@@ -6,19 +6,19 @@ import {
   normalizeEquipmentIds,
 } from './equipment.js';
 
-test('equipment taxonomy is the 10-item garage set with unique ids', () => {
-  assert.equal(EQUIPMENT_OPTIONS.length, 10);
-  assert.equal(new Set(EQUIPMENT_OPTIONS.map((o) => o.id)).size, 10);
+test('equipment taxonomy reflects Vital Animations equipment with unique ids', () => {
+  assert.equal(new Set(EQUIPMENT_OPTIONS.map((o) => o.id)).size, EQUIPMENT_OPTIONS.length);
   assert.deepEqual(
     EQUIPMENT_OPTIONS.map((o) => o.id),
-    ['none', 'power_rack', 'pull_up_bar', 'dip_bars', 'cable_pulley', 'barbell', 'bench', 'dumbbells', 'plyo_box', 'medicine_ball'],
+    ['none', 'dumbbells', 'barbell', 'bench', 'pull_up_bar', 'dip_bars', 'cable_pulley', 'leverage_machine', 'smith_machine', 'kettlebell', 'band', 'stability_ball', 'sled_machine'],
   );
 });
 
 test('legacy stored ids normalize onto the new taxonomy', () => {
   assert.deepEqual(normalizeEquipmentIds(['pullup_bar']), ['pull_up_bar']);
-  assert.deepEqual(normalizeEquipmentIds(['kettlebell', 'dumbbells']), ['dumbbells']);
-  assert.deepEqual(normalizeEquipmentIds(['bands', 'mat']), []);
+  assert.deepEqual(normalizeEquipmentIds(['kettlebell', 'dumbbells']), ['kettlebell', 'dumbbells']);
+  assert.deepEqual(normalizeEquipmentIds(['bands', 'mat']), ['band']);
+  assert.deepEqual(normalizeEquipmentIds(['power_rack', 'barbell']), ['barbell']);
   assert.deepEqual(normalizeEquipmentIds(['none', 'barbell', 'barbell']), ['none', 'barbell']);
   assert.deepEqual(normalizeEquipmentIds(null), []);
 });
@@ -27,5 +27,6 @@ test('labels cover canonical and legacy ids', () => {
   assert.equal(equipmentLabel('power_rack'), 'Power Rack / Squat Rack');
   assert.equal(equipmentLabel('pullup_bar'), 'Pull-Up Bar');
   assert.equal(equipmentLabel('kettlebell'), 'Kettlebell');
+  assert.equal(equipmentLabel('sled_machine'), 'Sled / Leg Press Machine');
 });
 

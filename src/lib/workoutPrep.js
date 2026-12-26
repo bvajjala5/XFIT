@@ -13,6 +13,11 @@ const positiveInt = (value) => {
   return Number.isFinite(n) && n > 0 ? Math.min(999, n) : null
 }
 
+const nonNegativeInt = (value, max = 600) => {
+  const n = Math.round(Number(value))
+  return Number.isFinite(n) && n >= 0 ? Math.min(max, n) : null
+}
+
 /** Slider values arrive as an array in URLs and as `{index: reps}` in storage. */
 export function normalizeRepsOverrides(value) {
   let entries
@@ -21,6 +26,46 @@ export function normalizeRepsOverrides(value) {
   } else if (value && typeof value === 'object') {
     entries = Object.entries(value)
       .map(([key, v]) => [Number(key), positiveInt(v)])
+      .filter(([key]) => Number.isInteger(key) && key >= 0)
+  } else {
+    return null
+  }
+  const valid = entries.filter(([, v]) => v !== null)
+  if (!valid.length) return null
+  const result = Array(Math.max(...valid.map(([key]) => key)) + 1)
+  valid.forEach(([key, v]) => { result[key] = v })
+  return result
+}
+
+/** Sets per exercise (1..20). */
+export function normalizeSetsOverrides(value) {
+  let entries
+  if (Array.isArray(value)) {
+    entries = value.map((v, i) => [i, positiveInt(v)])
+  } else if (value && typeof value === 'object') {
+    entries = Object.entries(value)
+      .map(([key, v]) => [Number(key), positiveInt(v)])
+      .filter(([key]) => Number.isInteger(key) && key >= 0)
+  } else {
+    return null
+  }
+  const valid = entries
+    .filter(([, v]) => v !== null)
+    .map(([key, v]) => [key, Math.min(20, v)])
+  if (!valid.length) return null
+  const result = Array(Math.max(...valid.map(([key]) => key)) + 1)
+  valid.forEach(([key, v]) => { result[key] = v })
+  return result
+}
+
+/** Rest seconds between sets (0..600). */
+export function normalizeRestOverrides(value) {
+  let entries
+  if (Array.isArray(value)) {
+    entries = value.map((v, i) => [i, nonNegativeInt(v)])
+  } else if (value && typeof value === 'object') {
+    entries = Object.entries(value)
+      .map(([key, v]) => [Number(key), nonNegativeInt(v)])
       .filter(([key]) => Number.isInteger(key) && key >= 0)
   } else {
     return null
@@ -56,6 +101,8 @@ export function prepareWorkoutExercises(exercises = [], prep = {}) {
   const modeOverride = normalizePrepMode(prep.mode)
   const reps = normalizeRepsOverrides(prep.reps)
   const durations = normalizeDurationOverrides(prep.durations)
+  const sets = normalizeSetsOverrides(prep.sets)
+  const rests = normalizeRestOverrides(prep.rests)
 
   return list.map((raw, i) => {
     const mode = modeOverride || detectMode(raw)
@@ -67,26 +114,34 @@ export function prepareWorkoutExercises(exercises = [], prep = {}) {
       MAX_EXERCISE_SECONDS,
       Math.max(MIN_EXERCISE_SECONDS, Math.round(Number(requested) || MIN_EXERCISE_SECONDS)),
     )
+    const setCount = sets?.[i] ?? Math.max(1, Number(raw.sets) || 1)
+    const restSeconds = rests?.[i] ?? Math.max(0, Math.round(Number(raw.rest_seconds) || 0) || (mode === MODE_REPS ? 15 : 30))
 
     if (mode === MODE_REPS) {
       return {
         ...normalized,
         mode,
         reps: reps?.[i] ?? firstNumber(raw.reps) ?? DEFAULT_REPS,
+        sets: setCount,
         duration,
-        // Rep sets use the short, consistent break the player promises.
-        rest_seconds: 15,
+        rest_seconds: restSeconds,
       }
     }
-    return { ...normalized, mode, duration, reps: reps?.[i] ?? normalized.reps }
+    return { ...normalized, mode, duration, sets: setCount, rest_seconds: restSeconds, reps: reps?.[i] ?? normalized.reps }
   })
 }
 
 /** Query string used by every start link so the player honors the prep page. */
-export function buildPrepQuery({ mode, durations, reps } = {}) {
+export function buildPrepQuery({ mode, durations, reps, sets, rests } = {}) {
   const params = new URLSearchParams()
   if (Array.isArray(durations) && durations.length) {
     params.set('durations', JSON.stringify(durations))
+  }
+  if (Array.isArray(sets) && sets.some((v) => v != null)) {
+    params.set('sets', JSON.stringify(sets))
+  }
+  if (Array.isArray(rests) && rests.some((v) => v != null)) {
+    params.set('rests', JSON.stringify(rests))
   }
   if (normalizePrepMode(mode)) {
     // Send `time` explicitly too, so a saved reps choice cannot leak back in.

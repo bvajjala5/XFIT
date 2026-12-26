@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { BarChart2, Heart } from 'lucide-react';
 import HealthHub from '@/pages/HealthHub';
 import Stats from '@/pages/Stats';
+import { hapticImpactLight } from '@/lib/nativeApp';
 
 const VIEWS = [
   {
@@ -27,6 +28,7 @@ export default function Insights() {
   const view = searchParams.get('view') === 'stats' ? 'stats' : 'health';
 
   const selectView = (key) => {
+    void hapticImpactLight();
     const next = new URLSearchParams(searchParams);
     next.delete('tab');
     if (key === 'stats') next.set('view', 'stats');

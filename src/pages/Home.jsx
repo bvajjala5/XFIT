@@ -29,6 +29,7 @@ import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommend
 import { equipmentCardNote, workoutEquipmentStatus } from '@/lib/workoutPersonalization'
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
+import { hapticImpactLight } from '@/lib/nativeApp'
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -403,7 +404,7 @@ export default function Home() {
                 <span>{equipmentCardNote(scheduledWarning.missingLabels)}</span>
               </p>
             )}
-            {!hasAnyPlan && !todayLogged && <Link to="/plan" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
+            {!hasAnyPlan && !todayLogged && <Link to="/plan" onClick={() => hapticImpactLight()} className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
           </div>
           {scheduled && !todayLogged && (
             <Link to={scheduledLink} aria-label={`Start ${scheduled.workout_title}`}
@@ -464,7 +465,7 @@ export default function Home() {
           <section data-tour="start" className={`${cardCls} overflow-hidden`}>
             <div className="flex items-center justify-between px-5 pt-4 pb-1">
               <h2 className="font-semibold">Start a workout</h2>
-              <Link to="/workouts" className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
+              <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
             </div>
             <ul className="space-y-2 px-3 pb-3 pt-1">
               {recommended && (
@@ -491,7 +492,7 @@ export default function Home() {
 
         {/* Quick links */}
         <div className="grid grid-cols-3 gap-3">
-          <Link to="/plan" className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
+          <Link to="/plan" onClick={() => hapticImpactLight()} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
             <CalendarDays className="w-4 h-4" /><span className="text-sm font-medium">Plan</span>
           </Link>
           <button type="button" onClick={openAI} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>

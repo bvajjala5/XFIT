@@ -76,12 +76,16 @@ export default function WorkoutDetail() {
   const { user, userData } = useAuth();
   const durationKey = `xfit_durations_${id}`;
   const repsKey = `xfit_reps_${id}`;
+  const setsKey = `xfit_sets_${id}`;
+  const restsKey = `xfit_rests_${id}`;
   const modeKey = `xfit_prep_mode_${id}`;
   const totalKey = 'xfit_total_duration_' + id;
   const isLockedIn = id === 'locked-in';
 
   const [customDurations, setCustomDurations] = useState({});
   const [customReps, setCustomReps] = useState({});
+  const [customSets, setCustomSets] = useState({});
+  const [customRests, setCustomRests] = useState({});
   const [prepMode, setPrepMode] = useState(MODE_TIME);
   const [justSaved, setJustSaved] = useState(false);
   const [formExercise, setFormExercise] = useState(null);
@@ -134,6 +138,8 @@ export default function WorkoutDetail() {
     };
     setCustomDurations(readMap(durationKey));
     setCustomReps(readMap(repsKey));
+    setCustomSets(readMap(setsKey));
+    setCustomRests(readMap(restsKey));
     try {
       setPrepMode(normalizePrepMode(localStorage.getItem(modeKey)) || MODE_TIME);
     } catch {
@@ -154,19 +160,34 @@ export default function WorkoutDetail() {
   const getReps = (ex, i) =>
     customReps[i] !== undefined ? clampReps(customReps[i]) : getDefaultReps(ex);
 
+  const getSets = (ex, i) => {
+    const raw = customSets[i] !== undefined ? customSets[i] : (Number(ex?.sets) || 1);
+    return Math.min(20, Math.max(1, Math.round(Number(raw) || 1)));
+  };
+
+  const getRest = (ex, i) => {
+    const fallback = ex?.rest_seconds != null ? Number(ex.rest_seconds) : (isRepsMode ? 15 : 30);
+    const raw = customRests[i] !== undefined ? customRests[i] : fallback;
+    return Math.min(300, Math.max(0, Math.round(Number(raw) || 0)));
+  };
+
   const handleSave = () => {
     try {
       localStorage.setItem(durationKey, JSON.stringify(customDurations));
       localStorage.setItem(repsKey, JSON.stringify(customReps));
+      localStorage.setItem(setsKey, JSON.stringify(customSets));
+      localStorage.setItem(restsKey, JSON.stringify(customRests));
       localStorage.setItem(modeKey, prepMode);
     } catch {
       // Private mode: the current session still uses these values.
     }
-    const totalSecs = workout?.exercises?.reduce((sum, ex, i) => (
-      sum + (isRepsMode
-        ? estimatedRepsSeconds(ex, getReps(ex, i), 15)
-        : getDuration(ex, i))
-    ), 0) || 0;
+    const totalSecs = workout?.exercises?.reduce((sum, ex, i) => {
+      const sets = getSets(ex, i);
+      const rest = getRest(ex, i);
+      return sum + (isRepsMode
+        ? estimatedRepsSeconds({ sets, rest_seconds: rest }, getReps(ex, i), rest)
+        : (sets * getDuration(ex, i) + Math.max(0, sets - 1) * rest));
+    }, 0) || 0;
     try {
       localStorage.setItem(totalKey, String(Math.max(1, Math.round(totalSecs / 60))));
     } catch { /* storage may be disabled */ }
@@ -178,16 +199,22 @@ export default function WorkoutDetail() {
   const handleReset = (ex, i) => {
     setCustomDurations((prev) => ({ ...prev, [i]: getDefaultDuration(ex, i) }));
     setCustomReps((prev) => ({ ...prev, [i]: getDefaultReps(ex) }));
+    setCustomSets((prev) => { const next = { ...prev }; delete next[i]; return next; });
+    setCustomRests((prev) => { const next = { ...prev }; delete next[i]; return next; });
   };
 
   // Reset ALL exercises to defaults and go back to the time sliders.
   const handleResetAll = () => {
     setCustomDurations({});
     setCustomReps({});
+    setCustomSets({});
+    setCustomRests({});
     setPrepMode(MODE_TIME);
     try {
       localStorage.removeItem(durationKey);
       localStorage.removeItem(repsKey);
+      localStorage.removeItem(setsKey);
+      localStorage.removeItem(restsKey);
       localStorage.removeItem(modeKey);
       localStorage.removeItem(totalKey);
     } catch { /* storage may be disabled */ }
@@ -197,12 +224,20 @@ export default function WorkoutDetail() {
   let savedTotalOverride = null;
   try { savedTotalOverride = localStorage.getItem(totalKey); } catch {}
   const repsPlannedSeconds = isRepsMode && workout?.exercises?.length
-    ? workout.exercises.reduce((sum, ex, i) => sum + estimatedRepsSeconds(ex, getReps(ex, i), 15), 0)
+    ? workout.exercises.reduce((sum, ex, i) => {
+        const sets = getSets(ex, i);
+        const rest = getRest(ex, i);
+        return sum + estimatedRepsSeconds({ sets, rest_seconds: rest }, getReps(ex, i), rest);
+      }, 0)
     : 0;
   // Use the values on screen, not a total saved in the other tab. The saved
   // total is only a fallback for workouts with no exercise list.
   const timePlannedSeconds = workout?.exercises?.length
-    ? workout.exercises.reduce((sum, ex, i) => sum + getDuration(ex, i), 0)
+    ? workout.exercises.reduce((sum, ex, i) => {
+        const sets = getSets(ex, i);
+        const rest = getRest(ex, i);
+        return sum + (sets * getDuration(ex, i) + Math.max(0, sets - 1) * rest);
+      }, 0)
     : plannedWorkoutSeconds(workout, {
         durationOverrides: customDurationList,
         totalOverride: savedTotalOverride,
@@ -218,8 +253,10 @@ export default function WorkoutDetail() {
     if (!workout) return '#';
     const durations = workout.exercises?.map((ex, i) => getDuration(ex, i)) || [];
     const reps = workout.exercises?.map((ex, i) => getReps(ex, i)) || [];
+    const sets = workout.exercises?.map((ex, i) => getSets(ex, i)) || [];
+    const rests = workout.exercises?.map((ex, i) => getRest(ex, i)) || [];
     const base = isCustom ? `/player/custom/${workout.id}` : `/player/${workout.id}`;
-    return `${base}${buildPrepQuery({ mode: prepMode, durations, reps })}`;
+    return `${base}${buildPrepQuery({ mode: prepMode, durations, reps, sets, rests })}`;
   };
 
   if (isLoading) return (
@@ -237,7 +274,9 @@ export default function WorkoutDetail() {
 
   const hasAnyCustom = isRepsMode
     || Object.keys(customDurations).length > 0
-    || Object.keys(customReps).length > 0;
+    || Object.keys(customReps).length > 0
+    || Object.keys(customSets).length > 0
+    || Object.keys(customRests).length > 0;
   const equipmentText = workoutEquipmentLabel(workout);
   const gearStatus = workoutEquipmentStatus(workout, userData);
 
@@ -343,14 +382,16 @@ export default function WorkoutDetail() {
               {workout.exercises.map((ex, i) => {
                 const dur = getDuration(ex, i);
                 const reps = getReps(ex, i);
+                const sets = getSets(ex, i);
+                const rest = getRest(ex, i);
                 const defaultDur = getDefaultDuration(ex, i);
                 const defaultReps = getDefaultReps(ex);
                 const isCustomized = isRepsMode
-                  ? customReps[i] !== undefined && customReps[i] !== defaultReps
-                  : customDurations[i] !== undefined && customDurations[i] !== defaultDur;
+                  ? (customReps[i] !== undefined && customReps[i] !== defaultReps) || customSets[i] !== undefined || customRests[i] !== undefined
+                  : (customDurations[i] !== undefined && customDurations[i] !== defaultDur) || customSets[i] !== undefined || customRests[i] !== undefined;
                 const mins = Math.floor(dur / 60), secs = dur % 60;
                 const displayTime = mins > 0 ? `${mins}m${secs > 0 ? ' ' + secs + 's' : ''}` : `${secs}s`;
-                const metric = isRepsMode ? `${reps} reps` : displayTime;
+                const metric = isRepsMode ? `${sets} × ${reps} reps` : `${sets} × ${displayTime}`;
                 const demo = vitalDemoForExercise(ex.name);
 
                 return (
@@ -387,8 +428,7 @@ export default function WorkoutDetail() {
                             <div className="min-w-0 font-medium text-sm leading-snug">{demo?.name || ex.name}</div>
                           </div>
                           <div className="mt-0.5 text-[11px] text-muted-foreground">
-                            {ex.sets ? `${ex.sets} sets · ` : ''}
-                            {ex.reps ? `${ex.reps} reps` : ''}
+                            {sets} {sets === 1 ? 'set' : 'sets'} · {isRepsMode ? `${reps} reps` : displayTime} · {rest}s rest
                             {ex.weight ? ` · ${ex.weight}` : ''}
                           </div>
                           <button
@@ -402,7 +442,7 @@ export default function WorkoutDetail() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className={`text-sm font-bold text-accent-ink ${isCustomized ? 'underline decoration-primary/50 underline-offset-4' : ''}`} title={isCustomized ? `Edited ${isRepsMode ? 'reps' : 'duration'}` : undefined}>
+                        <span className={`text-sm font-bold text-accent-ink ${isCustomized ? 'underline decoration-primary/50 underline-offset-4' : ''}`} title={isCustomized ? 'Edited' : undefined}>
                           {metric}
                         </span>
                         {/* Per-exercise reset button */}
@@ -415,23 +455,47 @@ export default function WorkoutDetail() {
                         )}
                       </div>
                     </div>
+
+                    <div className="grid grid-cols-2 gap-2 px-1">
+                      <label className="text-[10px] text-muted-foreground">
+                        Sets
+                        <div className="mt-1 flex items-center gap-2">
+                          <input type="range" min={1} max={10} step={1} value={sets}
+                            onChange={e => setCustomSets(prev => ({ ...prev, [i]: Number(e.target.value) }))}
+                            style={{ '--range-progress': `${((sets - 1) / 9) * 100}%` }}
+                            className="accent-range flex-1 h-1.5 cursor-pointer" />
+                          <span className="w-6 text-right text-[11px] font-semibold text-foreground">{sets}</span>
+                        </div>
+                      </label>
+                      <label className="text-[10px] text-muted-foreground">
+                        Rest
+                        <div className="mt-1 flex items-center gap-2">
+                          <input type="range" min={0} max={180} step={5} value={rest}
+                            onChange={e => setCustomRests(prev => ({ ...prev, [i]: Number(e.target.value) }))}
+                            style={{ '--range-progress': `${(rest / 180) * 100}%` }}
+                            className="accent-range flex-1 h-1.5 cursor-pointer" />
+                          <span className="w-10 text-right text-[11px] font-semibold text-foreground">{rest}s</span>
+                        </div>
+                      </label>
+                    </div>
+
                     {isRepsMode ? (
                       <div className="flex items-center gap-2 px-1">
-                        <span className="text-[10px] text-muted-foreground w-6">1</span>
+                        <span className="text-[10px] text-muted-foreground w-10">Reps</span>
                         <input type="range" min={1} max={50} step={1} value={reps}
                           onChange={e => setCustomReps(prev => ({ ...prev, [i]: Number(e.target.value) }))}
                           style={{ '--range-progress': `${Math.min(100, Math.max(0, ((reps - 1) / 49) * 100))}%` }}
                           className="accent-range flex-1 h-1.5 cursor-pointer" />
-                        <span className="text-[10px] text-muted-foreground w-8 text-right">50</span>
+                        <span className="text-[10px] text-muted-foreground w-8 text-right">{reps}</span>
                       </div>
                     ) : (
                       <div className="flex items-center gap-2 px-1">
-                        <span className="text-[10px] text-muted-foreground w-6">{MIN_EXERCISE_SECONDS}s</span>
+                        <span className="text-[10px] text-muted-foreground w-10">Time</span>
                         <input type="range" min={MIN_EXERCISE_SECONDS} max={MAX_EXERCISE_SECONDS} step={15} value={dur}
                           onChange={e => setCustomDurations(prev => ({ ...prev, [i]: Number(e.target.value) }))}
                           style={{ '--range-progress': `${Math.min(100, Math.max(0, ((dur - MIN_EXERCISE_SECONDS) / (MAX_EXERCISE_SECONDS - MIN_EXERCISE_SECONDS)) * 100))}%` }}
                           className="accent-range flex-1 h-1.5 cursor-pointer" />
-                        <span className="text-[10px] text-muted-foreground w-8 text-right">10m</span>
+                        <span className="text-[10px] text-muted-foreground w-12 text-right">{displayTime}</span>
                       </div>
                     )}
                   </motion.div>

@@ -22,6 +22,7 @@ import ExerciseDemo from '@/components/workout/ExerciseDemo';
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { localDateStr } from '@/lib/utils';
+import { hapticImpactLight } from '@/lib/nativeApp';
 
 const TYPES = ['All','hiit','strength','cardio','yoga','mobility'];
 const DIFFICULTIES = ['All','beginner','intermediate','advanced'];
@@ -196,7 +197,7 @@ export default function WorkoutsAndRun() {
 
       {/* ── Header ───────────────────────────────────────────── */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <Link to="/plan" className="soft-button min-h-[44px] justify-self-start text-xs">
+        <Link to="/plan" onClick={() => hapticImpactLight()} className="soft-button min-h-[44px] justify-self-start text-xs">
           Plan
         </Link>
         <div className="min-w-0 text-center">
@@ -211,7 +212,7 @@ export default function WorkoutsAndRun() {
                 : `${allWorkouts.length} workouts available`}
           </p>
         </div>
-        <Link to="/builder" className="soft-button min-h-[44px] justify-self-end border-primary/25 bg-primary/10 text-xs text-accent-ink hover:bg-primary/20">
+        <Link to="/builder" onClick={() => hapticImpactLight()} className="soft-button min-h-[44px] justify-self-end border-primary/25 bg-primary/10 text-xs text-accent-ink hover:bg-primary/20">
           + Build
         </Link>
       </div>

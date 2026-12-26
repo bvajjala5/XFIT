@@ -279,6 +279,18 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     try { return parsePrepJson(localStorage.getItem(`xfit_reps_${workoutId}`)); }
     catch { return null; }
   }, [prepRepsParam, workoutId]);
+  const customSets = useMemo(() => {
+    const param = searchParams.get('sets');
+    if (param) return parsePrepJson(decodeURIComponent(param));
+    try { return parsePrepJson(localStorage.getItem(`xfit_sets_${workoutId}`)); }
+    catch { return null; }
+  }, [searchParams, workoutId]);
+  const customRests = useMemo(() => {
+    const param = searchParams.get('rests');
+    if (param) return parsePrepJson(decodeURIComponent(param));
+    try { return parsePrepJson(localStorage.getItem(`xfit_rests_${workoutId}`)); }
+    catch { return null; }
+  }, [searchParams, workoutId]);
 
   // Hybrid tracking state. `session` holds one record per completed set; the
   // remaining values describe the set currently on screen.
@@ -425,7 +437,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     mode: prepMode,
     reps: customReps,
     durations: customDurations,
-  }), [workout, prepMode, customReps, customDurations]);
+    sets: customSets,
+    rests: customRests,
+  }), [workout, prepMode, customReps, customDurations, customSets, customRests]);
 
   // How long this workout should take. Reps-first sessions use the count-based
   // estimate; timed sessions keep using the detail-page duration sliders.
@@ -679,7 +693,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     persistSession(next);
     const pos = nextPosition(next, exIndexRef.current, setIndexRef.current);
     if (!pos.done && pos.exIndex === exIndexRef.current) {
-      const rest = ex.restSeconds ?? 30;
+      const rest = Math.max(0, Number(ex.restSeconds ?? 30) || 0);
+      if (rest <= 0) {
+        goNext(next, exIndexRef.current, setIndexRef.current);
+        return;
+      }
       setPhase('rest'); phaseRef.current = 'rest';
       setRestLeft(rest); restLeftRef.current = rest;
       speakText(`Rest for ${rest} seconds`, voiceEnabled);

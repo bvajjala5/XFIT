@@ -15,15 +15,16 @@ const POSTER_BASE = '/vital-demos/posters';
 const EQUIPMENT_MAP = {
   'dumbbell': { ids: ['dumbbells'], label: 'Dumbbells' },
   'barbell': { ids: ['barbell'], label: 'Barbell' },
-  'cable': { ids: ['cable_pulley'], label: 'Cable' },
-  'leverage machine': { ids: ['cable_pulley'], label: 'Leverage machine' },
-  'smith machine': { ids: ['barbell', 'power_rack'], label: 'Smith machine' },
+  'cable': { ids: ['cable_pulley'], label: 'Cable machine' },
+  'leverage machine': { ids: ['leverage_machine'], label: 'Leverage machine' },
+  'smith machine': { ids: ['smith_machine'], label: 'Smith machine' },
   'body weight': { ids: [], label: 'Bodyweight' },
+  // "Weighted" pack entries use plates/dumbbells for load.
   'weighted': { ids: ['dumbbells'], label: 'Weighted (plates/dumbbells)' },
-  'kettlebell': { ids: ['dumbbells'], label: 'Kettlebell (dumbbells substitute)' },
+  'kettlebell': { ids: ['kettlebell'], label: 'Kettlebell' },
   'sled machine': { ids: ['sled_machine'], label: 'Sled / Leg Press Machine' },
   'stability ball': { ids: ['stability_ball'], label: 'Stability Ball' },
-  'band': { ids: ['band'], label: 'Resistance Bands' },
+  'band': { ids: ['band'], label: 'Resistance Band' },
   'dumbbell (used as handles for deeper range)': { ids: ['dumbbells'], label: 'Dumbbells' },
 };
 

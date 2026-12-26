@@ -16,7 +16,7 @@ import useAutoTheme from '@/hooks/useAutoTheme';
 import { useSocialEnabled } from '@/lib/socialConfig';
 import { tourStepsForPathname } from '@/components/home/GuidedTour';
 import { describeLocation } from '@/lib/appNavigation';
-import { hapticImpactLight } from '@/lib/nativeApp';
+import { hapticImpactLight, hapticImpactMedium } from '@/lib/nativeApp';
 import { detectThreeButtonNav } from '@/lib/navMode';
 
 // Profile opens from the Home avatar instead of a tab. Rank is opt-in so
@@ -113,6 +113,7 @@ export default function AppLayout() {
     window.clearTimeout(longPressRef.current.timer);
     longPressRef.current.timer = window.setTimeout(() => {
       longPressRef.current.fired = true;
+      void hapticImpactMedium();
       try { navigator.vibrate?.(12); } catch {}
       handleHelp();
     }, 520);
@@ -126,6 +127,7 @@ export default function AppLayout() {
       longPressRef.current.fired = false;
       return;
     }
+    void hapticImpactLight();
     setAiOpen(true);
   }, []);
 

@@ -6,12 +6,9 @@
 import { equipmentLabel, normalizeEquipmentIds } from './equipment.js';
 import { VITAL_DEMOS, vitalDemoForExercise } from './vitalDemos.js';
 
-/** Requirement-only ids (not part of the 10-item selectable checklist). */
+/** Requirement-only ids (not part of the selectable equipment checklist). */
 export const REQUIREMENT_ONLY_EQUIPMENT = Object.freeze([
-  'band',
   'captain_chair',
-  'sled_machine',
-  'stability_ball',
   'treadmill',
 ]);
 

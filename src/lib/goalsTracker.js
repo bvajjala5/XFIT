@@ -7,12 +7,33 @@ import { logTimestamp } from './workoutLogs.js'
 
 export const STORAGE_KEY = 'xfit_goals_tracker_v1'
 export const GOALS_CHANGED = 'xfit-goals-changed'
+export const STARTER_SEEDED_KEY = 'xfit_goals_starter_seeded_v1'
+
+export const STARTER_GOALS = Object.freeze([
+  'Start your first check-in',
+  'Complete your first workout',
+  'Log your first meal',
+  'Set up your weekly split',
+  'Ask Uttar AI to make a personalized workout',
+])
 
 // Known auto-evaluable goal patterns. Text is matched case-insensitively.
 // Each rule maps to a field on the context object produced by computeContext.
 export const localDateStr = (d = new Date()) => new Intl.DateTimeFormat('en-CA').format(d)
 
 export const RULE_HINTS = {
+  meal_log: {
+    patterns: ['log a meal', 'log meal', 'first meal', 'log your first meal', 'logged a meal', 'food log'],
+    hint: 'Auto: marked done when you log a meal',
+  },
+  split: {
+    patterns: ['weekly split', 'workout split', 'training split', 'set up your split', 'setup your split', 'set up a split'],
+    hint: 'Auto: marked done when you set up your weekly split',
+  },
+  ai_workout: {
+    patterns: ['personalized workout', 'ai workout', 'ask uttar', 'uttar ai workout'],
+    hint: 'Auto: marked done when you save an Uttar AI workout',
+  },
   workout: {
     patterns: ['workout', 'exercise', 'train', 'session', 'sessions'],
     hint: 'Auto: marked done when you complete a workout',
@@ -47,7 +68,7 @@ export const RULE_HINTS = {
   },
   nutrition: {
     patterns: ['nutrition', 'meal', 'meals', 'food', 'eat', 'eating', 'protein'],
-    hint: 'Auto: marked done when your check-in says nutrition was on track',
+    hint: 'Auto: marked done when you log a meal or your check-in says nutrition was on track',
   },
   run: {
     patterns: ['run', 'running', 'jog', 'jogging', '5k', '10k'],
@@ -75,6 +96,7 @@ export const RULE_HINTS = {
 // so "30 min workout" is a minutes goal rather than 30 workouts. Activity
 // words beat the generic catch-all too, so "go on a run" becomes a run goal.
 export const RULE_PRIORITY = [
+  'meal_log', 'split', 'ai_workout',
   'steps', 'water', 'sleep', 'streak', 'minutes', 'calories', 'nutrition',
   'run', 'walk', 'strength', 'yoga', 'cardio', 'checkin', 'workout',
 ]
@@ -152,10 +174,42 @@ export function evaluateGoal(item, ctx) {
   const rule = inferRule(item.text)
   if (!rule) return manualDone(item, ctx)
   const cadence = inferCadence(item.text, rule)
-  if (cadence === 'milestone') return manualDone(item, ctx)
+  if (cadence === 'milestone') {
+    // One-off starter/setup goals can still auto-complete from real app state.
+    let auto = false
+    switch (rule) {
+      case 'meal_log':
+        auto = !!ctx.mealLogged
+        break
+      case 'split':
+        auto = !!ctx.hasSplit
+        break
+      case 'ai_workout':
+        auto = !!ctx.hasAIWorkout
+        break
+      case 'workout':
+        auto = (ctx.totalWorkouts || 0) >= targetNumber(item.text, 1)
+        break
+      case 'checkin':
+        auto = !!ctx.checkinToday || !!ctx.hasCheckin
+        break
+      default:
+        auto = false
+    }
+    return auto || manualDone(item, ctx)
+  }
   const daily = cadence === 'daily'
   let auto = false
   switch (rule) {
+    case 'meal_log':
+      auto = !!ctx.mealLogged
+      break
+    case 'split':
+      auto = !!ctx.hasSplit
+      break
+    case 'ai_workout':
+      auto = !!ctx.hasAIWorkout
+      break
     case 'workout':
       auto = ((daily ? ctx.todayWorkouts : ctx.weekWorkouts) || 0) >= targetNumber(item.text, 1)
       break
@@ -182,7 +236,7 @@ export function evaluateGoal(item, ctx) {
       auto = (ctx.todaySleepHours || 0) >= targetNumber(item.text, ctx.sleepGoal || 8)
       break
     case 'nutrition':
-      auto = !!ctx.nutritionOnTrack
+      auto = !!ctx.nutritionOnTrack || !!ctx.mealLogged
       break
     case 'run':
     case 'walk':
@@ -220,7 +274,7 @@ function activityType(log) {
 // - milestone: one-off targets ("run a 5k", "lose 5 kg") — manual on/off.
 const DAILY_WORDS = /\b(today|daily|every\s*day|everyday|each\s*day|every\s*(morning|night|evening))\b/i
 const WEEKLY_WORDS = /\b(this\s*week|weekly|per\s*week|every\s*week|each\s*week|times?\s*a\s*week|times?\s*\/\s*week|\/\s*week)\b/i
-const MILESTONE_WORDS = /\b(reach|get to|hit|lose|gain|drop|weigh|weight\s+of|pr\b|personal\s+best|marathon|half\s*marathon|first\s+\d|total)\b/i
+const MILESTONE_WORDS = /\b(reach|get to|hit|lose|gain|drop|weigh|weight\s+of|pr\b|personal\s+best|marathon|half\s*marathon|first\b|total|set\s*up|setup)\b/i
 const DISTANCE_GOAL = /\b(\d+(?:\.\d+)?\s*(k|km|mi|mile|miles|metres?|meters?)\b|marathon|half\s*marathon)\b/i
 
 export function inferCadence(text, rule = inferRule(text)) {
@@ -233,6 +287,8 @@ export function inferCadence(text, rule = inferRule(text)) {
   if (rule === 'streak') return 'streak'
   if (rule === 'minutes' || rule === 'calories') return 'weekly'
   if (rule === 'steps' || rule === 'water' || rule === 'sleep' || rule === 'nutrition' || rule === 'checkin') return 'daily'
+  // Starter/setup goals are one-off milestones unless the text says otherwise.
+  if (rule === 'meal_log' || rule === 'split' || rule === 'ai_workout') return 'milestone'
   // Activity / workout: a number > 1 means "N times" (this week). A bare
   // action ("go on a run", "do a workout") defaults to TODAY so yesterday's
   // activity doesn't auto-complete it. Distance targets (5k/10k/marathon)
@@ -280,12 +336,14 @@ export function computeContext(logs = [], now = new Date(), extra = {}) {
     todayStr,
     todayLogged,
     checkinToday: !!extra.checkinToday,
+    hasCheckin: !!extra.hasCheckin || !!extra.checkinToday,
     streak,
     weekWorkouts: weekLogs.length,
     weekMinutes: Math.round(weekLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60),
     weekCalories: weekLogs.reduce((s, l) => s + (l.calories_burned || 0), 0),
     activity,
     todayWorkouts: todayLogs.length,
+    totalWorkouts: list.length,
     todayMinutes: Math.round(todayLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60),
     todayCalories: todayLogs.reduce((s, l) => s + (l.calories_burned || 0), 0),
     todayActivity,
@@ -296,6 +354,9 @@ export function computeContext(logs = [], now = new Date(), extra = {}) {
     todaySleepHours: Math.max(0, number(extra.sleepHours)),
     sleepGoal: Math.max(1, number(extra.sleepGoal, 8)),
     nutritionOnTrack: !!extra.nutritionOnTrack,
+    mealLogged: !!extra.mealLogged,
+    hasSplit: !!extra.hasSplit,
+    hasAIWorkout: !!extra.hasAIWorkout,
   }
 }
 
@@ -344,21 +405,68 @@ export function broadcast() {
 
 // ---- firestore-backed persistence (dynamic imports only) -------------------
 
+function seededStarterFlag() {
+  try { return window.localStorage.getItem(STARTER_SEEDED_KEY) === '1' } catch { return false }
+}
+function markStarterSeeded() {
+  try { window.localStorage.setItem(STARTER_SEEDED_KEY, '1') } catch { /* no-op */ }
+}
+
+export function starterGoals() {
+  return STARTER_GOALS.map((text, i) => ({
+    id: `g_starter_${i + 1}`,
+    text,
+    done: false,
+    createdAt: Date.now() + i,
+    starter: true,
+  }))
+}
+
+export function maybeSeedStarterGoals(items) {
+  const list = Array.isArray(items) ? items : []
+  if (list.length > 0 || seededStarterFlag()) return list
+  markStarterSeeded()
+  return starterGoals()
+}
+
 export async function loadGoals(uid) {
-  if (!uid) return loadLocal()
+  if (!uid) {
+    const local = maybeSeedStarterGoals(loadLocal())
+    if (local !== loadLocal()) saveLocal(local)
+    return local
+  }
   try {
     const [{ doc, getDoc }, { db }] = await Promise.all([
       import('firebase/firestore/lite'),
       import('./firestore'),
     ])
     const snap = await getDoc(doc(db, 'users', uid, 'goals', 'checklist'))
-    if (!snap.exists()) return loadLocal()
+    if (!snap.exists()) {
+      const seeded = maybeSeedStarterGoals(loadLocal())
+      if (seeded.length > 0) {
+        saveLocal(seeded)
+        // Persist seeded starter goals for signed-in users so they survive reinstalls.
+        try {
+          const { setDoc } = await import('firebase/firestore/lite')
+          await setDoc(doc(db, 'users', uid, 'goals', 'checklist'), { items: seeded, updatedAt: Date.now() }, { merge: true })
+        } catch { /* local copy is enough */ }
+      }
+      return seeded
+    }
     const data = snap.data()
     const goals = Array.isArray(data?.items) ? data.items : []
-    saveLocal(goals)
-    return goals
+    const next = goals.length === 0 ? maybeSeedStarterGoals(goals) : goals
+    if (goals.length === 0 && next.length > 0) {
+      try {
+        const { setDoc } = await import('firebase/firestore/lite')
+        await setDoc(doc(db, 'users', uid, 'goals', 'checklist'), { items: next, updatedAt: Date.now() }, { merge: true })
+      } catch { /* no-op */ }
+    }
+    saveLocal(next)
+    if (next.length > 0) markStarterSeeded()
+    return next
   } catch {
-    return loadLocal()
+    return maybeSeedStarterGoals(loadLocal())
   }
 }
 

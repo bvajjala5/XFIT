@@ -1,42 +1,45 @@
 // The equipment a user says they have (onboarding + Profile), shared by
-// scoring (workoutRecommendation.js) and every label lookup. IDs `bands`,
-// `kettlebell`, `mat` and `pullup_bar` are the pre-1.6.10 taxonomy still
-// sitting in stored profiles — LEGACY maps keep those readable and
-// scorable instead of silently breaking.
+// scoring (workoutRecommendation.js) and every label lookup. Options reflect
+// the equipment types shown in the bundled Vital Animations exercise pack.
+// Legacy ids from older app versions are normalized so stored profiles remain
+// readable and scorable instead of silently breaking.
 export const EQUIPMENT_OPTIONS = Object.freeze([
   { id: 'none', label: 'Bodyweight / None' },
-  { id: 'power_rack', label: 'Power Rack / Squat Rack' },
-  { id: 'pull_up_bar', label: 'Pull-Up Bar' },
-  { id: 'dip_bars', label: 'Dip Station / Bars' },
-  { id: 'cable_pulley', label: 'Cable Pulley System' },
-  { id: 'barbell', label: 'Barbell & Weight Plates' },
-  { id: 'bench', label: 'Weight Bench' },
   { id: 'dumbbells', label: 'Dumbbells' },
-  { id: 'plyo_box', label: 'Plyo Box' },
-  { id: 'medicine_ball', label: 'Medicine Ball / Slam Ball' },
+  { id: 'barbell', label: 'Barbell & Weight Plates' },
+  { id: 'bench', label: 'Bench' },
+  { id: 'pull_up_bar', label: 'Pull-Up Bar' },
+  { id: 'dip_bars', label: 'Dip Bars / Parallel Bars' },
+  { id: 'cable_pulley', label: 'Cable Machine' },
+  { id: 'leverage_machine', label: 'Leverage Machine' },
+  { id: 'smith_machine', label: 'Smith Machine' },
+  { id: 'kettlebell', label: 'Kettlebell' },
+  { id: 'band', label: 'Resistance Band' },
+  { id: 'stability_ball', label: 'Stability Ball' },
+  { id: 'sled_machine', label: 'Sled / Leg Press Machine' },
 ]);
 
 const CANONICAL_IDS = new Set(EQUIPMENT_OPTIONS.map((option) => option.id));
 
-// Old stored ids → current ids. bands/mat have no equivalent in the new
-// taxonomy (bodyweight covers those movements) and drop out;
-// kettlebell work substitutes with dumbbells.
+// Old stored ids → current ids. `power_rack` folded into barbell/smith era;
+// plyo box / medicine ball are not in the Vital pack but keep labels readable.
+// `bands`/`mat` have no equivalent (bodyweight covers those movements) and drop.
 const LEGACY_ID_MAP = Object.freeze({
   pullup_bar: 'pull_up_bar',
-  kettlebell: 'dumbbells',
+  bands: 'band',
+  power_rack: 'barbell',
+  plyo_box: 'bench',
+  medicine_ball: 'dumbbells',
 });
 
 const LEGACY_LABELS = Object.freeze({
   pullup_bar: 'Pull-Up Bar',
-  bands: 'Resistance bands',
-  kettlebell: 'Kettlebell',
+  bands: 'Resistance Band',
   mat: 'Yoga mat',
-  // Requirement-only ids from the bundled demo pack. They are not part of the
-  // 10-item equipment checklist, so a user cannot own them in the app — that is
-  // intentional, because no matching option exists to select yet.
-  band: 'Resistance Bands',
-  sled_machine: 'Sled / Leg Press Machine',
-  stability_ball: 'Stability Ball',
+  power_rack: 'Power Rack / Squat Rack',
+  plyo_box: 'Plyo Box',
+  medicine_ball: 'Medicine Ball / Slam Ball',
+  // Requirement-only ids inferred from exercise names (not in the checklist).
   captain_chair: "Captain's Chair",
   treadmill: 'Treadmill',
 });

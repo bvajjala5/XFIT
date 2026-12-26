@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Target, CheckCircle2, Circle, Trash2, Plus, Zap, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { doc, getDoc } from 'firebase/firestore/lite'
+import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore/lite'
 import { useQuery } from '@tanstack/react-query'
 import { db } from '@/lib/firestore'
 import { useAuth } from '@/lib/AuthContext'
@@ -112,15 +112,22 @@ export default function GoalsTrackerButton({ logs }) {
   const { data: daily = {} } = useQuery({
     queryKey: ['goal-context', uid, todayStr],
     queryFn: async () => {
-      const [checkinSnap, healthSnap] = await Promise.all([
+      const [checkinSnap, healthSnap, mealSnap, scheduleSnap, aiWorkoutSnap] = await Promise.all([
         getDoc(doc(db, 'users', uid, 'checkins', todayStr)),
         getDoc(doc(db, 'users', uid, 'healthLogs', todayStr)),
+        getDocs(query(collection(db, 'users', uid, 'foodLogs', todayStr, 'entries'), limit(1))).catch(() => null),
+        getDocs(query(collection(db, 'users', uid, 'schedule'), limit(8))).catch(() => null),
+        getDocs(query(collection(db, 'users', uid, 'customWorkouts'), where('source', '==', 'uttar_ai'), limit(1))).catch(() => null),
       ])
       const checkin = checkinSnap.exists() ? checkinSnap.data() : {}
       const health = healthSnap.exists() ? healthSnap.data() : {}
       let checkinToday = checkinSnap.exists()
       if (!checkinToday) {
         try { checkinToday = localStorage.getItem('xfit_checkin_date') === todayStr } catch { /* private mode */ }
+      }
+      let hasCheckin = checkinToday
+      if (!hasCheckin) {
+        try { hasCheckin = !!localStorage.getItem('xfit_last_checkin') } catch { /* private mode */ }
       }
       const read = (key, fallback) => {
         try {
@@ -129,12 +136,23 @@ export default function GoalsTrackerButton({ logs }) {
         } catch { return fallback }
       }
       const sleepHours = checkin.sleepHours != null ? Number(checkin.sleepHours) : Number(health.sleep_duration_hours)
+      let mealLogged = !!(mealSnap && !mealSnap.empty)
+      if (!mealLogged) { try { mealLogged = localStorage.getItem('xfit_meal_logged') === '1' } catch { /* private mode */ } }
+      const hasSplit = !!(scheduleSnap && scheduleSnap.docs.some((d) => {
+        const data = d.data() || {}
+        return !data.is_rest_day && !!(data.workout_id || data.workout_title)
+      }))
+      const hasAIWorkout = !!(aiWorkoutSnap && !aiWorkoutSnap.empty)
       return {
         checkinToday,
+        hasCheckin,
         steps: Number(health.steps) || 0,
         water: read(`xfit_water_${todayStr}`, 0),
         sleepHours: Number.isFinite(sleepHours) ? sleepHours : 0,
         nutritionOnTrack: checkin.nutritionOnTrack === 'yes',
+        mealLogged,
+        hasSplit,
+        hasAIWorkout,
       }
     },
     enabled: !!uid,
@@ -142,6 +160,7 @@ export default function GoalsTrackerButton({ logs }) {
   })
   const ctx = useMemo(() => computeContext(logs, new Date(), {
     checkinToday: daily.checkinToday,
+    hasCheckin: daily.hasCheckin,
     steps: daily.steps,
     stepGoal: readGoalNumber('xfit_steps_goal', 10000),
     water: daily.water,
@@ -149,6 +168,9 @@ export default function GoalsTrackerButton({ logs }) {
     sleepHours: daily.sleepHours,
     sleepGoal: readGoalNumber('xfit_sleep_goal', 8),
     nutritionOnTrack: daily.nutritionOnTrack,
+    mealLogged: daily.mealLogged,
+    hasSplit: daily.hasSplit,
+    hasAIWorkout: daily.hasAIWorkout,
   }), [logs, daily])
   // Latest items for async handlers so rapid mutations can't act on a stale
   // snapshot and overwrite each other (lost-update between persist calls).
@@ -222,6 +244,7 @@ export default function GoalsTrackerButton({ logs }) {
     <>
       <motion.button
         type="button"
+        data-tour="goals"
         onClick={() => setOpen(true)}
         aria-label={progress.total ? `Goals tracker, ${progress.done} of ${progress.total} done` : 'Goals tracker, no goals yet'}
         title={progress.total ? `${progress.done} of ${progress.total} done` : 'Goals tracker'}

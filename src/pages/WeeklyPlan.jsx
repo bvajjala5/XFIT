@@ -118,12 +118,21 @@ export default function WeeklyPlan() {
   })
   const { logs, isError: logsError } = useWorkoutLogs()
 
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['schedule', uid] }), qc.invalidateQueries({ queryKey: ['custom-workouts', uid] })])
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ['schedule', uid] }),
+    qc.invalidateQueries({ queryKey: ['custom-workouts', uid] }),
+    qc.invalidateQueries({ queryKey: ['goal-context', uid] }),
+  ])
   const hasPlan = DAYS.some(([k]) => schedule[k])
 
   async function run(fn, okMsg) {
     setBusy(true)
-    try { await fn(); await refresh(); toast.success(okMsg) }
+    try {
+      await fn()
+      await refresh()
+      window.dispatchEvent(new Event('xfit-goals-changed'))
+      toast.success(okMsg)
+    }
     catch (e) { console.error(e); toast.error('Could not save. Check your connection and try again.') }
     finally { setBusy(false) }
   }

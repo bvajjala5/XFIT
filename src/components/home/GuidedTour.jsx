@@ -34,6 +34,11 @@ export const HOME_TOUR_STEPS = [
     text: 'Tap a session and go. Short sessions count too — showing up is the metric that matters.',
   },
   {
+    selector: '[data-tour="goals"]',
+    title: 'Your starter goals',
+    text: 'These are pre-set for you: check in, do your first workout, log a meal, set up your weekly split, and ask me for a personalized workout. They tick off automatically when you complete them.',
+  },
+  {
     selector: '[data-tour-nav="/insights"]',
     title: 'Insights',
     text: 'Health metrics, nutrition, and your private progress check-ins with photos. On Android, Health Connect syncs automatically.',

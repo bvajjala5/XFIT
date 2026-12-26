@@ -79,7 +79,10 @@ export default function MealTracker({ userId }) {
     try {
       await addDoc(collection(db,'users',userId,'foodLogs',dateKey,'entries'), food)
       track('food_logged', { source: foodSourceBucket(food) })
+      try { localStorage.setItem('xfit_meal_logged', '1') } catch { /* private mode */ }
+      window.dispatchEvent(new Event('xfit-goals-changed'))
       queryClient.invalidateQueries({ queryKey: ['food-logs', userId, dateKey] })
+      queryClient.invalidateQueries({ queryKey: ['goal-context', userId] })
       toast.success(`${food.name.slice(0,30)} added!`)
     } catch { toast.error('Failed to add food') }
   }

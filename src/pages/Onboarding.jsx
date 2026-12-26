@@ -32,15 +32,18 @@ const workoutTypes = [
 
 const EQUIPMENT_ICONS = {
   none: PersonStanding,
-  power_rack: LayoutGrid,
+  dumbbells: Dumbbell,
+  barbell: Weight,
+  bench: RectangleHorizontal,
   pull_up_bar: TrendingUp,
   dip_bars: ArrowDownUp,
   cable_pulley: Cable,
-  barbell: Weight,
-  bench: RectangleHorizontal,
-  dumbbells: Dumbbell,
-  plyo_box: Box,
-  medicine_ball: CircleDot,
+  leverage_machine: LayoutGrid,
+  smith_machine: LayoutGrid,
+  kettlebell: Weight,
+  band: Zap,
+  stability_ball: CircleDot,
+  sled_machine: Box,
 };
 const equipmentOptions = EQUIPMENT_OPTIONS.map((option) => ({
   ...option,
