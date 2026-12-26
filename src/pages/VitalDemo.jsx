@@ -1,24 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Dumbbell, Pause, Play, ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Dumbbell, Pause, Play, Search } from 'lucide-react';
+import { VITAL_DEMOS } from '@/lib/vitalDemos';
 
 function pretty(s) {
   return String(s || '').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function ExerciseCard({ ex, index, quality }) {
+function ExerciseCard({ ex, index }) {
   const [playing, setPlaying] = useState(true);
   const [showInstructions, setShowInstructions] = useState(false);
-  const videoSrc = `/vital-demos/${quality}/${ex.exerciseId}.mp4`;
 
   return (
-    <article className="overflow-hidden rounded-3xl border border-white/10 bg-[#1E1E1E] shadow-[0_12px_40px_-24px_rgba(0,0,0,0.8)]">
+    <article className="overflow-hidden rounded-3xl border border-border/50 bg-card shadow-sm">
       <div className="grid gap-0 md:grid-cols-[minmax(0,420px)_1fr]">
-        <div className="relative bg-[#141414]">
+        <div className="relative bg-[#F7F7F8]">
           <div className="aspect-square w-full">
             <video
-              src={videoSrc}
-              className="h-full w-full object-contain bg-[#141414]"
+              src={ex.video}
+              className="h-full w-full object-contain bg-[#F7F7F8]"
               autoPlay
               muted
               loop
@@ -33,10 +33,10 @@ function ExerciseCard({ ex, index, quality }) {
           </div>
           <div className="absolute left-3 top-3 flex items-center gap-2">
             <span className="rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold text-white/90 backdrop-blur-sm">
-              {index + 1} / 9
+              {index + 1}
             </span>
             <span className="rounded-full bg-primary/20 px-2.5 py-1 text-[10px] font-bold text-primary backdrop-blur-sm">
-              {quality}p
+              480p
             </span>
           </div>
           <button
@@ -56,25 +56,27 @@ function ExerciseCard({ ex, index, quality }) {
             {pretty(ex.bodyPart)} · {pretty(ex.category)}
           </p>
           <h2 className="mt-2 text-xl font-extrabold tracking-tight text-foreground">
-            {pretty(ex.name)}
+            {ex.name}
           </h2>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-primary/15 px-2.5 py-1 text-[10px] font-semibold text-primary">
-              {pretty(ex.target)}
-            </span>
+            {ex.target && (
+              <span className="rounded-full bg-primary/15 px-2.5 py-1 text-[10px] font-semibold text-primary">
+                {pretty(ex.target)}
+              </span>
+            )}
             {(ex.secondaryMuscles || []).map((m) => (
-              <span key={m} className="rounded-full bg-white/8 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground ring-1 ring-white/10">
+              <span key={m} className="rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
                 {pretty(m)}
               </span>
             ))}
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 ring-1 ring-white/10">
-              <Dumbbell className="h-3 w-3" /> {pretty(ex.equipment)}
+            <span className="inline-flex items-center gap-1 rounded-lg bg-secondary px-2 py-1">
+              <Dumbbell className="h-3 w-3" /> {ex.equipmentLabel || pretty(ex.equipment)}
             </span>
-            <span className="rounded-lg bg-white/5 px-2 py-1 ring-1 ring-white/10">{pretty(ex.difficulty)}</span>
+            <span className="rounded-lg bg-secondary px-2 py-1">{pretty(ex.difficulty)}</span>
           </div>
 
           {ex.description?.[0] && (
@@ -102,72 +104,65 @@ function ExerciseCard({ ex, index, quality }) {
 }
 
 export default function VitalDemo() {
-  const [exercises, setExercises] = useState([]);
-  const [error, setError] = useState('');
-  const [quality, setQuality] = useState('480');
+  const [query, setQuery] = useState('');
+  const [visible, setVisible] = useState(24);
 
-  useEffect(() => {
-    let alive = true;
-    fetch('/vital-demos/sample.json')
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((data) => { if (alive) setExercises(Array.isArray(data) ? data : []); })
-      .catch((e) => { if (alive) setError(e.message || 'Failed to load demo'); });
-    return () => { alive = false; };
-  }, []);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return VITAL_DEMOS;
+    return VITAL_DEMOS.filter((ex) => {
+      const hay = [ex.name, ex.bodyPart, ex.target, ex.equipmentLabel, ex.category, ...(ex.secondaryMuscles || [])].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }, [query]);
 
-  const count = exercises.length;
+  const shown = filtered.slice(0, visible);
 
   return (
-    <div className="min-h-dvh-screen bg-[#141414] text-foreground">
+    <div className="min-h-dvh-screen bg-background text-foreground">
       <div className="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-8">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
             <Link to="/home" className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
               <ChevronLeft className="h-4 w-4" /> Back
             </Link>
-            <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Vital animations preview</p>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">{quality}p exercise demo pack</h1>
+            <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Vital animations</p>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">Exercise demos</h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Previewing {count || '…'} free-pack Vital animations at {quality}p. 480p is the default used by the app's demo player; switch to 1080p to compare quality vs file size.
+              {VITAL_DEMOS.length} Vital Animations exercises (480p). Every exercise uses the same clean demo style.
             </p>
-            <div className="mt-4 inline-flex rounded-2xl border border-white/10 bg-white/5 p-1">
-              {['480', '1080'].map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => setQuality(q)}
-                  className={`min-h-[40px] rounded-xl px-4 text-sm font-semibold transition-colors ${quality === q ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                  aria-pressed={quality === q}
-                >
-                  {q}p
-                </button>
-              ))}
-            </div>
           </div>
         </div>
 
-        {error && <p className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">{error}</p>}
+        <div className="relative mb-5 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setVisible(24); }}
+            placeholder="Search exercises..."
+            className="h-11 w-full rounded-2xl border border-border bg-card pl-10 pr-4 text-sm text-foreground outline-none ring-primary/30 focus:ring-2"
+          />
+        </div>
+
+        <p className="mb-4 text-xs text-muted-foreground">{filtered.length} exercises</p>
 
         <div className="space-y-5">
-          {exercises.map((ex, i) => (
-            <ExerciseCard key={`${quality}-${ex.exerciseId || ex.name}`} ex={ex} index={i} quality={quality} />
+          {shown.map((ex, i) => (
+            <ExerciseCard key={ex.id} ex={ex} index={i} />
           ))}
         </div>
 
-        {!error && exercises.length === 0 && (
-          <div className="space-y-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-72 animate-pulse rounded-3xl bg-white/5" />
-            ))}
+        {visible < filtered.length && (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisible((v) => v + 24)}
+              className="inline-flex min-h-[44px] items-center rounded-2xl border border-border bg-card px-5 text-sm font-semibold text-foreground hover:bg-secondary"
+            >
+              Show more ({filtered.length - visible} left)
+            </button>
           </div>
         )}
-
-        <p className="mt-8 pb-4 text-center text-[11px] text-muted-foreground">
-          Preview page for the Vital Animations free pack ({quality}p). 480p = {`1.8MB`} total, 1080p = {`6.9MB`} total (9 clips).
-        </p>
       </div>
     </div>
   );

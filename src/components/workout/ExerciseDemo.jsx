@@ -71,9 +71,9 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const isVector = !!current && VECTOR_DEMOS.has(current.id);
   const vital = vitalDemoForExercise(exerciseName) || (current ? vitalDemoForExercise(current.name) : null);
   const vitalSrc = vital?.video || null;
-  // Self-shot demo (registry): our own clips outrank every stock source.
-  // alt=1 flips to the other-side take for unilateral exercises.
-  const selfEntry = videoEntryForExercise(exerciseName);
+  // Vital package demos are the primary source. Self-shot demos remain only as
+  // a fallback for older custom workouts that don't match a Vital exercise.
+  const selfEntry = vital ? null : videoEntryForExercise(exerciseName);
   const selfFile = selfEntry ? (alt === 1 && selfEntry.fileAlt ? selfEntry.fileAlt : selfEntry.file) : null;
   const selfPoster = selfEntry?.file ? selfEntry.file.replace('.webp', '-poster.png') : null;
 
@@ -202,7 +202,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
         <Tabs.Content value="demo" className="outline-none">
           <div
-            className={`relative rounded-2xl overflow-hidden bg-white/5 ${selfFile ? (selfEntry.wide ? (compact ? 'mx-auto aspect-[16/9] h-full max-h-[240px] w-auto' : 'aspect-[16/9] w-full') : (compact ? 'mx-auto aspect-[9/16] h-full max-h-[300px] w-auto' : 'mx-auto aspect-[9/16] w-full max-w-[340px]')) : isVector ? 'aspect-[10/11] w-full' : 'aspect-square w-full'}`}
+            className={`relative rounded-2xl overflow-hidden ${vitalSrc ? 'bg-[#F7F7F8] ring-1 ring-black/5' : 'bg-white/5'} ${selfFile ? (selfEntry.wide ? (compact ? 'mx-auto aspect-[16/9] h-full max-h-[240px] w-auto' : 'aspect-[16/9] w-full') : (compact ? 'mx-auto aspect-[9/16] h-full max-h-[300px] w-auto' : 'mx-auto aspect-[9/16] w-full max-w-[340px]')) : isVector ? 'aspect-[10/11] w-full' : 'aspect-square w-full'}`}
           >
             {selfFile ? (
               <>
@@ -231,7 +231,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
               <video
                 key={vitalSrc}
                 src={vitalSrc}
-                className="absolute inset-0 h-full w-full object-contain bg-[#141414]"
+                className="absolute inset-0 h-full w-full object-contain bg-[#F7F7F8]"
                 autoPlay
                 muted
                 loop

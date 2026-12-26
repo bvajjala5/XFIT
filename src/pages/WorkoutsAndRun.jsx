@@ -12,7 +12,6 @@ import { toast } from 'sonner';
 import { shareCustomWorkout } from '@/lib/workoutShareLink';
 import { track } from '@/lib/usageAnalytics';
 import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation';
-import { EXERCISE_VIDEOS } from '@/lib/exerciseVideos';
 import { VITAL_DEMOS } from '@/lib/vitalDemos';
 import { equipmentLabel } from '@/lib/equipment';
 import ExerciseDemo from '@/components/workout/ExerciseDemo';
@@ -23,9 +22,8 @@ import { localDateStr } from '@/lib/utils';
 const TYPES = ['All','hiit','strength','cardio','yoga','mobility'];
 const DIFFICULTIES = ['All','beginner','intermediate','advanced'];
 const MUSCLE_GROUPS = ['All','Chest','Back','Shoulders','Arms','Core','Legs','Glutes'];
-// Searchable exercise cards: our 50-exercise registry plus Vital's nine free-pack
-// demos (480p), so the bundled Vital clips can be previewed from the Exercises tab.
-const ALL_EXERCISES = [...EXERCISE_VIDEOS, ...VITAL_DEMOS];
+// Searchable exercise cards: full Vital Animations 480p package.
+const ALL_EXERCISES = [...VITAL_DEMOS];
 const exerciseEquipmentText = (entry) => entry.equipmentLabel
   || (entry.equipment?.length ? entry.equipment.map((id) => equipmentLabel(id)).join(' · ') : 'Bodyweight');
 
