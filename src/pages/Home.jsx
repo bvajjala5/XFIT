@@ -157,8 +157,7 @@ const DEFAULT_HOME_WIDGETS = [
   { id: 'w_links', type: 'quick_links' },
 ]
 
-const REQUIRED_WIDGET_TYPES = new Set(['today'])
-const isRequiredWidget = (w) => REQUIRED_WIDGET_TYPES.has(w?.type)
+const isRequiredWidget = (widget, widgets) => Array.isArray(widgets) && widgets.length > 0 && widgets[0]?.id === widget?.id
 
 const widgetDef = (type) => WIDGET_CATALOG.find((w) => w.type === type) || WIDGET_CATALOG[0]
 const widgetSize = (type) => widgetDef(type).size
@@ -169,12 +168,7 @@ function loadHomeWidgets() {
     const raw = JSON.parse(localStorage.getItem(HOME_WIDGETS_KEY) || 'null')
     if (Array.isArray(raw) && raw.length) {
       const cleaned = raw.filter((w) => w && typeof w.id === 'string' && WIDGET_CATALOG.some((c) => c.type === w.type))
-      if (cleaned.length) {
-        if (!cleaned.some((w) => isRequiredWidget(w))) {
-          cleaned.unshift({ id: 'w_today', type: 'today' })
-        }
-        return cleaned
-      }
+      if (cleaned.length) return cleaned
     }
   } catch { /* ignore */ }
   return DEFAULT_HOME_WIDGETS
@@ -256,7 +250,7 @@ export default function Home() {
   const [hiddenWorkoutIds, setHiddenWorkoutIds] = useState(loadHiddenWorkoutIds)
   const [dragId, setDragId] = useState(null)
   const [dragOverId, setDragOverId] = useState(null)
-  const dragRef = useRef({ id: null, pointerId: null, startX: 0, startY: 0, timer: null, active: false, moved: false, longPressed: false })
+  const dragRef = useRef({ id: null, pointerId: null, startX: 0, startY: 0, timer: null, active: false, moved: false, lifted: false })
   const suppressWidgetClickRef = useRef(false)
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
@@ -270,7 +264,7 @@ export default function Home() {
   const persistWidgets = (next) => { setHomeWidgets(next); saveHomeWidgets(next) }
   const removeWidget = (id) => {
     const target = homeWidgets.find((w) => w.id === id)
-    if (isRequiredWidget(target)) { setEditingWidgetId(null); return }
+    if (isRequiredWidget(target, homeWidgets)) { setEditingWidgetId(null); return }
     const next = homeWidgets.filter((w) => w.id !== id)
     persistWidgets(next)
     setEditingWidgetId(null)
@@ -572,31 +566,36 @@ export default function Home() {
 
   const beginWidgetPress = (e, id) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
-    const d = { id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, timer: null, active: false, moved: false, longPressed: false }
+    const d = { id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, timer: null, active: false, moved: false, lifted: false }
     d.timer = window.setTimeout(() => {
       const cur = dragRef.current
-      if (!cur || cur.id !== id || cur.moved || cur.active) return
-      cur.longPressed = true
-      openWidgetEditor(id)
+      if (!cur || cur.id !== id || cur.active) return
+      // Hold: lift card (haptic). Drag to reorder; release without moving to open edit menu.
+      cur.lifted = true
+      cur.active = true
+      setDragId(id)
+      void hapticImpactMedium()
     }, 420)
     dragRef.current = d
   }
   const moveWidgetPress = (e, id) => {
     const d = dragRef.current
-    if (!d || d.id !== id || d.longPressed) return
+    if (!d || d.id !== id) return
     const dx = e.clientX - d.startX
     const dy = e.clientY - d.startY
     if (!d.active) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+      // Quick drag (moved before hold timer fired).
       if (d.timer) { window.clearTimeout(d.timer); d.timer = null }
       d.moved = true
       d.active = true
       setDragId(id)
       void hapticImpactLight()
-      try { e.currentTarget?.setPointerCapture?.(e.pointerId) } catch {}
     }
     if (!d.active) return
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) d.moved = true
     e.preventDefault()
+    try { e.currentTarget?.setPointerCapture?.(e.pointerId) } catch {}
     const el = document.elementFromPoint(e.clientX, e.clientY)
     const over = el?.closest?.('[data-widget-id]')?.getAttribute('data-widget-id') || null
     if (over && over !== d.id) {
@@ -617,15 +616,24 @@ export default function Home() {
     const d = dragRef.current
     if (d?.timer) { window.clearTimeout(d.timer); d.timer = null }
     if (d?.id === id) {
-      if (d.active || d.moved || d.longPressed) {
+      if (d.active || d.moved || d.lifted) {
         suppressWidgetClickRef.current = true
         window.setTimeout(() => { suppressWidgetClickRef.current = false }, 0)
       }
+      const wasLiftOnly = d.lifted && !d.moved
+      const wasTap = !d.lifted && !d.active && !d.moved
       if (d.active) {
         setDragId(null)
         setDragOverId(null)
       }
-      dragRef.current = { id: null, pointerId: null, startX: 0, startY: 0, timer: null, active: false, moved: false, longPressed: false }
+      // Hold then release (no drag) opens the edit menu.
+      if (wasLiftOnly) openWidgetEditor(id)
+      // Simple tap in edit mode opens replace.
+      else if (wasTap && editMode) {
+        void hapticImpactLight()
+        setReplacingWidgetId(id)
+      }
+      dragRef.current = { id: null, pointerId: null, startX: 0, startY: 0, timer: null, active: false, moved: false, lifted: false }
     }
   }
 
@@ -717,7 +725,7 @@ export default function Home() {
         onPointerCancel={() => endWidgetPress(widget.id)}
       >
         <div className={`relative transition-transform duration-150 ${editMode && !isDragging ? 'animate-[wiggle_.34s_ease-in-out_infinite]' : ''} ${isDragging ? 'scale-[1.03] z-40 opacity-90 shadow-xl' : ''} ${isOver ? 'scale-[0.98] opacity-70' : ''}`}>
-          {editMode && !isRequiredWidget(widget) && (
+          {editMode && !isRequiredWidget(widget, homeWidgets) && (
             <button
               type="button"
               aria-label={`Remove ${widgetDef(type).label} widget`}
@@ -728,15 +736,7 @@ export default function Home() {
               <span className="text-sm font-bold leading-none">−</span>
             </button>
           )}
-          {editMode && (
-            <button
-              type="button"
-              aria-label={`Replace ${widgetDef(type).label} widget`}
-              className="absolute inset-0 z-20 rounded-3xl ring-2 ring-primary/15"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); void hapticImpactLight(); setReplacingWidgetId(widget.id) }}
-            />
-          )}
+          {editMode && <div className="pointer-events-none absolute inset-0 z-10 rounded-3xl ring-2 ring-primary/15" />}
           <div className={editMode ? 'pointer-events-none select-none' : ''}>
             {child}
           </div>
@@ -1024,7 +1024,7 @@ export default function Home() {
         const w = homeWidgets.find((x) => x.id === editingWidgetId)
         if (!w) return null
         const def = widgetDef(w.type)
-        const required = isRequiredWidget(w)
+        const required = isRequiredWidget(w, homeWidgets)
         return (
           <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
             <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setEditingWidgetId(null)} />

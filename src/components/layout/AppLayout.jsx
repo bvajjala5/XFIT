@@ -225,17 +225,23 @@ export default function AppLayout() {
         aria-current={isActive ? 'page' : undefined}
         data-active={isActive ? 'true' : undefined}
         data-tour-nav={path}
-        className="nav-tab">
+        className="nav-tab group">
         {isActive && (
           <motion.span
             layoutId="activeNavMobile"
-            className="absolute inset-0 rounded-full bg-primary/15"
-            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            className="absolute inset-x-1 inset-y-0.5 rounded-full bg-primary/14 ring-1 ring-primary/10"
+            transition={{ type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }}
             aria-hidden="true"
           />
         )}
-        <Icon fill={isActive ? 'currentColor' : 'none'} strokeWidth={isActive ? 1.9 : 2} aria-hidden="true" className="relative z-10" />
-        <span className="relative z-10">{label}</span>
+        <motion.span
+          className="relative z-10 flex flex-col items-center gap-[3px]"
+          whileTap={{ scale: 0.9 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+        >
+          <Icon fill={isActive ? 'currentColor' : 'none'} strokeWidth={isActive ? 1.9 : 2} aria-hidden="true" />
+          <span>{label}</span>
+        </motion.span>
       </Link>
     );
   };
