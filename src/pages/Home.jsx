@@ -199,6 +199,7 @@ function LongPressWorkoutRow({ children, onLongPress }) {
   const startRef = useRef({ x: 0, y: 0 })
   const clear = () => { if (timerRef.current) { window.clearTimeout(timerRef.current); timerRef.current = null } }
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- long-press gesture on list row
     <li
       className="relative rounded-2xl"
       onContextMenu={(e) => { if (onLongPress) e.preventDefault() }}
@@ -212,6 +213,7 @@ function LongPressWorkoutRow({ children, onLongPress }) {
       onPointerDown={(e) => {
         if (!onLongPress) return
         if (e.pointerType === 'mouse' && e.button !== 0) return
+        e.stopPropagation()
         movedRef.current = false
         firedRef.current = false
         startRef.current = { x: e.clientX, y: e.clientY }
@@ -226,14 +228,15 @@ function LongPressWorkoutRow({ children, onLongPress }) {
       }}
       onPointerMove={(e) => {
         if (!timerRef.current) return
+        e.stopPropagation()
         if (Math.abs(e.clientX - startRef.current.x) > 8 || Math.abs(e.clientY - startRef.current.y) > 8) {
           movedRef.current = true
           clear()
         }
       }}
-      onPointerUp={clear}
-      onPointerLeave={clear}
-      onPointerCancel={clear}
+      onPointerUp={(e) => { if (onLongPress) e.stopPropagation(); clear() }}
+      onPointerLeave={(e) => { if (onLongPress) e.stopPropagation(); clear() }}
+      onPointerCancel={(e) => { if (onLongPress) e.stopPropagation(); clear() }}
     >
       {children}
     </li>
