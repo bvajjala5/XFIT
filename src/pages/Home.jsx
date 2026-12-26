@@ -83,7 +83,7 @@ function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onSha
   const href = `/workouts/${workout.id}`
   return (
     <div>
-      <div className="flex min-h-[64px] items-center gap-1.5 rounded-2xl border border-border/60 bg-secondary/30 px-3 py-2.5 transition-colors duration-200 hover:bg-secondary/60">
+      <div className="flex min-h-[64px] items-center gap-1.5 rounded-2xl border border-border/60 bg-card px-3 py-2.5 transition-colors duration-200 hover:bg-secondary/60">
         <Link to={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
             <Play className="h-4 w-4 fill-current text-accent-ink" />
@@ -208,29 +208,32 @@ function SwipeableWorkoutRow({ children, onClear, onDelete, canDelete }) {
     }
     if (locked.current !== 'x') return
     e.preventDefault()
-    const next = Math.max(-96, Math.min(96, dx))
+    const next = Math.max(-88, Math.min(88, dx))
     setX(next)
   }
   const finish = () => {
     if (!dragging.current) return
     dragging.current = false
-    if (x <= -72) { setX(0); onClear?.() }
-    else if (x >= 72) { setX(0); onDelete?.() }
+    if (x <= -64) { setX(0); onClear?.() }
+    else if (x >= 64) { setX(0); onDelete?.() }
     else setX(0)
   }
 
+  const rightReveal = Math.max(0, x)
+  const leftReveal = Math.max(0, -x)
+
   return (
     <li className="relative overflow-hidden rounded-2xl">
-      <div className="absolute inset-0 flex items-stretch justify-between">
-        <div className={`flex w-24 items-center justify-center rounded-l-2xl ${canDelete ? 'bg-red-500/15 text-red-500' : 'bg-secondary text-muted-foreground'}`}>
-          <span className="flex items-center gap-1 text-[11px] font-semibold"><Trash2 className="h-3.5 w-3.5" />{canDelete ? 'Delete' : 'Hide'}</span>
+      <div className="absolute inset-0 flex items-stretch justify-between pointer-events-none" aria-hidden="true">
+        <div className={`flex w-20 items-center justify-center rounded-2xl transition-opacity ${canDelete ? 'bg-red-500/12 text-red-500' : 'bg-secondary/70 text-muted-foreground'}`} style={{ opacity: rightReveal > 8 ? 1 : 0 }}>
+          <Trash2 className="h-4 w-4" />
         </div>
-        <div className="flex w-24 items-center justify-center rounded-r-2xl bg-secondary text-muted-foreground">
-          <span className="flex items-center gap-1 text-[11px] font-semibold"><X className="h-3.5 w-3.5" />Clear</span>
+        <div className="flex w-20 items-center justify-center rounded-2xl bg-secondary/80 text-muted-foreground transition-opacity" style={{ opacity: leftReveal > 8 ? 1 : 0 }}>
+          <X className="h-4 w-4" />
         </div>
       </div>
       <div
-        className="relative transition-transform duration-200"
+        className="relative transition-transform duration-200 ease-out"
         style={{ transform: `translateX(${x}px)`, touchAction: 'pan-y' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -682,7 +685,6 @@ export default function Home() {
             <h2 className="font-semibold">Start a workout</h2>
             <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
           </div>
-          <p className="px-5 pb-1 text-[10px] text-muted-foreground">Swipe left to clear, swipe right to delete.</p>
           <ul className="space-y-2 px-3 pb-3 pt-1">
             {visibleRecommended && (
               <SwipeableWorkoutRow onClear={() => hideWorkoutFromHome(visibleRecommended.id)} onDelete={() => hideWorkoutFromHome(visibleRecommended.id)} canDelete={false}>
