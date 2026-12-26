@@ -361,7 +361,7 @@ export default function Home() {
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
-      <DailyCheckIn userId={user?.uid} guided={!tourCompleted()} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => setCheckinDoneToday(true)} />
+      <DailyCheckIn userId={user?.uid} guided={!tourCompleted()} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => { setCheckinDoneToday(true); window.dispatchEvent(new Event('xfit-checkin-completed')) }} />
       {currentPopup === null && !showOnboarding && (
         <GuidedTour onClose={() => setCurrentPopup(computeNextPopup('checkin', user?.uid))} />
       )}

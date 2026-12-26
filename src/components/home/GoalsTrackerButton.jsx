@@ -109,7 +109,7 @@ export default function GoalsTrackerButton({ logs }) {
   const todayStr = localDateStr()
   // Daily inputs live in other collections/keys. Aggregate them locally into
   // buckets for the goal rules; none of these values are sent to Uttar AI.
-  const { data: daily = {} } = useQuery({
+  const { data: daily = {}, refetch: refetchDaily } = useQuery({
     queryKey: ['goal-context', uid, todayStr],
     queryFn: async () => {
       const [checkinSnap, healthSnap, mealSnap, scheduleSnap, aiWorkoutSnap] = await Promise.all([
@@ -205,6 +205,11 @@ export default function GoalsTrackerButton({ logs }) {
       window.removeEventListener('storage', onChange)
     }
   }, [reload])
+  useEffect(() => {
+    const onCheckin = () => { void refetchDaily() }
+    window.addEventListener('xfit-checkin-completed', onCheckin)
+    return () => window.removeEventListener('xfit-checkin-completed', onCheckin)
+  }, [refetchDaily])
 
   const persist = async (next, okMsg) => {
     reqIdRef.current += 1 // drop any in-flight load so it can't revert this save
