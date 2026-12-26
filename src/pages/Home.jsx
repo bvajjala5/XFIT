@@ -84,7 +84,7 @@ function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onSha
   return (
     <div>
       <div className="flex min-h-[64px] items-center gap-1.5 rounded-2xl border border-border/60 bg-card px-3 py-2.5 transition-colors duration-200 hover:bg-secondary/60">
-        <Link to={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        <Link to={href} onClick={() => hapticImpactLight()} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
             <Play className="h-4 w-4 fill-current text-accent-ink" />
           </span>
@@ -109,7 +109,7 @@ function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onSha
         {onShare && (
           <button
             type="button"
-            onClick={() => onShare(workout)}
+            onClick={() => { void hapticImpactLight(); onShare(workout) }}
             disabled={sharing}
             aria-label={`Share ${title}`}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-accent-ink disabled:opacity-50"
@@ -119,6 +119,7 @@ function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onSha
         )}
         <Link
           to={href}
+          onClick={() => hapticImpactLight()}
           aria-label={`Start ${title}`}
           className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/60 bg-card px-3 py-1.5 text-xs font-bold text-accent-ink transition-transform duration-200 hover:bg-secondary active:scale-95"
         >
@@ -192,22 +193,37 @@ function saveHiddenWorkoutIds(ids) {
 }
 
 function SwipeableWorkoutRow({ children, onClear, onDelete, canDelete }) {
-  const [x, setX] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const [reveal, setReveal] = useState(0) // -1 left, 0 none, 1 right (for indicator only)
   const startX = useRef(0)
   const startY = useRef(0)
-  const dragging = useRef(false)
+  const xRef = useRef(0)
+  const draggingRef = useRef(false)
   const locked = useRef(null)
+  const rowRef = useRef(null)
+
+  const applyX = (next, animate = false) => {
+    xRef.current = next
+    const el = rowRef.current
+    if (!el) return
+    el.style.transition = animate ? 'transform 200ms ease-out' : 'none'
+    el.style.transform = `translateX(${next}px)`
+    // update reveal indicator state sparingly
+    const dir = next <= -8 ? -1 : next >= 8 ? 1 : 0
+    setReveal((prev) => (prev === dir ? prev : dir))
+  }
 
   const onPointerDown = (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     startX.current = e.clientX
     startY.current = e.clientY
-    dragging.current = true
+    draggingRef.current = true
     locked.current = null
+    setDragging(true)
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   const onPointerMove = (e) => {
-    if (!dragging.current) return
+    if (!draggingRef.current) return
     const dx = e.clientX - startX.current
     const dy = e.clientY - startY.current
     if (!locked.current) {
@@ -216,33 +232,45 @@ function SwipeableWorkoutRow({ children, onClear, onDelete, canDelete }) {
     }
     if (locked.current !== 'x') return
     e.preventDefault()
-    const next = Math.max(-88, Math.min(88, dx))
-    setX(next)
+    let next = dx
+    // Don't allow right-swipe (delete) for workouts the user didn't make.
+    if (!canDelete && next > 0) next = next * 0.18
+    const maxRight = canDelete ? 88 : 18
+    next = Math.max(-88, Math.min(maxRight, next))
+    applyX(next, false)
   }
   const finish = () => {
-    if (!dragging.current) return
-    dragging.current = false
-    if (x <= -64) { setX(0); onClear?.() }
-    else if (x >= 64) { setX(0); onDelete?.() }
-    else setX(0)
+    if (!draggingRef.current) return
+    draggingRef.current = false
+    setDragging(false)
+    const current = xRef.current
+    if (current <= -64) {
+      applyX(0, true)
+      void hapticImpactLight()
+      onClear?.()
+    } else if (canDelete && current >= 64) {
+      applyX(0, true)
+      void hapticImpactLight()
+      onDelete?.()
+    } else {
+      applyX(0, true)
+    }
   }
-
-  const rightReveal = Math.max(0, x)
-  const leftReveal = Math.max(0, -x)
 
   return (
     <li className="relative overflow-hidden rounded-2xl">
       <div className="absolute inset-0 flex items-stretch justify-between pointer-events-none" aria-hidden="true">
-        <div className={`flex w-20 items-center justify-center rounded-2xl transition-opacity ${canDelete ? 'bg-red-500/12 text-red-500' : 'bg-secondary/70 text-muted-foreground'}`} style={{ opacity: rightReveal > 8 ? 1 : 0 }}>
+        <div className={`flex w-20 items-center justify-center rounded-2xl transition-colors ${canDelete ? 'bg-red-500/10 text-red-400' : 'bg-transparent'}`} style={{ opacity: canDelete && reveal === 1 ? 1 : 0 }}>
           <Trash2 className="h-4 w-4" />
         </div>
-        <div className="flex w-20 items-center justify-center rounded-2xl bg-secondary/80 text-muted-foreground transition-opacity" style={{ opacity: leftReveal > 8 ? 1 : 0 }}>
+        <div className={`flex w-20 items-center justify-center rounded-2xl transition-colors ${reveal === -1 ? 'bg-secondary text-foreground' : 'bg-secondary/70 text-muted-foreground'}`} style={{ opacity: reveal === -1 ? 1 : 0 }}>
           <X className="h-4 w-4" />
         </div>
       </div>
       <div
-        className="relative transition-transform duration-200 ease-out"
-        style={{ transform: `translateX(${x}px)`, touchAction: 'pan-y' }}
+        ref={rowRef}
+        className="relative"
+        style={{ transform: 'translateX(0px)', touchAction: 'pan-y', willChange: dragging ? 'transform' : undefined }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={finish}
@@ -313,6 +341,7 @@ export default function Home() {
     setEditingWidgetId(id)
   }
   const hideWorkoutFromHome = (id) => {
+    void hapticImpactLight()
     const next = [...new Set([...hiddenWorkoutIds, id])]
     setHiddenWorkoutIds(next)
     saveHiddenWorkoutIds(next)
@@ -321,6 +350,7 @@ export default function Home() {
   const deleteWorkoutFromHome = async (w) => {
     if (!user?.uid || !w?.id) return
     if (!w.isCustom) { hideWorkoutFromHome(w.id); return }
+    void hapticImpactLight()
     try {
       await deleteDoc(doc(db, 'users', user.uid, 'customWorkouts', w.id))
       toast.success('Workout deleted')
@@ -773,13 +803,13 @@ export default function Home() {
             {!hasAnyPlan && !todayLogged && <Link to="/plan" onClick={() => hapticImpactLight()} className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
           </div>
           {scheduled && !todayLogged && (
-            <Link to={scheduledLink} aria-label={`Start ${scheduled.workout_title}`}
+            <Link to={scheduledLink} onClick={() => hapticImpactLight()} aria-label={`Start ${scheduled.workout_title}`}
               className="w-11 h-11 rounded-full primary-gradient flex items-center justify-center shrink-0 active:scale-95 transition-transform">
               <Play className="w-4 h-4 text-primary-foreground fill-current" />
             </Link>
           )}
           <div className="relative shrink-0">
-            <button data-tour="checkin" onClick={() => setManualCheckin(true)}
+            <button data-tour="checkin" onClick={() => { void hapticImpactLight(); setManualCheckin(true) }}
               className="flex items-center gap-2 rounded-full border border-transparent px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:border-primary/30 hover:bg-secondary/40 hover:text-accent-ink min-h-[44px]">
               <ClipboardCheck className={`w-5 h-5 ${checkinDoneToday ? 'text-green-500' : ''}`} aria-hidden="true" /> <span className={checkinDoneToday ? 'text-green-500 font-semibold' : ''}>Check-in</span>
             </button>
@@ -852,7 +882,7 @@ export default function Home() {
           </div>
           <ul className="space-y-2 px-3 pb-3 pt-1">
             {visibleRecommended && (
-              <SwipeableWorkoutRow onClear={() => hideWorkoutFromHome(visibleRecommended.id)} onDelete={() => hideWorkoutFromHome(visibleRecommended.id)} canDelete={false}>
+              <SwipeableWorkoutRow onClear={() => hideWorkoutFromHome(visibleRecommended.id)} canDelete={false}>
                 <StartWorkoutRow
                   workout={visibleRecommended}
                   suggested
