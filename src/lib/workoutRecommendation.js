@@ -77,10 +77,10 @@ function equipmentTokensFromText(text) {
  * Empty set = bodyweight (always doable).
  */
 export function exerciseEquipmentTags(exercise) {
-  const entry = videoEntryForExercise(exercise?.name)
-  if (entry) return new Set(entry.equipment)
   const vital = vitalDemoForExercise(exercise?.name)
   if (vital) return new Set(vital.equipmentIds)
+  const entry = videoEntryForExercise(exercise?.name)
+  if (entry) return new Set(entry.equipment)
   return equipmentTokensFromText(exercise?.equipment)
 }
 

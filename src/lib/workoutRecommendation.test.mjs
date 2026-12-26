@@ -102,10 +102,13 @@ test('subset rule: fully-owned beats one-missing-piece beats incompatible', () =
     type: 'strength',
     difficulty: 'intermediate',
     duration: 45,
-    exercises: [{ name: 'Barbell Back Squat' }, { name: 'Barbell Bench Press' }],
+    exercises: [
+      { name: 'Custom Squat', equipment: 'Barbell, power rack' },
+      { name: 'Custom Pull', equipment: 'Barbell, pull-up bar' },
+    ],
   }
   const base = { fitness_goal: 'build_muscle', experience_level: 'intermediate', session_minutes: 45 }
-  const full = scoreWorkout(workout, { profile: { ...base, equipment_access: ['barbell', 'power_rack', 'bench'] } })
+  const full = scoreWorkout(workout, { profile: { ...base, equipment_access: ['barbell', 'power_rack', 'pull_up_bar'] } })
   const swap = scoreWorkout(workout, { profile: { ...base, equipment_access: ['barbell', 'power_rack'] } })
   const lacking = scoreWorkout(workout, { profile: { ...base, equipment_access: ['dumbbells'] } })
   const none = scoreWorkout(workout, { profile: { ...base, equipment_access: ['none'] } })

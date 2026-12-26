@@ -18,6 +18,7 @@ export default function Terms() {
         <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">5. Community Content</h2><p>The Community feed shows workouts that users have chosen to share. There is zero tolerance for objectionable content. Do not share content that is unlawful, hateful, harassing, sexually explicit, violent, or otherwise offensive. You keep ownership of your workouts and give us permission to display shared workouts in the app. We may remove shared content and suspend accounts that break these rules. To report a shared workout or user, use the flag icon on the workout or email bhanu.charan.vajjala@gmail.com.</p></section>
         <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">6. Copyright</h2><p>We respect intellectual property rights. To report content you believe infringes your copyright, follow the notice steps in our Privacy Policy and email bhanu.charan.vajjala@gmail.com.</p></section>
         <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">7. Contact</h2><p>Questions? Email us at bhanu.charan.vajjala@gmail.com</p></section>
+        <section className="space-y-2"><h2 className="text-base font-semibold text-foreground">8. Third-party content</h2><p>Exercise animation demos in Uttar Fitness are provided by <a href="https://vitalanimations.com" target="_blank" rel="noopener noreferrer" className="underline text-foreground/80">Vital Animations</a> and used under license.</p></section>
       </main>
     </div>
   );

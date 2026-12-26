@@ -20,7 +20,6 @@ import {
 import Badges from '@/components/shared/Badges';
 import GoalsCard from '@/components/stats/GoalsCard';
 import StatsInsight from '@/components/stats/StatsInsight';
-import MuscleBodyMap from '@/components/stats/MuscleBodyMap';
 
 const TYPE_COLORS = {
   strength: '#60a5fa', hiit: '#f87171', cardio: '#4ade80',
@@ -241,9 +240,6 @@ export default function Stats({ embedded = false } = {}) {
           </div>
         </div>
       )}
-
-      {/* Muscle body map */}
-      <MuscleBodyMap logs={rangeLogs} rangeLabel={rangeLabel} />
 
       {/* Recent workouts */}
       {rangeLogs.slice(0,5).length > 0 && (

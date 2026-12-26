@@ -15,6 +15,7 @@ import { callAI } from '@/lib/ai'
 import { parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
 import { track } from '@/lib/usageAnalytics'
+import { VITAL_DEMOS } from '@/lib/vitalDemos'
 
 const EXAMPLE_PROMPTS = [
   '20 minute full body HIIT — no equipment, beginner friendly',
@@ -55,6 +56,7 @@ export default function CustomWorkoutBuilder() {
       if (Array.isArray(userData?.preferred_types) && userData.preferred_types.length) personalization.push(`Preferred training: ${userData.preferred_types.join(', ')}`)
       if (userData?.session_minutes) personalization.push(`Preferred session length: ${userData.session_minutes} minutes`)
       if (userData?.training_days) personalization.push(`Trains ${userData.training_days} days per week`)
+      const allowedExercises = VITAL_DEMOS.map((d) => d.name).join(', ');
       const systemPrompt = `You are a personal trainer AI that creates structured workouts.
 Given a workout description, respond ONLY with valid JSON (no markdown fences, no extra text) in this exact shape:
 {
@@ -87,6 +89,8 @@ Rules:
 - reps: can be a number string like "12" or a range like "8-12" or "To failure"
 - Include 5-15 exercises appropriate to the description
 - Be realistic with timing and difficulty
+- IMPORTANT: Use ONLY exercise names from this allowed list (pick the closest match by equipment/goal). Do not invent other exercise names.
+Allowed exercises: ${allowedExercises}
 Personalize for this person (use their equipment for every exercise choice; offer bodyweight swaps only when an exercise needs gear they do not have):
 ${personalization.join('\n')}`
       const text = await callAI({ system: systemPrompt, messages: [{ role: 'user', content: prompt }], maxTokens: 1500, allowMock: false, mode: 'builder' })

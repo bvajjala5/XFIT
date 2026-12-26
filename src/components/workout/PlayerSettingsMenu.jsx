@@ -96,7 +96,7 @@ export default function PlayerSettingsMenu({
             <SettingRow
               icon={showMedia ? Eye : EyeOff}
               title="Exercise demo"
-              detail={showMedia ? 'Demo and body map visible' : 'Demo and body map hidden'}
+              detail={showMedia ? 'Exercise demo visible' : 'Exercise demo hidden'}
               onClick={onToggleMedia}
               pressed={showMedia}
               trailing={<StatePill active={showMedia} />}
