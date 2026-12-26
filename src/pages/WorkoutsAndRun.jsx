@@ -51,6 +51,7 @@ export default function WorkoutsAndRun() {
   const [searchMode, setSearchMode] = useState('workouts');
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [showGearWorkouts, setShowGearWorkouts] = useState(false);
+  const [gearWarningHidden, setGearWarningHidden] = useState(false);
   const [showGearExercises, setShowGearExercises] = useState(false);
 
   const { data: workouts = [], isLoading: workoutsLoading } = useQuery({
@@ -560,22 +561,6 @@ export default function WorkoutsAndRun() {
           {/* Workout grid */}
           {searchMode === 'workouts' && !isLoading && (
             <>
-              {gearFiltered.length > 0 && (
-                <div role="note" className="space-y-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-                  <p className="flex items-start gap-2 leading-relaxed">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{gearFilteredWarning}</span>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowGearWorkouts((value) => !value)}
-                    aria-expanded={showGearWorkouts}
-                    className="soft-button min-h-[36px] border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
-                  >
-                    {showGearWorkouts ? 'Hide workouts needing equipment' : `View more workouts (${gearFiltered.length})`}
-                  </button>
-                </div>
-              )}
               {visibleFiltered.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
@@ -597,6 +582,43 @@ export default function WorkoutsAndRun() {
                       />
                     );
                   })}
+                </div>
+              )}
+
+              {gearFiltered.length > 0 && (
+                <div className="space-y-2 rounded-2xl border border-border/50 bg-secondary/20 p-3">
+                  {!gearWarningHidden && (
+                    <div className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                      <span className="min-w-0 flex-1">{gearFilteredWarning}</span>
+                      <button
+                        type="button"
+                        onClick={() => setGearWarningHidden(true)}
+                        aria-label="Hide equipment note"
+                        className="shrink-0 rounded-lg p-1 text-muted-foreground/70 hover:bg-secondary/60 hover:text-foreground"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowGearWorkouts((value) => !value)}
+                      aria-expanded={showGearWorkouts}
+                      className="soft-button min-h-[36px] px-3 text-[11px] font-semibold"
+                    >
+                      {showGearWorkouts ? 'Hide workouts needing equipment' : `View more workouts (${gearFiltered.length})`}
+                    </button>
+                    {gearWarningHidden && (
+                      <button
+                        type="button"
+                        onClick={() => setGearWarningHidden(false)}
+                        className="text-[11px] text-muted-foreground underline underline-offset-2"
+                      >
+                        Show note
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </>
