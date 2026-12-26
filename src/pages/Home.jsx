@@ -1,13 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/AuthContext'
-import { useQuery } from '@tanstack/react-query'
-import { collection, getDocs } from 'firebase/firestore/lite'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { collection, getDocs, doc, deleteDoc } from 'firebase/firestore/lite'
 import { db } from '@/lib/firestore'
 import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/lib/utils'
 import { getHomeWeeklyTargets, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
-import { Sparkles, ChevronRight, Play, Circle, CheckCircle2, ClipboardCheck, Zap, Share2, CalendarDays, AlertTriangle } from 'lucide-react'
+import { Sparkles, ChevronRight, Play, Circle, CheckCircle2, ClipboardCheck, Zap, Share2, CalendarDays, AlertTriangle, Clock } from 'lucide-react'
 import TermsModal from '@/components/shared/TermsModal'
 import WeeklyRecap from '@/components/shared/WeeklyRecap'
 import NotificationSetup from '@/components/shared/NotificationSetup'
@@ -29,7 +29,8 @@ import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommend
 import { equipmentCardNote, workoutEquipmentStatus } from '@/lib/workoutPersonalization'
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
-import { hapticImpactLight } from '@/lib/nativeApp'
+import { hapticImpactLight, hapticImpactMedium } from '@/lib/nativeApp'
+import { Footprints, Flame, Heart as HeartIcon, Moon, Droplets, Route, Plus, X, Trash2, RefreshCw } from 'lucide-react'
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -81,7 +82,7 @@ function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onSha
   const title = workout?.title || workout?.name || 'Workout'
   const href = `/workouts/${workout.id}`
   return (
-    <li>
+    <div>
       <div className="flex min-h-[64px] items-center gap-1.5 rounded-2xl border border-border/60 bg-secondary/30 px-3 py-2.5 transition-colors duration-200 hover:bg-secondary/60">
         <Link to={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
@@ -124,6 +125,120 @@ function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onSha
           Start <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>
+    </div>
+  )
+}
+
+const HOME_WIDGETS_KEY = 'xfit_home_widgets_v1'
+const HOME_HIDDEN_WORKOUTS_KEY = 'xfit_home_hidden_workouts_v1'
+
+const WIDGET_CATALOG = [
+  { type: 'today', label: 'Today', size: 'full', desc: 'Today status and check-in' },
+  { type: 'this_week', label: 'This Week', size: 'full', desc: 'Workouts, minutes, calories' },
+  { type: 'coach', label: 'Daily Coach', size: 'full', desc: 'Your daily focus and guidance' },
+  { type: 'start_workout', label: 'Start a Workout', size: 'full', desc: 'Suggested and custom workouts' },
+  { type: 'quick_links', label: 'Quick Links', size: 'full', desc: 'Plan, Ask AI, Run' },
+  { type: 'metric_steps', label: 'Steps', size: 'small', desc: 'Today’s steps' },
+  { type: 'metric_calories', label: 'Active Calories', size: 'small', desc: 'Calories burned today' },
+  { type: 'metric_heart', label: 'Heart Rate', size: 'small', desc: 'Latest heart rate' },
+  { type: 'metric_sleep', label: 'Sleep', size: 'small', desc: 'Last night’s sleep' },
+  { type: 'metric_water', label: 'Water', size: 'small', desc: 'Water logged today' },
+  { type: 'metric_distance', label: 'Distance', size: 'small', desc: 'Distance today' },
+  { type: 'streak', label: 'Streak', size: 'half', desc: 'Your current streak' },
+  { type: 'weekly_minutes', label: 'Weekly Minutes', size: 'half', desc: 'Minutes this week' },
+]
+
+const DEFAULT_HOME_WIDGETS = [
+  { id: 'w_today', type: 'today' },
+  { id: 'w_week', type: 'this_week' },
+  { id: 'w_coach', type: 'coach' },
+  { id: 'w_start', type: 'start_workout' },
+  { id: 'w_links', type: 'quick_links' },
+]
+
+const widgetDef = (type) => WIDGET_CATALOG.find((w) => w.type === type) || WIDGET_CATALOG[0]
+const widgetSize = (type) => widgetDef(type).size
+const WIDGET_SPAN = { full: 'col-span-2', half: 'col-span-1', small: 'col-span-1' }
+
+function loadHomeWidgets() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HOME_WIDGETS_KEY) || 'null')
+    if (Array.isArray(raw) && raw.length) {
+      const cleaned = raw.filter((w) => w && typeof w.id === 'string' && WIDGET_CATALOG.some((c) => c.type === w.type))
+      if (cleaned.length) return cleaned
+    }
+  } catch { /* ignore */ }
+  return DEFAULT_HOME_WIDGETS
+}
+function saveHomeWidgets(items) {
+  try { localStorage.setItem(HOME_WIDGETS_KEY, JSON.stringify(items)) } catch { /* ignore */ }
+}
+function loadHiddenWorkoutIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HOME_HIDDEN_WORKOUTS_KEY) || '[]')
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : []
+  } catch { return [] }
+}
+function saveHiddenWorkoutIds(ids) {
+  try { localStorage.setItem(HOME_HIDDEN_WORKOUTS_KEY, JSON.stringify(ids)) } catch { /* ignore */ }
+}
+
+function SwipeableWorkoutRow({ children, onClear, onDelete, canDelete }) {
+  const [x, setX] = useState(0)
+  const startX = useRef(0)
+  const startY = useRef(0)
+  const dragging = useRef(false)
+  const locked = useRef(null)
+
+  const onPointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    startX.current = e.clientX
+    startY.current = e.clientY
+    dragging.current = true
+    locked.current = null
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+  const onPointerMove = (e) => {
+    if (!dragging.current) return
+    const dx = e.clientX - startX.current
+    const dy = e.clientY - startY.current
+    if (!locked.current) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
+      locked.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+    }
+    if (locked.current !== 'x') return
+    e.preventDefault()
+    const next = Math.max(-96, Math.min(96, dx))
+    setX(next)
+  }
+  const finish = () => {
+    if (!dragging.current) return
+    dragging.current = false
+    if (x <= -72) { setX(0); onClear?.() }
+    else if (x >= 72) { setX(0); onDelete?.() }
+    else setX(0)
+  }
+
+  return (
+    <li className="relative overflow-hidden rounded-2xl">
+      <div className="absolute inset-0 flex items-stretch justify-between">
+        <div className={`flex w-24 items-center justify-center rounded-l-2xl ${canDelete ? 'bg-red-500/15 text-red-500' : 'bg-secondary text-muted-foreground'}`}>
+          <span className="flex items-center gap-1 text-[11px] font-semibold"><Trash2 className="h-3.5 w-3.5" />{canDelete ? 'Delete' : 'Hide'}</span>
+        </div>
+        <div className="flex w-24 items-center justify-center rounded-r-2xl bg-secondary text-muted-foreground">
+          <span className="flex items-center gap-1 text-[11px] font-semibold"><X className="h-3.5 w-3.5" />Clear</span>
+        </div>
+      </div>
+      <div
+        className="relative transition-transform duration-200"
+        style={{ transform: `translateX(${x}px)`, touchAction: 'pan-y' }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={finish}
+        onPointerCancel={finish}
+      >
+        {children}
+      </div>
     </li>
   )
 }
@@ -133,6 +248,11 @@ export default function Home() {
   const openAI = useUttarAI()
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [sharingId, setSharingId] = useState(null)
+  const homeWidgetSeq = useRef(0)
+  const [homeWidgets, setHomeWidgets] = useState(loadHomeWidgets)
+  const [editingWidgetId, setEditingWidgetId] = useState(null)
+  const [replacingWidgetId, setReplacingWidgetId] = useState(null)
+  const [hiddenWorkoutIds, setHiddenWorkoutIds] = useState(loadHiddenWorkoutIds)
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
   // Green check-in icon once today's check-in is saved (or was saved earlier).
@@ -140,6 +260,52 @@ export default function Home() {
     try { return localStorage.getItem('xfit_checkin_done_date') === localDateStr() } catch { return false }
   })
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const persistWidgets = (next) => { setHomeWidgets(next); saveHomeWidgets(next) }
+  const removeWidget = (id) => {
+    const next = homeWidgets.filter((w) => w.id !== id)
+    persistWidgets(next)
+    setEditingWidgetId(null)
+  }
+  const replaceWidget = (id, type) => {
+    const next = homeWidgets.map((w) => w.id === id ? { ...w, type } : w)
+    persistWidgets(next)
+    setReplacingWidgetId(null)
+    setEditingWidgetId(null)
+  }
+  const addWidget = (type) => {
+    homeWidgetSeq.current += 1
+    const id = `w_${type}_${homeWidgetSeq.current}`
+    persistWidgets([...homeWidgets, { id, type }])
+    setReplacingWidgetId(null)
+    setEditingWidgetId(null)
+  }
+  const openWidgetEditor = (id) => {
+    void hapticImpactMedium()
+    setEditingWidgetId(id)
+  }
+  const hideWorkoutFromHome = (id) => {
+    const next = [...new Set([...hiddenWorkoutIds, id])]
+    setHiddenWorkoutIds(next)
+    saveHiddenWorkoutIds(next)
+    toast.success('Cleared from Home')
+  }
+  const deleteWorkoutFromHome = async (w) => {
+    if (!user?.uid || !w?.id) return
+    if (!w.isCustom) { hideWorkoutFromHome(w.id); return }
+    try {
+      await deleteDoc(doc(db, 'users', user.uid, 'customWorkouts', w.id))
+      toast.success('Workout deleted')
+      const next = hiddenWorkoutIds.filter((x) => x !== w.id)
+      setHiddenWorkoutIds(next); saveHiddenWorkoutIds(next)
+      queryClient.invalidateQueries({ queryKey: ['custom-workouts', user.uid] })
+      queryClient.invalidateQueries({ queryKey: ['schedule', user.uid] })
+    } catch (e) {
+      console.error(e)
+      toast.error('Could not delete workout')
+    }
+  }
 
   // Stamp the shown-date as soon as the auto check-in opens (once-a-day guard).
   useEffect(() => {
@@ -260,6 +426,19 @@ export default function Home() {
     enabled: !!user,
   })
 
+  const todayKey = localDateStr()
+  const { data: todayHealth = {} } = useQuery({
+    queryKey: ['home-health', user?.uid, todayKey],
+    queryFn: async () => {
+      if (!user) return {}
+      const { doc, getDoc } = await import('firebase/firestore/lite')
+      const snap = await getDoc(doc(db, 'users', user.uid, 'healthLogs', todayKey))
+      return snap.exists() ? snap.data() : {}
+    },
+    enabled: !!user,
+    staleTime: 60_000,
+  })
+
   const [now, setNow] = useState(() => Date.now())
 
   // Keep "This week" tied to the local calendar even if the page stays open
@@ -358,6 +537,227 @@ export default function Home() {
     : 'Your day is ready when you are.'
   const scheduledWarning = scheduledWorkout ? workoutEquipmentStatus(scheduledWorkout, userDoc) : null
 
+  const metricValue = (type) => {
+    switch (type) {
+      case 'metric_steps': return { label: 'Steps', value: fmt(Number(todayHealth.steps) || 0), icon: Footprints, color: 'text-blue-400' }
+      case 'metric_calories': return { label: 'Active cal', value: fmt(Number(todayHealth.calories_burned) || 0), icon: Flame, color: 'text-orange-400' }
+      case 'metric_heart': return { label: 'Heart rate', value: todayHealth.heart_rate_current ? `${Number(todayHealth.heart_rate_current)}` : '—', icon: HeartIcon, color: 'text-red-400', suffix: todayHealth.heart_rate_current ? 'bpm' : '' }
+      case 'metric_sleep': return { label: 'Sleep', value: todayHealth.sleep_duration_hours ? `${Number(todayHealth.sleep_duration_hours).toFixed(1)}` : '—', icon: Moon, color: 'text-indigo-400', suffix: todayHealth.sleep_duration_hours ? 'hrs' : '' }
+      case 'metric_water': {
+        let water = 0
+        try { water = Number(localStorage.getItem(`xfit_water_${todayStr}`)) || 0 } catch {}
+        return { label: 'Water', value: `${water}`, icon: Droplets, color: 'text-cyan-400', suffix: 'glasses' }
+      }
+      case 'metric_distance': return { label: 'Distance', value: todayHealth.distance_km ? `${Number(todayHealth.distance_km).toFixed(1)}` : '—', icon: Route, color: 'text-green-400', suffix: todayHealth.distance_km ? 'km' : '' }
+      default: return null
+    }
+  }
+
+  const visibleStartCustom = startCustom.filter(({ workout: w }) => !hiddenWorkoutIds.includes(w.id))
+  const visibleRecommended = recommended && !hiddenWorkoutIds.includes(recommended.id) ? recommended : null
+
+  const renderWidget = (widget) => {
+    const type = widget.type
+    const commonWrap = (child, extra = '') => (
+      <div key={widget.id} className={`${WIDGET_SPAN[widgetSize(type)]} ${extra}`}>
+        <div className="relative group" onPointerDown={() => {}} >
+          <button
+            type="button"
+            aria-label={`Edit ${widgetDef(type).label} widget`}
+            className="absolute right-2 top-2 z-20 hidden h-8 w-8 items-center justify-center rounded-full bg-background/80 text-muted-foreground shadow-sm ring-1 ring-border/60 group-hover:flex"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); openWidgetEditor(widget.id) }}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+          </button>
+          <div
+            onPointerDown={(e) => {
+              const t = e.currentTarget
+              const timer = window.setTimeout(() => { void hapticImpactMedium(); setEditingWidgetId(widget.id) }, 420)
+              const clear = () => { window.clearTimeout(timer); t.removeEventListener('pointerup', clear); t.removeEventListener('pointerleave', clear); t.removeEventListener('pointercancel', clear); t.removeEventListener('pointermove', moved) }
+              const moved = (ev) => { if (Math.abs(ev.clientX - e.clientX) > 8 || Math.abs(ev.clientY - e.clientY) > 8) clear() }
+              t.addEventListener('pointerup', clear)
+              t.addEventListener('pointerleave', clear)
+              t.addEventListener('pointercancel', clear)
+              t.addEventListener('pointermove', moved)
+            }}
+          >
+            {child}
+          </div>
+        </div>
+      </div>
+    )
+
+    if (type === 'today') {
+      return commonWrap(
+        <section className={`${cardCls} px-5 py-4 flex items-center gap-3`}>
+          {todayLogged
+            ? <CheckCircle2 className="w-6 h-6 text-green-400 shrink-0" />
+            : <Circle className="w-6 h-6 text-muted-foreground shrink-0" />}
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold">Today</p>
+            <p className="text-sm text-muted-foreground leading-snug">{todayText}</p>
+            {!todayLogged && scheduledWarning?.missingLabels?.length > 0 && (
+              <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{equipmentCardNote(scheduledWarning.missingLabels)}</span>
+              </p>
+            )}
+            {!hasAnyPlan && !todayLogged && <Link to="/plan" onClick={() => hapticImpactLight()} className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
+          </div>
+          {scheduled && !todayLogged && (
+            <Link to={scheduledLink} aria-label={`Start ${scheduled.workout_title}`}
+              className="w-11 h-11 rounded-full primary-gradient flex items-center justify-center shrink-0 active:scale-95 transition-transform">
+              <Play className="w-4 h-4 text-primary-foreground fill-current" />
+            </Link>
+          )}
+          <div className="relative shrink-0">
+            <button data-tour="checkin" onClick={() => setManualCheckin(true)}
+              className="flex items-center gap-2 rounded-full border border-transparent px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:border-primary/30 hover:bg-secondary/40 hover:text-accent-ink min-h-[44px]">
+              <ClipboardCheck className={`w-5 h-5 ${checkinDoneToday ? 'text-green-500' : ''}`} aria-hidden="true" /> <span className={checkinDoneToday ? 'text-green-500 font-semibold' : ''}>Check-in</span>
+            </button>
+          </div>
+        </section>
+      )
+    }
+
+    if (type === 'this_week') {
+      return commonWrap(
+        <section className={`${cardCls} p-5`}>
+          <div className="flex items-baseline justify-between mb-5">
+            <h2 className="font-semibold">This week</h2>
+            {streak > 0 && <span className="text-sm text-muted-foreground">{streak} day streak</span>}
+          </div>
+          {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts right now. Check your connection and try again later.</p>}
+          <div className="grid grid-cols-3 divide-x divide-border/50">
+            {[
+              ['Workouts', weekWorkouts, goalWorkouts],
+              ['Minutes', weekMinutes, goalMinutes],
+              ['Cal burned', weekCalories, null],
+            ].map(([label, val, goal], i) => (
+              <div key={label} className={i === 0 ? 'pr-4' : 'px-4'}>
+                <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{fmt(val)}</p>
+                <p className="whitespace-nowrap text-[13px] sm:text-sm text-muted-foreground mt-2">{label}</p>
+                <div className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden">
+                  {goal ? (
+                    <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.min(100, (val / goal) * 100)}%` }} />
+                  ) : null}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">{goal ? `of ${fmt(goal)}` : 'this week'}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    if (type === 'coach') {
+      return commonWrap(
+        <DailyCoachCard
+          logs={logs}
+          userData={userDoc}
+          recommended={recommended}
+          scheduled={scheduled}
+          todayLogged={todayLogged}
+          userId={user?.uid}
+          logsUnavailable={logsError}
+        />
+      )
+    }
+
+    if (type === 'start_workout') {
+      if (visibleStartCustom.length === 0 && !visibleRecommended) {
+        return commonWrap(
+          <section className={`${cardCls} p-5`}>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="font-semibold">Start a workout</h2>
+              <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
+            </div>
+            <p className="text-sm text-muted-foreground">No workouts to show. Browse all workouts or add one.</p>
+          </section>
+        )
+      }
+      return commonWrap(
+        <section data-tour="start" className={`${cardCls} overflow-hidden`}>
+          <div className="flex items-center justify-between px-5 pt-4 pb-1">
+            <h2 className="font-semibold">Start a workout</h2>
+            <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
+          </div>
+          <p className="px-5 pb-1 text-[10px] text-muted-foreground">Swipe left to clear, swipe right to delete.</p>
+          <ul className="space-y-2 px-3 pb-3 pt-1">
+            {visibleRecommended && (
+              <SwipeableWorkoutRow onClear={() => hideWorkoutFromHome(visibleRecommended.id)} onDelete={() => hideWorkoutFromHome(visibleRecommended.id)} canDelete={false}>
+                <StartWorkoutRow
+                  workout={visibleRecommended}
+                  suggested
+                  meta={`Suggested · ${workoutTypeLabel(visibleRecommended)} · ${durationOf(visibleRecommended)} min`}
+                  warning={equipmentCardNote(recommendedWarning?.missingLabels || [])}
+                />
+              </SwipeableWorkoutRow>
+            )}
+            {visibleStartCustom.map(({ workout: w, status }) => (
+              <SwipeableWorkoutRow key={w.id} onClear={() => hideWorkoutFromHome(w.id)} onDelete={() => deleteWorkoutFromHome(w)} canDelete={!!w.isCustom || !!w.is_custom}>
+                <StartWorkoutRow
+                  workout={w}
+                  meta={`Mine · ${durationOf(w)} min · ${w.exercises?.length || 0} exercises`}
+                  warning={equipmentCardNote(status.missingLabels)}
+                  onShare={handleShare}
+                  sharing={sharingId === w.id}
+                />
+              </SwipeableWorkoutRow>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+
+    if (type === 'quick_links') {
+      return commonWrap(
+        <div className="grid grid-cols-3 gap-3">
+          <Link to="/plan" onClick={() => hapticImpactLight()} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
+            <CalendarDays className="w-4 h-4" /><span className="text-sm font-medium">Plan</span>
+          </Link>
+          <button type="button" onClick={() => { void hapticImpactLight(); openAI() }} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
+            <Sparkles className="w-4 h-4" /><span className="text-sm font-medium">Ask AI</span>
+          </button>
+          <Link to="/run" onClick={() => hapticImpactLight()} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
+            <Zap className="w-4 h-4" /><span className="text-sm font-medium">Run</span>
+          </Link>
+        </div>
+      )
+    }
+
+    if (type === 'streak') {
+      return commonWrap(
+        <section className={`${cardCls} p-4 min-h-[112px] flex flex-col justify-between`}>
+          <div className="flex items-center gap-2 text-muted-foreground"><Flame className="h-4 w-4 text-orange-400" /><span className="text-xs font-medium">Streak</span></div>
+          <div><p className="text-3xl font-bold tabular-nums">{streak}</p><p className="text-xs text-muted-foreground mt-1">day streak</p></div>
+        </section>
+      )
+    }
+
+    if (type === 'weekly_minutes') {
+      return commonWrap(
+        <section className={`${cardCls} p-4 min-h-[112px] flex flex-col justify-between`}>
+          <div className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4 text-accent-ink" /><span className="text-xs font-medium">Weekly minutes</span></div>
+          <div><p className="text-3xl font-bold tabular-nums">{fmt(weekMinutes)}</p><p className="text-xs text-muted-foreground mt-1">of {fmt(goalMinutes)} min</p></div>
+        </section>
+      )
+    }
+
+    const metric = metricValue(type)
+    if (metric) {
+      const Icon = metric.icon
+      return commonWrap(
+        <section className={`${cardCls} p-4 min-h-[112px] flex flex-col justify-between`}>
+          <div className="flex items-center gap-2 text-muted-foreground"><Icon className={`h-4 w-4 ${metric.color}`} /><span className="text-xs font-medium">{metric.label}</span></div>
+          <div><p className="text-2xl font-bold tabular-nums">{metric.value}{metric.suffix ? <span className="ml-1 text-sm font-medium text-muted-foreground">{metric.suffix}</span> : null}</p><p className="text-xs text-muted-foreground mt-1">Today</p></div>
+        </section>
+      )
+    }
+
+    return null
+  }
+
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
@@ -389,120 +789,78 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="space-y-4">
-        {/* Today */}
-        <section className={`${cardCls} px-5 py-4 flex items-center gap-3`}>
-          {todayLogged
-            ? <CheckCircle2 className="w-6 h-6 text-green-400 shrink-0" />
-            : <Circle className="w-6 h-6 text-muted-foreground shrink-0" />}
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold">Today</p>
-            <p className="text-sm text-muted-foreground leading-snug">{todayText}</p>
-            {!todayLogged && scheduledWarning?.missingLabels?.length > 0 && (
-              <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{equipmentCardNote(scheduledWarning.missingLabels)}</span>
-              </p>
-            )}
-            {!hasAnyPlan && !todayLogged && <Link to="/plan" onClick={() => hapticImpactLight()} className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
-          </div>
-          {scheduled && !todayLogged && (
-            <Link to={scheduledLink} aria-label={`Start ${scheduled.workout_title}`}
-              className="w-11 h-11 rounded-full primary-gradient flex items-center justify-center shrink-0 active:scale-95 transition-transform">
-              <Play className="w-4 h-4 text-primary-foreground fill-current" />
-            </Link>
-          )}
-          <div className="relative shrink-0">
-            <button data-tour="checkin" onClick={() => setManualCheckin(true)}
-              className="flex items-center gap-2 rounded-full border border-transparent px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:border-primary/30 hover:bg-secondary/40 hover:text-accent-ink min-h-[44px]">
-              <ClipboardCheck className={`w-5 h-5 ${checkinDoneToday ? 'text-green-500' : ''}`} aria-hidden="true" /> <span className={checkinDoneToday ? 'text-green-500 font-semibold' : ''}>Check-in</span>
-            </button>
-          </div>
-        </section>
-
-        {/* This week */}
-        <section className={`${cardCls} p-5`}>
-          <div className="flex items-baseline justify-between mb-5">
-            <h2 className="font-semibold">This week</h2>
-            {streak > 0 && <span className="text-sm text-muted-foreground">{streak} day streak</span>}
-          </div>
-          {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts right now. Check your connection and try again later.</p>}
-          <div className="grid grid-cols-3 divide-x divide-border/50">
-            {[
-              ['Workouts', weekWorkouts, goalWorkouts],
-              ['Minutes', weekMinutes, goalMinutes],
-              // Calories burned is a running total, not a target. Showing it
-              // "of 3,500" read like the food calorie goal and kept looking
-              // wrong, so this tile stays a plain weekly stat.
-              ['Cal burned', weekCalories, null],
-            ].map(([label, val, goal], i) => (
-              <div key={label} className={i === 0 ? 'pr-4' : 'px-4'}>
-                <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{fmt(val)}</p>
-                <p className="whitespace-nowrap text-[13px] sm:text-sm text-muted-foreground mt-2">{label}</p>
-                <div className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden">
-                  {goal ? (
-                    <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.min(100, (val / goal) * 100)}%` }} />
-                  ) : null}
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">{goal ? `of ${fmt(goal)}` : 'this week'}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <DailyCoachCard
-          logs={logs}
-          userData={userDoc}
-          recommended={recommended}
-          scheduled={scheduled}
-          todayLogged={todayLogged}
-          userId={user?.uid}
-          logsUnavailable={logsError}
-        />
-
-        {/* Start */}
-        {(startCustom.length > 0 || recommended) && (
-          <section data-tour="start" className={`${cardCls} overflow-hidden`}>
-            <div className="flex items-center justify-between px-5 pt-4 pb-1">
-              <h2 className="font-semibold">Start a workout</h2>
-              <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
-            </div>
-            <ul className="space-y-2 px-3 pb-3 pt-1">
-              {recommended && (
-                <StartWorkoutRow
-                  workout={recommended}
-                  suggested
-                  meta={`Suggested · ${workoutTypeLabel(recommended)} · ${durationOf(recommended)} min`}
-                  warning={equipmentCardNote(recommendedWarning?.missingLabels || [])}
-                />
-              )}
-              {startCustom.map(({ workout: w, status }) => (
-                <StartWorkoutRow
-                  key={w.id}
-                  workout={w}
-                  meta={`Mine · ${durationOf(w)} min · ${w.exercises?.length || 0} exercises`}
-                  warning={equipmentCardNote(status.missingLabels)}
-                  onShare={handleShare}
-                  sharing={sharingId === w.id}
-                />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {/* Quick links */}
-        <div className="grid grid-cols-3 gap-3">
-          <Link to="/plan" onClick={() => hapticImpactLight()} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
-            <CalendarDays className="w-4 h-4" /><span className="text-sm font-medium">Plan</span>
-          </Link>
-          <button type="button" onClick={openAI} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
-            <Sparkles className="w-4 h-4" /><span className="text-sm font-medium">Ask AI</span>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <p className="text-xs text-muted-foreground">Press and hold a card to edit</p>
+          <button
+            type="button"
+            onClick={() => { void hapticImpactLight(); setReplacingWidgetId('ADD') }}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-border/60 bg-card/80 px-3 text-xs font-semibold text-foreground hover:bg-secondary/60"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add widget
           </button>
-          <Link to="/run" className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
-            <Zap className="w-4 h-4" /><span className="text-sm font-medium">Run</span>
-          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          {homeWidgets.map((widget) => renderWidget(widget))}
         </div>
       </div>
+
+      {editingWidgetId && (
+        <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center">
+          <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setEditingWidgetId(null)} />
+          <div className="relative w-full sm:max-w-sm glass rounded-t-3xl sm:rounded-3xl p-5 space-y-3" role="dialog" aria-modal="true" aria-label="Edit widget">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold">Edit widget</h3>
+                <p className="text-xs text-muted-foreground">{widgetDef(homeWidgets.find((w) => w.id === editingWidgetId)?.type || 'today').label}</p>
+              </div>
+              <button type="button" onClick={() => setEditingWidgetId(null)} className="w-10 h-10 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"><X className="w-5 h-5" /></button>
+            </div>
+            <button type="button" onClick={() => { void hapticImpactLight(); setReplacingWidgetId(editingWidgetId); }} className="w-full min-h-[48px] rounded-2xl border border-border/60 bg-card px-4 text-left text-sm font-semibold hover:bg-secondary/50 flex items-center gap-3">
+              <RefreshCw className="h-4 w-4 text-accent-ink" /> Replace widget
+            </button>
+            <button type="button" onClick={() => { void hapticImpactLight(); removeWidget(editingWidgetId); }} className="w-full min-h-[48px] rounded-2xl border border-red-500/25 bg-red-500/10 px-4 text-left text-sm font-semibold text-red-500 hover:bg-red-500/15 flex items-center gap-3">
+              <Trash2 className="h-4 w-4" /> Remove widget
+            </button>
+          </div>
+        </div>
+      )}
+
+      {replacingWidgetId && (
+        <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center">
+          <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setReplacingWidgetId(null)} />
+          <div className="relative w-full sm:max-w-lg glass rounded-t-3xl sm:rounded-3xl p-5 max-h-[85dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-label="Choose widget">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-lg font-bold">{replacingWidgetId === 'ADD' ? 'Add widget' : 'Replace with'}</h3>
+                <p className="text-xs text-muted-foreground">Choose a widget for your Home Screen.</p>
+              </div>
+              <button type="button" onClick={() => setReplacingWidgetId(null)} className="w-10 h-10 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {WIDGET_CATALOG.map((opt) => (
+                <button
+                  key={opt.type}
+                  type="button"
+                  onClick={() => {
+                    void hapticImpactLight()
+                    if (replacingWidgetId === 'ADD') addWidget(opt.type)
+                    else replaceWidget(replacingWidgetId, opt.type)
+                  }}
+                  className="rounded-2xl border border-border/60 bg-card/70 p-3 text-left hover:bg-secondary/50 transition-colors min-h-[72px]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold">{opt.label}</p>
+                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{opt.size}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{opt.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
