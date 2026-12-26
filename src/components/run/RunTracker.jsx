@@ -5,7 +5,10 @@ import { Button } from '@/components/ui/button'
 import { formatDistance, formatPace, normalizeDistanceUnit, paceLabel, splitLabel, splitMeters, unitConfig } from '@/lib/distanceUnits'
 import { Play, Pause, Square, Navigation, Footprints, Flame } from 'lucide-react'
 import { track } from '@/lib/usageAnalytics'
+import { VITAL_DEMOS } from '@/lib/vitalDemos'
 import 'leaflet/dist/leaflet.css'
+
+const RUN_DEMO = VITAL_DEMOS.find((d) => String(d.name || '').toLowerCase() === 'run') || null
 
 // Map auto-pan to latest position
 function MapFollower({ position }) {
@@ -260,8 +263,23 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
 
   return (
     <div className={`relative flex flex-col ${fullScreen ? 'h-full w-full' : 'h-auto'}`}>
+      {RUN_DEMO && (
+        <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] top-[calc(0.75rem+var(--safe-top))] z-20 overflow-hidden rounded-2xl bg-[#F7F7F8] shadow-lg ring-1 ring-black/10">
+          <video
+            src={RUN_DEMO.video}
+            poster={RUN_DEMO.poster}
+            className="h-20 w-20 object-contain bg-[#F7F7F8] sm:h-24 sm:w-24"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-label="Running animation"
+          />
+        </div>
+      )}
       {gpsError && (
-        <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[calc(0.75rem+var(--safe-top))] z-20 rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-2 text-xs text-red-200">
+        <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[calc(6.25rem+var(--safe-top))] z-20 rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-2 text-xs text-red-200">
           {gpsError}
         </div>
       )}

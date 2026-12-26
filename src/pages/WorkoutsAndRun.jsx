@@ -53,6 +53,7 @@ export default function WorkoutsAndRun() {
   const [showGearWorkouts, setShowGearWorkouts] = useState(false);
   const [gearWarningHidden, setGearWarningHidden] = useState(false);
   const [showGearExercises, setShowGearExercises] = useState(false);
+  const [gearExerciseWarningHidden, setGearExerciseWarningHidden] = useState(false);
 
   const { data: workouts = [], isLoading: workoutsLoading } = useQuery({
     queryKey: ['workouts'],
@@ -485,25 +486,6 @@ export default function WorkoutsAndRun() {
           {/* Exercise grid (search-by-exercise mode) */}
           {searchMode === 'exercises' && (
             <>
-              {gearExercises.length > 0 && (
-                <div role="note" className="space-y-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-                  <p className="flex items-start gap-2 leading-relaxed">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      <span className="font-semibold">These exercises include equipment you might not have:</span>{' '}
-                      {gearExerciseLabels.join(', ')}.
-                    </span>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowGearExercises((value) => !value)}
-                    aria-expanded={showGearExercises}
-                    className="soft-button min-h-[36px] border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
-                  >
-                    {showGearExercises ? 'Hide exercises needing equipment' : `View more exercises (${gearExercises.length})`}
-                  </button>
-                </div>
-              )}
               {visibleExercises.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
@@ -554,6 +536,45 @@ export default function WorkoutsAndRun() {
                     })}
                   </div>
                 </>
+              )}
+
+              {gearExercises.length > 0 && (
+                <div className="space-y-2 rounded-2xl border border-border/50 bg-secondary/20 p-3">
+                  {!gearExerciseWarningHidden && (
+                    <div className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                      <span className="min-w-0 flex-1">
+                        These exercises include equipment you might not have: {gearExerciseLabels.join(', ')}.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setGearExerciseWarningHidden(true)}
+                        aria-label="Hide equipment note"
+                        className="shrink-0 rounded-lg p-1 text-muted-foreground/70 hover:bg-secondary/60 hover:text-foreground"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowGearExercises((value) => !value)}
+                      aria-expanded={showGearExercises}
+                      className="soft-button min-h-[36px] px-3 text-[11px] font-semibold"
+                    >
+                      {showGearExercises ? 'Hide exercises needing equipment' : `View more exercises (${gearExercises.length})`}
+                    </button>
+                    {gearExerciseWarningHidden && (
+                      <button
+                        type="button"
+                        onClick={() => setGearExerciseWarningHidden(false)}
+                        className="text-[11px] text-muted-foreground underline underline-offset-2"
+                      >
+                        Show note
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
             </>
           )}
