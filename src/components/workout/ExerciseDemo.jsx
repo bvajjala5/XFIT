@@ -47,7 +47,7 @@ function usePrefersReducedMotion() {
  * optional tap-to-preview ExerciseDB GIF on web for a smoother loop.
  * Falls back to the original body-diagram when no demo is available.
  */
-export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '', compact = false }) {
+export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '', compact = false, paused }) {
   const [matcher, setMatcher] = useState(null);
   const [indexFailed, setIndexFailed] = useState(false);  // the exercise list couldn't load
   const [imgFailed, setImgFailed] = useState(false);      // this exercise's photos couldn't load
@@ -63,6 +63,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const [showGif, setShowGif] = useState(false);
   const gifReq = useRef(0);
   const [vitalPlaying, setVitalPlaying] = useState(true);
+  const vitalPlayingEffective = typeof paused === 'boolean' ? !paused : vitalPlaying;
 
   useEffect(() => { loadMatcher().then(setMatcher).catch(() => setIndexFailed(true)); }, []);
 
@@ -71,8 +72,8 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
   const isVector = !!current && VECTOR_DEMOS.has(current.id);
   const vital = vitalDemoForExercise(exerciseName) || (current ? vitalDemoForExercise(current.name) : null);
   const vitalSrc = vital?.video || null;
-  // Vital package demos are the primary source. Self-shot demos remain only as
-  // a fallback for older custom workouts that don't match a Vital exercise.
+  // Packaged demos are the primary source. Self-shot demos remain only as
+  // a fallback for older custom workouts that don't match a packaged exercise.
   const selfEntry = vital ? null : videoEntryForExercise(exerciseName);
   const selfFile = selfEntry ? (alt === 1 && selfEntry.fileAlt ? selfEntry.fileAlt : selfEntry.file) : null;
   const selfPoster = selfEntry?.file ? selfEntry.file.replace('.webp', '-poster.png') : null;
@@ -239,7 +240,7 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
                 preload="metadata"
                 ref={(el) => {
                   if (!el) return;
-                  if (vitalPlaying) el.play().catch(() => {});
+                  if (vitalPlayingEffective) el.play().catch(() => {});
                   else el.pause();
                 }}
               />
@@ -306,21 +307,20 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
               )}
             </div>
           ) : vitalSrc ? (
-            <div className="mt-2 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => setVitalPlaying((p) => !p)}
-                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
-                aria-pressed={vitalPlaying}
-                aria-label={vitalPlaying ? 'Pause demo' : 'Play demo'}
-              >
-                {vitalPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                {vitalPlaying ? 'Pause' : 'Play'}
-              </button>
-              <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-primary/15 px-2.5 text-[10px] font-semibold text-accent-ink">
-                <Sparkles className="h-3 w-3" /> Vital 480p
-              </span>
-            </div>
+            typeof paused === 'boolean' ? null : (
+              <div className="mt-2 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setVitalPlaying((p) => !p)}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+                  aria-pressed={vitalPlaying}
+                  aria-label={vitalPlaying ? 'Pause demo' : 'Play demo'}
+                >
+                  {vitalPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                  {vitalPlaying ? 'Pause' : 'Play'}
+                </button>
+              </div>
+            )
           ) : !isVector && isWeb() && hasFrames ? (
             <div className="mt-2 flex items-center justify-center gap-2">
               <button
@@ -390,8 +390,9 @@ export default function ExerciseDemo({ exerciseName = '', nextExerciseName = '',
 
       {!compact && !selfFile && (
         <p className="text-[10px] text-center text-muted-foreground">
-          Showing: {demoName} · {vitalSrc ? 'Vital 480p demo' : gifActive ? 'Smooth demo: ExerciseDB · Photos: ' : isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
+          Showing: {demoName} · {vitalSrc ? 'Animation demo' : gifActive ? 'Smooth demo: ExerciseDB · Photos: ' : isVector ? 'Vector loop · Muscles: ' : 'Photos: '}
           {!vitalSrc && <><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline">Free Exercise DB</a>{gifActive ? <span> (GIF via ExerciseDB)</span> : null}</>}
+          {vitalSrc && <> · Animation © <a href="https://vitalanimations.com" target="_blank" rel="noopener noreferrer" className="underline">Vital Animations</a></>}
         </p>
       )}
     </div>

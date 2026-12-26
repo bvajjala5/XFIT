@@ -9,7 +9,7 @@ import { VITAL_DEMO_QUALITY, VITAL_DEMOS, vitalDemoForExercise } from './vitalDe
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const validEquipment = new Set(EQUIPMENT_OPTIONS.map((o) => o.id));
 
-test('Vital 480p pack exposes all exercises with local files', () => {
+test('480p demo pack exposes all exercises with local files', () => {
   assert.equal(VITAL_DEMO_QUALITY, '480');
   assert.equal(VITAL_DEMOS.length, 300);
   assert.equal(new Set(VITAL_DEMOS.map((e) => e.id)).size, 300);

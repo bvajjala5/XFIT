@@ -31,12 +31,9 @@ function ExerciseCard({ ex, index }) {
               }}
             />
           </div>
-          <div className="absolute left-3 top-3 flex items-center gap-2">
+          <div className="absolute left-3 top-3">
             <span className="rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold text-white/90 backdrop-blur-sm">
               {index + 1}
-            </span>
-            <span className="rounded-full bg-primary/20 px-2.5 py-1 text-[10px] font-bold text-primary backdrop-blur-sm">
-              480p
             </span>
           </div>
           <button
@@ -126,10 +123,10 @@ export default function VitalDemo() {
             <Link to="/home" className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
               <ChevronLeft className="h-4 w-4" /> Back
             </Link>
-            <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Vital animations</p>
+            <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Exercise library</p>
             <h1 className="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">Exercise demos</h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              {VITAL_DEMOS.length} Vital Animations exercises (480p). Every exercise uses the same clean demo style.
+              {VITAL_DEMOS.length} exercises with clean demos for form and setup.
             </p>
           </div>
         </div>
@@ -163,6 +160,10 @@ export default function VitalDemo() {
             </button>
           </div>
         )}
+
+        <p className="mt-8 text-center text-[11px] text-muted-foreground">
+          Exercise animations © <a href="https://vitalanimations.com" target="_blank" rel="noreferrer" className="underline hover:text-foreground">Vital Animations</a>, used under license.
+        </p>
       </div>
     </div>
   );

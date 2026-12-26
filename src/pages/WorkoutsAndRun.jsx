@@ -472,7 +472,7 @@ export default function WorkoutsAndRun() {
                       onClick={() => setSelectedExercise(entry)}
                       className="glass overflow-hidden rounded-2xl text-left transition-transform active:scale-[0.99]"
                     >
-                      <span className={`relative block w-full overflow-hidden ${isVital ? 'aspect-square bg-white' : 'aspect-[9/16] bg-white/5'}`}>
+                      <span className={`relative block w-full overflow-hidden ${isVital ? 'aspect-square bg-[#F7F7F8]' : 'aspect-[9/16] bg-white/5'}`}>
                         {poster ? (
                           <img
                             src={poster}
@@ -480,16 +480,11 @@ export default function WorkoutsAndRun() {
                             loading="lazy"
                             decoding="async"
                             draggable={false}
-                            className={`absolute inset-0 h-full w-full ${isVital ? 'object-contain' : 'object-cover object-[center_35%]'}`}
+                            className={`absolute inset-0 h-full w-full ${isVital ? 'object-contain bg-[#F7F7F8]' : 'object-cover object-[center_35%]'}`}
                           />
                         ) : (
                           <span className="absolute inset-0 flex items-center justify-center text-muted-foreground/40">
                             <Dumbbell className="h-10 w-10" />
-                          </span>
-                        )}
-                        {isVital && (
-                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur-sm">
-                            <Sparkles className="h-2.5 w-2.5" /> Vital 480p
                           </span>
                         )}
                       </span>
