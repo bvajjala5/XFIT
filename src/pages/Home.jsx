@@ -29,7 +29,7 @@ import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommend
 import { equipmentCardNote, workoutEquipmentStatus } from '@/lib/workoutPersonalization'
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
-import { hapticImpactLight } from '@/lib/nativeApp'
+import { hapticImpactLight, hapticImpactMedium } from '@/lib/nativeApp'
 import { Footprints, Flame, Heart as HeartIcon, Moon, Droplets, Route, Plus, X, Trash2 } from 'lucide-react'
 
 function getGreeting() {
@@ -253,8 +253,15 @@ export default function Home() {
   const [sharingId, setSharingId] = useState(null)
   const [homeWidgets, setHomeWidgets] = useState(loadHomeWidgets)
   const [editMode, setEditMode] = useState(false)
+  const [editingWidgetId, setEditingWidgetId] = useState(null)
   const [replacingWidgetId, setReplacingWidgetId] = useState(null)
   const [hiddenWorkoutIds, setHiddenWorkoutIds] = useState(loadHiddenWorkoutIds)
+  const [dragId, setDragId] = useState(null)
+  const [dragOverId, setDragOverId] = useState(null)
+  const dragRef = useRef({ id: null, pointerId: null, startX: 0, startY: 0, timer: null, active: false, moved: false, longPressed: false })
+  const homeWidgetsRef = useRef(homeWidgets)
+  const suppressWidgetClickRef = useRef(false)
+  useEffect(() => { homeWidgetsRef.current = homeWidgets }, [homeWidgets])
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
   // Green check-in icon once today's check-in is saved (or was saved earlier).
@@ -268,11 +275,13 @@ export default function Home() {
   const removeWidget = (id) => {
     const next = homeWidgets.filter((w) => w.id !== id)
     persistWidgets(next)
+    setEditingWidgetId(null)
   }
   const replaceWidget = (id, type) => {
     const next = homeWidgets.map((w) => w.id === id ? { ...w, type } : w)
     persistWidgets(next)
     setReplacingWidgetId(null)
+    setEditingWidgetId(null)
   }
   const addWidget = (type) => {
     const n = homeWidgets.reduce((m, w) => {
@@ -286,6 +295,12 @@ export default function Home() {
   const toggleEditMode = () => {
     void hapticImpactLight()
     setEditMode((v) => !v)
+    setDragId(null)
+    setDragOverId(null)
+  }
+  const openWidgetEditor = (id) => {
+    void hapticImpactMedium()
+    setEditingWidgetId(id)
   }
   const hideWorkoutFromHome = (id) => {
     const next = [...new Set([...hiddenWorkoutIds, id])]
@@ -555,6 +570,66 @@ export default function Home() {
     }
   }
 
+  const beginWidgetPress = (e, id) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    const d = { id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, timer: null, active: false, moved: false, longPressed: false }
+    d.timer = window.setTimeout(() => {
+      const cur = dragRef.current
+      if (!cur || cur.id !== id || cur.moved || cur.active) return
+      cur.longPressed = true
+      openWidgetEditor(id)
+    }, 420)
+    dragRef.current = d
+  }
+  const moveWidgetPress = (e, id) => {
+    const d = dragRef.current
+    if (!d || d.id !== id || d.longPressed) return
+    const dx = e.clientX - d.startX
+    const dy = e.clientY - d.startY
+    if (!d.active) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+      if (d.timer) { window.clearTimeout(d.timer); d.timer = null }
+      d.moved = true
+      d.active = true
+      setDragId(id)
+      void hapticImpactLight()
+      try { e.currentTarget?.setPointerCapture?.(e.pointerId) } catch {}
+    }
+    if (!d.active) return
+    e.preventDefault()
+    const el = document.elementFromPoint(e.clientX, e.clientY)
+    const over = el?.closest?.('[data-widget-id]')?.getAttribute('data-widget-id') || null
+    if (over && over !== d.id) {
+      setDragOverId(over)
+      setHomeWidgets((prev) => {
+        const from = prev.findIndex((w) => w.id === d.id)
+        const to = prev.findIndex((w) => w.id === over)
+        if (from < 0 || to < 0 || from === to) return prev
+        const next = prev.slice()
+        const [item] = next.splice(from, 1)
+        next.splice(to, 0, item)
+        saveHomeWidgets(next)
+        return next
+      })
+    }
+  }
+  const endWidgetPress = (id) => {
+    const d = dragRef.current
+    if (d?.timer) { window.clearTimeout(d.timer); d.timer = null }
+    if (d?.id === id) {
+      if (d.active || d.moved || d.longPressed) {
+        suppressWidgetClickRef.current = true
+        window.setTimeout(() => { suppressWidgetClickRef.current = false }, 0)
+      }
+      if (d.active) {
+        setDragId(null)
+        setDragOverId(null)
+        saveHomeWidgets(homeWidgetsRef.current)
+      }
+      dragRef.current = { id: null, pointerId: null, startX: 0, startY: 0, timer: null, active: false, moved: false, longPressed: false }
+    }
+  }
+
   const visibleStartCustom = startCustom.filter(({ workout: w }) => !hiddenWorkoutIds.includes(w.id))
   const visibleRecommended = recommended && !hiddenWorkoutIds.includes(recommended.id) ? recommended : null
 
@@ -629,14 +704,26 @@ export default function Home() {
 
   const renderWidget = (widget) => {
     const type = widget.type
+    const isDragging = dragId === widget.id
+    const isOver = dragOverId === widget.id && dragId && dragId !== widget.id
     const commonWrap = (child, extra = '') => (
-      <div key={widget.id} className={`${WIDGET_SPAN[widgetSize(type)]} ${extra}`}>
-        <div className={`relative ${editMode ? 'animate-[wiggle_.22s_ease-in-out_infinite]' : ''}`}>
+      <div
+        key={widget.id}
+        data-widget-id={widget.id}
+        className={`${WIDGET_SPAN[widgetSize(type)]} ${extra}`}
+        style={{ touchAction: dragId ? 'none' : undefined }}
+        onPointerDown={(e) => beginWidgetPress(e, widget.id)}
+        onPointerMove={(e) => moveWidgetPress(e, widget.id)}
+        onPointerUp={() => endWidgetPress(widget.id)}
+        onPointerCancel={() => endWidgetPress(widget.id)}
+      >
+        <div className={`relative transition-transform duration-150 ${editMode && !isDragging ? 'animate-[wiggle_.34s_ease-in-out_infinite]' : ''} ${isDragging ? 'scale-[1.03] z-40 opacity-90 shadow-xl' : ''} ${isOver ? 'scale-[0.98] opacity-70' : ''}`}>
           {editMode && (
             <button
               type="button"
               aria-label={`Remove ${widgetDef(type).label} widget`}
               className="absolute -left-1.5 -top-1.5 z-30 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-md"
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); void hapticImpactLight(); removeWidget(widget.id) }}
             >
               <span className="text-sm font-bold leading-none">−</span>
@@ -646,8 +733,9 @@ export default function Home() {
             <button
               type="button"
               aria-label={`Replace ${widgetDef(type).label} widget`}
-              className="absolute inset-0 z-20 rounded-3xl ring-2 ring-primary/20"
-              onClick={() => { void hapticImpactLight(); setReplacingWidgetId(widget.id) }}
+              className="absolute inset-0 z-20 rounded-3xl ring-2 ring-primary/15"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); void hapticImpactLight(); setReplacingWidgetId(widget.id) }}
             />
           )}
           <div className={editMode ? 'pointer-events-none select-none' : ''}>
@@ -849,20 +937,20 @@ export default function Home() {
             <blockquote className="text-[11px] italic leading-snug text-muted-foreground">“{quote}”</blockquote>
           </figure>
         </div>
-        <div className="flex shrink-0 items-start gap-2">
-          <GoalsTrackerButton logs={logs} />
-          <div className="flex flex-col items-end gap-1.5">
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <div className="flex items-center gap-2">
+            <GoalsTrackerButton logs={logs} />
             <ProfileAvatarLink />
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleEditMode}
-                className={`inline-flex min-h-[32px] items-center rounded-full border px-2.5 text-[11px] font-semibold transition-colors ${editMode ? 'border-primary/40 bg-primary/15 text-accent-ink' : 'border-border/60 bg-card/80 text-muted-foreground hover:text-foreground'}`}
-              >
-                {editMode ? 'Done' : 'Edit widgets'}
-              </button>
-              <NotificationsButton />
-            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleEditMode}
+              className={`inline-flex min-h-[32px] items-center rounded-full border px-2.5 text-[11px] font-semibold transition-colors ${editMode ? 'border-primary/40 bg-primary/15 text-accent-ink' : 'border-border/60 bg-card/80 text-muted-foreground hover:text-foreground'}`}
+            >
+              {editMode ? 'Done' : 'Edit widgets'}
+            </button>
+            <NotificationsButton />
           </div>
         </div>
       </header>
@@ -881,11 +969,55 @@ export default function Home() {
           </div>
         )}
 
-        {editMode && <style>{`@keyframes wiggle{0%{transform:rotate(-1.1deg) translateY(0)}25%{transform:rotate(1.1deg) translateY(-1px)}50%{transform:rotate(-1.1deg) translateY(0)}75%{transform:rotate(1.1deg) translateY(1px)}100%{transform:rotate(-1.1deg) translateY(0)}}`}</style>}
-        <div className="grid grid-cols-2 gap-3">
+        {editMode && <style>{`@keyframes wiggle{0%,100%{transform:rotate(-0.35deg)}25%{transform:rotate(0.35deg) translateY(-0.5px)}50%{transform:rotate(-0.35deg)}75%{transform:rotate(0.35deg) translateY(0.5px)}}`}</style>}
+        <div
+          className="grid grid-cols-2 gap-3"
+          onClickCapture={(e) => {
+            if (suppressWidgetClickRef.current) {
+              e.preventDefault()
+              e.stopPropagation()
+            }
+          }}
+        >
           {homeWidgets.map((widget) => renderWidget(widget))}
         </div>
       </div>
+
+      {editingWidgetId && (() => {
+        const w = homeWidgets.find((x) => x.id === editingWidgetId)
+        if (!w) return null
+        const def = widgetDef(w.type)
+        return (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+            <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setEditingWidgetId(null)} />
+            <div className="relative w-full max-w-sm glass rounded-3xl p-5" role="dialog" aria-modal="true" aria-label="Edit widget">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-bold">{def.label}</h3>
+                  <p className="text-xs text-muted-foreground">Choose an action for this widget.</p>
+                </div>
+                <button type="button" onClick={() => setEditingWidgetId(null)} className="w-10 h-10 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"><X className="w-5 h-5" /></button>
+              </div>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => { void hapticImpactLight(); setReplacingWidgetId(editingWidgetId); setEditingWidgetId(null) }}
+                  className="w-full min-h-[48px] rounded-2xl border border-border/60 bg-card/80 px-4 text-sm font-semibold text-foreground hover:bg-secondary/60"
+                >
+                  Replace widget
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { void hapticImpactLight(); removeWidget(editingWidgetId) }}
+                  className="w-full min-h-[48px] rounded-2xl border border-red-500/25 bg-red-500/10 px-4 text-sm font-semibold text-red-500 hover:bg-red-500/15"
+                >
+                  Remove widget
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {replacingWidgetId && (() => {
         const currentType = replacingWidgetId === 'ADD' ? null : (homeWidgets.find((w) => w.id === replacingWidgetId)?.type || null)
