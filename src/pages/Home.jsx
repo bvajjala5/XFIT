@@ -30,7 +30,7 @@ import { equipmentCardNote, workoutEquipmentStatus } from '@/lib/workoutPersonal
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
 import { hapticImpactLight, hapticImpactMedium } from '@/lib/nativeApp'
-import { Footprints, Flame, Heart as HeartIcon, Moon, Droplets, Route, Plus, X, Trash2, LayoutGrid } from 'lucide-react'
+import { Footprints, Flame, Heart as HeartIcon, Moon, Droplets, Route, Plus, X, LayoutGrid } from 'lucide-react'
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -192,92 +192,50 @@ function saveHiddenWorkoutIds(ids) {
   try { localStorage.setItem(HOME_HIDDEN_WORKOUTS_KEY, JSON.stringify(ids)) } catch { /* ignore */ }
 }
 
-function SwipeableWorkoutRow({ children, onClear, onDelete, canDelete }) {
-  const [dragging, setDragging] = useState(false)
-  const [reveal, setReveal] = useState(0) // -1 left, 0 none, 1 right (for indicator only)
-  const startX = useRef(0)
-  const startY = useRef(0)
-  const xRef = useRef(0)
-  const draggingRef = useRef(false)
-  const locked = useRef(null)
-  const rowRef = useRef(null)
-
-  const applyX = (next, animate = false) => {
-    xRef.current = next
-    const el = rowRef.current
-    if (!el) return
-    el.style.transition = animate ? 'transform 200ms ease-out' : 'none'
-    el.style.transform = `translateX(${next}px)`
-    // update reveal indicator state sparingly
-    const dir = next <= -8 ? -1 : next >= 8 ? 1 : 0
-    setReveal((prev) => (prev === dir ? prev : dir))
-  }
-
-  const onPointerDown = (e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    startX.current = e.clientX
-    startY.current = e.clientY
-    draggingRef.current = true
-    locked.current = null
-    setDragging(true)
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-  }
-  const onPointerMove = (e) => {
-    if (!draggingRef.current) return
-    const dx = e.clientX - startX.current
-    const dy = e.clientY - startY.current
-    if (!locked.current) {
-      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
-      locked.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
-    }
-    if (locked.current !== 'x') return
-    e.preventDefault()
-    let next = dx
-    // Don't allow right-swipe (delete) for workouts the user didn't make.
-    if (!canDelete && next > 0) next = next * 0.18
-    const maxRight = canDelete ? 88 : 18
-    next = Math.max(-88, Math.min(maxRight, next))
-    applyX(next, false)
-  }
-  const finish = () => {
-    if (!draggingRef.current) return
-    draggingRef.current = false
-    setDragging(false)
-    const current = xRef.current
-    if (current <= -64) {
-      applyX(0, true)
-      void hapticImpactLight()
-      onClear?.()
-    } else if (canDelete && current >= 64) {
-      applyX(0, true)
-      void hapticImpactLight()
-      onDelete?.()
-    } else {
-      applyX(0, true)
-    }
-  }
-
+function LongPressWorkoutRow({ children, onLongPress }) {
+  const timerRef = useRef(null)
+  const movedRef = useRef(false)
+  const firedRef = useRef(false)
+  const startRef = useRef({ x: 0, y: 0 })
+  const clear = () => { if (timerRef.current) { window.clearTimeout(timerRef.current); timerRef.current = null } }
   return (
-    <li className="relative overflow-hidden rounded-2xl">
-      <div className="absolute inset-0 flex items-stretch justify-between pointer-events-none" aria-hidden="true">
-        <div className={`flex w-20 items-center justify-center rounded-2xl transition-colors ${canDelete ? 'bg-red-500/10 text-red-400' : 'bg-transparent'}`} style={{ opacity: canDelete && reveal === 1 ? 1 : 0 }}>
-          <Trash2 className="h-4 w-4" />
-        </div>
-        <div className={`flex w-20 items-center justify-center rounded-2xl transition-colors ${reveal === -1 ? 'bg-secondary text-foreground' : 'bg-secondary/70 text-muted-foreground'}`} style={{ opacity: reveal === -1 ? 1 : 0 }}>
-          <X className="h-4 w-4" />
-        </div>
-      </div>
-      <div
-        ref={rowRef}
-        className="relative"
-        style={{ transform: 'translateX(0px)', touchAction: 'pan-y', willChange: dragging ? 'transform' : undefined }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={finish}
-        onPointerCancel={finish}
-      >
-        {children}
-      </div>
+    <li
+      className="relative rounded-2xl"
+      onContextMenu={(e) => { if (onLongPress) e.preventDefault() }}
+      onClickCapture={(e) => {
+        if (firedRef.current) {
+          e.preventDefault()
+          e.stopPropagation()
+          firedRef.current = false
+        }
+      }}
+      onPointerDown={(e) => {
+        if (!onLongPress) return
+        if (e.pointerType === 'mouse' && e.button !== 0) return
+        movedRef.current = false
+        firedRef.current = false
+        startRef.current = { x: e.clientX, y: e.clientY }
+        clear()
+        timerRef.current = window.setTimeout(() => {
+          timerRef.current = null
+          if (movedRef.current) return
+          firedRef.current = true
+          void hapticImpactMedium()
+          onLongPress()
+        }, 420)
+      }}
+      onPointerMove={(e) => {
+        if (!timerRef.current) return
+        if (Math.abs(e.clientX - startRef.current.x) > 8 || Math.abs(e.clientY - startRef.current.y) > 8) {
+          movedRef.current = true
+          clear()
+        }
+      }}
+      onPointerUp={clear}
+      onPointerLeave={clear}
+      onPointerCancel={clear}
+    >
+      {children}
     </li>
   )
 }
@@ -287,6 +245,7 @@ export default function Home() {
   const openAI = useUttarAI()
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [sharingId, setSharingId] = useState(null)
+  const [workoutAction, setWorkoutAction] = useState(null)
   const [homeWidgets, setHomeWidgets] = useState(loadHomeWidgets)
   const [editMode, setEditMode] = useState(false)
   const [editingWidgetId, setEditingWidgetId] = useState(null)
@@ -882,17 +841,17 @@ export default function Home() {
           </div>
           <ul className="space-y-2 px-3 pb-3 pt-1">
             {visibleRecommended && (
-              <SwipeableWorkoutRow onClear={() => hideWorkoutFromHome(visibleRecommended.id)} canDelete={false}>
+              <li className="relative rounded-2xl">
                 <StartWorkoutRow
                   workout={visibleRecommended}
                   suggested
                   meta={`Suggested · ${workoutTypeLabel(visibleRecommended)} · ${durationOf(visibleRecommended)} min`}
                   warning={equipmentCardNote(recommendedWarning?.missingLabels || [])}
                 />
-              </SwipeableWorkoutRow>
+              </li>
             )}
             {visibleStartCustom.map(({ workout: w, status }) => (
-              <SwipeableWorkoutRow key={w.id} onClear={() => hideWorkoutFromHome(w.id)} onDelete={() => deleteWorkoutFromHome(w)} canDelete={!!w.isCustom || !!w.is_custom}>
+              <LongPressWorkoutRow key={w.id} onLongPress={() => setWorkoutAction({ workout: w })}>
                 <StartWorkoutRow
                   workout={w}
                   meta={`Mine · ${durationOf(w)} min · ${w.exercises?.length || 0} exercises`}
@@ -900,7 +859,7 @@ export default function Home() {
                   onShare={handleShare}
                   sharing={sharingId === w.id}
                 />
-              </SwipeableWorkoutRow>
+              </LongPressWorkoutRow>
             ))}
           </ul>
         </section>
@@ -1025,6 +984,41 @@ export default function Home() {
           {homeWidgets.map((widget) => renderWidget(widget))}
         </div>
       </div>
+
+      {workoutAction && (() => {
+        const w = workoutAction.workout
+        const title = w?.title || w?.name || 'Workout'
+        return (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+            <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setWorkoutAction(null)} />
+            <div className="relative w-full max-w-sm glass rounded-3xl p-5" role="dialog" aria-modal="true" aria-label="Workout options">
+              <div className="flex items-center justify-between mb-4">
+                <div className="min-w-0 pr-2">
+                  <h3 className="text-lg font-bold truncate">{title}</h3>
+                  <p className="text-xs text-muted-foreground">Choose an action for this workout.</p>
+                </div>
+                <button type="button" onClick={() => setWorkoutAction(null)} className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"><X className="w-5 h-5" /></button>
+              </div>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => { setWorkoutAction(null); hideWorkoutFromHome(w.id) }}
+                  className="w-full min-h-[48px] rounded-2xl border border-border/60 bg-card/80 px-4 text-sm font-semibold text-foreground hover:bg-secondary/60"
+                >
+                  Clear from Home
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setWorkoutAction(null); void deleteWorkoutFromHome(w) }}
+                  className="w-full min-h-[48px] rounded-2xl border border-red-500/25 bg-red-500/10 px-4 text-sm font-semibold text-red-500 hover:bg-red-500/15"
+                >
+                  Delete workout
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {editingWidgetId && (() => {
         const w = homeWidgets.find((x) => x.id === editingWidgetId)
