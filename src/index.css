@@ -21,6 +21,10 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Prevent iOS long-press link preview/callout and drag ghost in the app UI. */
+a, button { -webkit-touch-callout: none; }
+a, img { -webkit-user-drag: none; }
+
 @layer base {
   /* ── THEME: Dark mode (soft near-black, neutral grays, no colour cast) ──
      The stored key stays `cosmic` for backwards compatibility; only the
