@@ -30,7 +30,7 @@ import { equipmentCardNote, workoutEquipmentStatus } from '@/lib/workoutPersonal
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
 import { hapticImpactLight, hapticImpactMedium } from '@/lib/nativeApp'
-import { Footprints, Flame, Heart as HeartIcon, Moon, Droplets, Route, Plus, X, Trash2 } from 'lucide-react'
+import { Footprints, Flame, Heart as HeartIcon, Moon, Droplets, Route, Plus, X, Trash2, LayoutGrid } from 'lucide-react'
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -156,6 +156,9 @@ const DEFAULT_HOME_WIDGETS = [
   { id: 'w_links', type: 'quick_links' },
 ]
 
+const REQUIRED_WIDGET_TYPES = new Set(['today'])
+const isRequiredWidget = (w) => REQUIRED_WIDGET_TYPES.has(w?.type)
+
 const widgetDef = (type) => WIDGET_CATALOG.find((w) => w.type === type) || WIDGET_CATALOG[0]
 const widgetSize = (type) => widgetDef(type).size
 const WIDGET_SPAN = { full: 'col-span-2', half: 'col-span-1', small: 'col-span-1' }
@@ -165,7 +168,12 @@ function loadHomeWidgets() {
     const raw = JSON.parse(localStorage.getItem(HOME_WIDGETS_KEY) || 'null')
     if (Array.isArray(raw) && raw.length) {
       const cleaned = raw.filter((w) => w && typeof w.id === 'string' && WIDGET_CATALOG.some((c) => c.type === w.type))
-      if (cleaned.length) return cleaned
+      if (cleaned.length) {
+        if (!cleaned.some((w) => isRequiredWidget(w))) {
+          cleaned.unshift({ id: 'w_today', type: 'today' })
+        }
+        return cleaned
+      }
     }
   } catch { /* ignore */ }
   return DEFAULT_HOME_WIDGETS
@@ -273,6 +281,8 @@ export default function Home() {
 
   const persistWidgets = (next) => { setHomeWidgets(next); saveHomeWidgets(next) }
   const removeWidget = (id) => {
+    const target = homeWidgets.find((w) => w.id === id)
+    if (isRequiredWidget(target)) { setEditingWidgetId(null); return }
     const next = homeWidgets.filter((w) => w.id !== id)
     persistWidgets(next)
     setEditingWidgetId(null)
@@ -718,7 +728,7 @@ export default function Home() {
         onPointerCancel={() => endWidgetPress(widget.id)}
       >
         <div className={`relative transition-transform duration-150 ${editMode && !isDragging ? 'animate-[wiggle_.34s_ease-in-out_infinite]' : ''} ${isDragging ? 'scale-[1.03] z-40 opacity-90 shadow-xl' : ''} ${isOver ? 'scale-[0.98] opacity-70' : ''}`}>
-          {editMode && (
+          {editMode && !isRequiredWidget(widget) && (
             <button
               type="button"
               aria-label={`Remove ${widgetDef(type).label} widget`}
@@ -946,9 +956,12 @@ export default function Home() {
             <button
               type="button"
               onClick={toggleEditMode}
-              className={`inline-flex min-h-[32px] items-center rounded-full border px-2.5 text-[11px] font-semibold transition-colors ${editMode ? 'border-primary/40 bg-primary/15 text-accent-ink' : 'border-border/60 bg-card/80 text-muted-foreground hover:text-foreground'}`}
+              aria-label={editMode ? 'Done editing widgets' : 'Edit widgets'}
+              aria-pressed={editMode}
+              title={editMode ? 'Done' : 'Edit widgets'}
+              className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${editMode ? 'border-primary/40 bg-primary/15 text-accent-ink' : 'border-border/60 bg-secondary/40 text-muted-foreground hover:bg-secondary/70 hover:text-foreground'}`}
             >
-              {editMode ? 'Done' : 'Edit widgets'}
+              <LayoutGrid className="h-5 w-5" />
             </button>
             <NotificationsButton />
           </div>
@@ -987,6 +1000,7 @@ export default function Home() {
         const w = homeWidgets.find((x) => x.id === editingWidgetId)
         if (!w) return null
         const def = widgetDef(w.type)
+        const required = isRequiredWidget(w)
         return (
           <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
             <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setEditingWidgetId(null)} />
@@ -994,7 +1008,7 @@ export default function Home() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="text-lg font-bold">{def.label}</h3>
-                  <p className="text-xs text-muted-foreground">Choose an action for this widget.</p>
+                  <p className="text-xs text-muted-foreground">{required ? 'This widget stays on your Home screen.' : 'Choose an action for this widget.'}</p>
                 </div>
                 <button type="button" onClick={() => setEditingWidgetId(null)} className="w-10 h-10 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"><X className="w-5 h-5" /></button>
               </div>
@@ -1006,13 +1020,15 @@ export default function Home() {
                 >
                   Replace widget
                 </button>
-                <button
-                  type="button"
-                  onClick={() => { void hapticImpactLight(); removeWidget(editingWidgetId) }}
-                  className="w-full min-h-[48px] rounded-2xl border border-red-500/25 bg-red-500/10 px-4 text-sm font-semibold text-red-500 hover:bg-red-500/15"
-                >
-                  Remove widget
-                </button>
+                {!required && (
+                  <button
+                    type="button"
+                    onClick={() => { void hapticImpactLight(); removeWidget(editingWidgetId) }}
+                    className="w-full min-h-[48px] rounded-2xl border border-red-500/25 bg-red-500/10 px-4 text-sm font-semibold text-red-500 hover:bg-red-500/15"
+                  >
+                    Remove widget
+                  </button>
+                )}
               </div>
             </div>
           </div>
