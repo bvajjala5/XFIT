@@ -1,13 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, Dumbbell, Pause, Play, Search } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Dumbbell, Pause, Play, Search } from 'lucide-react';
 import { VITAL_DEMOS } from '@/lib/vitalDemos';
+import { useAuth } from '@/lib/AuthContext';
+import {
+  allowedVitalDemos, equipmentWarningText, exerciseEquipmentStatus,
+} from '@/lib/workoutPersonalization';
+
+const EMPTY_PROFILE = {};
 
 function pretty(s) {
   return String(s || '').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function ExerciseCard({ ex, index }) {
+function ExerciseCard({ ex, index, missingLabels = [] }) {
   const [playing, setPlaying] = useState(true);
   const [showInstructions, setShowInstructions] = useState(false);
 
@@ -31,11 +37,6 @@ function ExerciseCard({ ex, index }) {
               }}
             />
           </div>
-          <div className="absolute left-3 top-3">
-            <span className="rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold text-white/90 backdrop-blur-sm">
-              {index + 1}
-            </span>
-          </div>
           <button
             type="button"
             onClick={() => setPlaying((p) => !p)}
@@ -52,9 +53,17 @@ function ExerciseCard({ ex, index }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             {pretty(ex.bodyPart)} · {pretty(ex.category)}
           </p>
-          <h2 className="mt-2 text-xl font-extrabold tracking-tight text-foreground">
-            {ex.name}
-          </h2>
+          <div className="mt-2 flex items-start gap-2.5">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex h-6 min-w-6 shrink-0 items-center justify-center rounded-lg bg-primary/15 px-1.5 text-xs font-bold leading-none text-accent-ink"
+            >
+              {index + 1}
+            </span>
+            <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+              {ex.name}
+            </h2>
+          </div>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
             {ex.target && (
@@ -75,6 +84,12 @@ function ExerciseCard({ ex, index }) {
             </span>
             <span className="rounded-lg bg-secondary px-2 py-1">{pretty(ex.difficulty)}</span>
           </div>
+          {missingLabels.length > 0 && (
+            <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Needs equipment you might not have: {missingLabels.join(', ')}</span>
+            </p>
+          )}
 
           {ex.description?.[0] && (
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{ex.description[0]}</p>
@@ -101,18 +116,26 @@ function ExerciseCard({ ex, index }) {
 }
 
 export default function VitalDemo() {
+  const { userData } = useAuth();
+  const profile = userData || EMPTY_PROFILE;
   const [query, setQuery] = useState('');
   const [visible, setVisible] = useState(24);
+  const [showGear, setShowGear] = useState(false);
 
-  const filtered = useMemo(() => {
+  const { compatible, gear, gearLabels } = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return VITAL_DEMOS;
-    return VITAL_DEMOS.filter((ex) => {
+    const matches = !q ? VITAL_DEMOS : VITAL_DEMOS.filter((ex) => {
       const hay = [ex.name, ex.bodyPart, ex.target, ex.equipmentLabel, ex.category, ...(ex.secondaryMuscles || [])].join(' ').toLowerCase();
       return hay.includes(q);
     });
-  }, [query]);
+    const allowed = new Set(allowedVitalDemos(profile).map((ex) => ex.name));
+    const compatibleList = matches.filter((ex) => allowed.has(ex.name));
+    const gearList = matches.filter((ex) => !allowed.has(ex.name));
+    const labels = [...new Set(gearList.flatMap((ex) => exerciseEquipmentStatus(ex, profile).missingLabels))];
+    return { compatible: compatibleList, gear: gearList, gearLabels: labels };
+  }, [query, profile]);
 
+  const filtered = showGear ? [...compatible, ...gear] : compatible;
   const shown = filtered.slice(0, visible);
 
   return (
@@ -141,13 +164,44 @@ export default function VitalDemo() {
           />
         </div>
 
-        <p className="mb-4 text-xs text-muted-foreground">{filtered.length} exercises</p>
+        {gear.length > 0 && (
+          <div role="note" className="mb-5 space-y-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+            <p className="flex items-start gap-2 leading-relaxed">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{equipmentWarningText(gearLabels).replace('workouts', 'exercises')}</span>
+            </p>
+            <button
+              type="button"
+              onClick={() => { setShowGear((value) => !value); setVisible(24); }}
+              aria-expanded={showGear}
+              className="soft-button min-h-[36px] border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
+            >
+              {showGear ? 'Hide exercises needing equipment' : `View more exercises (${gear.length})`}
+            </button>
+          </div>
+        )}
 
-        <div className="space-y-5">
-          {shown.map((ex, i) => (
-            <ExerciseCard key={ex.id} ex={ex} index={i} />
-          ))}
-        </div>
+        <p className="mb-4 text-xs text-muted-foreground">
+          {filtered.length} {filtered.length === 1 ? 'exercise' : 'exercises'}
+          {!showGear && gear.length > 0 ? ` matching your equipment · ${gear.length} more need equipment` : ''}
+        </p>
+
+        {shown.length === 0 ? (
+          <div className="rounded-3xl border border-border/50 bg-card p-8 text-center text-sm text-muted-foreground">
+            No exercises match your equipment yet.
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {shown.map((ex, i) => (
+              <ExerciseCard
+                key={ex.id}
+                ex={ex}
+                index={i}
+                missingLabels={exerciseEquipmentStatus(ex, profile).missingLabels}
+              />
+            ))}
+          </div>
+        )}
 
         {visible < filtered.length && (
           <div className="mt-6 flex justify-center">

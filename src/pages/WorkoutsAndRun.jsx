@@ -4,7 +4,7 @@ import { db } from '@/lib/firestore';
 import { deleteDoc, doc } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Search, Dumbbell, Footprints, ChevronRight, SlidersHorizontal, X, Sparkles, Clock, Target } from 'lucide-react';
+import { Search, Dumbbell, Footprints, ChevronRight, SlidersHorizontal, X, Sparkles, Clock, Target, AlertTriangle } from 'lucide-react';
 import WorkoutCard from '@/components/shared/WorkoutCard';
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,10 @@ import { track } from '@/lib/usageAnalytics';
 import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation';
 import { VITAL_DEMOS } from '@/lib/vitalDemos';
 import { equipmentLabel } from '@/lib/equipment';
+import {
+  allowedVitalDemos, classifyWorkouts, equipmentCardNote, equipmentWarningText,
+  exerciseEquipmentStatus, workoutEquipmentStatus, workoutRequirementIds,
+} from '@/lib/workoutPersonalization';
 import ExerciseDemo from '@/components/workout/ExerciseDemo';
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
@@ -45,6 +49,8 @@ export default function WorkoutsAndRun() {
   const [sharingId, setSharingId] = useState(null);
   const [searchMode, setSearchMode] = useState('workouts');
   const [selectedExercise, setSelectedExercise] = useState(null);
+  const [showGearWorkouts, setShowGearWorkouts] = useState(false);
+  const [showGearExercises, setShowGearExercises] = useState(false);
 
   const { data: workouts = [], isLoading: workoutsLoading } = useQuery({
     queryKey: ['workouts'],
@@ -85,12 +91,20 @@ export default function WorkoutsAndRun() {
       w.exercises?.some(e => e.name?.toLowerCase().includes(kw))
     );
     const mins = minutesOf(w);
-    const eq = String(w.equipment || '').toLowerCase();
     const matchQuick = quick === 'short' ? mins <= 20
-      : quick === 'no_equipment' ? (!eq || eq === 'none' || eq === 'bodyweight' || eq === 'no equipment')
+      : quick === 'no_equipment' ? workoutRequirementIds(w).length === 0
       : true;
     return matchSearch && matchType && matchDiff && matchMuscle && matchQuick;
   });
+
+  // Split the matching workouts into doable-now vs needs-unowned-gear so the
+  // grid stays personal by default while still pushing incompatible sessions
+  // behind a clearly labelled "View more" option.
+  const filteredGroups = classifyWorkouts(filtered, userData || {});
+  const compatibleFiltered = filteredGroups.compatible.map((entry) => entry.workout);
+  const gearFiltered = filteredGroups.incompatible.map((entry) => entry.workout);
+  const visibleFiltered = showGearWorkouts ? [...compatibleFiltered, ...gearFiltered] : compatibleFiltered;
+  const gearFilteredWarning = equipmentWarningText(filteredGroups.missingLabels);
 
   // Report matches rather than library size so the header and grid never
   // disagree, and surface the active filters with a one-tap reset.
@@ -106,21 +120,30 @@ export default function WorkoutsAndRun() {
   const filterCount = (type !== 'All' ? 1 : 0) + (difficulty !== 'All' ? 1 : 0) + (muscleGroup !== 'All' ? 1 : 0) + (quick ? 1 : 0);
   const resetFilters = () => { setSearch(''); setType('All'); setDifficulty('All'); setMuscleGroup('All'); setQuick(''); };
 
-  const exerciseResults = ALL_EXERCISES.filter((entry) => {
+  const allowedExerciseNamesSet = new Set(allowedVitalDemos(userData || {}).map((entry) => entry.name));
+  const exerciseMatches = ALL_EXERCISES.filter((entry) => {
     if (!search.trim()) return true;
     const q = search.trim().toLowerCase();
     return entry.name.toLowerCase().includes(q) || entry.slug.includes(q.replace(/\s+/g, '-'));
   });
+  const compatibleExercises = exerciseMatches.filter((entry) => allowedExerciseNamesSet.has(entry.name));
+  const gearExercises = exerciseMatches.filter((entry) => !allowedExerciseNamesSet.has(entry.name));
+  const visibleExercises = showGearExercises ? [...compatibleExercises, ...gearExercises] : compatibleExercises;
+  const gearExerciseLabels = [...new Set(gearExercises.flatMap((entry) => exerciseEquipmentStatus(entry, userData || {}).missingLabels))];
 
   const recommended = !isFiltered ? pickRecommendedWorkout(allWorkouts, {
     profile: userData,
     logs,
     dayKey: localDateStr(),
   }) : null;
+  const recommendedGear = recommended ? workoutEquipmentStatus(recommended, userData || {}) : null;
 
   const quickPicks = (() => {
     if (isFiltered || !allWorkouts.length) return [];
-    const base = allWorkouts.filter((w) => w?.id && w.id !== recommended?.id);
+    // Every quick option must be doable with the saved equipment (or have no
+    // equipment answers yet, where all sessions remain eligible).
+    const compatiblePool = allWorkouts.filter((w) => w?.id && workoutEquipmentStatus(w, userData || {}).compatible);
+    const base = compatiblePool.filter((w) => w.id !== recommended?.id);
     const short = [...base].sort((a, b) => minutesOf(a) - minutesOf(b)).find((w) => minutesOf(w) <= 20);
     const recovery = base.find((w) => ['mobility', 'yoga'].includes(String(w.type || '').toLowerCase()));
     const goalMatch = pickRecommendedWorkout(base, { profile: userData, logs, dayKey: localDateStr() + '-alt' });
@@ -184,7 +207,7 @@ export default function WorkoutsAndRun() {
             {isLoading
               ? 'Loading workouts…'
               : isFiltered
-                ? `${filtered.length} of ${allWorkouts.length} workouts match`
+                ? `${visibleFiltered.length} of ${allWorkouts.length} workouts match`
                 : `${allWorkouts.length} workouts available`}
           </p>
         </div>
@@ -230,6 +253,12 @@ export default function WorkoutsAndRun() {
                 <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
                   {recommended.description || `A good ${workoutTypeLabel(recommended.type).toLowerCase()} session based on your profile.`}
                 </p>
+                {recommendedGear?.missingLabels?.length > 0 && (
+                  <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-amber-400/10 px-2.5 py-2 text-[11px] leading-snug text-amber-700 dark:text-amber-300">
+                    <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{equipmentCardNote(recommendedGear.missingLabels)}</span>
+                  </p>
+                )}
               </div>
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
                 <ChevronRight className="h-5 w-5" />
@@ -453,65 +482,124 @@ export default function WorkoutsAndRun() {
           )}
           {/* Exercise grid (search-by-exercise mode) */}
           {searchMode === 'exercises' && (
-            exerciseResults.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">
-                <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
-                <p>No exercises found</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {exerciseResults.map((entry) => {
-                  const isVital = !!entry.video;
-                  const poster = entry.file
-                    ? entry.file.replace('.webp', '-poster.png')
-                    : entry.poster;
-                  return (
-                    <button
-                      key={entry.slug}
-                      type="button"
-                      onClick={() => setSelectedExercise(entry)}
-                      className="glass overflow-hidden rounded-2xl text-left transition-transform active:scale-[0.99]"
-                    >
-                      <span className={`relative block w-full overflow-hidden ${isVital ? 'aspect-square bg-[#F7F7F8]' : 'aspect-[9/16] bg-white/5'}`}>
-                        {poster ? (
-                          <img
-                            src={poster}
-                            alt={`${entry.name} demo`}
-                            loading="lazy"
-                            decoding="async"
-                            draggable={false}
-                            className={`absolute inset-0 h-full w-full ${isVital ? 'object-contain bg-[#F7F7F8]' : 'object-cover object-[center_35%]'}`}
-                          />
-                        ) : (
-                          <span className="absolute inset-0 flex items-center justify-center text-muted-foreground/40">
-                            <Dumbbell className="h-10 w-10" />
+            <>
+              {gearExercises.length > 0 && (
+                <div role="note" className="space-y-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+                  <p className="flex items-start gap-2 leading-relaxed">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      <span className="font-semibold">These exercises include equipment you might not have:</span>{' '}
+                      {gearExerciseLabels.join(', ')}.
+                    </span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowGearExercises((value) => !value)}
+                    aria-expanded={showGearExercises}
+                    className="soft-button min-h-[36px] border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
+                  >
+                    {showGearExercises ? 'Hide exercises needing equipment' : `View more exercises (${gearExercises.length})`}
+                  </button>
+                </div>
+              )}
+              {visibleExercises.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
+                  <p>{gearExercises.length > 0 && !showGearExercises ? 'No exercises match your equipment yet' : 'No exercises found'}</p>
+                </div>
+              ) : (
+                <>
+                  <p className="text-[11px] text-muted-foreground">
+                    {showGearExercises
+                      ? `${visibleExercises.length} exercises`
+                      : `${visibleExercises.length} exercises that fit your equipment`}
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {visibleExercises.map((entry) => {
+                      const poster = entry.poster;
+                      const missingLabels = exerciseEquipmentStatus(entry, userData || {}).missingLabels;
+                      return (
+                        <button
+                          key={entry.slug}
+                          type="button"
+                          onClick={() => setSelectedExercise(entry)}
+                          className="glass overflow-hidden rounded-2xl text-left transition-transform active:scale-[0.99]"
+                        >
+                          <span className="relative block aspect-square w-full overflow-hidden bg-[#F7F7F8]">
+                            <img
+                              src={poster}
+                              alt={`${entry.name} demo`}
+                              loading="lazy"
+                              decoding="async"
+                              draggable={false}
+                              className="absolute inset-0 h-full w-full object-contain bg-[#F7F7F8]"
+                            />
                           </span>
-                        )}
-                      </span>
-                      <span className="block p-3">
-                        <span className="block truncate text-sm font-bold">{entry.name}</span>
-                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                          {exerciseEquipmentText(entry)}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )
+                          <span className="block p-3">
+                            <span className="block truncate text-sm font-bold">{entry.name}</span>
+                            <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                              {exerciseEquipmentText(entry)}
+                            </span>
+                            {missingLabels.length > 0 && (
+                              <span className="mt-1 flex items-start gap-1 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
+                                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span>Needs {missingLabels.join(', ')}</span>
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </>
           )}
 
           {/* Workout grid */}
-          {searchMode === 'workouts' && (!isLoading && filtered.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
-              <p>No workouts found</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {filtered.map((w, i) => <WorkoutCard key={w.id} workout={w} index={i} isCustom={w.isCustom} onDelete={handleDeleteWorkout} onShare={handleShareWorkout} sharing={sharingId === w.id}/>)}
-            </div>
-          ))}
+          {searchMode === 'workouts' && !isLoading && (
+            <>
+              {gearFiltered.length > 0 && (
+                <div role="note" className="space-y-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+                  <p className="flex items-start gap-2 leading-relaxed">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{gearFilteredWarning}</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowGearWorkouts((value) => !value)}
+                    aria-expanded={showGearWorkouts}
+                    className="soft-button min-h-[36px] border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
+                  >
+                    {showGearWorkouts ? 'Hide workouts needing equipment' : `View more workouts (${gearFiltered.length})`}
+                  </button>
+                </div>
+              )}
+              {visibleFiltered.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30"/>
+                  <p>{filtered.length === 0 ? 'No workouts found' : 'No workouts match your equipment yet'}</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  {visibleFiltered.map((w) => {
+                    const missingLabels = workoutEquipmentStatus(w, userData || {}).missingLabels;
+                    return (
+                      <WorkoutCard
+                        key={w.id}
+                        workout={w}
+                        isCustom={w.isCustom}
+                        note={equipmentCardNote(missingLabels)}
+                        onDelete={handleDeleteWorkout}
+                        onShare={handleShareWorkout}
+                        sharing={sharingId === w.id}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
         </>
       )}
 

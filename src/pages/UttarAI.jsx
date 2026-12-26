@@ -17,6 +17,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/lib/AuthContext'
 import { equipmentLabel } from '@/lib/equipment';
+import {
+  allowedExerciseNames, equipmentProfile, personalizationContextLines,
+  personalizePlanDays, personalizeWorkout,
+} from '@/lib/workoutPersonalization';
 import { db } from '@/lib/firestore'
 import { doc, getDoc } from 'firebase/firestore/lite'
 import { localDateStr } from '@/lib/utils'
@@ -53,6 +57,34 @@ const SUGGESTIONS = [
 ]
 
 
+// Keep the example prompts aligned with the person's equipment answers so a
+// bodyweight-only user is never nudged toward a dumbbell or gym session.
+function suggestionsForProfile(profile = {}) {
+  const equipment = equipmentProfile(profile)
+  if (!equipment.known) return SUGGESTIONS
+  if (equipment.bodyweightOnly) {
+    return SUGGESTIONS.map((item) => {
+      if (item.title === 'Dumbbell strength') {
+        return { ...item, title: 'Bodyweight strength', text: '45-minute bodyweight strength workout, no equipment, intermediate' }
+      }
+      if (item.title === 'Five-day split') {
+        return { ...item, title: 'Five-day split', text: '5-day push/pull/legs plan, 45 minutes, bodyweight only' }
+      }
+      return item
+    })
+  }
+  if (equipment.ownedSet.has('dumbbells')) return SUGGESTIONS
+  return SUGGESTIONS.map((item) => {
+    if (item.title === 'Dumbbell strength') {
+      return { ...item, title: 'Strength session', text: '45-minute strength workout using only my available equipment, intermediate' }
+    }
+    if (item.title === 'Five-day split') {
+      return { ...item, title: 'Five-day split', text: '5-day push/pull/legs plan, 45 minutes, using only my available equipment' }
+    }
+    return item
+  })
+}
+
 
 const CHAT_SYSTEM = `You are Uttar AI, the health and fitness coach inside the Uttar Fitness app.
 You help with training, exercise technique, weekly programming, nutrition, hydration, sleep, recovery, and healthy habits.
@@ -78,6 +110,8 @@ Rules:
 - rest_seconds must be 0-180. Keep notes under 12 words.
 - Respect injuries and limitations the person mentions.
 - Match the supplied fitness goal, weekly targets, preferred session length, and preferred training types. For fat loss favor sustainable, joint-friendly sessions; for muscle gain favor progressive strength work; for endurance favor conditioning; for flexibility favor mobility and longer holds.
+- HARD EQUIPMENT RULE: Only use exercises doable with the equipment listed under "About this person". If equipment is bodyweight only (no equipment, or "Bodyweight / None"), every exercise must be bodyweight-only — never dumbbells, barbells, kettlebells, cable, machines, benches, pull-up bars, dip bars, bands or balls.
+- Use ONLY exact exercise names from the Allowed exercises list supplied in the system prompt.
 - Return one workout only. If the request mentions a whole week, build the single first session described and let the person use Weekly plan mode for all seven days.`
 
 const PLAN_SYSTEM = `You are Uttar AI, a strength and conditioning coach inside the Uttar Fitness app.
@@ -90,6 +124,8 @@ Rules:
 - Use realistic weekly spacing and avoid training the same muscle group hard on back-to-back days.
 - duration_seconds is a number for holds/timed cardio, otherwise null. reps is a string such as "10" or "8-12".
 - Build the week around the supplied fitness goal and weekly workout/time targets. Match the requested session length, spread hard days sensibly, and use the person's preferred training types where they fit.
+- HARD EQUIPMENT RULE: Every exercise on every day must be doable with the equipment listed under "About this person". If equipment is bodyweight only (no equipment, or "Bodyweight / None"), every exercise must be bodyweight-only — never dumbbells, barbells, kettlebells, cable, machines, benches, pull-up bars, dip bars, bands or balls.
+- Use ONLY exact exercise names from the Allowed exercises list supplied in the system prompt.
 - If they name only one session, still return a complete seven-day week with that session included.`
 
 const FITNESS_GOAL_LABELS = {
@@ -256,10 +292,21 @@ function NavActions({ actions, onGo }) {
   )
 }
 
+function AdjustmentNotice({ notice }) {
+  if (!notice) return null
+  return (
+    <div role="note" className="flex items-start gap-2 border-b border-amber-400/25 bg-amber-400/10 px-4 py-2.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <p><span className="font-semibold">Adjusted to your profile:</span> {notice}</p>
+    </div>
+  )
+}
+
 function WorkoutCard({ message, saving, onSave, onStart }) {
   const workout = message.payload
   return (
     <GlassCard className="overflow-hidden border-primary/25 p-0">
+      <AdjustmentNotice notice={message.notice} />
       <div className="flex items-start justify-between gap-3 border-b border-border/40 p-4">
         <div className="min-w-0">
           <h3 className="truncate font-bold">{workout.name}</h3>
@@ -313,6 +360,7 @@ function PlanCard({ message, saving, onApply, onOpen }) {
   const trainingDays = days.filter((d) => !d.isRest).length
   return (
     <GlassCard className="overflow-hidden border-primary/25 p-0">
+      <AdjustmentNotice notice={message.notice} />
       <div className="flex items-start justify-between gap-3 border-b border-border/40 p-4">
         <div>
           <h3 className="font-bold">Your weekly plan</h3>
@@ -434,7 +482,7 @@ export default function UttarAI({ onClose, prefill = null }) {
     () => describeLocation(location.pathname, location.search),
     [location.pathname, location.search]
   )
-  const suggestions = SUGGESTIONS
+  const suggestions = useMemo(() => suggestionsForProfile(userData), [userData])
   const visibleSuggestions = showAllSuggestions ? suggestions : suggestions.slice(0, 3)
 
   // Persist the conversation as it changes. The initial value was read
@@ -485,6 +533,17 @@ export default function UttarAI({ onClose, prefill = null }) {
     if (selectedMode === 'plan') {
       parts.push('The person asked for a weekly plan. Return exactly one seven-day plan JSON object and no prose.')
     }
+    if (selectedMode !== 'chat') {
+      const profile = userData || {}
+      const equipment = equipmentProfile(profile)
+      parts.push(personalizationContextLines(profile).join('\n'))
+      if (equipment.known && equipment.bodyweightOnly) {
+        parts.push('HARD EQUIPMENT RULE: Equipment available is bodyweight only (no equipment). Every exercise must be bodyweight-only — never include dumbbells, barbells, kettlebells, cable, machines, benches, pull-up bars, dip bars, bands or balls.')
+      } else if (equipment.known) {
+        parts.push('HARD EQUIPMENT RULE: Use only exercises doable with the equipment listed above plus bodyweight. Never include a movement that needs equipment the person did not list.')
+      }
+      parts.push(`Allowed exercises (use ONLY exact names from this list): ${allowedExerciseNames(profile).join(', ')}`)
+    }
     // Cap the context defensively: base prompt + app guide + nav rules
     // already run ~6k chars, and the worker rejects oversized systems.
     if (context) parts.push(`About this person:\n${context.slice(0, 2500)}`)
@@ -513,6 +572,23 @@ export default function UttarAI({ onClose, prefill = null }) {
       })
   }
 
+  // Every parsed AI workout/plan goes through the same profile safety pass
+  // before it is previewed or saved: bundled demo names only, and movements
+  // needing unowned equipment are swapped for doable ones with a notice.
+  function personalizeParsed(parsed) {
+    if (!parsed) return null
+    const profile = userData || {}
+    if (parsed.kind === 'plan') {
+      const result = personalizePlanDays(parsed.days || [], profile)
+      return { kind: 'plan', days: result.days, notice: result.notice }
+    }
+    if (parsed.kind === 'workout') {
+      const result = personalizeWorkout(parsed.workout || {}, profile)
+      return { kind: 'workout', workout: result.workout, notice: result.notice }
+    }
+    return parsed
+  }
+
   async function send(text, forcedMode) {
     const content = String(text ?? input).trim()
     if (!content || busy || !user) return
@@ -537,10 +613,11 @@ export default function UttarAI({ onClose, prefill = null }) {
         const navActions = actions.length ? actions : findNavSuggestions(content)
         const fallback = navActions.length ? 'Here is where to find that.' : reply
         const parsed = parseAIResponse(prose || reply)
-        if (parsed?.kind === 'plan') {
-          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'plan', mode: 'plan', content: 'Here is a week that fits your request. Apply it when you are ready.', prompt: content, payload: parsed.days, planApplied: false }])
-        } else if (parsed?.kind === 'workout') {
-          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: 'workout', content: `Built **${parsed.workout.name}** for you.`, prompt: content, payload: parsed.workout, savedWorkoutId: null }])
+        const safeParsed = parsed ? personalizeParsed(parsed) : null
+        if (safeParsed?.kind === 'plan') {
+          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'plan', mode: 'plan', content: 'Here is a week that fits your request. Apply it when you are ready.', prompt: content, payload: safeParsed.days, notice: safeParsed.notice, planApplied: false }])
+        } else if (safeParsed?.kind === 'workout') {
+          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: 'workout', content: `Built **${safeParsed.workout.name}** for you.`, prompt: content, payload: safeParsed.workout, notice: safeParsed.notice, savedWorkoutId: null }])
         } else {
           setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'text', mode: 'chat', content: prose || fallback, navActions }])
         }
@@ -560,10 +637,13 @@ export default function UttarAI({ onClose, prefill = null }) {
               ? 'I could not turn that into a weekly plan. Add a goal, days per week, time, and equipment and try again.'
               : 'I could not turn that into a workout card. Add time, focus, equipment, and experience and try again.',
           }])
-        } else if (parsed.kind === 'plan') {
-          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'plan', mode: selectedMode, content: 'Here is a week that fits your request. Apply it when you are ready.', prompt: content, payload: parsed.days, planApplied: false }])
         } else {
-          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: selectedMode, content: `Built **${parsed.workout.name}** for you.`, prompt: content, payload: parsed.workout, savedWorkoutId: null }])
+          const safeParsed = personalizeParsed(parsed)
+          if (safeParsed.kind === 'plan') {
+            setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'plan', mode: selectedMode, content: 'Here is a week that fits your request. Apply it when you are ready.', prompt: content, payload: safeParsed.days, notice: safeParsed.notice, planApplied: false }])
+          } else {
+            setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: selectedMode, content: `Built **${safeParsed.workout.name}** for you.`, prompt: content, payload: safeParsed.workout, notice: safeParsed.notice, savedWorkoutId: null }])
+          }
         }
       }
     } catch (err) {
@@ -606,7 +686,7 @@ export default function UttarAI({ onClose, prefill = null }) {
   async function handleSaveWorkout(message) {
     setSavingId(message.id)
     try {
-      const id = await saveAIWorkout(user.uid, message.payload, message.prompt || '')
+      const id = await saveAIWorkout(user.uid, message.payload, message.prompt || '', userData || {})
       setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, savedId: id } : m)))
       queryClient.invalidateQueries({ queryKey: ['custom-workouts', user.uid] })
       toast.success('Workout saved to your library')
@@ -621,7 +701,7 @@ export default function UttarAI({ onClose, prefill = null }) {
   async function handleApplyPlan(message) {
     setSavingId(message.id)
     try {
-      await saveAIWeeklyPlan(user.uid, message.payload, message.prompt || '')
+      await saveAIWeeklyPlan(user.uid, message.payload, message.prompt || '', userData || {})
       setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, planApplied: true } : m)))
       queryClient.invalidateQueries({ queryKey: ['schedule', user.uid] })
       queryClient.invalidateQueries({ queryKey: ['custom-workouts', user.uid] })

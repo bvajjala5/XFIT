@@ -87,22 +87,6 @@ const clampInt = (value, min, max, fallback) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
 }
 
-/** Match a movement to one of the app's built-in exercise animations. */
-export function guessAnimation(name = '') {
-  const n = String(name).toLowerCase()
-  if (n.includes('curl') || n.includes('bicep')) return 'curl'
-  if (n.includes('push') || (n.includes('press') && n.includes('chest'))) return 'push_up'
-  if (n.includes('squat')) return 'squat'
-  if (n.includes('lateral') || (n.includes('raise') && n.includes('side'))) return 'lateral_raise'
-  if (n.includes('plank') || n.includes('hold')) return 'plank'
-  if (n.includes('lunge') || n.includes('split')) return 'lunge'
-  if (n.includes('twist') || n.includes('russian')) return 'russian_twist'
-  if (n.includes('hip') || n.includes('glute') || n.includes('bridge')) return 'hip_raise'
-  if (n.includes('press') || n.includes('shoulder') || n.includes('overhead')) return 'overhead_press'
-  if (n.includes('jump') || n.includes('hop') || n.includes('jack')) return 'jump'
-  return 'squat'
-}
-
 export function normalizeExercise(raw = {}) {
   const name = String(raw.name || raw.exercise || raw.title || '').trim()
   if (!name) return null
@@ -116,7 +100,6 @@ export function normalizeExercise(raw = {}) {
     duration_seconds: Number.isFinite(duration) && duration > 0 ? Math.min(600, Math.round(duration)) : null,
     rest_seconds: clampInt(raw.rest_seconds ?? raw.rest, 0, 300, 45),
     notes: String(raw.notes || raw.instructions || raw.tip || '').trim().slice(0, 400),
-    animation: guessAnimation(name),
   }
 }
 

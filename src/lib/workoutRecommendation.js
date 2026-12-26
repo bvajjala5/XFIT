@@ -9,8 +9,7 @@
 
 import { plannedWorkoutMinutes } from './exerciseTiming.js'
 import { normalizeEquipmentIds } from './equipment.js';
-import { videoEntryForExercise } from './exerciseVideos.js';
-import { vitalDemoForExercise } from './vitalDemos.js';
+import { equipmentProfile, exerciseRequirementIds, workoutEquipmentStatus } from './workoutPersonalization.js';
 
 const GOAL_WEIGHTS = {
   lose_weight: { hiit: 6, cardio: 6, strength: 2, mobility: 1, yoga: 1 },
@@ -46,90 +45,83 @@ export function workoutTypeLabel(workout) {
   return TYPE_LABELS[type] || type.replace(/_/g, ' ') || 'Workout'
 }
 
-// Equipment the session needs, normalized to the equipment_access ids used
-// in onboarding/Profile (see equipment.js). Empty = bodyweight.
-const EQUIPMENT_SYNONYMS = [
-  [/dumbbell/i, 'dumbbells'],
-  [/kettlebell/i, 'dumbbells'],
-  [/barbell/i, 'barbell'],
-  [/pull[- ]?up/i, 'pull_up_bar'],
-  [/power rack|squat rack/i, 'power_rack'],
-  [/dip station|dip bars/i, 'dip_bars'],
-  [/cable|pulley|lat pulldown/i, 'cable_pulley'],
-  [/plyo|jump box|step box/i, 'plyo_box'],
-  [/medicine ball|slam ball/i, 'medicine_ball'],
-  [/\bgym\b/i, 'barbell'],
-]
-
-function equipmentTokensFromText(text) {
-  const tokens = new Set()
-  const lowered = String(text || '').toLowerCase()
-  if (!lowered) return tokens
-  for (const [pattern, id] of EQUIPMENT_SYNONYMS) {
-    if (pattern.test(lowered)) tokens.add(id)
-  }
-  return tokens
-}
-
 /**
  * Equipment tags one exercise needs: the demo-video registry wins when
  * the exercise is registered; otherwise tokenize its equipment text.
  * Empty set = bodyweight (always doable).
  */
 export function exerciseEquipmentTags(exercise) {
-  const vital = vitalDemoForExercise(exercise?.name)
-  if (vital) return new Set(vital.equipmentIds)
-  const entry = videoEntryForExercise(exercise?.name)
-  if (entry) return new Set(entry.equipment)
-  return equipmentTokensFromText(exercise?.equipment)
+  return new Set(exerciseRequirementIds(exercise));
 }
 
 /**
- * Subset rule for suggestions: a workout fully fits when every
- * exercise's tags are a subset of what the user owns. `swappable` is
- * the narrow middle ground — at most two exercises, each missing
- * exactly one piece (bench → plyo box style substitutions).
+ * Subset rule for suggestions: a workout fully fits when every exercise's
+ * tags are a subset of what the user owns. `swappable` is the narrow middle
+ * ground — at most two exercises, each missing exactly one piece.
  */
 export function workoutEquipmentFit(workout, ownedIds = []) {
-  const owned = new Set(normalizeEquipmentIds(ownedIds).filter((id) => id !== 'none'))
+  const owned = new Set(normalizeEquipmentIds(ownedIds).filter((id) => id !== 'none'));
   const exercises = Array.isArray(workout?.exercises) && workout.exercises.length
     ? workout.exercises
-    : [workout]
-  let anyNeeded = false
-  let unsatisfiable = 0
-  let swappable = true
-  const missing = new Set()
+    : [workout];
+  let anyNeeded = false;
+  let unsatisfiable = 0;
+  let swappable = true;
+  const missing = new Set();
   for (const exercise of exercises) {
-    const tags = exerciseEquipmentTags(exercise)
-    if (tags.size) anyNeeded = true
-    const exMissing = [...tags].filter((id) => !owned.has(id))
+    const tags = exerciseEquipmentTags(exercise);
+    if (tags.size) anyNeeded = true;
+    const exMissing = [...tags].filter((id) => !owned.has(id));
     if (exMissing.length) {
-      unsatisfiable += 1
-      exMissing.forEach((id) => missing.add(id))
-      if (exMissing.length > 1) swappable = false
+      unsatisfiable += 1;
+      exMissing.forEach((id) => missing.add(id));
+      if (exMissing.length > 1) swappable = false;
     }
   }
   return {
     anyNeeded,
     unsatisfiable,
     missing: [...missing],
-    fullySatisfiable: anyNeeded && unsatisfiable === 0,
+    fullySatisfiable: unsatisfiable === 0,
     swappable: anyNeeded && unsatisfiable > 0 && unsatisfiable <= 2 && swappable,
-  }
+  };
+}
+
+/**
+ * Find a shorter library session with the same focus, using only workouts the
+ * person can actually do with their saved equipment. Pure and read-only.
+ */
+export function pickShorterWorkout(library, workout, durationMinutes, profile = {}) {
+  const currentId = workout?.id
+  const currentType = normalizeType(workout?.type)
+  const currentCategory = normalizeType(workout?.category)
+  const duration = Math.max(1, Math.round(Number(durationMinutes) || 0))
+  const knownEquipment = equipmentProfile(profile).known
+  const options = (Array.isArray(library) ? library : [])
+    .filter((w) => w?.id && w.id !== currentId && w.id !== 'locked-in')
+    .filter((w) => !knownEquipment || workoutEquipmentStatus(w, profile).compatible)
+    .map((w) => ({
+      id: w.id,
+      title: w.title || w.name || 'Workout',
+      minutes: Math.max(1, plannedWorkoutMinutes(w) || 1),
+      type: normalizeType(w.type),
+      category: normalizeType(w.category),
+    }));
+
+  const shorter = options.filter((option) => option.minutes < duration);
+  const tiers = [
+    shorter.filter((option) => option.type === currentType && option.category === currentCategory),
+    shorter.filter((option) => option.type === currentType),
+    shorter.filter((option) => option.category === currentCategory),
+    shorter,
+  ];
+  const pool = tiers.find((list) => list.length > 0);
+  if (!pool?.length) return null;
+  return pool.slice().sort((a, b) => b.minutes - a.minutes || a.title.localeCompare(b.title))[0];
 }
 
 export function workoutEquipmentTokens(workout) {
-  const parts = [workout?.equipment]
-  if (Array.isArray(workout?.exercises)) {
-    for (const ex of workout.exercises) parts.push(ex?.equipment)
-  }
-  const text = parts.filter(Boolean).join(' ').toLowerCase()
-  const tokens = new Set()
-  if (!text) return tokens
-  for (const [pattern, id] of EQUIPMENT_SYNONYMS) {
-    if (pattern.test(text)) tokens.add(id)
-  }
-  return tokens
+  return new Set(workoutEquipmentStatus(workout).requiredIds);
 }
 
 function workoutMinutes(workout) {
@@ -177,21 +169,17 @@ export function scoreWorkout(workout, {
 
   // Equipment compatibility: strongly prefer sessions the person can
   // actually do with what they told us they have (onboarding/Profile).
-  const owned = new Set(
-    normalizeEquipmentIds(Array.isArray(profile?.equipment_access) ? profile.equipment_access : []).filter(
-      (id) => id !== 'none',
-    ),
-  )
-  const fit = workoutEquipmentFit(workout, Array.isArray(profile?.equipment_access) ? profile.equipment_access : [])
-  if (fit.anyNeeded) {
-    if (fit.fullySatisfiable) {
-      score += 4
-    } else if (owned.size && fit.swappable) {
-      score += 1
-    } else if (owned.size) {
-      score -= 4
-    } else if (Array.isArray(profile?.equipment_access) && profile.equipment_access.includes('none')) {
-      score -= 4
+  const equipment = equipmentProfile(profile)
+  const status = workoutEquipmentStatus(workout, profile)
+  if (equipment.known) {
+    if (status.compatible) {
+      // Bodyweight sessions are always doable; compatible gear sessions also
+      // get a lift so a matching split beats an unrelated one.
+      score += status.requiredIds.length ? 4 : 3
+    } else {
+      // Missing one piece still costs more than a compatible session, and
+      // missing several costs more than missing one.
+      score -= 4 + status.missingIds.length * 2
     }
   }
 
@@ -232,9 +220,19 @@ export function pickRecommendedWorkout(workouts = [], {
   dayKey = '',
 } = {}) {
   const planned = new Set((plannedIds || []).map(String))
-  const candidates = (Array.isArray(workouts) ? workouts : [])
+  const available = (Array.isArray(workouts) ? workouts : [])
     .filter((workout) => workout?.id && !planned.has(String(workout.id)))
-  if (!candidates.length) return null
+  if (!available.length) return null
+
+  // When we know the person's equipment, recommend only doable sessions. If
+  // nothing is compatible (e.g. user only saved gear workouts), fall back to
+  // the full pool so the caller can still suggest something and surface the
+  // equipment note instead of returning nothing.
+  let candidates = available
+  if (equipmentProfile(profile).known) {
+    const compatible = available.filter((workout) => workoutEquipmentStatus(workout, profile).compatible)
+    if (compatible.length) candidates = compatible
+  }
 
   const scored = candidates.map((workout) => ({
     workout,

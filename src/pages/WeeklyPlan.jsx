@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronLeft, ChevronRight, Play, Moon, Check, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Play, Moon, Check, X, Sparkles, AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import { useAuth } from '@/lib/AuthContext'
 import { getLocalWeekday } from '@/lib/utils'
-import { DAYS, PRESETS, TEMPLATES, templateById } from '@/data/splits'
+import { DAYS, PRESETS, TEMPLATES } from '@/data/splits'
+import { buildTemplatesForProfile } from '@/lib/planPersonalization'
+import { equipmentListLabel, equipmentProfile, workoutEquipmentStatus } from '@/lib/workoutPersonalization'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { applyPreset, ensureTemplate, fetchSchedule, restEntry, saveDay, workoutEntry } from '@/lib/weeklyPlan'
 import { buildWeeklyAdjustSuggestion } from '@/lib/weeklyPlanSuggestion'
@@ -17,6 +19,7 @@ import WeeklyAdjustSuggestion from '@/components/workout/WeeklyAdjustSuggestion'
 import useFocusTrap from '@/hooks/useFocusTrap'
 
 const card = 'glass rounded-3xl'
+const EMPTY_PROFILE = {}
 const presetWeek = (p) => p.week.map((k) => (k ? TEMPLATES[k].label : 'Rest')).join(' · ')
 const workoutMinutes = (w = {}) => {
   let saved = null
@@ -36,7 +39,7 @@ function PickerHead({ children }) {
   return <p className="text-xs uppercase tracking-widest text-muted-foreground mt-5 mb-1">{children}</p>
 }
 
-function PickerSheet({ day, custom, library, onPick, onClose }) {
+function PickerSheet({ day, custom, library, templates, profile, onPick, onClose }) {
   const contentRef = useRef(null);
   useEffect(() => {
     const onKey = event => {
@@ -49,7 +52,16 @@ function PickerSheet({ day, custom, library, onPick, onClose }) {
 
   const Item = PickerItem
   const Head = PickerHead
-  const mine = custom.filter((w) => !w.is_split_template)
+  const missingLabels = (w) => workoutEquipmentStatus(w, profile).missingLabels
+  const gearNote = (w) => {
+    const labels = missingLabels(w)
+    return labels.length ? ` · Needs ${labels.join(', ')}` : ''
+  }
+  const sortByFit = (list) => [...list].sort((a, b) => (
+    Number(workoutEquipmentStatus(b, profile).compatible) - Number(workoutEquipmentStatus(a, profile).compatible)
+  ))
+  const mine = sortByFit(custom.filter((w) => !w.is_split_template))
+  const orderedLibrary = sortByFit(library)
   return createPortal(
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 pt-[var(--safe-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:items-center sm:pt-[max(1rem,var(--safe-top))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={onClose}>
       <motion.div initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} transition={{ type: 'spring', damping: 28, stiffness: 320 }}
@@ -62,13 +74,13 @@ function PickerSheet({ day, custom, library, onPick, onClose }) {
         </div>
         <Item title="Rest day" sub="Recovery counts" icon={<Moon className="w-5 h-5 text-muted-foreground" />} onClick={() => onPick({ type: 'rest' })} />
         <Head>Split workouts</Head>
-        {Object.entries(TEMPLATES).map(([key, t]) => (
-          <Item key={key} title={t.title} sub={t.description} onClick={() => onPick({ type: 'template', key })} />
+        {Object.entries(templates).map(([key, t]) => (
+          <Item key={key} title={t.title} sub={`${t.description} · ${t.equipment}`} onClick={() => onPick({ type: 'template', key })} />
         ))}
         {mine.length > 0 && <Head>My workouts</Head>}
-        {mine.map((w) => <Item key={w.id} title={w.name || w.title} sub={`${workoutMinutes(w)} min`} onClick={() => onPick({ type: 'custom', w })} />)}
-        {library.length > 0 && <Head>Library</Head>}
-        {library.map((w) => <Item key={w.id} title={w.title} sub={`${workoutMinutes(w)} min · ${w.type}`} onClick={() => onPick({ type: 'library', w })} />)}
+        {mine.map((w) => <Item key={w.id} title={w.name || w.title} sub={`${workoutMinutes(w)} min${gearNote(w)}`} onClick={() => onPick({ type: 'custom', w })} />)}
+        {orderedLibrary.length > 0 && <Head>Library</Head>}
+        {orderedLibrary.map((w) => <Item key={w.id} title={w.title} sub={`${workoutMinutes(w)} min · ${w.type}${gearNote(w)}`} onClick={() => onPick({ type: 'library', w })} />)}
       </motion.div>
     </motion.div>,
     document.body
@@ -80,6 +92,17 @@ export default function WeeklyPlan() {
   const qc = useQueryClient()
   const uid = user?.uid
   const today = getLocalWeekday()
+  const profile = userData || EMPTY_PROFILE
+  const equipment = equipmentProfile(profile)
+  const preferredDays = Number(profile?.training_days) || null
+  const adaptedTemplates = useMemo(() => buildTemplatesForProfile(profile), [profile])
+  const orderedPresets = useMemo(() => {
+    if (!preferredDays) return PRESETS
+    return PRESETS
+      .map((preset, index) => ({ preset, index, gap: Math.abs(preset.week.filter(Boolean).length - preferredDays) }))
+      .sort((a, b) => a.gap - b.gap || a.index - b.index)
+      .map((entry) => entry.preset)
+  }, [preferredDays])
   const [pickDay, setPickDay] = useState(null)
   const [pending, setPending] = useState(null)   // preset waiting for "replace?" confirmation
   const [busy, setBusy] = useState(false)
@@ -105,7 +128,7 @@ export default function WeeklyPlan() {
     finally { setBusy(false) }
   }
 
-  const choosePreset = (p) => (hasPlan ? setPending(p) : run(() => applyPreset(uid, p.id), `${p.name} plan is set`))
+  const choosePreset = (p) => (hasPlan ? setPending(p) : run(() => applyPreset(uid, p.id, profile), `${p.name} plan is set`))
 
   // Read-only suggestion: the only writes happen inside applyAdjustment after a tap.
   const suggestion = useMemo(() => (logsError ? null : buildWeeklyAdjustSuggestion({
@@ -136,8 +159,8 @@ export default function WeeklyPlan() {
     await run(async () => {
       if (choice.type === 'rest') return saveDay(uid, restEntry(dayKey))
       if (choice.type === 'template') {
-        const made = await ensureTemplate(uid, choice.key)
-        return saveDay(uid, workoutEntry(dayKey, TEMPLATES[choice.key].label, { ...made, custom: true }))
+        const made = await ensureTemplate(uid, choice.key, profile)
+        return saveDay(uid, workoutEntry(dayKey, adaptedTemplates[choice.key].label, { ...made, custom: true }))
       }
       if (choice.type === 'custom') {
         const w = choice.w
@@ -160,25 +183,50 @@ export default function WeeklyPlan() {
         </div>
       </header>
 
+      {equipment.known && (
+        <div className="glass flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs">
+          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" aria-hidden="true" />
+          <p className="leading-relaxed text-muted-foreground">
+            <span className="font-semibold text-foreground">Adapted to your profile:</span>{' '}
+            splits use {equipment.bodyweightOnly ? 'bodyweight only' : equipmentListLabel(equipment.owned)}
+            {preferredDays ? ` and your ${preferredDays}-day week` : ''}. Change either in Profile anytime.
+          </p>
+        </div>
+      )}
+
       <section aria-label="Split presets" className="space-y-2">
         <p className="text-xs uppercase tracking-widest text-muted-foreground px-1">Start from a split</p>
         <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 scrollbar-none">
-          {PRESETS.map((p) => (
-            <button key={p.id} disabled={busy} onClick={() => choosePreset(p)}
-              className={`${card} shrink-0 w-44 p-4 text-left min-h-[88px] active:scale-[0.98] transition-transform disabled:opacity-50 ${pending?.id === p.id ? 'ring-2 ring-primary' : ''}`}>
-              <p className="font-semibold leading-snug">{p.name}</p>
-              <p className="text-xs text-muted-foreground mt-1">{p.sub}</p>
-            </button>
-          ))}
+          {orderedPresets.map((p) => {
+            const days = p.week.filter(Boolean).length
+            const fits = preferredDays && days === preferredDays
+            const templatesForPreset = [...new Set(p.week.filter(Boolean))].map((key) => adaptedTemplates[key])
+            const adapted = templatesForPreset.some((t) => t?.changes?.some((change) => change.reason === 'equipment'))
+            const needsGear = [...new Set(templatesForPreset.flatMap((t) => t?.status?.missingLabels || []))]
+            return (
+              <button key={p.id} disabled={busy} onClick={() => choosePreset(p)}
+                className={`${card} shrink-0 w-44 p-4 text-left min-h-[88px] active:scale-[0.98] transition-transform disabled:opacity-50 ${pending?.id === p.id ? 'ring-2 ring-primary' : ''}`}>
+                <p className="font-semibold leading-snug">{p.name}</p>
+                <p className="text-xs text-muted-foreground mt-1">{p.sub}</p>
+                {fits && <p className="mt-1 text-[10px] font-semibold text-accent-ink">Fits your {preferredDays} days</p>}
+                {adapted && <p className="mt-1 text-[10px] text-muted-foreground">Adapted to your equipment</p>}
+                {needsGear.length > 0 && (
+                  <p className="mt-1 flex items-start gap-1 text-[10px] text-amber-600 dark:text-amber-400">
+                    <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /> Needs {needsGear.join(', ')}
+                  </p>
+                )}
+              </button>
+            )
+          })}
         </div>
         <AnimatePresence>
           {pending && (
             <div className={`${card} p-4 space-y-3`}>
               <p className="text-sm"><span className="font-semibold">{pending.name} ({pending.sub})</span><br /><span className="text-muted-foreground">{presetWeek(pending)}</span></p>
-              <p className="text-sm text-muted-foreground">This replaces your current plan. Your own workouts are not deleted.</p>
+              <p className="text-sm text-muted-foreground">Exercises are matched to your equipment and every move has a bundled demo. This replaces your current plan. Your own workouts are not deleted.</p>
               <div className="flex gap-2">
                 <button onClick={() => setPending(null)} className="flex-1 min-h-[44px] rounded-xl bg-secondary/60 text-sm">Cancel</button>
-                <button onClick={() => { const p = pending; setPending(null); run(() => applyPreset(uid, p.id), `${p.name} plan is set`) }}
+                <button onClick={() => { const p = pending; setPending(null); run(() => applyPreset(uid, p.id, profile), `${p.name} plan is set`) }}
                   className="flex-1 min-h-[44px] rounded-xl primary-gradient text-primary-foreground text-sm font-semibold">Replace plan</button>
               </div>
             </div>
@@ -192,14 +240,21 @@ export default function WeeklyPlan() {
             const e = schedule[key]
             const isToday = key === today
             const rest = !e || e.is_rest_day
-            const tpl = e && templateById(e.workout_id)
+            const entryWorkout = !rest ? (custom.find((w) => w.id === e.workout_id) || library.find((w) => w.id === e.workout_id)) : null
+            const entryMissing = entryWorkout ? workoutEquipmentStatus(entryWorkout, profile).missingLabels : []
             return (
               <li key={key} className={`flex items-center ${isToday ? 'bg-primary/8' : ''}`}>
                 <button onClick={() => setPickDay(key)} disabled={busy} className="flex flex-1 min-w-0 items-center gap-4 pl-5 py-3 min-h-[64px] text-left transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50">
                   <span className={`w-9 text-sm font-semibold ${isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{short}</span>
                   <span className="flex-1 min-w-0">
                     <span className={`block font-semibold truncate ${rest ? 'text-muted-foreground' : ''}`}>{!e ? 'Not set' : rest ? 'Rest' : e.label || e.workout_title}</span>
-                    {!rest && <span className="block text-xs text-muted-foreground truncate">{e.workout_title}{e.workout_duration ? ` · ${e.workout_duration} min` : ''}{tpl ? '' : ''}</span>}
+                    {!rest && <span className="block text-xs text-muted-foreground truncate">{e.workout_title}{e.workout_duration ? ` · ${e.workout_duration} min` : ''}</span>}
+                    {!rest && entryMissing.length > 0 && (
+                      <span className="mt-0.5 flex items-start gap-1 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
+                        <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                        Needs equipment you might not have: {entryMissing.join(', ')}
+                      </span>
+                    )}
                   </span>
                   <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
                 </button>
@@ -220,7 +275,7 @@ export default function WeeklyPlan() {
       <p className="text-xs text-muted-foreground px-1 flex items-start gap-2"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0" />Split workouts are saved to My workouts, so you can edit or rebuild them any time. Today's workout shows on your Home screen.</p>
 
       <AnimatePresence>
-        {pickDay && <PickerSheet day={pickedName} custom={custom} library={library} onPick={(c) => pick(pickDay, c)} onClose={() => setPickDay(null)} />}
+        {pickDay && <PickerSheet day={pickedName} custom={custom} library={library} templates={adaptedTemplates} profile={profile} onPick={(c) => pick(pickDay, c)} onClose={() => setPickDay(null)} />}
       </AnimatePresence>
     </div>
   )

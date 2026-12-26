@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
-import { equipmentLabel } from '@/lib/equipment';
 import { useQueryClient } from '@tanstack/react-query'
 import GlassCard from '@/components/shared/GlassCard'
 import { Button } from '@/components/ui/button'
@@ -9,13 +8,26 @@ import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Loader2, Sparkles, Play, Pencil, ChevronLeft, Trash2, Plus, Calendar } from 'lucide-react'
+import { Loader2, Sparkles, Play, Pencil, ChevronLeft, Trash2, Plus, Calendar, AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import { callAI } from '@/lib/ai'
 import { parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
 import { track } from '@/lib/usageAnalytics'
-import { VITAL_DEMOS, vitalDemoForExercise } from '@/lib/vitalDemos'
+import {
+  allowedExerciseNames, applyProfileToExercises, firstAllowedVitalDemo,
+  personalizationContextLines, personalizePlanDays, personalizeWorkout,
+} from '@/lib/workoutPersonalization'
+
+function ProfileAdjustmentNotice({ notice }) {
+  if (!notice) return null
+  return (
+    <div role="status" className="flex items-start gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-3 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <p><span className="font-semibold">Adjusted to your profile:</span> {notice}</p>
+    </div>
+  )
+}
 
 const EXAMPLE_PROMPTS = [
   '20 minute full body HIIT — no equipment, beginner friendly',
@@ -40,23 +52,15 @@ export default function CustomWorkoutBuilder() {
   const [saving, setSaving] = useState(false)
   const [isPlan, setIsPlan] = useState(false)
   const [planDays, setPlanDays] = useState([])
+  const [adjustNotice, setAdjustNotice] = useState('')
 
   async function generateWorkout() {
     if (!prompt.trim()) { toast.error('Describe your workout first'); return }
     setLoading(true)
     try {
-      const personalization = []
-      if (Array.isArray(userData?.equipment_access) && userData.equipment_access.length) {
-        personalization.push(`Equipment available: ${userData.equipment_access.map((id) => equipmentLabel(id)).join(', ')}`)
-      } else {
-        personalization.push('Equipment available: not specified \u2014 keep exercises adaptable with bodyweight options noted')
-      }
-      if (userData?.fitness_goal) personalization.push(`Fitness goal: ${String(userData.fitness_goal).replace(/_/g, ' ')}`)
-      if (userData?.experience_level) personalization.push(`Experience level: ${userData.experience_level}`)
-      if (Array.isArray(userData?.preferred_types) && userData.preferred_types.length) personalization.push(`Preferred training: ${userData.preferred_types.join(', ')}`)
-      if (userData?.session_minutes) personalization.push(`Preferred session length: ${userData.session_minutes} minutes`)
-      if (userData?.training_days) personalization.push(`Trains ${userData.training_days} days per week`)
-      const allowedExercises = VITAL_DEMOS.map((d) => d.name).join(', ');
+      const profile = userData || {}
+      const personalization = personalizationContextLines(profile)
+      const allowedExercises = allowedExerciseNames(profile).join(', ');
       const systemPrompt = `You are a personal trainer AI that creates structured workouts.
 Given a workout description, respond ONLY with valid JSON (no markdown fences, no extra text) in this exact shape:
 {
@@ -89,29 +93,28 @@ Rules:
 - reps: can be a number string like "12" or a range like "8-12" or "To failure"
 - Include 5-15 exercises appropriate to the description
 - Be realistic with timing and difficulty
-- IMPORTANT: Use ONLY exercise names from this allowed list (pick the closest match by equipment/goal). Do not invent other exercise names.
+- HARD EQUIPMENT RULE: Use ONLY exercises the person can do with their listed equipment. If Equipment available says bodyweight only (no equipment), every exercise must be bodyweight-only — never include dumbbells, barbells, kettlebells, cable, machines, benches, pull-up bars, dip bars, bands or balls.
+- IMPORTANT: Use ONLY exact exercise names from this allowed list (pick the closest match by equipment/goal). Do not invent or rename exercise names.
 Allowed exercises: ${allowedExercises}
-Personalize for this person (use their equipment for every exercise choice; offer bodyweight swaps only when an exercise needs gear they do not have):
+Personalize for this person:
 ${personalization.join('\n')}`
       const text = await callAI({ system: systemPrompt, messages: [{ role: 'user', content: prompt }], maxTokens: 1500, allowMock: false, mode: 'builder' })
       const result = parseAIResponse(text)
       if (!result) throw new Error('The AI did not return a usable workout.')
       track('custom_workout_generate_success')
 
-      const canonicalize = (name) => vitalDemoForExercise(name)?.name || name;
-      const normalizeExercises = (exs = []) => exs.map((ex) => ({ ...ex, name: canonicalize(ex.name) }));
       if (result.kind === 'plan') {
-        const fixedDays = (result.days || []).map((d) => ({
-          ...d,
-          exercises: Array.isArray(d.exercises) ? normalizeExercises(d.exercises) : d.exercises,
-        }));
+        const personalized = personalizePlanDays(result.days || [], profile)
+        setAdjustNotice(personalized.notice || '')
         setIsPlan(true)
-        setPlanDays(fixedDays)
+        setPlanDays(personalized.days)
         setStep(2)
       } else {
+        const personalized = personalizeWorkout(result.workout, profile)
+        setAdjustNotice(personalized.notice || '')
         setIsPlan(false)
         setWorkoutName(result.workout.name || 'My Workout')
-        setExercises(normalizeExercises(result.workout.exercises || []))
+        setExercises(personalized.workout.exercises || [])
         setStep(2)
       }
     } catch (err) {
@@ -134,7 +137,7 @@ ${personalization.join('\n')}`
   function addExercise() {
     setExercises((prev) => [
       ...prev,
-      { id: `ex-new-${Date.now()}`, name: VITAL_DEMOS[0]?.name || 'Exercise', sets: 3, reps: '10', duration_seconds: null, rest_seconds: 30, notes: '' },
+      { id: `ex-new-${Date.now()}`, name: firstAllowedVitalDemo(userData || {}).name, sets: 3, reps: '10', duration_seconds: null, rest_seconds: 30, notes: '' },
     ])
   }
 
@@ -142,14 +145,19 @@ ${personalization.join('\n')}`
     if (!workoutName.trim() || exercises.length === 0) { toast.error('Add at least one exercise'); return }
     setSaving(true)
     try {
+      // Final safety pass: edited names canonicalize to bundled demos and any
+      // movement needing unowned gear is swapped before it is saved.
+      const safe = applyProfileToExercises(exercises, userData || {})
+      if (!safe.exercises.length) { toast.error('Add at least one exercise that matches your equipment'); return }
+      if (safe.notice) toast.info(safe.notice)
       const minutes = Math.round(
-        exercises.reduce((s, ex) => s + (ex.duration_seconds || 40) * (ex.sets || 1) + (ex.rest_seconds || 30) * (ex.sets || 1), 0) / 60
+        safe.exercises.reduce((s, ex) => s + (ex.duration_seconds || 40) * (ex.sets || 1) + (ex.rest_seconds || 30) * (ex.sets || 1), 0) / 60
       )
       const id = await saveAIWorkout(user.uid, {
         name: workoutName,
-        exercises,
+        exercises: safe.exercises,
         estimated_duration: minutes,
-      }, prompt)
+      }, prompt, userData || {})
       track('custom_workout_saved', { source: 'builder' })
       queryClient.invalidateQueries({ queryKey: ['custom-workouts', user.uid] })
       toast.success('Workout saved!')
@@ -167,7 +175,7 @@ ${personalization.join('\n')}`
     if (!planDays.length) { toast.error('Generate a plan first'); return }
     setSaving(true)
     try {
-      await saveAIWeeklyPlan(user.uid, planDays, prompt)
+      await saveAIWeeklyPlan(user.uid, planDays, prompt, userData || {})
       track('custom_workout_saved', { source: 'weekly-plan' })
       queryClient.invalidateQueries({ queryKey: ['schedule', user?.uid] })
       queryClient.invalidateQueries({ queryKey: ['custom-workouts', user?.uid] })
@@ -242,6 +250,7 @@ ${personalization.join('\n')}`
           </motion.div>
         ) : isPlan ? (
           <motion.div key="step2plan" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
+            <ProfileAdjustmentNotice notice={adjustNotice} />
             <div className="space-y-3">
               {planDays.map((day) => (
                 <GlassCard key={day.dayKey} className="p-4 flex items-center justify-between">
@@ -268,6 +277,7 @@ ${personalization.join('\n')}`
           </motion.div>
         ) : (
           <motion.div key="step2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
+            <ProfileAdjustmentNotice notice={adjustNotice} />
             {/* Workout name */}
             <GlassCard className="space-y-2">
               <label htmlFor="cwb-name" className="text-xs text-muted-foreground uppercase tracking-wider">Workout Name</label>

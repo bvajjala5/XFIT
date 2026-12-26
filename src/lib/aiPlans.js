@@ -4,6 +4,7 @@ import { db } from '@/lib/firestore'
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore/lite'
 import { restEntry, workoutEntry } from '@/lib/weeklyPlan'
 import { totalMinutes } from '@/lib/exerciseTiming'
+import { personalizePlanDays, personalizeWorkout } from '@/lib/workoutPersonalization'
 
 export function workoutDocFromAI(workout, prompt = '') {
   const minutes = Math.max(1, Number(workout.estimated_duration) || totalMinutes(workout.exercises))
@@ -23,11 +24,17 @@ export function workoutDocFromAI(workout, prompt = '') {
   }
 }
 
-/** Save a single AI workout to users/{uid}/customWorkouts and return its id. */
-export async function saveAIWorkout(uid, workout, prompt = '') {
+/**
+ * Save a single AI workout to users/{uid}/customWorkouts and return its id.
+ * The profile safety pass makes sure only exercises with bundled demos and
+ * equipment the person owns can be persisted, even from an older draft.
+ */
+export async function saveAIWorkout(uid, workout, prompt = '', profile = {}) {
+  const safeWorkout = personalizeWorkout(workout || {}, profile || {}).workout
+  if (!safeWorkout.exercises?.length) throw new Error('That workout has no exercises that match your equipment.')
   const batch = writeBatch(db)
   const ref = doc(collection(db, 'users', uid, 'customWorkouts'))
-  batch.set(ref, workoutDocFromAI(workout, prompt))
+  batch.set(ref, workoutDocFromAI(safeWorkout, prompt))
   await batch.commit()
   return ref.id
 }
@@ -37,11 +44,12 @@ export async function saveAIWorkout(uid, workout, prompt = '') {
  * opens in the normal player. Days not present in `days` are left untouched.
  * @param {Array<{dayKey:string,isRest:boolean,title:string,minutes:number,difficulty:string,exercises:object[]}>} days
  */
-export async function saveAIWeeklyPlan(uid, days, prompt = '') {
+export async function saveAIWeeklyPlan(uid, days, prompt = '', profile = {}) {
+  const safeDays = personalizePlanDays(days || [], profile || {}).days
   const batch = writeBatch(db)
   const workoutIds = []
 
-  for (const day of days) {
+  for (const day of safeDays) {
     if (!day?.dayKey) continue
     if (day.isRest || !day.exercises?.length) {
       batch.set(doc(db, 'users', uid, 'schedule', day.dayKey), { ...restEntry(day.dayKey), updatedAt: new Date() })

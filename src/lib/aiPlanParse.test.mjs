@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   extractJSON,
-  guessAnimation,
   normalizeExercise,
   parseAIResponse,
   resolveWeekday,
@@ -35,7 +34,7 @@ test('parseAIResponse builds a normalized workout', () => {
   assert.equal(result.workout.difficulty, 'beginner')
   assert.equal(result.workout.exercises.length, 2)
   assert.equal(result.workout.exercises[1].reps, '8-12')
-  assert.equal(result.workout.exercises[0].animation, 'jump')
+  assert.equal('animation' in result.workout.exercises[0], false)
   assert.ok(result.workout.exercises[0].id)
   assert.notEqual(result.workout.exercises[0].id, result.workout.exercises[1].id)
 })
@@ -104,12 +103,5 @@ test('normalizeExercise clamps unsafe values and keeps notes', () => {
   assert.equal(ex.rest_seconds, 300)
   assert.equal(ex.duration_seconds, null)
   assert.equal(ex.notes, 'Breathe')
-  assert.equal(ex.animation, 'plank')
-})
-
-test('guessAnimation maps common movements', () => {
-  assert.equal(guessAnimation('Romanian Deadlift'), 'squat')
-  assert.equal(guessAnimation('Lateral Raises'), 'lateral_raise')
-  assert.equal(guessAnimation('Overhead Press'), 'overhead_press')
-  assert.equal(guessAnimation('Russian Twists'), 'russian_twist')
+  assert.equal('animation' in ex, false)
 })

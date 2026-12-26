@@ -6,6 +6,7 @@
 // (VA.json from the package) so names/targets/equipment stay accurate.
 
 import VITAL_EXERCISES from '../data/vitalExercises.js';
+import { equipmentLabel } from './equipment.js';
 
 export const VITAL_DEMO_QUALITY = '480';
 const VIDEO_BASE = `/vital-demos/${VITAL_DEMO_QUALITY}`;
@@ -18,17 +19,34 @@ const EQUIPMENT_MAP = {
   'leverage machine': { ids: ['cable_pulley'], label: 'Leverage machine' },
   'smith machine': { ids: ['barbell', 'power_rack'], label: 'Smith machine' },
   'body weight': { ids: [], label: 'Bodyweight' },
-  'weighted': { ids: [], label: 'Weighted' },
-  'kettlebell': { ids: ['dumbbells'], label: 'Kettlebell' },
-  'sled machine': { ids: [], label: 'Sled machine' },
-  'stability ball': { ids: [], label: 'Stability ball' },
-  'band': { ids: [], label: 'Band' },
+  'weighted': { ids: ['dumbbells'], label: 'Weighted (plates/dumbbells)' },
+  'kettlebell': { ids: ['dumbbells'], label: 'Kettlebell (dumbbells substitute)' },
+  'sled machine': { ids: ['sled_machine'], label: 'Sled / Leg Press Machine' },
+  'stability ball': { ids: ['stability_ball'], label: 'Stability Ball' },
+  'band': { ids: ['band'], label: 'Resistance Bands' },
   'dumbbell (used as handles for deeper range)': { ids: ['dumbbells'], label: 'Dumbbells' },
 };
 
 function equipmentFor(raw) {
   const key = String(raw || '').trim().toLowerCase();
   return EQUIPMENT_MAP[key] || { ids: [], label: String(raw || 'Bodyweight') };
+}
+
+// The raw pack metadata tags some exercises only by the weight moved (e.g.
+// "Pull-Up" is "body weight"), so add the obvious station when the name says
+// it. These ids are additive requirements on top of the pack's equipment id.
+function extraEquipmentForName(name = '') {
+  const text = String(name || '');
+  const ids = new Set();
+  if (/\b(?:pull[\s-]?ups?|chin[\s-]?ups?)\b/i.test(text)) ids.add('pull_up_bar');
+  if (/\bexercise ball\b/i.test(text)) ids.add('stability_ball');
+  if (/\b(?:parallel[\s-]?bar dip|chest dip|triceps dip|impossible dips?)\b/i.test(text)) ids.add('dip_bars');
+  if (/\bcaptain'?s chair\b/i.test(text)) ids.add('captain_chair');
+  if (/\btreadmill\b/i.test(text)) ids.add('treadmill');
+  if (!/\bbench dip on floor\b/i.test(text) && (/\bbench\b/i.test(text) || /\bdecline sit[\s-]?ups?\b/i.test(text))) {
+    ids.add('bench');
+  }
+  return [...ids];
 }
 
 function slugify(name) {
@@ -54,6 +72,9 @@ const uniqueSlug = (name, id) => {
 const entry = (raw) => {
   const eq = equipmentFor(raw.equipment);
   const name = titleCase(String(raw.name || '').trim());
+  const extra = extraEquipmentForName(name);
+  const equipmentIds = [...new Set([...eq.ids, ...extra])];
+  const label = extra.length ? equipmentIds.map((id) => equipmentLabel(id)).join(' · ') : eq.label;
   return Object.freeze({
     id: raw.exerciseId,
     slug: uniqueSlug(name, raw.exerciseId),
@@ -61,9 +82,9 @@ const entry = (raw) => {
     video: `${VIDEO_BASE}/${raw.exerciseId}.mp4`,
     poster: `${POSTER_BASE}/${raw.exerciseId}.jpg`,
     loop: 'forward',
-    equipment: eq.ids,
-    equipmentIds: eq.ids,
-    equipmentLabel: eq.label,
+    equipment: equipmentIds,
+    equipmentIds,
+    equipmentLabel: label,
     bodyPart: raw.bodyPart || '',
     target: raw.target || '',
     secondaryMuscles: Array.isArray(raw.secondaryMuscles) ? raw.secondaryMuscles : [],
@@ -87,21 +108,29 @@ for (const demo of VITAL_DEMOS) {
 }
 
 /** Match a Vital demo by exercise name, slug, or id. */
-const TOKENS = (s) => normalize(s).split(' ').filter(Boolean);
+function stemToken(token) {
+  if (token.length > 3 && token.endsWith('ies')) return `${token.slice(0, -3)}y`;
+  if (token.length > 4 && /(?:ches|shes|xes|zes|sses)$/.test(token)) return token.slice(0, -2);
+  if (token.length > 3 && token.endsWith('s') && !token.endsWith('ss')) return token.slice(0, -1);
+  return token;
+}
+
+const TOKENS = (s) => normalize(s).split(' ').filter(Boolean).map(stemToken);
 
 function scoreMatch(query, candidateName) {
   const q = TOKENS(query);
   const c = TOKENS(candidateName);
   if (q.length === 0 || c.length === 0) return 0;
   const cSet = new Set(c);
+  const qSet = new Set(q);
   let hits = 0;
-  for (const t of q) if (cSet.has(t)) hits++;
-  const coverage = hits / q.length;   // how much of the query is explained
-  const precision = hits / c.length;  // how much of the candidate is explained
+  for (const t of qSet) if (cSet.has(t)) hits++;
+  const coverage = hits / qSet.size;   // how much of the query is explained
+  const precision = hits / cSet.size;  // how much of the candidate is explained
   // Require strong overlap both ways to avoid mapping a specific exercise name
   // (e.g. "Scapular Push-Up") onto a different generic one ("Push-Up").
-  const extra = (q.length - hits) + (c.length - hits);
-  if (coverage === 1 && precision >= 0.34 && q.length >= 2) {
+  const extra = (qSet.size - hits) + (cSet.size - hits);
+  if (coverage === 1 && precision >= 0.34 && qSet.size >= 2) {
     return coverage * 10 + precision * 3 - extra * 0.25;
   }
   if (coverage < 0.8 || precision < 0.5) return 0;
@@ -109,20 +138,83 @@ function scoreMatch(query, candidateName) {
   return coverage * 10 + precision * 3 - extra * 0.5;
 }
 
+const ALIASES = [
+  [/\brdl\b/gi, 'romanian deadlift'],
+  [/\bdb\b/gi, 'dumbbell'],
+  [/\bbb\b/gi, 'barbell'],
+  [/\bsingle[\s-]*arm\b/gi, 'one arm'],
+  [/\bflyes\b/gi, 'fly'],
+  [/\bwalking lunges?\b/gi, 'forward lunge'],
+  [/\bbulgarian split squats?\b/gi, 'dumbbell single leg split squat'],
+  [/\btriceps? pushdowns?\b/gi, 'cable pushdown'],
+  [/\bhip thrusts?\b/gi, 'glute bridge with feet on bench'],
+  [/\bgood mornings?\b/gi, 'romanian deadlift'],
+  [/\bdead bug\b/gi, 'lying knee raise'],
+  [/\bhollow body holds?\b/gi, 'lying knee raise'],
+  [/\b(?:flutter|scissor) kicks?\b/gi, 'prone alternating leg raise'],
+  [/\bhigh knees\b/gi, 'run'],
+  [/\bjogging\b|\bjog\b/gi, 'run'],
+  [/\bmarch(?:ing)?(?: in place)?\b/gi, 'run'],
+  [/\bwarm[\s-]?ups?\b/gi, 'step back overhead reach'],
+  [/\barm circles?\b/gi, 'standing horizontal chest swing'],
+  [/\bcat[\s-]?cow\b/gi, 'spine twist'],
+  [/\bleg swings?\b/gi, 'forward lunge'],
+  [/\bbox jumps?\b/gi, 'half squat jump'],
+  [/\bjumping jacks?\b/gi, 'half squat jump'],
+  [/\bburpees?\b/gi, 'half squat jump'],
+  [/\bmountain climbers?\b/gi, 'prone alternating leg raise'],
+  [/\bwall sits?\b/gi, 'supported deep squat'],
+  [/\bstep[\s-]?ups?\b/gi, 'forward lunge'],
+  [/\bv[\s-]?ups?\b/gi, 'sit up'],
+  [/\bplanks?\b/gi, 'side plank'],
+  [/\bpush[\s-]*ups?\b/gi, 'push up'],
+  [/\bdecline push[\s-]*ups?\b/gi, 'push up'],
+  [/\bpull[\s-]*ups?\b/gi, 'pull up'],
+  [/\bsit[\s-]*ups?\b/gi, 'sit up'],
+];
+
+function aliasName(name) {
+  let out = String(name || '');
+  for (const [pat, rep] of ALIASES) out = out.replace(pat, rep);
+  return out;
+}
+
 function fuzzyMatch(nameOrSlug) {
   const raw = String(nameOrSlug || '').trim();
   if (!raw) return null;
-  const norm = normalize(raw);
+  const aliased = aliasName(raw);
+  const norm = normalize(aliased);
   if (!norm) return null;
   let best = null;
   let bestScore = 0;
   for (const entry of VITAL_DEMOS) {
     const n = normalize(entry.name);
     if (n === norm) return entry;
-    const score = scoreMatch(raw, entry.name);
+    const score = Math.max(scoreMatch(aliased, entry.name), scoreMatch(raw, entry.name));
     if (score > bestScore) { best = entry; bestScore = score; }
   }
-  return bestScore >= 8 ? best : null;
+  // second pass: if query names a movement that exists only with a different
+  // equipment prefix (e.g. "Barbell Romanian Deadlift"), prefer same movement.
+  if (!best || bestScore < 8) {
+    const q = TOKENS(aliased);
+    const movement = q.filter((t) => !['barbell','dumbbell','cable','lever','smith','machine','weighted','assisted','band','kettlebell'].includes(t));
+    if (movement.length >= 2) {
+      let mBest = null; let mScore = 0;
+      for (const entry of VITAL_DEMOS) {
+        const c = TOKENS(entry.name);
+        const cSet = new Set(c);
+        const hits = movement.filter((t)=>cSet.has(t)).length;
+        const coverage = hits / movement.length;
+        const precision = hits / c.length;
+        if (coverage === 1 && precision >= 0.25) {
+          const score = coverage * 10 + precision * 2 - (c.length - hits) * 0.2;
+          if (score > mScore) { mBest = entry; mScore = score; }
+        }
+      }
+      if (mBest && mScore > bestScore) { best = mBest; bestScore = mScore; }
+    }
+  }
+  return bestScore >= 7 ? best : null;
 }
 
 export function vitalDemoForExercise(nameOrSlug) {

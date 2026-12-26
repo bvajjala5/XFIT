@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Play, Clock, Flame, Dumbbell, Signal, Save, Check, RotateCcw, ScanFace, Repeat, Timer } from 'lucide-react';
+import { ArrowLeft, Play, Clock, Flame, Dumbbell, Signal, Save, Check, RotateCcw, ScanFace, Repeat, Timer, AlertTriangle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import GlassCard from '@/components/shared/GlassCard';
 import NotFound from '@/components/shared/NotFound';
@@ -16,6 +16,7 @@ import { firstNumber, normalizeExercise, plannedWorkoutSeconds, estimatedRepsSec
 import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 import { buildPrepQuery, normalizePrepMode } from '@/lib/workoutPrep';
 import { vitalDemoForExercise } from '@/lib/vitalDemos';
+import { workoutEquipmentLabel, workoutEquipmentStatus } from '@/lib/workoutPersonalization';
 import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking';
 import FormCheck from '@/components/workout/FormCheck';
 import WhyThisWorkout from '@/components/workout/WhyThisWorkout';
@@ -72,7 +73,7 @@ function getDefaultReps(ex) {
 export default function WorkoutDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
   const durationKey = `xfit_durations_${id}`;
   const repsKey = `xfit_reps_${id}`;
   const modeKey = `xfit_prep_mode_${id}`;
@@ -237,6 +238,8 @@ export default function WorkoutDetail() {
   const hasAnyCustom = isRepsMode
     || Object.keys(customDurations).length > 0
     || Object.keys(customReps).length > 0;
+  const equipmentText = workoutEquipmentLabel(workout);
+  const gearStatus = workoutEquipmentStatus(workout, userData);
 
   return (
     <div className="relative z-10 min-h-dvh-screen">
@@ -264,7 +267,7 @@ export default function WorkoutDetail() {
             { icon: Clock,   label: 'Duration',  value: `${totalCustomMins} min` },
             { icon: Flame,   label: 'Calories',  value: `${estimatedCalories || '—'}` },
             { icon: Signal,  label: 'Level',     value: workout.difficulty },
-            { icon: Dumbbell,label: 'Equipment', value: workout.equipment || 'None' },
+            { icon: Dumbbell,label: 'Equipment', value: equipmentText },
           ].map(({ icon: Icon, label, value }) => (
             <GlassCard key={label} className="min-w-0 text-center py-3 px-2 sm:px-3">
               <Icon className="w-4 h-4 text-accent-ink mx-auto mb-1" />
@@ -273,6 +276,16 @@ export default function WorkoutDetail() {
             </GlassCard>
           ))}
         </div>
+
+        {gearStatus.missingLabels.length > 0 && (
+          <div role="note" className="flex items-start gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-3 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>
+              <span className="font-semibold">Equipment you might not have:</span>{' '}
+              {gearStatus.missingLabels.join(', ')}. Update your equipment in Profile, or ask AI to swap in a session you can do.
+            </p>
+          </div>
+        )}
 
         {/* Description */}
         <div>
@@ -358,17 +371,22 @@ export default function WorkoutDetail() {
                               preload="metadata"
                             />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center bg-primary/10 text-accent-ink text-sm font-bold">
-                              {i + 1}
+                            <div className="flex h-full w-full items-center justify-center bg-primary/10 text-accent-ink">
+                              <Dumbbell className="h-5 w-5" aria-hidden="true" />
                             </div>
                           )}
-                          <span className="absolute left-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 px-1 text-[9px] font-bold text-white">
-                            {i + 1}
-                          </span>
                         </div>
                         <div className="min-w-0">
-                          <div className="font-medium text-sm leading-snug">{demo?.name || ex.name}</div>
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="flex items-start gap-1.5">
+                            <span
+                              aria-hidden="true"
+                              className="mt-px flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-md bg-primary/15 px-1 text-[10px] font-bold leading-none text-accent-ink"
+                            >
+                              {i + 1}
+                            </span>
+                            <div className="min-w-0 font-medium text-sm leading-snug">{demo?.name || ex.name}</div>
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-muted-foreground">
                             {ex.sets ? `${ex.sets} sets · ` : ''}
                             {ex.reps ? `${ex.reps} reps` : ''}
                             {ex.weight ? ` · ${ex.weight}` : ''}

@@ -3,48 +3,18 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Clock, Sparkles, ArrowUpRight } from 'lucide-react';
 import { fetchWorkoutLibrary } from '@/lib/workoutCache';
-import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
+import { pickShorterWorkout } from '@/lib/workoutRecommendation';
+import { useAuth } from '@/lib/AuthContext';
 import { useUttarAI } from '@/components/ai/UttarAIContext';
-
-const norm = (value) => String(value || '').trim().toLowerCase();
-
-function findShorterWorkout(library, workout, durationMinutes) {
-  const currentId = workout?.id;
-  const currentType = norm(workout?.type);
-  const currentCategory = norm(workout?.category);
-  const duration = Math.max(1, Math.round(Number(durationMinutes) || 0));
-  const options = (Array.isArray(library) ? library : [])
-    .filter((w) => w?.id && w.id !== currentId && w.id !== 'locked-in')
-    .map((w) => ({
-      id: w.id,
-      title: w.title || w.name || 'Workout',
-      minutes: Math.max(1, plannedWorkoutMinutes(w) || 1),
-      type: norm(w.type),
-      category: norm(w.category),
-    }));
-
-  const shorter = options.filter((option) => option.minutes < duration);
-  const tiers = [
-    shorter.filter((option) => option.type === currentType && option.category === currentCategory),
-    shorter.filter((option) => option.type === currentType),
-    shorter.filter((option) => option.category === currentCategory),
-    shorter,
-  ];
-  const pool = tiers.find((list) => list.length > 0);
-  if (pool?.length) {
-    return pool.slice().sort((a, b) => b.minutes - a.minutes || a.title.localeCompare(b.title))[0];
-  }
-  // Nothing shorter in the library: offer the shortest option as a fallback.
-  return options.slice().sort((a, b) => a.minutes - b.minutes)[0] || null;
-}
 
 /** Read-only shortcut card. It navigates or prefills the coach; it saves nothing. */
 export default function ShortOnTimeCard({ workout, durationMinutes }) {
   const openAI = useUttarAI();
+  const { userData } = useAuth();
   const { data: library = [] } = useQuery({ queryKey: ['workouts'], queryFn: fetchWorkoutLibrary });
   const shorter = useMemo(
-    () => findShorterWorkout(library, workout, durationMinutes),
-    [library, workout, durationMinutes],
+    () => pickShorterWorkout(library, workout, durationMinutes, userData),
+    [library, workout, durationMinutes, userData],
   );
 
   const minutes = Math.max(1, Math.round(Number(durationMinutes) || 0));
@@ -67,7 +37,7 @@ export default function ShortOnTimeCard({ workout, durationMinutes }) {
               Try <span className="font-semibold text-foreground">{shorter.title}</span> · {shorter.minutes} min
             </p>
           ) : (
-            <p className="mt-1 text-sm leading-snug text-muted-foreground">Looking for a shorter option in the library…</p>
+            <p className="mt-1 text-sm leading-snug text-muted-foreground">No shorter session that fits your equipment right now — ask AI for one.</p>
           )}
         </div>
         {shorter && (

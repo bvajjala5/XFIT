@@ -7,7 +7,7 @@ import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/l
 import { getHomeWeeklyTargets, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
-import { Sparkles, ChevronRight, Play, Circle, CheckCircle2, ClipboardCheck, Zap, Share2, CalendarDays } from 'lucide-react'
+import { Sparkles, ChevronRight, Play, Circle, CheckCircle2, ClipboardCheck, Zap, Share2, CalendarDays, AlertTriangle } from 'lucide-react'
 import TermsModal from '@/components/shared/TermsModal'
 import WeeklyRecap from '@/components/shared/WeeklyRecap'
 import NotificationSetup from '@/components/shared/NotificationSetup'
@@ -26,6 +26,7 @@ import { HEALTH_PROMPT_DISMISSED_KEY, readHealthSources } from '@/lib/healthConn
 import { getDailyQuote } from '@/components/home/DailyQuote'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation'
+import { equipmentCardNote, workoutEquipmentStatus } from '@/lib/workoutPersonalization'
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
 
@@ -75,7 +76,7 @@ function computeNextPopup(after, uid) {
 // One row shape for every session in "Start a workout". The suggested row
 // keeps an accent border; custom sessions use the same card, icon tile and
 // Start affordance so the list reads as one set instead of two styles.
-function StartWorkoutRow({ workout, suggested = false, meta, onShare, sharing = false }) {
+function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onShare, sharing = false }) {
   const title = workout?.title || workout?.name || 'Workout'
   const href = `/workouts/${workout.id}`
   return (
@@ -94,6 +95,12 @@ function StartWorkoutRow({ workout, suggested = false, meta, onShare, sharing = 
               </p>
             ) : (
               <p className="truncate text-xs text-muted-foreground">{meta}</p>
+            )}
+            {warning && (
+              <p className="mt-0.5 flex items-start gap-1 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{warning}</span>
+              </p>
             )}
           </div>
         </Link>
@@ -306,13 +313,19 @@ export default function Home() {
     return localDateStr(d) === todayStr
   })
 
-  const startableCustom = (customWorkouts || []).filter((w) => !w.is_split_template && !plannedIds.has(w.id))
+  const startableCustom = (customWorkouts || [])
+    .filter((w) => !w.is_split_template && !plannedIds.has(w.id))
+    .map((w) => ({ workout: w, status: workoutEquipmentStatus(w, userDoc) }))
+    // Doable sessions stay first; the person's own gear workouts remain
+    // reachable further down with a clear equipment warning on the row.
+    .sort((a, b) => Number(b.status.compatible) - Number(a.status.compatible))
   const recommended = pickRecommendedWorkout(workouts, {
     plannedIds: [...plannedIds],
     profile: userDoc,
     logs,
     dayKey: todayStr,
   })
+  const recommendedWarning = recommended ? workoutEquipmentStatus(recommended, userDoc) : null
   // Keep the section to three rows total. The suggestion takes one slot so the
   // list stays calm instead of growing into a second workout library.
   const startCustom = startableCustom.slice(0, recommended ? 2 : 3)
@@ -342,6 +355,7 @@ export default function Home() {
     : scheduled ? `${scheduled.workout_title}${scheduledMinutes ? ` · ${scheduledMinutes} min` : ''}`
     : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
     : 'Your day is ready when you are.'
+  const scheduledWarning = scheduledWorkout ? workoutEquipmentStatus(scheduledWorkout, userDoc) : null
 
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
@@ -383,6 +397,12 @@ export default function Home() {
           <div className="flex-1 min-w-0">
             <p className="font-semibold">Today</p>
             <p className="text-sm text-muted-foreground leading-snug">{todayText}</p>
+            {!todayLogged && scheduledWarning?.missingLabels?.length > 0 && (
+              <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{equipmentCardNote(scheduledWarning.missingLabels)}</span>
+              </p>
+            )}
             {!hasAnyPlan && !todayLogged && <Link to="/plan" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
           </div>
           {scheduled && !todayLogged && (
@@ -452,13 +472,15 @@ export default function Home() {
                   workout={recommended}
                   suggested
                   meta={`Suggested · ${workoutTypeLabel(recommended)} · ${durationOf(recommended)} min`}
+                  warning={equipmentCardNote(recommendedWarning?.missingLabels || [])}
                 />
               )}
-              {startCustom.map((w) => (
+              {startCustom.map(({ workout: w, status }) => (
                 <StartWorkoutRow
                   key={w.id}
                   workout={w}
                   meta={`Mine · ${durationOf(w)} min · ${w.exercises?.length || 0} exercises`}
+                  warning={equipmentCardNote(status.missingLabels)}
                   onShare={handleShare}
                   sharing={sharingId === w.id}
                 />

@@ -4,17 +4,19 @@ import { useAuth } from '@/lib/AuthContext';
 import { db } from '@/lib/firestore';
 import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Users, Dumbbell, Download, Clock, CheckCircle2, Flag } from 'lucide-react';
+import { Users, Dumbbell, Download, Clock, CheckCircle2, Flag, AlertTriangle } from 'lucide-react';
 import { importWorkout } from '@/lib/shareWorkout';
 import { decodeSharedWorkout } from '@/lib/workoutShareLink';
 import { toast } from 'sonner';
 import { track } from '@/lib/usageAnalytics';
+import { equipmentCardNote, personalizeWorkout, workoutEquipmentStatus } from '@/lib/workoutPersonalization';
 
 // Fixed buckets only — no free-text report is stored or sent anywhere.
 const REPORT_REASONS = ['spam', 'unsafe', 'offensive', 'other'];
 
 export default function Community() {
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
+  const profile = userData || {};
   const qc = useQueryClient();
   const [searchParams] = useSearchParams();
   const [importing, setImporting] = useState(null);
@@ -56,10 +58,19 @@ export default function Community() {
     if (!user) return;
     setImporting(workout.id);
     try {
-      await importWorkout(user.uid, workout);
+      // Shared workouts can come from someone with different equipment or an
+      // older exercise list. Canonicalize names and swap unowned movements to
+      // this person's saved answers before saving.
+      const { workout: safeWorkout, notice } = personalizeWorkout(workout, profile);
+      if (!safeWorkout.exercises?.length) {
+        toast.error('That workout has no exercises that match your equipment.');
+        return;
+      }
+      await importWorkout(user.uid, { ...workout, ...safeWorkout });
       track('custom_workout_imported', { source });
       qc.invalidateQueries({ queryKey: ['custom-workouts', user.uid] });
       toast.success(`"${workout.name}" added to your workouts!`);
+      if (notice) toast.info(notice);
     } catch {
       // There is no import-failure event in the allowlist; don't invent one.
       toast.error('Import failed');
@@ -102,6 +113,12 @@ export default function Community() {
               {sharedLinkWorkout.workout.exercises?.length ?? 0} exercises
               {sharedLinkWorkout.workout.estimated_duration ? ` · ${sharedLinkWorkout.workout.estimated_duration} min` : ''}
             </p>
+            {workoutEquipmentStatus(sharedLinkWorkout.workout, profile).missingLabels.length > 0 && (
+              <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{equipmentCardNote(workoutEquipmentStatus(sharedLinkWorkout.workout, profile).missingLabels)}</span>
+              </p>
+            )}
             <button
               onClick={() => handleImport({
                 ...sharedLinkWorkout.workout,
@@ -159,6 +176,12 @@ export default function Community() {
                     </span>
                   )}
                 </div>
+                {workoutEquipmentStatus(w, profile).missingLabels.length > 0 && (
+                  <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{equipmentCardNote(workoutEquipmentStatus(w, profile).missingLabels)}</span>
+                  </p>
+                )}
                 {reportingId === w.id && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {REPORT_REASONS.map((reason) => (

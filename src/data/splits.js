@@ -1,6 +1,8 @@
-// Ready-made workouts for training splits. Equipment: a pair of dumbbells, a pull-up bar (or rows), and a floor.
-// Exercise tuple: [name, sets, reps, restSeconds]  — or ['Plank', 'timed', seconds] for a hold.
-const WARMUP = { name: 'Jumping Jacks', duration: 90, instructions: 'Easy pace to get warm. Loosen shoulders and hips.' }
+// Ready-made workouts for training splits. Exercise names come from the
+// bundled 480p animation pack so every movement opens with a clean demo, and
+// the Plan page adapts each template to the person's saved equipment.
+// Exercise tuple: [name, sets, reps, restSeconds]  — or ['Side Plank', 'timed', seconds] for a hold.
+const WARMUP = { name: 'Step-Back Overhead Reach', duration: 90, instructions: 'Easy pace to loosen shoulders and hips.' }
 
 const mk = (rows) => [WARMUP, ...rows.map((r) => {
   if (r[1] === 'timed') return { name: r[0], sets: 3, duration: r[2] * 3 + 2 * 30, reps: '', rest_seconds: 30, instructions: `3 holds of ${r[2]} seconds.` }
@@ -10,27 +12,27 @@ const mk = (rows) => [WARMUP, ...rows.map((r) => {
 })]
 
 export const TEMPLATES = {
-  push: { id: 'split-push', label: 'Push', title: 'Push Day', category: 'upper_body', difficulty: 'intermediate', equipment: 'Dumbbells',
+  push: { id: 'split-push', label: 'Push', title: 'Push Day', category: 'upper_body', difficulty: 'intermediate', equipment: 'Dumbbells, bench',
     description: 'Chest, shoulders and triceps.',
-    exercises: mk([['Push-Ups', 3, 12, 45], ['Dumbbell Bench Press', 4, 10, 60], ['Dumbbell Shoulder Press', 3, 10, 60], ['Incline Dumbbell Press', 3, 10, 60], ['Lateral Raises', 3, 15, 45], ['Overhead Triceps Extension', 3, 12, 45]]) },
+    exercises: mk([['Push-Up', 3, 12, 45], ['Dumbbell Incline Bench Press', 4, 10, 60], ['Dumbbell Seated Shoulder Press', 3, 10, 60], ['Dumbbell Incline Fly', 3, 10, 60], ['Dumbbell One-Arm Lateral Raise', 3, 15, 45], ['Dumbbell Standing Triceps Extension', 3, 12, 45]]) },
   pull: { id: 'split-pull', label: 'Pull', title: 'Pull Day', category: 'upper_body', difficulty: 'intermediate', equipment: 'Dumbbells, pull-up bar',
     description: 'Back, rear delts and biceps.',
-    exercises: mk([['Pull-Ups', 4, 8, 75], ['Bent-Over Dumbbell Row', 4, 10, 60], ['Single-Arm Dumbbell Row', 3, 10, 60], ['Reverse Flyes', 3, 15, 45], ['Bicep Curls', 3, 12, 45], ['Hammer Curls', 3, 12, 45]]) },
+    exercises: mk([['Pull-Up', 4, 8, 75], ['Dumbbell Bent Over Row', 4, 10, 60], ['Dumbbell One-Arm Row', 3, 10, 60], ['Dumbbell Lying Rear Delt Row', 3, 15, 45], ['Dumbbell Biceps Curl', 3, 12, 45], ['Dumbbell Hammer Curl', 3, 12, 45]]) },
   legs: { id: 'split-legs', label: 'Legs', title: 'Leg Day', category: 'lower_body', difficulty: 'intermediate', equipment: 'Dumbbells',
     description: 'Quads, hamstrings, glutes and calves.',
-    exercises: mk([['Goblet Squats', 4, 12, 75], ['Romanian Deadlift', 4, 10, 75], ['Walking Lunges', 3, 12, 60], ['Bulgarian Split Squats', 3, 10, 60], ['Glute Bridges', 3, 15, 45], ['Standing Calf Raises', 4, 15, 30]]) },
-  upper: { id: 'split-upper', label: 'Upper', title: 'Upper Body', category: 'upper_body', difficulty: 'intermediate', equipment: 'Dumbbells, pull-up bar',
+    exercises: mk([['Dumbbell Goblet Squat', 4, 12, 75], ['Dumbbell Romanian Deadlift', 4, 10, 75], ['Dumbbell Rear Lunge', 3, 12, 60], ['Dumbbell Single Leg Split Squat', 3, 10, 60], ['Feet-Elevated Glute Bridge', 3, 15, 45], ['Standing Calf Raise', 4, 15, 30]]) },
+  upper: { id: 'split-upper', label: 'Upper', title: 'Upper Body', category: 'upper_body', difficulty: 'intermediate', equipment: 'Dumbbells, bench, pull-up bar',
     description: 'Push and pull in one session.',
-    exercises: mk([['Dumbbell Bench Press', 3, 10, 60], ['Bent-Over Dumbbell Row', 3, 10, 60], ['Dumbbell Shoulder Press', 3, 10, 60], ['Pull-Ups', 3, 8, 75], ['Bicep Curls', 2, 12, 45], ['Overhead Triceps Extension', 2, 12, 45]]) },
+    exercises: mk([['Dumbbell Incline Bench Press', 3, 10, 60], ['Dumbbell Bent Over Row', 3, 10, 60], ['Dumbbell Seated Shoulder Press', 3, 10, 60], ['Pull-Up', 3, 8, 75], ['Dumbbell Biceps Curl', 2, 12, 45], ['Dumbbell Standing Triceps Extension', 2, 12, 45]]) },
   lower: { id: 'split-lower', label: 'Lower', title: 'Lower Body', category: 'lower_body', difficulty: 'intermediate', equipment: 'Dumbbells',
     description: 'Legs, glutes and core.',
-    exercises: mk([['Goblet Squats', 4, 12, 75], ['Romanian Deadlift', 4, 10, 75], ['Walking Lunges', 3, 12, 60], ['Glute Bridges', 3, 15, 45], ['Standing Calf Raises', 3, 15, 30], ['Plank', 'timed', 40]]) },
+    exercises: mk([['Dumbbell Goblet Squat', 4, 12, 75], ['Dumbbell Romanian Deadlift', 4, 10, 75], ['Dumbbell Rear Lunge', 3, 12, 60], ['Feet-Elevated Glute Bridge', 3, 15, 45], ['Standing Calf Raise', 3, 15, 30], ['Side Plank', 'timed', 40]]) },
   full: { id: 'split-full', label: 'Full body', title: 'Full Body', category: 'full_body', difficulty: 'intermediate', equipment: 'Dumbbells',
     description: 'Every major muscle in one session.',
-    exercises: mk([['Goblet Squats', 3, 12, 60], ['Push-Ups', 3, 12, 45], ['Bent-Over Dumbbell Row', 3, 10, 60], ['Dumbbell Shoulder Press', 3, 10, 60], ['Romanian Deadlift', 3, 10, 60], ['Plank', 'timed', 40]]) },
+    exercises: mk([['Dumbbell Goblet Squat', 3, 12, 60], ['Push-Up', 3, 12, 45], ['Dumbbell Bent Over Row', 3, 10, 60], ['Dumbbell Seated Shoulder Press', 3, 10, 60], ['Dumbbell Romanian Deadlift', 3, 10, 60], ['Side Plank', 'timed', 40]]) },
   core: { id: 'split-core', label: 'Core', title: 'Core', category: 'core', difficulty: 'beginner', equipment: 'None',
     description: 'Abs and trunk stability.',
-    exercises: mk([['Plank', 'timed', 40], ['Russian Twists', 3, 20, 30], ['Leg Raises', 3, 12, 30], ['Bicycle Crunches', 3, 20, 30], ['Dead Bug', 3, 12, 30]]) },
+    exercises: mk([['Side Plank', 'timed', 40], ['Lying Oblique Crunch', 3, 20, 30], ['Lying Bicycle Crunch', 3, 20, 30], ['Lying Reverse Crunch', 3, 12, 30], ['Prone Alternating Leg Raise', 3, 12, 30]]) },
 }
 
 export const DAYS = [

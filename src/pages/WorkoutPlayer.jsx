@@ -301,8 +301,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   // Resumed sessions skip it so you pick up exactly where you left off.
   const [isStarting, setIsStarting] = useState(false);
   const [startCountdown, setStartCountdown] = useState(null);
-  // The animated demo / body map is opt-out: hiding it gives a quieter screen
-  // and skips the lazy photo downloads entirely. Remember the choice.
+  // The animated exercise demo is opt-out: hiding it gives a quieter screen
+  // and skips loading the demo clip entirely. Remember the choice.
   const [showMedia, setShowMedia] = useState(() => {
     try { return localStorage.getItem('xfit_show_exercise_media') !== 'false'; }
     catch { return true; }

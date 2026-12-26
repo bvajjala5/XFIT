@@ -31,6 +31,14 @@ const LEGACY_LABELS = Object.freeze({
   bands: 'Resistance bands',
   kettlebell: 'Kettlebell',
   mat: 'Yoga mat',
+  // Requirement-only ids from the bundled demo pack. They are not part of the
+  // 10-item equipment checklist, so a user cannot own them in the app — that is
+  // intentional, because no matching option exists to select yet.
+  band: 'Resistance Bands',
+  sled_machine: 'Sled / Leg Press Machine',
+  stability_ball: 'Stability Ball',
+  captain_chair: "Captain's Chair",
+  treadmill: 'Treadmill',
 });
 
 /** Display label for a canonical or legacy equipment id. */

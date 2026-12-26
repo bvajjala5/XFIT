@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, Flame, MoreVertical, Share2, Trash2 } from 'lucide-react';
+import { AlertTriangle, Clock, Flame, MoreVertical, Share2, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { plannedWorkoutSeconds } from '@/lib/exerciseTiming';
@@ -8,7 +8,7 @@ import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 
 const label = (t = '') => t.replace(/_/g, ' ');
 
-export default function WorkoutCard({ workout, isCustom = false, onDelete, onShare, sharing = false }) {
+export default function WorkoutCard({ workout, isCustom = false, note = '', onDelete, onShare, sharing = false }) {
   const [showMenu, setShowMenu] = useState(false);
   let savedTotal = null;
   try { savedTotal = localStorage.getItem('xfit_total_duration_' + workout.id); } catch {}
@@ -26,6 +26,12 @@ export default function WorkoutCard({ workout, isCustom = false, onDelete, onSha
           <span className="flex items-center gap-1"><Flame className="w-3 h-3 text-accent-ink" />{calories}</span>
           </div>
         {workout.difficulty && <p className="text-xs text-muted-foreground capitalize mt-1">{workout.difficulty}</p>}
+        {note && (
+          <p className="mt-2 flex items-start gap-1 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>{note}</span>
+          </p>
+        )}
       </Link>
 
       {isCustom && (
