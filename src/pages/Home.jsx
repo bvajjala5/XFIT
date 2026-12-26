@@ -157,7 +157,14 @@ const DEFAULT_HOME_WIDGETS = [
   { id: 'w_links', type: 'quick_links' },
 ]
 
-const isRequiredWidget = (widget, widgets) => Array.isArray(widgets) && widgets.length > 0 && widgets[0]?.id === widget?.id
+const isRequiredWidget = (widget, widgets) => {
+  if (!Array.isArray(widgets) || widgets.length === 0) return false
+  const idx = widgets.indexOf(widget)
+  if (idx === 0) return true
+  // fallback for copied objects
+  if (idx === -1) return widgets[0]?.id === widget?.id && !widgets.slice(1).some((w) => w?.id === widget?.id)
+  return false
+}
 
 const widgetDef = (type) => WIDGET_CATALOG.find((w) => w.type === type) || WIDGET_CATALOG[0]
 const widgetSize = (type) => widgetDef(type).size
@@ -167,7 +174,13 @@ function loadHomeWidgets() {
   try {
     const raw = JSON.parse(localStorage.getItem(HOME_WIDGETS_KEY) || 'null')
     if (Array.isArray(raw) && raw.length) {
-      const cleaned = raw.filter((w) => w && typeof w.id === 'string' && WIDGET_CATALOG.some((c) => c.type === w.type))
+      const seen = new Set()
+      const cleaned = raw.filter((w) => {
+        if (!w || typeof w.id !== 'string' || !WIDGET_CATALOG.some((c) => c.type === w.type)) return false
+        if (seen.has(w.id)) return false
+        seen.add(w.id)
+        return true
+      })
       if (cleaned.length) return cleaned
     }
   } catch { /* ignore */ }
