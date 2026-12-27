@@ -4,6 +4,7 @@ import { clearAppCaches } from './cache';
 import { queryClientInstance } from './query-client';
 import { clearSessionHint, getSessionUid, hasSessionHint, markSessionHint } from './session';
 import { isNativeApp } from './platform';
+import { normalizeEmail } from './emailAuth';
 
 // Load Firestore on demand. Anonymous visitors only need Auth to reach the login
 // screen, so the Firestore SDK stays out of the first-paint bundle.
@@ -124,18 +125,21 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-  // Shared by web popup sign-in and the native Credential Manager handoff.
-  // Creating the profile is idempotent: returning users keep their document.
-  const ensureUserDocument = useCallback(async (u) => {
+  // Shared by web popup sign-in, the native Credential Manager handoff, and
+  // email/password sign-in. Creating the profile is idempotent: returning users
+  // keep their document.
+  const ensureUserDocument = useCallback(async (u, overrides = {}) => {
     markSessionHint(u?.uid || '');
+    const displayName = overrides.displayName ?? u?.displayName ?? '';
+    const photoURL = overrides.photoURL ?? u?.photoURL ?? '';
     const { db, doc, getDoc, setDoc, serverTimestamp } = await getFirestoreApi();
     const ref = doc(db, 'users', u.uid);
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await setDoc(ref, {
         email: u.email,
-        full_name: u.displayName || '',
-        profile_picture: u.photoURL || '',
+        full_name: displayName,
+        profile_picture: photoURL,
         fitness_goal: '',
         experience_level: '',
         preferred_types: [],
@@ -148,7 +152,7 @@ export const AuthProvider = ({ children }) => {
       });
       trackEvent('signup_completed');
     }
-    await fetchUserData(u.uid, u);
+    await fetchUserData(u.uid, { ...u, displayName });
   }, [fetchUserData]);
 
   // Attach the Firebase auth listener. Idempotent, and deliberately lazy:
@@ -285,6 +289,46 @@ export const AuthProvider = ({ children }) => {
     return u;
   };
 
+  // Email/password fallback for people whose Android device only has a
+  // Samsung account (or no Google account at all). Everything runs through the
+  // Firebase JS SDK, the same session the rest of the app already uses.
+  const signInWithEmail = async (email, password) => {
+    const api = await getAuthApi();
+    ensureAuth();
+    setAuthError('');
+    const u = (await api.signInWithEmailAndPassword(api.auth, normalizeEmail(email), password)).user;
+    try { await ensureUserDocument(u); } catch (err) { console.warn('profile setup after sign-in failed:', err); }
+    return u;
+  };
+
+  const signUpWithEmail = async (email, password, displayName = '') => {
+    const api = await getAuthApi();
+    ensureAuth();
+    setAuthError('');
+    const { user: u } = await api.createUserWithEmailAndPassword(api.auth, normalizeEmail(email), password);
+    const name = String(displayName || '').trim().slice(0, 80);
+    if (name) {
+      try {
+        await api.updateProfile(u, { displayName: name });
+      } catch (err) {
+        console.warn('profile name update after sign-up failed:', err);
+      }
+    }
+    const fallbackName = name || normalizeEmail(email).split('@')[0] || '';
+    try {
+      await ensureUserDocument(u, { displayName: fallbackName });
+    } catch (err) {
+      console.warn('profile setup after sign-up failed:', err);
+    }
+    return u;
+  };
+
+  const sendPasswordReset = async (email) => {
+    const api = await getAuthApi();
+    setAuthError('');
+    await api.sendPasswordResetEmail(api.auth, normalizeEmail(email));
+  };
+
   const clearAuthError = () => setAuthError('');
 
   const logout = async () => {
@@ -316,7 +360,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userData, loading, authError, clearAuthError, ensureAuth, signInWithGoogle, logout, updateUserData, refreshUserData,
+    <AuthContext.Provider value={{ user, userData, loading, authError, clearAuthError, ensureAuth, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, logout, updateUserData, refreshUserData,
       // Aliases used by pages
       userDoc: userData, updateUserDoc: updateUserData, refreshUserDoc: refreshUserData,
     }}>

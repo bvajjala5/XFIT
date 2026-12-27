@@ -1,10 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Mail } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import Wallpaper from '@/components/layout/Wallpaper';
 import BrandMark from '@/components/brand/BrandMark';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import EmailAuthForm from '@/components/auth/EmailAuthForm';
 import AppShowreel from '@/components/auth/AppShowreel';
 import { applyResolvedTheme } from '@/lib/theme';
 import usePublicWallpaper from '@/hooks/usePublicWallpaper';
@@ -12,7 +13,8 @@ import { isNativeApp } from '@/lib/platform';
 import { readIOSInstallContext } from '@/lib/iosInstall';
 
 export default function Login() {
-  const { authError } = useAuth();
+  const { authError, clearAuthError } = useAuth();
+  const [emailMode, setEmailMode] = React.useState(false);
   const native = isNativeApp();
   const iosContext = readIOSInstallContext();
   const showIOSBrowserTip = !native && iosContext.isIOS && !iosContext.isSafari;
@@ -25,8 +27,13 @@ export default function Login() {
     applyResolvedTheme(activeTheme);
   }, [activeTheme]);
 
+  const openEmailSignIn = () => {
+    clearAuthError();
+    setEmailMode(true);
+  };
+
   return (
-    <main className="relative flex h-dvh-screen flex-col overflow-hidden theme-alabaster bg-white">
+    <main className="relative flex min-h-dvh-screen flex-col theme-alabaster bg-white">
       <Wallpaper />
 
       {!native && (
@@ -38,17 +45,22 @@ export default function Login() {
         </Link>
       )}
 
-      {/* Compact version of the original landing screen previews. */}
-      <section className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-2 pt-[calc(2.5rem+var(--safe-top))] text-center">
+      {/* Compact version of the original landing screen previews, swapped for
+          the email form when someone needs a non-Google sign-in. */}
+      <section
+        className={emailMode
+          ? 'relative z-10 flex flex-1 flex-col items-center justify-center gap-4 px-4 pb-4 pt-[calc(2.5rem+var(--safe-top))] text-center'
+          : 'relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-2 pt-[calc(2.5rem+var(--safe-top))] text-center'}
+      >
         <div className="shrink-0">
           <BrandMark className="mx-auto h-11 w-11 rounded-2xl shadow-lg sm:h-12 sm:w-12" emblemClassName="w-2/3" />
           <h1 className="mt-2 text-xl font-black tracking-tight text-neutral-900 sm:text-2xl">Uttar Fitness</h1>
           <p className="text-xs text-neutral-500">Direct Your Greatness, Live Uttar</p>
         </div>
-        <AppShowreel compact />
+        {emailMode ? <EmailAuthForm /> : <AppShowreel compact />}
       </section>
 
-      {/* Solid footer: the button never overlaps the reel, on any viewport. */}
+      {/* Solid footer: the button never overlaps the reel or the form. */}
       <footer
         className="relative z-10 shrink-0 border-t border-neutral-200 bg-white px-4 pt-4"
         style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
@@ -68,7 +80,25 @@ export default function Login() {
               {authError}
             </div>
           )}
-          <GoogleSignInButton variant="light" buttonClassName="h-14 rounded-full text-base shadow-md" />
+          {emailMode ? (
+            <GoogleSignInButton
+              label="Continue with Google"
+              variant="light"
+              buttonClassName="h-12 rounded-full text-sm shadow-sm"
+            />
+          ) : (
+            <>
+              <GoogleSignInButton variant="light" buttonClassName="h-14 rounded-full text-base shadow-md" />
+              <button
+                type="button"
+                onClick={openEmailSignIn}
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white px-5 text-sm font-semibold text-neutral-700 shadow-sm transition-all hover:bg-neutral-50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                Use email &amp; password
+              </button>
+            </>
+          )}
           <p className="text-center text-[10px] text-neutral-500">
             By continuing you agree to our{' '}
             <Link to="/terms" className="rounded underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">Terms</Link>

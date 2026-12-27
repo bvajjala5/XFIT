@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { auth, googleProvider } from '@/lib/firebase';
 import { db } from '@/lib/firestore';
-import { deleteUser, reauthenticateWithPopup } from 'firebase/auth';
+import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup } from 'firebase/auth';
 import { collection, getDocs, getDoc, deleteDoc, updateDoc, doc, limit, orderBy, query, where } from 'firebase/firestore/lite';
 import { useAuth } from '@/lib/AuthContext';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
@@ -134,6 +134,8 @@ export default function Profile() {
   const [deleteReason, setDeleteReason] = useState('');
   const [deleteReasonNote, setDeleteReasonNote] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const isPasswordAccount = Boolean(user?.providerData?.some((provider) => provider.providerId === 'password'));
   const [leaderboardConfirmOpen, setLeaderboardConfirmOpen] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -227,13 +229,38 @@ export default function Profile() {
 
   const handleDeleteAccount = async () => {
     if (!user) return;
+    if (isPasswordAccount && !deletePassword) {
+      toast.error('Enter your password to delete your account.');
+      return;
+    }
     setDeletingAccount(true);
     track('deletion_requested');
-    // Ask Google to refresh the session before anything is removed. Without a
-    // recent sign-in Firebase can reject deleteUser *after* the Firestore data
-    // is already gone, leaving a half-deleted account. On native the custom
-    // auth bridge handles sessions differently, so skip this there.
-    if (!isNativeApp()) {
+    // Refresh the session before anything is removed. Without a recent sign-in
+    // Firebase can reject deleteUser *after* the Firestore data is already
+    // gone, leaving a half-deleted account. Google accounts on native skip
+    // this because the custom auth bridge handles sessions differently.
+    if (isPasswordAccount) {
+      try {
+        const email = user.email || auth.currentUser?.email || '';
+        await reauthenticateWithCredential(
+          auth.currentUser,
+          EmailAuthProvider.credential(email, deletePassword),
+        );
+        setDeletePassword('');
+      } catch (reauthError) {
+        const code = reauthError?.code || '';
+        console.warn('Password confirmation before deletion failed:', code || reauthError);
+        setDeletingAccount(false);
+        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+          toast.error('Incorrect password. Account not deleted.');
+        } else if (code === 'auth/too-many-requests') {
+          toast.error('Too many attempts. Wait a few minutes and try again.');
+        } else {
+          toast.error('Could not verify your password. Account not deleted.');
+        }
+        return;
+      }
+    } else if (!isNativeApp()) {
       try {
         if (auth.currentUser) {
           await reauthenticateWithPopup(auth.currentUser, googleProvider);
@@ -304,7 +331,7 @@ export default function Profile() {
       queryClientInstance.clear();
       await clearAppCaches();
       if (e?.code === 'auth/requires-recent-login') {
-        toast.error('For security, Google needs a recent sign-in before the account can be fully deleted. Please sign in again, then tap Delete account once more.');
+        toast.error('For security, sign in again before deleting the account, then tap Delete account once more.');
       } else {
         toast.error('Could not finish deleting your account. Please sign in again and try again.');
       }
@@ -985,15 +1012,36 @@ export default function Profile() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={deleteConfirmOpen} onOpenChange={(open) => { if (!deletingAccount) setDeleteConfirmOpen(open); }}>
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={(open) => { if (!deletingAccount) { setDeleteConfirmOpen(open); if (!open) setDeletePassword(''); } }}>
         <AlertDialogContent className="bg-card border-border">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete account permanently?</AlertDialogTitle>
             <AlertDialogDescription>This will permanently delete your account and all data. This cannot be undone.</AlertDialogDescription>
           </AlertDialogHeader>
+          {isPasswordAccount && (
+            <div className="space-y-1.5">
+              <label htmlFor="delete-account-password" className="text-xs font-medium text-foreground">Confirm your password</label>
+              <input
+                id="delete-account-password"
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(event) => setDeletePassword(event.target.value)}
+                placeholder="Your password"
+                disabled={deletingAccount}
+                className="h-11 w-full rounded-xl border border-border bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+          )}
           <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-            <AlertDialogAction className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={handleDeleteAccount}>Delete Forever</AlertDialogAction>
+            <AlertDialogCancel className="rounded-xl" disabled={deletingAccount}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleDeleteAccount}
+              disabled={deletingAccount || (isPasswordAccount && !deletePassword)}
+            >
+              Delete Forever
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

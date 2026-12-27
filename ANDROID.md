@@ -95,6 +95,13 @@ that is unavailable or fails (old Play services, OEM quirks, first-run provider
 setup), retries with the legacy Google Sign-In account picker before surfacing
 an error. Closing either account picker is treated as a normal cancel.
 
+People without a Google account on the device (for example a phone signed into
+only a Samsung account) can use the email/password fallback on the Login
+screen. It uses Firebase Email/Password through the same JS SDK session, so no
+native plugin or Google account is required. New email accounts pass the same
+13+ age gate, and account deletion re-authenticates password accounts with the
+password before removing data.
+
 ## Release build (already done on this machine)
 
 The local toolchain was installed with Homebrew: `openjdk@21`, the
