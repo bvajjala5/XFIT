@@ -150,7 +150,11 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
   // Skipping counts as "seen today" so the first-open prompt does not nag
   // again until tomorrow. The sheet can still be opened manually any time.
   const skipToday = () => {
-    try { localStorage.setItem('xfit_checkin_date', localDateStr()) } catch {}
+    try {
+      const today = localDateStr()
+      localStorage.setItem('xfit_checkin_date', today)
+      localStorage.setItem('xfit_last_checkin', today)
+    } catch {}
     track('checkin_skipped')
     onDismiss?.()
   }
@@ -171,6 +175,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
     } catch (e) { console.error('Check-in save error:', e) }
     try {
       localStorage.setItem('xfit_checkin_date', today)
+      localStorage.setItem('xfit_last_checkin', today)
       localStorage.setItem('xfit_checkin_done_date', today)
     } catch {}
     track('checkin_saved')

@@ -215,7 +215,8 @@ export function evaluateGoal(item, ctx) {
       break
     case 'checkin':
       // A check-in goal follows the saved daily check-in, not a workout log.
-      auto = !!ctx.checkinToday
+      // Milestone/first check-in goals can complete from any recorded check-in.
+      auto = !!ctx.checkinToday || !!ctx.hasCheckin
       break
     case 'streak':
       auto = (ctx.streak || 0) >= targetNumber(item.text, 1)
@@ -275,6 +276,7 @@ function activityType(log) {
 const DAILY_WORDS = /\b(today|daily|every\s*day|everyday|each\s*day|every\s*(morning|night|evening))\b/i
 const WEEKLY_WORDS = /\b(this\s*week|weekly|per\s*week|every\s*week|each\s*week|times?\s*a\s*week|times?\s*\/\s*week|\/\s*week)\b/i
 const MILESTONE_WORDS = /\b(reach|get to|hit|lose|gain|drop|weigh|weight\s+of|pr\b|personal\s+best|marathon|half\s*marathon|first\b|total|set\s*up|setup)\b/i
+const FIRST_TIME_MILESTONE = /\b(first\b|set\s*up|setup|all\s*time|total)\b/i
 const DISTANCE_GOAL = /\b(\d+(?:\.\d+)?\s*(k|km|mi|mile|miles|metres?|meters?)\b|marathon|half\s*marathon)\b/i
 
 export function inferCadence(text, rule = inferRule(text)) {
@@ -284,6 +286,8 @@ export function inferCadence(text, rule = inferRule(text)) {
   // No auto rule: treat as a one-off milestone (manual on/off) unless it
   // clearly reads like a recurring habit.
   if (!rule) return MILESTONE_WORDS.test(t) ? 'milestone' : 'milestone'
+  // One-off setup/first-time goals should complete once and stay complete.
+  if (FIRST_TIME_MILESTONE.test(t)) return 'milestone'
   if (rule === 'streak') return 'streak'
   if (rule === 'minutes' || rule === 'calories') return 'weekly'
   if (rule === 'steps' || rule === 'water' || rule === 'sleep' || rule === 'nutrition' || rule === 'checkin') return 'daily'

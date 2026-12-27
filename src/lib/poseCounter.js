@@ -158,12 +158,12 @@ export function confidenceFor(landmarks, movement) {
 }
 
 export function confidenceLabel(confidence) {
-  if (confidence >= 0.75) return 'good'
+  if (confidence >= 0.72) return 'good'
   if (confidence >= 0.5) return 'fair'
   return 'low'
 }
 
-export const initialCounter = () => ({ count: 0, phase: 'ready', lastCountAt: 0, confidence: 0, reliable: false, value: null, smoothValue: null })
+export const initialCounter = () => ({ count: 0, phase: 'ready', lastCountAt: 0, confidence: 0, reliable: false, value: null, smoothValue: null, lastRepValue: null })
 
 /**
  * Feed one frame's normalized landmarks into the state machine. Reps only count
@@ -173,7 +173,7 @@ export const initialCounter = () => ({ count: 0, phase: 'ready', lastCountAt: 0,
 export function updateRepCounter(state = initialCounter(), landmarks, movement, options = {}) {
   const cfg = MOVEMENTS[movement]
   const confidence = confidenceFor(landmarks, movement)
-  const minConfidence = options.minConfidence ?? 0.6
+  const minConfidence = options.minConfidence ?? 0.55
   if (!cfg || !landmarks?.length || confidence < minConfidence) {
     return { ...state, confidence, reliable: false }
   }
@@ -189,28 +189,37 @@ export function updateRepCounter(state = initialCounter(), landmarks, movement, 
     smoothValue = signal.value
   } else {
     const delta = signal.value - smoothValue
-    smoothValue = Math.abs(delta) > 35 ? signal.value : smoothValue + 0.5 * delta
+    const alpha = Math.abs(delta) > 35 ? 1 : Math.abs(delta) > 12 ? 0.65 : 0.45
+    smoothValue = smoothValue + alpha * delta
   }
 
   const now = options.now ?? Date.now()
-  const debounceMs = options.debounceMs ?? 350
+  const debounceMs = options.debounceMs ?? (movement === 'jacks' ? 260 : 320)
   let phase = state.phase || 'ready'
   let count = state.count || 0
   let lastCountAt = state.lastCountAt || 0
+  let lastRepValue = state.lastRepValue ?? null
 
   // Transitions judge the smoothed value (movements without startAt/endAt —
   // jumping jacks, whose value is synthetic — keep their raw booleans).
   const atStart = typeof signal.startAt === 'function' ? signal.startAt(smoothValue) : signal.start
   const atEnd = typeof signal.endAt === 'function' ? signal.endAt(smoothValue) : signal.end
 
-  if (phase === 'ready' && atStart) {
-    phase = 'armed'
-  } else if (phase === 'armed' && atEnd) {
-    if (now - lastCountAt >= debounceMs) {
-      count += 1
-      lastCountAt = now
+  if (phase === 'ready') {
+    if (atStart) phase = 'armed'
+    // If user starts in the "end" position, stay ready until we see a start.
+  } else if (phase === 'armed') {
+    if (atEnd) {
+      if (now - lastCountAt >= debounceMs) {
+        count += 1
+        lastCountAt = now
+        lastRepValue = smoothValue
+      }
+      phase = 'ready'
+    } else if (atStart) {
+      // Still in start range; remain armed.
+      phase = 'armed'
     }
-    phase = 'ready'
   }
 
   return {
@@ -222,5 +231,6 @@ export function updateRepCounter(state = initialCounter(), landmarks, movement, 
     reliable: true,
     value: smoothValue,
     smoothValue,
+    lastRepValue,
   }
 }

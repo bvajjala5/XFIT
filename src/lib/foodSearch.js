@@ -86,7 +86,43 @@ export function createFoodSearch(data, curated) {
   const byId = new Map(foods.map((f) => [f.id, f]));
 
   const cur = [];
-  curated.forEach(([id, label, ...aliases], idx) => {
+  curated.forEach((entry, idx) => {
+    // Direct entry: { name, aliases?, per100, servings? } — no USDA id needed.
+    if (entry && !Array.isArray(entry) && typeof entry === 'object') {
+      const label = entry.label || entry.name;
+      const aliases = Array.isArray(entry.aliases) ? entry.aliases : [];
+      const name = entry.name || label;
+      const per100 = {
+        calories: Math.round(Number(entry.per100?.calories) || 0),
+        protein: Math.round((Number(entry.per100?.protein) || 0) * 10) / 10,
+        carbs: Math.round((Number(entry.per100?.carbs) || 0) * 10) / 10,
+        fat: Math.round((Number(entry.per100?.fat) || 0) * 10) / 10,
+      };
+      if (!name || !per100.calories && !per100.protein && !per100.carbs && !per100.fat) return;
+      const food = {
+        id: entry.id || `curated-${idx}-${tokenize(name).join('-').slice(0, 40)}`,
+        name,
+        label,
+        source: entry.source || 'curated',
+        curated: true,
+        servings: Array.isArray(entry.servings) ? entry.servings : [],
+        per100,
+        toks: tokenize(name),
+        firstToks: tokenize(name.split(',')[0]),
+        nSegs: 1,
+      };
+      cur.push({
+        food,
+        idx,
+        labelToks: tokenize(label),
+        aliasToks: aliases.map((a) => tokenize(a)),
+        allToks: new Set([...tokenize(label), ...tokenize(name), ...aliases.flatMap((a) => tokenize(a))]),
+      });
+      return;
+    }
+
+    // USDA-backed entry: [id, label, ...aliases]
+    const [id, label, ...aliases] = entry;
     const base = byId.get(id);
     if (!base) return;
     cur.push({
@@ -171,5 +207,6 @@ export function createFoodSearch(data, curated) {
     return { title, items };
   }
 
-  return { search, top, parseMealQuery, splitAmount, byId, size: foods.length };
+  const popular = cur.slice(0, 24).map((c) => c.food);
+  return { search, top, parseMealQuery, splitAmount, byId, size: foods.length, popular };
 }

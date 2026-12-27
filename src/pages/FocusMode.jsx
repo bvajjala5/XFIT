@@ -424,6 +424,33 @@ export default function FocusMode() {
                   className="h-9 w-full rounded-lg border border-border/60 bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary/60"
                 />
               </div>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <p className="text-[10px] text-muted-foreground">
+                  {selectedApps.length} selected
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const visible = filteredApps.map((app) => app.packageName);
+                      setSelectedApps((current) => [...new Set([...current, ...visible])]);
+                    }}
+                    className="text-[11px] font-semibold text-accent-ink"
+                  >
+                    Select all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const visible = new Set(filteredApps.map((app) => app.packageName));
+                      setSelectedApps((current) => current.filter((pkg) => !visible.has(pkg)));
+                    }}
+                    className="text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+                  >
+                    Unselect all
+                  </button>
+                </div>
+              </div>
               <div className="max-h-52 space-y-0.5 overflow-y-auto">
                 {filteredApps.length === 0 ? (
                   <p className="py-3 text-center text-[11px] text-muted-foreground">No apps match your search.</p>

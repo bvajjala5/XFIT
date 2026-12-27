@@ -30,12 +30,32 @@ function haversine(a, b) {
   return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x))
 }
 
-// Color path by pace
+// Color path by pace (min/km). Keep ranges generous so walking/jogging reads clearly.
 function getPaceColor(pace) {
-  if (!pace || pace > 8) return '#94a3b8'     // slow - gray
-  if (pace > 6) return '#fb923c'               // moderate - orange
-  if (pace > 4) return '#4ade80'               // good - green
-  return '#60a5fa'                              // fast - blue
+  if (!pace || !Number.isFinite(pace)) return '#94a3b8' // unknown - gray
+  if (pace > 9) return '#94a3b8'  // easy/walk - gray
+  if (pace > 7) return '#fb923c'  // moderate - orange
+  if (pace > 5.5) return '#4ade80' // good - green
+  return '#60a5fa'                // fast - blue
+}
+
+function paceFromWindow(points, windowMs = 20000) {
+  if (!Array.isArray(points) || points.length < 2) return 0
+  const end = points[points.length - 1]
+  let start = points[0]
+  for (let i = points.length - 2; i >= 0; i--) {
+    start = points[i]
+    if ((end.timestamp - start.timestamp) >= windowMs) break
+  }
+  const dt = (end.timestamp - start.timestamp) / 1000
+  if (dt < 5) return 0
+  let meters = 0
+  const startIdx = Math.max(0, points.indexOf(start))
+  for (let i = startIdx + 1; i < points.length; i++) {
+    meters += haversine(points[i - 1].pos, points[i].pos)
+  }
+  if (meters < 5) return 0
+  return (dt / 60) / (meters / 1000) // min/km
 }
 
 export default function RunTracker({ onComplete, onStatusChange, fullScreen = false, unit = 'miles' }) {
@@ -51,6 +71,8 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   const [splits, setSplits] = useState([]) // [{index, meters, label, time}]
   const [calories, setCalories] = useState(0)
   const [gpsError, setGpsError] = useState(null)
+  const [gpsAccuracy, setGpsAccuracy] = useState(null)
+  const [currentPace, setCurrentPace] = useState(0) // min/km
 
   const watchIdRef = useRef(null)
   const timerRef = useRef(null)
@@ -79,6 +101,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
 
   const distText = formatDistance(distance, distanceUnit)
   const paceStr = formatPace(elapsed, distance, distanceUnit)
+  const livePaceStr = currentPace > 0 ? formatPace(currentPace * 60, 1000, distanceUnit) : '—'
 
   // Step detection via DeviceMotion
   const handleMotion = useCallback((e) => {
@@ -118,8 +141,15 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
       if (!navigator.geolocation) return
       watchIdRef.current = navigator.geolocation.watchPosition(
         (pos) => {
-          const newPt = [pos.coords.latitude, pos.coords.longitude]
+          const accuracy = Number(pos?.coords?.accuracy)
+          if (Number.isFinite(accuracy)) setGpsAccuracy(accuracy)
+          // Skip very inaccurate fixes; they create fake distance jumps.
+          if (Number.isFinite(accuracy) && accuracy > 60) {
+            setGpsError(`Weak GPS signal (±${Math.round(accuracy)}m). Move to open sky for better tracking.`)
+            return
+          }
           setGpsError(null)
+          const newPt = [pos.coords.latitude, pos.coords.longitude]
           const previous = positionsRef.current[positionsRef.current.length - 1]
 
           if (!previous) {
@@ -131,11 +161,16 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           }
 
           const d = haversine(previous.pos, newPt)
-          if (d < 3) return // ignore noise < 3m
+          const dtSec = Math.max(0.5, (pos.timestamp - (previous.timestamp || pos.timestamp)) / 1000)
+          if (d < 2) return // ignore tiny jitter
+          const speedMps = d / dtSec
+          // Ignore impossible jumps from GPS glitches.
+          if (d > 80 && speedMps > 12) return
+          if (speedMps > 18) return
 
           const newDist = distanceRef.current + d
           distanceRef.current = newDist
-          const newCalories = Math.round((newDist / 1000) * 60) // ~60kcal/km average
+          const newCalories = Math.round((newDist / 1000) * 62) // rough running estimate
           caloriesRef.current = newCalories
           setDistance(newDist)
           setCalories(newCalories)
@@ -152,11 +187,13 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
             splitDistRef.current = totalSplitDistance
           }
 
-          const segPace = d > 0 ? ((pos.timestamp - (previous.timestamp || pos.timestamp)) / 60000) / (d / 1000) : 0
-          const point = { pos: newPt, pace: segPace, timestamp: pos.timestamp }
-          positionsRef.current = [...positionsRef.current, point]
-          setPositions(positionsRef.current)
+          const segPace = (dtSec / 60) / (d / 1000) // min/km
+          const point = { pos: newPt, pace: Number.isFinite(segPace) ? segPace : 0, timestamp: pos.timestamp }
+          const next = [...positionsRef.current, point]
+          positionsRef.current = next
+          setPositions(next)
           setCurrentPos(newPt)
+          setCurrentPace(paceFromWindow(next))
         },
         (err) => {
           console.warn('GPS error', err)
@@ -164,7 +201,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
             ? 'Location permission denied — enable location access to track distance.'
             : 'Waiting for a GPS signal — distance may be inaccurate.')
         },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
       )
     } else {
       if (watchIdRef.current) {
@@ -201,6 +238,13 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     setSteps(0)
     setSplits([])
     setCalories(0)
+    setCurrentPace(0)
+    setGpsAccuracy(null)
+    if (!navigator.geolocation) {
+      setGpsError('GPS is not available on this device.')
+      setStatus('running')
+      return
+    }
     setGpsError(null)
     setStatus('running')
   }
@@ -227,6 +271,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
       splits,
       route: positionsRef.current.map((p) => p.pos),
       startTime: startTimeRef.current,
+      avgPace: finalDistance > 0 && finalElapsed > 0 ? (finalElapsed / 60) / (finalDistance / 1000) : 0,
     }
     if (onComplete) onComplete(summary)
   }
@@ -250,13 +295,16 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
         </motion.div>
         <div className="space-y-2">
           <h2 className="text-3xl font-black tracking-tight">Start a Run</h2>
-          <p className="text-muted-foreground text-sm max-w-[240px] mx-auto leading-relaxed">
-            GPS tracking • Pace coloring • Auto splits
+          <p className="text-muted-foreground text-sm max-w-[260px] mx-auto leading-relaxed">
+            GPS tracking • live pace • auto {unitConfig(distanceUnit).short} splits
           </p>
         </div>
         <Button onClick={startRun} size="lg" className="h-14 w-40 shrink-0 gap-3 rounded-full text-lg font-bold shadow-lg shadow-primary/20 transition-transform active:scale-95 sm:h-16 sm:w-44 sm:text-xl">
           <Play className="w-6 h-6 fill-current" /> Go
         </Button>
+        <p className="max-w-[280px] text-[11px] leading-relaxed text-muted-foreground">
+          For best accuracy, run outdoors with location on. Weak GPS points are filtered out automatically.
+        </p>
       </div>
     )
   }
@@ -321,21 +369,31 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           </div>
           <div className="glass rounded-2xl p-3 text-center">
             <div className="text-2xl font-black">{paceStr}</div>
-            <div className="text-[10px] text-muted-foreground">{paceLabel(distanceUnit)}</div>
+            <div className="text-[10px] text-muted-foreground">AVG {paceLabel(distanceUnit)}</div>
           </div>
         </div>
 
         {/* Secondary stats */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
+          <div className="glass rounded-2xl p-3 text-center">
+            <div className="text-lg font-black">{livePaceStr}</div>
+            <div className="text-[10px] text-muted-foreground">CURRENT PACE</div>
+          </div>
           <div className="glass rounded-2xl p-3 flex items-center gap-2">
-            <Footprints className="w-4 h-4 text-green-400" />
+            <Footprints className="w-4 h-4 text-green-400 shrink-0" />
             <div><div className="font-bold">{steps.toLocaleString()}</div><div className="text-[10px] text-muted-foreground">Steps</div></div>
           </div>
           <div className="glass rounded-2xl p-3 flex items-center gap-2">
-            <Flame className="w-4 h-4 text-orange-400" />
+            <Flame className="w-4 h-4 text-orange-400 shrink-0" />
             <div><div className="font-bold">{calories}</div><div className="text-[10px] text-muted-foreground">Calories</div></div>
           </div>
         </div>
+
+        {gpsAccuracy != null && (
+          <p className="px-1 text-[10px] text-muted-foreground">
+            GPS accuracy: ±{Math.round(gpsAccuracy)}m{gpsAccuracy <= 15 ? ' · good' : gpsAccuracy <= 35 ? ' · ok' : ' · weak'}
+          </p>
+        )}
 
         {/* Splits */}
         {splits.length > 0 && (

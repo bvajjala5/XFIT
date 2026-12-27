@@ -196,6 +196,7 @@ export function PageTour({ steps, onClose, onStepChange }) {
   const [pausedForCheckin, setPausedForCheckin] = useState(
     () => typeof document !== 'undefined' && document.body.dataset.checkinOpen === 'true',
   );
+  const [pausedForOverlay, setPausedForOverlay] = useState(false);
   // Button label + dots both come from what is actually reachable, so we never
   // show "Start exploring" while two dots still promise more stops.
   const [hasNext, setHasNext] = useState(false);
@@ -257,6 +258,34 @@ export function PageTour({ steps, onClose, onStepChange }) {
       window.removeEventListener('xfit-checkin-done', onDone);
     };
   }, [steps, nextCandidate]);
+
+  // Pause the tour while another modal/sheet/drawer is open so it doesn't
+  // fight with or sit behind the user's current task.
+  useEffect(() => {
+    const hasBlockingOverlay = () => {
+      if (typeof document === 'undefined') return false;
+      if (document.body.dataset.checkinOpen === 'true') return true;
+      const dialogs = [...document.querySelectorAll('[role="dialog"][data-state="open"], [role="dialog"][aria-modal="true"], [data-radix-dialog-content], [data-vaul-drawer]')];
+      return dialogs.some((el) => {
+        if (!(el instanceof HTMLElement)) return false;
+        if (el.closest('[aria-label^="Tour:"]')) return false;
+        if (el.getAttribute('aria-label')?.startsWith('Tour:')) return false;
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      });
+    };
+    const sync = () => setPausedForOverlay(hasBlockingOverlay());
+    sync();
+    const obs = new MutationObserver(() => sync());
+    obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state', 'style', 'class', 'aria-modal', 'open'] });
+    window.addEventListener('focus', sync);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener('focus', sync);
+    };
+  }, []);
 
   const measure = useCallback(() => {
     const step = steps[stepIndex];
@@ -381,7 +410,7 @@ export function PageTour({ steps, onClose, onStepChange }) {
   }, [measure]);
 
   if (!rect) return null;
-  if (pausedForCheckin) return null;
+  if (pausedForCheckin || pausedForOverlay) return null;
   const step = steps[stepIndex];
   if (!step) return null;
 

@@ -245,10 +245,12 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
             {!counter.reliable
               ? 'Step back so your full body is visible to the camera.'
               : counter.phase === 'armed'
-                ? cfg.cueEnd
+                ? `${cfg.cueEnd} — rep started`
                 : cfg.cueStart}
           </p>
-          <p className="mt-0.5 text-[9px] leading-snug text-muted-foreground">{cfg.hint}</p>
+          <p className="mt-0.5 text-[9px] leading-snug text-muted-foreground">
+            {counter.phase === 'armed' ? 'Good range detected. Finish the rep to count it.' : cfg.hint}
+          </p>
         </>
       )}
       <p className="mt-1.5 flex items-center gap-1 text-[9px] text-muted-foreground">

@@ -623,6 +623,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
               {recent.length > 0 && <Section label="Recent">{recent.slice(0, 6).map((f) => <FoodRow key={f.id} food={f} onClick={pick} />)}</Section>}
               {myFoods.length > 0 && <Section label="My foods">{myFoods.slice(0, 6).map((f) => <FoodRow key={f.id} food={f} onClick={pick} />)}</Section>}
               {!draft && <button onClick={() => startMeal(null)} className="w-full glass rounded-xl p-3 flex items-center gap-3 text-left hover:border-primary/30 border border-transparent"><ChefHat className="w-5 h-5 text-accent-ink" /><div><p className="font-semibold text-sm">Build a meal</p><p className="text-xs text-muted-foreground">Combine foods, like chicken + rice, into one entry</p></div></button>}
+              {engine?.popular?.length > 0 && <Section label="Common foods">{engine.popular.slice(0, 18).map((f) => <FoodRow key={f.id} food={f} onClick={pick} />)}</Section>}
               <p className="text-center text-muted-foreground text-xs py-2">Search 8,000+ foods from the USDA database</p>
             </>
           )}
