@@ -1,5 +1,5 @@
 import { createContext, useState, useContext, useEffect, useRef, useCallback } from 'react';
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { clearAppCaches } from './cache';
 import { queryClientInstance } from './query-client';
 import { clearSessionHint, getSessionUid, hasSessionHint, markSessionHint } from './session';
@@ -62,6 +62,14 @@ function withTimeout(promise, ms, stage) {
     promise,
     new Promise((_, reject) => setTimeout(() => reject(new Error(`Timeout: ${stage}`)), ms)),
   ]);
+}
+
+// Closing the native account picker is a normal choice, not a failure worth
+// retrying on a different Google Sign-In stack or surfacing as an error.
+function isSignInCancellation(err) {
+  return err?.code === 'auth/popup-closed-by-user'
+    || err?.code === 'auth/cancelled-popup-request'
+    || /cancel(?:l)?ed/i.test(err?.message || '');
 }
 
 // Analytics is loaded on demand: an anonymous visitor should not fetch
@@ -239,7 +247,27 @@ export const AuthProvider = ({ children }) => {
       // SDK so the rest of the app keeps using one auth state.
       // The system account picker can require password/consent screens, so
       // allow enough time for a person to finish the Google flow.
-      const result = await withTimeout(nativeFirebaseAuthentication.signInWithGoogle(), 180000, 'native-signin');
+      //
+      // Let the JS SDK own the Firebase sign-in (`skipNativeAuth: true`) so a
+      // native Firebase Auth hiccup cannot block a valid Google credential.
+      // Credential Manager is the modern path, but it fails on some devices
+      // (older Play services, OEM quirks, first-run provider setup); retry with
+      // the legacy Google Sign-In picker before showing an error.
+      const nativeSignIn = (options, stage) => withTimeout(
+        nativeFirebaseAuthentication.signInWithGoogle(options),
+        180000,
+        stage,
+      );
+      let result;
+      try {
+        result = await nativeSignIn({ useCredentialManager: true, skipNativeAuth: true }, 'native-signin');
+      } catch (err) {
+        // The legacy picker fallback is Android-only; on iOS a retry would
+        // just repeat the same GoogleSignIn prompt.
+        if (isSignInCancellation(err) || Capacitor.getPlatform() !== 'android') throw err;
+        console.warn('Credential Manager sign-in failed, retrying with legacy Google Sign-In:', err?.code || err?.message || err);
+        result = await nativeSignIn({ useCredentialManager: false, skipNativeAuth: true }, 'native-signin-legacy');
+      }
       const idToken = result?.credential?.idToken;
       if (!idToken) throw new Error('Google sign-in did not return an ID token');
       const credential = api.GoogleAuthProvider.credential(

@@ -54,7 +54,7 @@ export default function GoogleSignInButton({
       }
       const blocked = err?.code === 'auth/popup-blocked'
       const message = isNativeApp()
-        ? "Couldn't sign in. Make sure a Google account is added on this device, then try again."
+        ? "Couldn't sign in with Google. Check your connection, update Google Play services, and make sure a Google account is added in device Settings, then try again."
         : blocked
           ? "Your browser blocked the sign-in window. Allow pop-ups for this site, then tap Continue with Google again."
           : "Couldn't sign in. Please try again in a moment."

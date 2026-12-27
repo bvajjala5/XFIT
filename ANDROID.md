@@ -88,6 +88,13 @@ screen. Earlier BrowserStack/emulator hangs were caused by the WebView loading
 the deployed site instead of the bundled native assets. No password was pasted
 into chat or automation.
 
+`AuthContext` passes `skipNativeAuth: true` for the native Google call so the
+Firebase JS SDK (already the single source of auth state) completes the sign-in
+with the returned ID token. On Android it first tries Credential Manager and, if
+that is unavailable or fails (old Play services, OEM quirks, first-run provider
+setup), retries with the legacy Google Sign-In account picker before surfacing
+an error. Closing either account picker is treated as a normal cancel.
+
 ## Release build (already done on this machine)
 
 The local toolchain was installed with Homebrew: `openjdk@21`, the
