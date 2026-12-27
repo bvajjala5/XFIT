@@ -14,6 +14,7 @@ import { getPublicWallpaper } from '@/lib/publicWallpaper'
 import { applyNativePlatformClass } from '@/lib/platform'
 import { registerSW } from 'virtual:pwa-register'
 import { initNativeApp } from '@/lib/nativeApp'
+import { needsEmailVerification } from '@/lib/emailAuth'
 
 // Android's WebView can report a zero top inset while still painting under the
 // status bar. Do this before React paints so the first frame is already spaced.
@@ -56,7 +57,7 @@ let appOpenedTracked = false
 function AppOpenTracker() {
   const { user, loading } = useAuth()
   useEffect(() => {
-    if (appOpenedTracked || loading || !user) return
+    if (appOpenedTracked || loading || !user || needsEmailVerification(user)) return
     appOpenedTracked = true
     void import('@/lib/usageAnalytics')
       .then(({ track }) => track('app_opened'))

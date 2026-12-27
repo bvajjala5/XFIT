@@ -7,9 +7,11 @@ import NotFound from '@/components/shared/NotFound'
 import ProfileSheet from '@/components/layout/ProfileSheet'
 import { TourHost } from '@/components/home/GuidedTour';
 import Login from '@/pages/Login'
+import VerifyEmail from '@/pages/VerifyEmail'
 import Landing from '@/pages/Landing'
 import BrandLoader from '@/components/brand/BrandLoader'
 import { hasSessionHint } from '@/lib/session'
+import { needsEmailVerification } from '@/lib/emailAuth'
 import { isNativeApp } from '@/lib/platform'
 import { maybeAutoSyncHealth } from '@/lib/healthSyncRunner'
 import { initNativeBackButton } from '@/lib/nativeApp'
@@ -49,7 +51,17 @@ function AuthGuard({ children }) {
   useEffect(() => { ensureAuth() }, [ensureAuth])
   if (loading) return <LoadingScreen />
   if (!user) return <Navigate to="/login" replace />
+  if (needsEmailVerification(user)) return <Navigate to="/verify-email" replace />
   return children
+}
+
+function VerifyEmailRoute() {
+  const { user, loading, ensureAuth } = useAuth()
+  useEffect(() => { ensureAuth() }, [ensureAuth])
+  if (loading) return <LoadingScreen />
+  if (!user) return <Navigate to="/login" replace />
+  if (!needsEmailVerification(user)) return <Navigate to="/home" replace />
+  return <VerifyEmail />
 }
 
 /**
@@ -70,7 +82,7 @@ function PublicHome() {
   }
 
   if (loading && sessionHint) return <LoadingScreen />
-  if (user) return <Navigate to="/home" replace />
+  if (user) return <Navigate to={needsEmailVerification(user) ? '/verify-email' : '/home'} replace />
   return <Landing />
 }
 
@@ -83,11 +95,12 @@ function HealthAutoSync() {
   const { user, updateUserData } = useAuth()
   const startedFor = useRef(null)
   const uid = user?.uid
+  const gated = needsEmailVerification(user)
   useEffect(() => {
-    if (!uid || startedFor.current === uid) return
+    if (gated || !uid || startedFor.current === uid) return
     startedFor.current = uid
     void maybeAutoSyncHealth(uid, { updateUser: updateUserData })
-  }, [uid, updateUserData])
+  }, [uid, updateUserData, gated])
   return null
 }
 
@@ -143,7 +156,8 @@ export default function App() {
       <HealthAutoSync />
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<PublicHome />} />
-        <Route path="/login" element={user ? <Navigate to="/home" replace /> : <Login />} />
+        <Route path="/login" element={user ? <Navigate to={needsEmailVerification(user) ? '/verify-email' : '/home'} replace /> : <Login />} />
+        <Route path="/verify-email" element={<VerifyEmailRoute />} />
         <Route path="/demo" element={<Suspense fallback={<LoadingScreen />}><Demo /></Suspense>} />
 
         {/* Public legal pages, linked from the landing page before sign-in. */}

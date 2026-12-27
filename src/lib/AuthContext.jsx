@@ -2,9 +2,17 @@ import { createContext, useState, useContext, useEffect, useRef, useCallback } f
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { clearAppCaches } from './cache';
 import { queryClientInstance } from './query-client';
-import { clearSessionHint, getSessionUid, hasSessionHint, markSessionHint } from './session';
+import {
+  clearPendingVerification,
+  clearSessionHint,
+  getSessionUid,
+  hasPendingVerification,
+  hasSessionHint,
+  markPendingVerification,
+  markSessionHint,
+} from './session';
 import { isNativeApp } from './platform';
-import { normalizeEmail } from './emailAuth';
+import { needsEmailVerification, normalizeEmail } from './emailAuth';
 
 // Load Firestore on demand. Anonymous visitors only need Auth to reach the login
 // screen, so the Firestore SDK stays out of the first-paint bundle.
@@ -71,6 +79,15 @@ function isSignInCancellation(err) {
   return err?.code === 'auth/popup-closed-by-user'
     || err?.code === 'auth/cancelled-popup-request'
     || /cancel(?:l)?ed/i.test(err?.message || '');
+}
+
+// Offline fallback for a remembered session. Carry the pending-verification
+// flag so an unverified email account stays on the verification screen even
+// when Firebase cannot answer within the safety timeout.
+function offlineSessionUser(uid) {
+  return hasPendingVerification()
+    ? { uid, isOfflineStub: true, emailVerified: false }
+    : { uid, isOfflineStub: true };
 }
 
 // Analytics is loaded on demand: an anonymous visitor should not fetch
@@ -171,7 +188,7 @@ export const AuthProvider = ({ children }) => {
       // minimal offline user; Firebase may still resolve later.
       const uid = getSessionUid();
       if (uid) {
-        setUser((prev) => prev || { uid, isOfflineStub: true });
+        setUser((prev) => prev || offlineSessionUser(uid));
         setUserData((prev) => {
           if (prev) return prev;
           try { return JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`) || 'null'); } catch { return prev; }
@@ -187,11 +204,17 @@ export const AuthProvider = ({ children }) => {
             if (firebaseUser) {
               markSessionHint(firebaseUser.uid);
               setUser(firebaseUser);
-              if (trackedSignInRef.current !== firebaseUser.uid) {
-                trackedSignInRef.current = firebaseUser.uid;
-                trackEvent('sign_in_completed');
+              if (needsEmailVerification(firebaseUser)) {
+                markPendingVerification();
+                setUserData(null);
+              } else {
+                clearPendingVerification();
+                if (trackedSignInRef.current !== firebaseUser.uid) {
+                  trackedSignInRef.current = firebaseUser.uid;
+                  trackEvent('sign_in_completed');
+                }
+                await fetchUserData(firebaseUser.uid, firebaseUser);
               }
-              await fetchUserData(firebaseUser.uid, firebaseUser);
             } else {
               clearSessionHint();
               trackedSignInRef.current = null;
@@ -209,7 +232,7 @@ export const AuthProvider = ({ children }) => {
         clearTimeout(safety);
         const uid = getSessionUid();
         if (uid && !cancelledRef.current) {
-          setUser((prev) => prev || { uid, isOfflineStub: true });
+          setUser((prev) => prev || offlineSessionUser(uid));
           setUserData((prev) => {
             if (prev) return prev;
             try { return JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`) || 'null'); } catch { return prev; }
@@ -297,6 +320,11 @@ export const AuthProvider = ({ children }) => {
     ensureAuth();
     setAuthError('');
     const u = (await api.signInWithEmailAndPassword(api.auth, normalizeEmail(email), password)).user;
+    if (needsEmailVerification(u)) {
+      markPendingVerification();
+      return u;
+    }
+    clearPendingVerification();
     try { await ensureUserDocument(u); } catch (err) { console.warn('profile setup after sign-in failed:', err); }
     return u;
   };
@@ -306,6 +334,7 @@ export const AuthProvider = ({ children }) => {
     ensureAuth();
     setAuthError('');
     const { user: u } = await api.createUserWithEmailAndPassword(api.auth, normalizeEmail(email), password);
+    markPendingVerification();
     const name = String(displayName || '').trim().slice(0, 80);
     if (name) {
       try {
@@ -314,13 +343,52 @@ export const AuthProvider = ({ children }) => {
         console.warn('profile name update after sign-up failed:', err);
       }
     }
-    const fallbackName = name || normalizeEmail(email).split('@')[0] || '';
-    try {
-      await ensureUserDocument(u, { displayName: fallbackName });
-    } catch (err) {
-      console.warn('profile setup after sign-up failed:', err);
-    }
+    // The profile document and onboarding wait until the inbox link proves
+    // this address belongs to the person creating the account. Once verified,
+    // refreshEmailVerification() creates the document with the name above.
     return u;
+  };
+
+  const sendVerificationEmail = async () => {
+    const api = await getAuthApi();
+    const current = api.auth.currentUser;
+    if (!current) {
+      const err = new Error('Not signed in');
+      err.code = 'auth/no-current-user';
+      throw err;
+    }
+    if (!needsEmailVerification(current)) return current;
+    await api.sendEmailVerification(current);
+    return current;
+  };
+
+  const refreshEmailVerification = async () => {
+    const api = await getAuthApi();
+    const current = api.auth.currentUser;
+    if (!current) return false;
+    await api.reload(current);
+    const fresh = api.auth.currentUser || current;
+    const verified = !needsEmailVerification(fresh);
+    // reload() mutates the Firebase User in place; clone so React/router sees
+    // the emailVerified change and route guards can leave /verify-email.
+    const nextUser = verified
+      ? Object.assign(Object.create(Object.getPrototypeOf(fresh)), fresh)
+      : fresh;
+    setUser(nextUser);
+    if (!verified) {
+      markPendingVerification();
+      return false;
+    }
+    clearPendingVerification();
+    // Refresh the ID token so email_verified is true in any rules/worker
+    // checks made right after verification.
+    try { await api.getIdToken(fresh, true); } catch (err) { console.warn('token refresh after verification failed:', err); }
+    try { await ensureUserDocument(nextUser); } catch (err) { console.warn('profile setup after verification failed:', err); }
+    if (trackedSignInRef.current !== fresh.uid) {
+      trackedSignInRef.current = fresh.uid;
+      trackEvent('sign_in_completed');
+    }
+    return true;
   };
 
   const sendPasswordReset = async (email) => {
@@ -360,7 +428,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userData, loading, authError, clearAuthError, ensureAuth, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, logout, updateUserData, refreshUserData,
+    <AuthContext.Provider value={{ user, userData, loading, authError, clearAuthError, ensureAuth, signInWithGoogle, signInWithEmail, signUpWithEmail, sendVerificationEmail, refreshEmailVerification, sendPasswordReset, logout, updateUserData, refreshUserData,
       // Aliases used by pages
       userDoc: userData, updateUserDoc: updateUserData, refreshUserDoc: refreshUserData,
     }}>

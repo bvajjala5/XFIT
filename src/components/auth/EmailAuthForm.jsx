@@ -222,6 +222,12 @@ export default function EmailAuthForm({ className = '' }) {
           </div>
         )}
 
+        {mode === 'signup' && (
+          <p className="text-[11px] leading-relaxed text-neutral-500">
+            We&apos;ll send a verification link to this address. You&apos;ll confirm it before your account is ready.
+          </p>
+        )}
+
         {error && (
           <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2.5 text-xs leading-relaxed text-destructive">
             {error}

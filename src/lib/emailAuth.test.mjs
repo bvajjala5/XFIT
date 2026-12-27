@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   emailAuthErrorMessage,
+  needsEmailVerification,
   normalizeEmail,
   validateEmail,
   validateNewPassword,
+  verificationResendSeconds,
 } from './emailAuth.js';
 
 test('normalizeEmail trims and lowercases', () => {
@@ -35,4 +37,26 @@ test('emailAuthErrorMessage maps common Firebase codes', () => {
   assert.equal(emailAuthErrorMessage({ message: 'Timeout: email-signin' }), 'That took too long. Check your connection and try again.');
   assert.equal(emailAuthErrorMessage({}, 'signup'), "Couldn't create your account. Please try again.");
   assert.equal(emailAuthErrorMessage({}), "Couldn't sign in. Please try again.");
+});
+
+test('needsEmailVerification gates only explicit unverified users', () => {
+  assert.equal(needsEmailVerification(null), false);
+  assert.equal(needsEmailVerification({}), false);
+  assert.equal(needsEmailVerification({ emailVerified: true }), false);
+  assert.equal(needsEmailVerification({ emailVerified: false }), true);
+  assert.equal(needsEmailVerification({ emailVerified: false, isOfflineStub: true }), true);
+});
+
+test('verificationResendSeconds reports the remaining cooldown', () => {
+  const now = 1_800_000_000_000;
+  assert.equal(verificationResendSeconds(0, now), 0);
+  assert.equal(verificationResendSeconds(now - 15_000, now), 45);
+  assert.equal(verificationResendSeconds(now - 60_000, now), 0);
+  assert.equal(verificationResendSeconds(now + 5_000, now), 65);
+  assert.equal(verificationResendSeconds('bad', now), 0);
+});
+
+test('emailAuthErrorMessage has verification-specific copy', () => {
+  assert.match(emailAuthErrorMessage({ code: 'auth/too-many-requests' }, 'verify'), /Too many email requests/);
+  assert.equal(emailAuthErrorMessage({}, 'verify'), "Couldn't send the verification email. Please try again.");
 });

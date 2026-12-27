@@ -21,6 +21,26 @@ export function validateNewPassword(value) {
   return '';
 }
 
+/** Firebase email/password accounts stay unverified until the inbox link is opened. */
+export function needsEmailVerification(user) {
+  return Boolean(user && user.emailVerified === false);
+}
+
+export const VERIFICATION_RESEND_COOLDOWN_MS = 60 * 1000;
+
+/** Whole seconds before another verification email can be sent. */
+export function verificationResendSeconds(
+  sentAt,
+  now = Date.now(),
+  cooldownMs = VERIFICATION_RESEND_COOLDOWN_MS,
+) {
+  const timestamp = Number(sentAt);
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return 0;
+  const remainingMs = cooldownMs - (now - timestamp);
+  if (remainingMs <= 0) return 0;
+  return Math.max(1, Math.ceil(remainingMs / 1000));
+}
+
 export function emailAuthErrorMessage(error, mode = 'signin') {
   const code = error?.code || '';
   switch (code) {
@@ -43,7 +63,9 @@ export function emailAuthErrorMessage(error, mode = 'signin') {
     case 'auth/user-disabled':
       return 'This account has been disabled.';
     case 'auth/too-many-requests':
-      return 'Too many attempts. Wait a few minutes and try again.';
+      return mode === 'verify'
+        ? 'Too many email requests. Wait a few minutes and try again.'
+        : 'Too many attempts. Wait a few minutes and try again.';
     case 'auth/network-request-failed':
       return 'Check your internet connection and try again.';
     case 'auth/operation-not-allowed':
@@ -52,6 +74,7 @@ export function emailAuthErrorMessage(error, mode = 'signin') {
       if (/timeout/i.test(error?.message || '')) {
         return 'That took too long. Check your connection and try again.';
       }
+      if (mode === 'verify') return "Couldn't send the verification email. Please try again.";
       return mode === 'signup'
         ? "Couldn't create your account. Please try again."
         : "Couldn't sign in. Please try again.";

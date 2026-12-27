@@ -102,6 +102,13 @@ native plugin or Google account is required. New email accounts pass the same
 13+ age gate, and account deletion re-authenticates password accounts with the
 password before removing data.
 
+Email/password accounts must verify their inbox before the app opens. Sign-up
+creates the auth account but delays the Firestore profile document until the
+verification link is opened; `/verify-email` sends/resends the Firebase
+verification email and checks when the address becomes verified. The website
+enforces this gate first; the native bundle picks up the same screen on the
+next Android release.
+
 ## Release build (already done on this machine)
 
 The local toolchain was installed with Homebrew: `openjdk@21`, the
