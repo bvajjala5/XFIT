@@ -4,6 +4,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'rec
 import GlassCard from '@/components/shared/GlassCard'
 import { Button } from '@/components/ui/button'
 import { Trophy, Navigation, Footprints, Flame, Clock, TrendingUp, RotateCcw } from 'lucide-react'
+import { MIN_COMPLETED_SECONDS, isValidCompletedWorkout } from '@/lib/workoutLogs'
 import { makeRunId, saveRun as persistRun } from '@/lib/runSave'
 import { formatDistance, formatPace, normalizeDistanceUnit, unitConfig } from '@/lib/distanceUnits'
 import { toast } from 'sonner'
@@ -26,6 +27,7 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
 
   const distText = formatDistance(distance, distanceUnit)
   const paceStr = formatPace(elapsed, distance, distanceUnit)
+  const tooShort = !isValidCompletedWorkout({ elapsed })
   const reached5K = distance >= 5000
 
   // Build split chart data
@@ -36,7 +38,7 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
 
   async function saveRun() {
     if (!userId) { toast.error('Not signed in'); return }
-    if (saving || summary?.saved) return
+    if (tooShort || saving || summary?.saved) return
     setSaving(true)
     try {
       const { queued } = await persistRun(userId, {
@@ -58,13 +60,10 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
       celebrateMilestone({
         kind: 'run',
         title: reached5K ? '5K milestone!' : 'Run complete!',
-        subtitle: `${distText} · ${formatTime(elapsed)}`,
-        description: 'Saved to your history.',
+        subtitle: `${distText} ${config.short} · ${formatTime(elapsed)}`,
+        description: queued ? 'Saved on this device. Syncs when you’re online.' : 'Saved to your history.',
         icon: 'Footprints',
       })
-      toast.success(queued
-        ? 'Saved on this device — it will sync when you’re back online.'
-        : 'Run saved!')
     } catch (err) {
       console.error('Save run error:', err)
       toast.error('Failed to save: ' + (err.message || 'Unknown error'))
@@ -78,9 +77,9 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
       {/* Hero */}
       <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center py-6">
         <Footprints className="w-14 h-14 mx-auto mb-3 text-accent-ink" strokeWidth={1.5} />
-        <h2 className="text-2xl font-black">Run Complete!</h2>
+        <h2 className="text-2xl font-black">{tooShort ? 'Run ended' : 'Run complete'}</h2>
         {reached5K && (
-          <div className="mt-2 inline-flex items-center gap-1.5 bg-yellow-500/20 text-yellow-300 text-xs font-bold px-3 py-1 rounded-full">
+          <div className="mt-2 inline-flex items-center gap-1.5 bg-yellow-500/20 text-yellow-800 dark:text-yellow-300 text-xs font-bold px-3 py-1 rounded-full">
             <Trophy className="w-3 h-3" /> {formatDistance(5000, distanceUnit)} {config.short} milestone!
           </div>
         )}
@@ -105,7 +104,7 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
           <TrendingUp className="w-8 h-8 text-green-400 shrink-0" />
           <div>
             <div className="font-bold text-lg">{paceStr}</div>
-            <div className="text-xs text-muted-foreground">Avg Pace</div>
+            <div className="text-xs text-muted-foreground">Avg pace · {config.segmentLabel.toLowerCase()}</div>
           </div>
         </GlassCard>
         <GlassCard className="flex items-center gap-3">
@@ -145,12 +144,17 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
         </GlassCard>
       )}
 
+      {tooShort && (
+        <p role="status" className="text-center text-sm text-muted-foreground">
+          Runs need at least {MIN_COMPLETED_SECONDS} seconds of active time to save.
+        </p>
+      )}
       {/* Actions */}
       <div className="flex gap-3 pb-6">
         <Button variant="outline" className="flex-1 rounded-xl h-12 gap-2" onClick={onClose} disabled={saving}>
           <RotateCcw className="w-4 h-4" /> Restart
         </Button>
-        <Button className="flex-1 rounded-xl h-12 gap-2" onClick={saveRun} disabled={saving || summary?.saved}>
+        <Button className="flex-1 rounded-xl h-12 gap-2" onClick={saveRun} disabled={tooShort || saving || summary?.saved}>
           <Navigation className="w-4 h-4" /> {summary?.saved ? 'Saved' : saving ? 'Saving…' : 'Save Run'}
         </Button>
       </div>

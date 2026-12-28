@@ -24,6 +24,7 @@ import DailyCoachCard from '@/components/home/DailyCoachCard'
 import GoalsTrackerButton from '@/components/home/GoalsTrackerButton'
 import { HEALTH_PROMPT_DISMISSED_KEY, readHealthSources } from '@/lib/healthConnect'
 import { hasHealthConnection } from '@/lib/healthSync'
+import { isHealthSyncSupported } from '@/lib/nativeHealth'
 import { CONTEXT_PROMPT_EVENT, clearPendingPrompt, isTourDone, resolveContextPrompt } from '@/lib/firstRun'
 import { getDailyQuote } from '@/components/home/DailyQuote'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
@@ -193,8 +194,9 @@ export default function Home() {
       return () => window.clearTimeout(timer)
     }
     if (next === 'health') {
-      try { localStorage.setItem(HEALTH_PROMPT_DISMISSED_KEY, '1') } catch { /* private mode */ }
       clearPendingPrompt(uid, 'health')
+      if (!isHealthSyncSupported()) return
+      try { localStorage.setItem(HEALTH_PROMPT_DISMISSED_KEY, '1') } catch { /* private mode */ }
       updateUserData({ health_prompt_seen: true }).catch(() => {})
       toast('Connect your health app', {
         description: 'Connect Apple Health or Health Connect in the mobile app to earn step-based XP.',
@@ -494,6 +496,7 @@ export default function Home() {
           logs={logs}
           userData={userDoc}
           recommended={recommended}
+          recommendedMinutes={recommended ? durationOf(recommended) : null}
           scheduled={scheduled}
           todayLogged={todayLogged}
           userId={user?.uid}

@@ -1,20 +1,13 @@
 import { createElement, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { feedbackBlocked } from '@/lib/overlayStacking'
 import { CELEBRATE_EVENT } from '@/lib/celebrations'
 import { hapticImpactMedium, hapticSuccess } from '@/lib/nativeApp'
 import { resolveBadgeIcon } from './badgeIcons'
 import ConfettiBurst from './ConfettiBurst'
 
 const SHOW_MS = 3200
-
-function isCelebrationBlocked() {
-  if (typeof document === 'undefined') return false
-  // Let the first-run tour and the one-question-at-a-time check-in finish
-  // before layering another popup on top.
-  if (document.body.dataset.checkinOpen === 'true') return true
-  return Boolean(document.querySelector('[aria-label^="Tour:"]'))
-}
 
 /**
  * Single app-wide queue for visible achievement celebrations. Badges, PRs,
@@ -41,7 +34,7 @@ export default function CelebrationHost() {
     if (active || queue.length === 0) return undefined
     let timer
     const tryShow = () => {
-      if (isCelebrationBlocked()) {
+      if (feedbackBlocked(document)) {
         timer = window.setTimeout(tryShow, 350)
         return
       }
@@ -73,21 +66,22 @@ export default function CelebrationHost() {
           transition={{ type: 'spring', damping: 24, stiffness: 320 }}
           className="pointer-events-none fixed inset-x-0 top-0 z-[140] flex justify-center px-4"
           style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.75rem)' }}
-          role="status"
+          data-celebration="" role="status"
           aria-live="polite"
         >
           <button
             type="button"
+            aria-label={`Dismiss ${active.title} ${active.subtitle || ''}`}
             onClick={() => setActive(null)}
-            className="pointer-events-auto relative flex w-full max-w-sm items-center gap-3 overflow-visible rounded-2xl border border-primary/40 bg-card/95 px-4 py-3 text-left shadow-2xl backdrop-blur"
+            className="pointer-events-auto relative flex w-full max-w-sm items-center gap-3 overflow-visible rounded-2xl border border-primary/40 bg-card px-4 py-3 text-left shadow-2xl backdrop-blur"
           >
             <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 ring-2 ring-primary/30">
               {createElement(resolveBadgeIcon(iconName), { className: 'h-5 w-5 text-accent-ink', 'aria-hidden': 'true' })}
-              <ConfettiBurst className="scale-[1.9]" />
+              {active.kind !== 'goal' && <ConfettiBurst />}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-extrabold leading-tight">{active.title}</span>
-              {active.subtitle && <span className="mt-0.5 block text-xs font-semibold text-accent-ink">{active.subtitle}</span>}
+              {active.subtitle && <span className="mt-0.5 line-clamp-2 break-words text-xs font-semibold text-accent-ink">{active.subtitle}</span>}
               {active.description && <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{active.description}</span>}
             </span>
           </button>

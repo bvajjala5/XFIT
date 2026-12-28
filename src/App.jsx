@@ -231,7 +231,7 @@ export default function App() {
       )}
       <BadgeWatcher />
       <TourHost />
-      <CelebrationHost />
+      <CelebrationHost key={user?.uid} />
     </>
   )
 }

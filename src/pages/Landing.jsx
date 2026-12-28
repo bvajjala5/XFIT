@@ -346,8 +346,8 @@ export default function Landing() {
       </a>
 
       <header className="safe-top fixed inset-x-0 top-0 z-40 border-b border-border/40 bg-background/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
-          <Link to="/" className="flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50" aria-label="Uttar Fitness home">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-1 sm:gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
+          <Link to="/" className="flex items-center gap-1.5 sm:gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50" aria-label="Uttar Fitness home">
             <BrandMark className="h-9 w-9 rounded-xl" emblemClassName="w-6" />
             <span className="text-sm font-black tracking-tight">Uttar Fitness</span>
           </Link>
@@ -362,10 +362,10 @@ export default function Landing() {
             <a href="#faq" className="hidden rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 lg:inline-flex">
               FAQ
             </a>
-            <Link to="/login" className="hidden rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:inline-flex">
+            <Link to="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-2 text-sm font-semibold hover:bg-secondary sm:px-3">
               Sign in
             </Link>
-            <Link to="/demo" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[hsl(var(--accent-solid))] px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:brightness-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+            <Link to="/demo" className="hidden h-11 items-center gap-2 rounded-xl bg-[hsl(var(--accent-solid))] px-4 text-sm font-semibold text-primary-foreground shadow-md hover:brightness-95 sm:inline-flex">
               Try demo <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </nav>
@@ -383,13 +383,13 @@ export default function Landing() {
               <span className="text-accent-ink">Free to start</span>
             </span>
 
-            <h1 className="mt-6 text-balance text-[2.75rem] font-black leading-[0.96] tracking-[-0.045em] sm:text-6xl lg:text-[4.3rem]">
+            <h1 className="mt-6 text-balance text-[clamp(2rem,11vw,2.75rem)] font-black leading-[0.96] tracking-[-0.045em] sm:text-6xl lg:text-[4.3rem]">
               Your all-in-one
               <span className="mt-1 block text-accent-ink">fitness app.</span>
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
-              The reason to come back is the guided workout player — timers, sets, rest, and voice cues so you&rsquo;re not counting reps in your head. Food, sleep, recovery, and Uttar AI all feed into it.
+              Follow each set with timers, rest breaks and optional voice cues. Track your meals, sleep and progress in the same place.
             </p>
 
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-center">

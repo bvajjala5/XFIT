@@ -1,4 +1,4 @@
-import { tourBlocked } from './overlayStacking.js'
+import { tourBlocked, feedbackBlocked } from './overlayStacking.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -43,6 +43,13 @@ test('tour can use its host sheet, pauses for other overlays and resumes after c
     body: { dataset: {} }, querySelectorAll: () => dialogs,
     defaultView: { getComputedStyle: () => ({ display: 'block' }) },
   }
+  doc.querySelector = () => null
+  assert.equal(feedbackBlocked(doc), true)
+  sheet.dataset.state = 'closed'
+  assert.equal(feedbackBlocked(doc), false)
+  doc.querySelector = () => sheet
+  assert.equal(feedbackBlocked(doc), true)
+  sheet.dataset.state = 'open'
   assert.equal(tourBlocked(doc, '#anchor'), false)
   assert.equal(tourBlocked(doc, '#next'), true)
   assert.equal(tourBlocked(doc, '#next', sheet), false)

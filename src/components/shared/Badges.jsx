@@ -1,11 +1,11 @@
-import { useEffect, useMemo } from 'react';
-import { motion } from 'framer-motion';
+import { useMemo, useState } from 'react';
+import { Check, LockKeyhole } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import {
   BADGE_DEFS,
   evaluateUnlockedBadges,
   readUnlockedBadges,
-  writeUnlockedBadges,
+  badgeProgress,
 } from '@/lib/badges';
 import { resolveBadgeIcon } from './badgeIcons';
 
@@ -24,72 +24,58 @@ export default function Badges({ logs = [], streak = 0 }) {
     return set;
   }, [earned, uid]);
 
-  // Persist earned badges per account so the celebration watcher and other
-  // screens agree on what has already been unlocked.
-  useEffect(() => {
-    if (!uid) return;
-    writeUnlockedBadges(uid, unlocked);
-  }, [uid, unlocked]);
-
-  const unlockedCount = unlocked.size;
+  // BadgeWatcher owns persistence. Writing here could consume a new unlock
+  // before the watcher had a chance to celebrate it.
+  const [selection, setSelection] = useState(null);
+  const next = BADGE_DEFS.find(b => !unlocked.has(b.id));
+  const active = BADGE_DEFS.find(b => b.id === selection) || next || BADGE_DEFS[0];
+  const earnedActive = unlocked.has(active.id);
+  const progress = badgeProgress(active.id, logs.length, streak);
 
   return (
-    <div className="glass rounded-3xl p-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="font-bold text-sm">Badges</h3>
-          <p className="text-[11px] text-muted-foreground">{unlockedCount} / {BADGE_DEFS.length} unlocked</p>
-        </div>
-        {/* Progress bar */}
-        <div className="w-24 h-2 bg-secondary rounded-full overflow-hidden">
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${(unlockedCount / BADGE_DEFS.length) * 100}%` }}
-            transition={{ duration: 1, ease: 'easeOut' }}
-            className="h-full primary-gradient rounded-full"
-          />
-        </div>
+    <section className="glass rounded-3xl p-4 sm:p-5 space-y-4" aria-label="Badges">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-bold text-sm">Badges</h3>
+        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+          {unlocked.size} of {BADGE_DEFS.length} unlocked
+        </span>
       </div>
-
-      <div className="grid grid-cols-5 gap-2">
-        {BADGE_DEFS.map((badge, i) => {
+      <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+        <div className="h-full primary-gradient rounded-full motion-safe:transition-[width]"
+          style={{ width: `${unlocked.size / BADGE_DEFS.length * 100}%` }} />
+      </div>
+      <div className="grid grid-cols-5 gap-x-1 gap-y-3">
+        {BADGE_DEFS.map(badge => {
           const isUnlocked = unlocked.has(badge.id);
           const Icon = resolveBadgeIcon(badge.icon);
+          const selected = badge.id === active.id;
           return (
-            <motion.div
-              key={badge.id}
-              initial={{ opacity: 0, scale: 0.7 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: i * 0.05, type: 'spring', damping: 14, stiffness: 200 }}
-              title={`${badge.label} — ${badge.desc}`}
-              className="relative flex flex-col items-center gap-1.5"
-            >
-              <div
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center relative
-                  ${isUnlocked
-                    ? 'bg-primary/15 ring-2 ring-primary/40 shadow-lg shadow-primary/10'
-                    : 'bg-secondary/40 grayscale opacity-40'
-                  }`}
-              >
-                <Icon className={`w-5 h-5 ${isUnlocked ? 'text-accent-ink' : 'text-muted-foreground'}`} />
-              </div>
-
-              <p className="text-[9px] text-center leading-tight font-medium px-0.5"
-                style={{ color: isUnlocked ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))' }}>
-                {badge.label}
-              </p>
-
-              {isUnlocked && (
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  className="w-1.5 h-1.5 rounded-full bg-primary"
-                />
-              )}
-            </motion.div>
+            <button type="button" key={badge.id} onClick={() => setSelection(badge.id)}
+              aria-label={`${badge.label}, ${isUnlocked ? 'unlocked' : 'locked'}`}
+              aria-pressed={selected} aria-controls="badge-detail"
+              className="flex min-w-0 flex-col items-center gap-2 rounded-xl focus-visible:ring-2 focus-visible:ring-primary">
+              <span className={`relative grid h-11 w-11 place-items-center rounded-2xl transition-colors ${
+                isUnlocked ? 'bg-primary/15 text-accent-ink' : 'bg-secondary/70 text-muted-foreground'
+              } ${selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : 'hover:bg-primary/10'}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                {isUnlocked && <Check aria-hidden="true" className="absolute -right-1 -bottom-1 h-4 w-4 rounded-full bg-primary text-primary-foreground p-0.5" />}
+              </span>
+              <span className="text-[10px] sm:text-xs font-medium leading-tight break-words w-full">{badge.label}</span>
+            </button>
           );
         })}
       </div>
-    </div>
+      <div id="badge-detail" aria-live="polite" className="rounded-2xl bg-secondary/50 px-4 py-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          {earnedActive ? <Check className="h-4 w-4 text-accent-ink" /> : <LockKeyhole className="h-3.5 w-3.5" />}
+          <strong>{active.label}</strong>
+          <span className="ml-auto text-muted-foreground tabular-nums">
+            {earnedActive ? 'Unlocked' : progress && progress.target > 1
+              ? `${progress.current} / ${progress.target} ${progress.unit}` : 'Locked'}
+          </span>
+        </div>
+        <p className="mt-1.5 text-muted-foreground">{active.desc}</p>
+      </div>
+    </section>
   );
 }

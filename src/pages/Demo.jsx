@@ -236,7 +236,7 @@ export default function Demo() {
             Take the app for a spin.
           </h1>
           <p className="mt-4 text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Tap through the real screens. Complete a workout, switch between Health and Stats, filter the workout library, and preview the theme picker. Sign in only when you want to keep your own data.
+            Explore a sample week. Complete a workout, switch between Health and Stats, filter the workout library, and preview the theme picker. Sign in only when you want to keep your own data.
           </p>
         </div>
 
@@ -248,7 +248,7 @@ export default function Demo() {
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">What&rsquo;s interactive in this demo</p>
             <h2 id="demo-scope-title" className="mt-2 text-lg font-black leading-tight sm:text-xl">Know what you can tap before you start</h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-              The one reason to come back is the guided workout player — timers, sets, rest, and optional voice cues so you&rsquo;re not counting reps in your head. Everything else feeds into it. Here&rsquo;s what this no-account demo covers.
+              Start with a sample workout, then explore the tabs to see how tracking works.
             </p>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-3">

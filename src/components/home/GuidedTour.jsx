@@ -21,7 +21,7 @@ export const HOME_TOUR_STEPS = [
   {
     selector: '[data-tour="checkin"]',
     title: "Hi, I'm Uttar",
-    text: 'Let\u2019s start here: tap Check-in below and I\u2019ll explain each answer as you go. We\u2019ll pick up the rest of the tour when you\u2019re done.',
+    text: 'Let\u2019s start here: tap the highlighted Check-in button and I\u2019ll explain each answer as you go. We\u2019ll pick up the rest of the tour when you\u2019re done.',
     waitsForCheckin: true,
   },
   {
@@ -42,7 +42,7 @@ export const HOME_TOUR_STEPS = [
   {
     selector: '[data-tour-nav="/insights"]',
     title: 'Insights',
-    text: 'Health metrics, nutrition, and your private progress check-ins with photos. On Android, Health Connect syncs automatically.',
+    text: 'Health metrics, nutrition, and your private progress check-ins with photos. Health sync is optional in the mobile app.',
   },
   {
     selector: '[data-tour-nav="ai"]',

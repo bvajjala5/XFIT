@@ -9,6 +9,7 @@
 // Every function returns `{ ok, ... }` and never throws, so UI code can branch
 // on state instead of try/catch. Nothing here imports Firestore.
 
+import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   classifyHealthError,
@@ -28,7 +29,6 @@ const HealthFitness = registerPlugin('HealthFitness');
 // iOS-only bridge to @capgo/capacitor-health (HealthKit). Registered
 // lazily by name like HealthFitness above; never called on Android.
 const CapgoHealth = registerPlugin('Health');
-const CapacitorApp = registerPlugin('App');
 
 export const HEALTH_CONNECT_STORE_URL =
   'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';

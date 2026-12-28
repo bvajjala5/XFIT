@@ -157,9 +157,16 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
         (err) => {
           if (cancelled) return
           setCurrentPace(0)
-          setGpsError(err?.code === 1
-            ? 'Location permission denied — enable location access to track distance.'
-            : 'Waiting for a GPS signal — distance may be inaccurate.')
+          if (err?.code === 1) {
+            const started = positionsRef.current.length > 0
+            setGpsError(started
+              ? 'Run paused. Allow location in site settings, then resume.'
+              : 'Location is blocked. Allow location in site settings, then try again.')
+            if (started) pauseRun()
+            else setStatus('idle')
+          } else {
+            setGpsError('Waiting for a GPS signal. Distance may be inaccurate.')
+          }
         },
         { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
       )
@@ -181,6 +188,10 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   }, [status])
 
   function startRun() {
+    if (!navigator.geolocation) {
+      setGpsError('Location tracking is unavailable in this browser.')
+      return
+    }
     track('run_started', { source: 'gps' })
     startTimeRef.current = Date.now()
     positionsRef.current = []
@@ -190,6 +201,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     elapsedRef.current = 0
     splitDistRef.current = 0
     stepCountRef.current = 0
+    setCurrentPos(null)
     setPositions([])
     setDistance(0)
     setElapsed(0)
@@ -198,11 +210,6 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     setCalories(0)
     setCurrentPace(0)
     setGpsAccuracy(null)
-    if (!navigator.geolocation) {
-      setGpsError('GPS is not available on this device.')
-      setStatus('running')
-      return
-    }
     setGpsError(null)
     setStatus('running')
   }
@@ -263,8 +270,9 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
             GPS tracking • live pace • auto {unitConfig(distanceUnit).short} splits
           </p>
         </div>
+        {gpsError && <p role="alert" className="max-w-xs text-sm text-destructive">{gpsError}</p>}
         <Button onClick={startRun} size="lg" className="h-14 w-40 shrink-0 gap-3 rounded-full text-lg font-bold shadow-lg shadow-primary/20 transition-transform active:scale-95 sm:h-16 sm:w-44 sm:text-xl">
-          <Play className="w-6 h-6 fill-current" /> Go
+          <Play className="w-6 h-6 fill-current" /> {gpsError ? 'Try again' : 'Go'}
         </Button>
         <p className="max-w-[280px] text-[11px] leading-relaxed text-muted-foreground">
           For best accuracy, run outdoors with location on. Weak GPS points are filtered out automatically.
@@ -291,7 +299,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
         </div>
       )}
       {gpsError && (
-        <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[calc(6.25rem+var(--safe-top))] z-20 rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-2 text-xs text-red-200">
+        <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[calc(6.25rem+var(--safe-top))] z-20 rounded-xl bg-card border border-destructive/50 px-3 py-2 text-sm text-foreground">
           {gpsError}
         </div>
       )}
@@ -313,7 +321,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           <div className="h-full w-full bg-secondary/30 flex items-center justify-center">
             <div className="text-center text-muted-foreground">
               <Navigation className="w-8 h-8 mx-auto mb-2 animate-pulse" />
-              <p className="text-sm">Acquiring GPS...</p>
+              <p className="text-sm">{status === 'paused' ? 'Run paused' : gpsError ? 'No location yet' : 'Acquiring GPS…'}</p>
             </div>
           </div>
         )}

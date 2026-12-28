@@ -80,7 +80,7 @@ export default function Onboarding({ onComplete }) {
   const [daysPerWeek, setDaysPerWeek] = useState(() => userData?.training_days || 3);
   const [types, setTypes] = useState(() => Array.isArray(userData?.preferred_types) ? userData.preferred_types : []);
   const [equipment, setEquipment] = useState(() => normalizeEquipmentIds(Array.isArray(userData?.equipment_access) ? userData.equipment_access : []));
-  const [minutes, setMinutes] = useState(30);
+  const [minutes, setMinutes] = useState(() => userData?.session_minutes || 30);
   const [goalData, setGoalData] = useState(() => hydrateProfileGoals(userData?.goals));
   // Goals this run actually changed. Untouched defaults are not written back:
   // otherwise re-running setup silently resets a saved goal (for example
@@ -156,14 +156,15 @@ export default function Onboarding({ onComplete }) {
   const handleFinish = async () => {
     setSaving(true);
     try {
-      const goals = goalsToPersist(goalData, userData?.goals, touchedGoals.current);
-      if (typeof window !== 'undefined') {
-        syncProfileGoalsToLocalStorage(
-          goals,
-          window.localStorage,
-          () => window.dispatchEvent(new Event('storage')),
-        );
-      }
+      // The preselected days and minutes are valid choices even without a tap.
+      const schedule = withDerivedWeeklyMinutes({
+        ...goalData,
+        workouts_per_week: { ...goalData.workouts_per_week, current: daysPerWeek },
+        mins_per_session: { ...goalData.mins_per_session, current: minutes },
+      });
+      const goals = goalsToPersist(schedule, userData?.goals, [
+        ...touchedGoals.current, 'workouts_per_week', 'mins_per_session', 'weekly_minutes',
+      ]);
       // "Set up later" must not erase choices the person already saved. Only
       // replace a field when this run actually picked a value.
       await updateUserData({
@@ -176,6 +177,13 @@ export default function Onboarding({ onComplete }) {
         goals,
         onboarding_complete: true,
       });
+      if (typeof window !== 'undefined') {
+        syncProfileGoalsToLocalStorage(
+          goals,
+          window.localStorage,
+          () => window.dispatchEvent(new Event('storage')),
+        );
+      }
       onComplete();
     } catch {
       toast.error('Could not save your setup. Please try again.');
@@ -201,7 +209,6 @@ export default function Onboarding({ onComplete }) {
             <p className="text-xs font-semibold text-accent-ink">Health data</p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{HEALTH_CONNECT_PROMPT}</p>
           </div>
-          <p className="text-xs text-muted-foreground">You can change everything later in Profile or Insights.</p>
         </div>
       );
     }
@@ -274,7 +281,7 @@ export default function Onboarding({ onComplete }) {
           <div className="mb-8 text-center">
             <CalendarDays className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
             <h2 className="text-2xl font-bold">How many days?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">We&rsquo;ll space sessions and add rest days</p>
+            <p className="mt-1 text-sm text-muted-foreground">Choose your weekly workout goal.</p>
           </div>
           <div className="grid grid-cols-4 gap-2">
             {dayOptions.map((value) => (
@@ -336,7 +343,7 @@ export default function Onboarding({ onComplete }) {
           <div className="mb-6 text-center">
             <Sparkles className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
             <h2 className="text-2xl font-bold">Your starting point</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Nothing is saved until you tap Get Started</p>
+            <p className="mt-1 text-sm text-muted-foreground">Review your choices. Tap Start the tour on the next screen to save.</p>
           </div>
           <div className="glass space-y-3 rounded-2xl p-4 text-sm">
             <p className="flex justify-between gap-3"><span className="text-muted-foreground">Goal</span><span className="font-semibold">{goalLabel}</span></p>

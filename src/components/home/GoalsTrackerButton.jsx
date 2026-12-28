@@ -37,13 +37,6 @@ function readGoalNumber(key, fallback) {
   } catch { return fallback }
 }
 
-const LEVEL_STYLES = {
-  empty: { text: 'text-muted-foreground', ring: 'border-border/60', glow: 'rgba(120,120,130,0.35)' },
-  red: { text: 'text-red-500', ring: 'border-red-500/60', glow: 'rgba(239,68,68,0.55)' },
-  orange: { text: 'text-orange-500', ring: 'border-orange-500/60', glow: 'rgba(249,115,22,0.55)' },
-  green: { text: 'text-green-500', ring: 'border-green-500/60', glow: 'rgba(34,197,94,0.55)' },
-}
-
 function goalHint(item, rule) {
   if (!rule) return 'On/off milestone — tap to check it off when done'
   const cadence = inferCadence(item.text, rule)
@@ -61,8 +54,7 @@ function goalHint(item, rule) {
 
 function GoalRow({ item, ctx, onToggle, onDelete }) {
   const rule = inferRule(item.text)
-  const cadence = inferCadence(item.text, rule)
-  const auto = !!rule && cadence !== 'milestone'
+  const auto = !!rule
   const done = evaluateGoal(item, ctx)
   const autoDone = autoSatisfied(item, ctx)
   const cadenceText = cadenceLabel(item.text)
@@ -80,8 +72,8 @@ function GoalRow({ item, ctx, onToggle, onDelete }) {
           : <Circle className={`w-5 h-5 ${auto ? 'text-muted-foreground/60' : 'text-muted-foreground'}`} />}
       </button>
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <p className={`text-sm leading-snug break-words ${done ? 'line-through text-muted-foreground' : ''}`}>{item.text}</p>
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <p className={`min-w-0 text-sm leading-snug break-words ${done ? 'line-through text-muted-foreground' : ''}`}>{item.text}</p>
           <span className="shrink-0 rounded-full border border-border/60 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">{cadenceText}</span>
         </div>
         <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -185,9 +177,8 @@ export default function GoalsTrackerButton({ logs, logsReady = true }) {
   const savingRef = useRef(false)
   const reqIdRef = useRef(0)
   const progress = useMemo(() => computeProgress(items, ctx), [items, ctx])
-  const level = LEVEL_STYLES[progress.level] || LEVEL_STYLES.empty
+  const complete = progress.total > 0 && progress.done === progress.total
   const liveRule = inferRule(text)
-  const animating = progress.level === 'red' || progress.level === 'orange' || progress.level === 'green'
 
   const reload = useCallback(() => {
     const reqId = ++reqIdRef.current
@@ -258,7 +249,7 @@ export default function GoalsTrackerButton({ logs, logsReady = true }) {
   const baselineUidRef = useRef(null)
   const celebratedRef = useRef(new Set())
   useEffect(() => {
-    if (!uid || !logsReady || goalsLoadedFor !== uid || !dailyFetched) return
+    if (saving || !uid || !logsReady || goalsLoadedFor !== uid || !dailyFetched) return
     const current = new Map(items.map((item) => [item.id, evaluateGoal(item, ctx)]))
     const prev = baselineUidRef.current === uid ? prevDoneRef.current : null
     baselineUidRef.current = uid
@@ -275,7 +266,7 @@ export default function GoalsTrackerButton({ logs, logsReady = true }) {
       celebrated = true
     }
     if (celebrated) noteActivityCompleted(uid, 'goal')
-  }, [uid, logsReady, goalsLoadedFor, dailyFetched, items, ctx])
+  }, [saving, uid, logsReady, goalsLoadedFor, dailyFetched, items, ctx])
 
   return (
     <>
@@ -285,16 +276,12 @@ export default function GoalsTrackerButton({ logs, logsReady = true }) {
         onClick={() => setOpen(true)}
         aria-label={progress.total ? `Goals tracker, ${progress.done} of ${progress.total} done` : 'Goals tracker, no goals yet'}
         title={progress.total ? `${progress.done} of ${progress.total} done` : 'Goals tracker'}
-        className={`relative w-10 h-10 min-h-[44px] min-w-[44px] rounded-full bg-card/90 border flex items-center justify-center transition-colors duration-500 ${level.ring} ${level.text}`}
-        animate={animating
-          ? { boxShadow: [`0 0 0 0px ${level.glow}`, `0 0 0 8px ${level.glow.replace('0.55', '0').replace('0.35', '0')}`], scale: [1, 1.06, 1] }
-          : { boxShadow: '0 0 0 0px rgba(0,0,0,0)', scale: 1 }}
-        transition={animating ? { duration: 1.8, repeat: Infinity, ease: 'easeOut' } : { duration: 0.2 }}
+        className={`relative h-11 w-11 rounded-full bg-card/90 border flex items-center justify-center transition-colors ${complete ? 'text-green-600 dark:text-green-400 border-green-500/50' : 'text-accent-ink border-border'}`}
         whileTap={{ scale: 0.92 }}
       >
-        <Target className="w-5 h-5" strokeWidth={2} />
-        {progress.total > 0 && (
-          <span className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-[18px] text-center bg-background border ${level.ring} ${level.text}`}>
+        {complete ? <CheckCircle2 className="h-6 w-6" /> : <Target className="w-5 h-5" />}
+        {progress.total > 0 && !complete && (
+          <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full text-[11px] font-bold leading-5 text-center bg-primary text-primary-foreground">
             {progress.total - progress.done}
           </span>
         )}
@@ -328,8 +315,8 @@ export default function GoalsTrackerButton({ logs, logsReady = true }) {
                 </div>
 
                 {progress.total > 0 && (
-                  <Progress value={progress.fraction * 100}
-                    className={progress.level === 'red' ? '[&>div]:bg-red-500' : progress.level === 'orange' ? '[&>div]:bg-orange-500' : progress.level === 'green' ? '[&>div]:bg-green-500' : ''} />
+                  <Progress aria-label="Goals completed" value={progress.fraction * 100}
+                    className={complete ? '[&>div]:bg-green-500' : ''} />
                 )}
 
                 <div className="space-y-1.5 mt-3">

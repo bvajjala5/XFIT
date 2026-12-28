@@ -432,6 +432,7 @@ export default function Profile() {
     return () => { window.removeEventListener('xfit:tour-step', onStep); setDemoCrown(false); };
   }, []);
   const [remindersOn, setRemindersOn] = useState(() => remindersEnabled());
+  const [pushRegistered, setPushRegistered] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushPermission, setPushPermission] = useState(() => {
     try { return typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'; } catch { return 'unsupported'; }
@@ -445,7 +446,8 @@ export default function Profile() {
         try { return typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'; } catch { return 'unsupported'; }
       })();
       setPushPermission(permission);
-      if (token || permission === 'granted') toast.success('Push alerts on');
+      setPushRegistered(Boolean(token));
+      if (token) toast.success('Push alerts on');
       else if (permission === 'denied') toast.error('Notifications are blocked', { description: 'Allow Uttar Fitness notifications in your phone or browser settings, then try again.' });
       else toast('Push alerts are unavailable on this device');
     } catch {
@@ -522,7 +524,7 @@ export default function Profile() {
               Uttar Pro ($5/month, coming soon) raises this to {UTTAR_PRO_DAILY_LIMIT} credits/day.
             </p>
             <Button type="button" variant="secondary" className="mt-1 w-full rounded-xl" onClick={() => setPaywallOpen(true)}>
-              <Crown className="h-4 w-4" /> Upgrade to Pro
+              <Crown className="h-4 w-4" /> Preview Pro
             </Button>
           </div>
         )}
@@ -574,11 +576,11 @@ export default function Profile() {
             type="button"
             size="sm"
             variant="secondary"
-            disabled={pushBusy || pushPermission === 'granted' || pushPermission === 'unsupported'}
+            disabled={pushBusy || pushRegistered || pushPermission === 'unsupported'}
             onClick={enablePushAlerts}
             className="shrink-0 rounded-xl"
           >
-            {pushPermission === 'granted' ? 'On' : pushBusy ? 'Enabling…' : pushPermission === 'unsupported' ? 'Unavailable' : 'Enable'}
+            {pushRegistered ? 'On' : pushBusy ? 'Enabling…' : pushPermission === 'unsupported' ? 'Unavailable' : pushPermission === 'granted' ? 'Refresh alerts' : 'Enable'}
           </Button>
         </div>
       </GlassCard>

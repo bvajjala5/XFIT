@@ -3,6 +3,20 @@
 
 export const LEGACY_BADGES_KEY = 'xfit_unlocked_badges'
 
+function completionHour(log) {
+  if (!log?.completedAt) return NaN
+  return new Date(log.completedAt.toDate?.() || log.completedAt).getHours()
+}
+
+const counts = { first_workout: 1, ten_workouts: 10, fifty_workouts: 50, hundred_workouts: 100 }
+const streaks = { streak_7: 7, streak_30: 30 }
+
+export function badgeProgress(id, workouts, streak) {
+  if (counts[id]) return { current: workouts, target: counts[id], unit: 'workouts' }
+  if (streaks[id]) return { current: streak, target: streaks[id], unit: 'days' }
+  return null
+}
+
 export const BADGE_DEFS = [
   {
     id: 'first_workout',
@@ -50,7 +64,7 @@ export const BADGE_DEFS = [
     id: 'first_run',
     label: 'Road Runner',
     icon: 'Footprints',
-    desc: 'Complete your first GPS run',
+    desc: 'Complete your first run',
     check: ({ logs = [] }) => logs.some((log) => log?.type === 'run' || log?.workout_type === 'run'),
   },
   {
@@ -66,7 +80,7 @@ export const BADGE_DEFS = [
     icon: 'Moon',
     desc: 'Work out after 10 PM',
     check: ({ logs = [] }) => logs.some((log) => {
-      const h = new Date(log?.completedAt?.toDate?.() || log?.completedAt || 0).getHours()
+      const h = completionHour(log)
       return h >= 22
     }),
   },
@@ -76,7 +90,7 @@ export const BADGE_DEFS = [
     icon: 'Sunrise',
     desc: 'Work out before 7 AM',
     check: ({ logs = [] }) => logs.some((log) => {
-      const h = new Date(log?.completedAt?.toDate?.() || log?.completedAt || 0).getHours()
+      const h = completionHour(log)
       return h >= 1 && h < 7
     }),
   },

@@ -62,19 +62,18 @@ export function plannedWorkoutSeconds(workout = {}, { durationOverrides = null, 
   const exercises = Array.isArray(workout.exercises) ? workout.exercises : []
   const hasOverrides = Array.isArray(durationOverrides) && durationOverrides.some((value) => positiveNumber(value))
 
-  if (exercises.length && hasOverrides) {
-    return exercises.reduce((sum, ex, i) => {
-      const override = positiveNumber(durationOverrides[i])
-      return sum + (override ?? normalizeExercise(ex).duration)
-    }, 0)
-  }
-
   const savedTotal = positiveNumber(totalOverride)
-  if (savedTotal) return savedTotal * 60
+  if (savedTotal && !hasOverrides) return savedTotal * 60
 
+  // Match the timed setup screen. Duration is the timer for one set.
   if (exercises.length) {
-    const summed = totalSeconds(exercises)
-    if (summed > 0) return summed
+    return exercises.reduce((sum, ex, i) => {
+      const raw = positiveNumber(durationOverrides?.[i]) ?? normalizeExercise(ex).duration
+      const duration = Math.min(MAX_EXERCISE_SECONDS, Math.max(MIN_EXERCISE_SECONDS, Math.round(raw)))
+      const sets = Math.min(20, Math.max(1, Math.round(Number(ex.sets) || 1)))
+      const rest = Math.min(300, Math.max(0, Math.round(Number(ex.rest_seconds ?? 30) || 0)))
+      return sum + sets * duration + (sets - 1) * rest
+    }, 0)
   }
 
   return positiveNumber(workout.duration ?? workout.estimated_duration) || 0

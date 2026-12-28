@@ -163,11 +163,12 @@ test('recommendation uses exercise names to skip gear workouts for bodyweight-on
 })
 
 test('pickShorterWorkout only returns profile-compatible sessions that are actually shorter', () => {
+  // Use sets within the setup screen’s ten-minute timer limit.
   const current = { id: 'current', title: 'Current', type: 'strength', duration: 40 };
   const library = [
     { id: 'db-short', title: 'DB Short', type: 'strength', duration: 10, exercises: [{ name: 'Dumbbell Biceps Curl', sets: 1, reps: '1', duration: 600 }] },
-    { id: 'bw-short', title: 'BW Short', type: 'strength', duration: 15, exercises: [{ name: 'Push-Up', sets: 1, reps: '1', duration: 900 }] },
-    { id: 'bw-long', title: 'BW Long', type: 'strength', duration: 30, exercises: [{ name: 'Supported Deep Squat', sets: 1, reps: '1', duration: 1800 }] },
+    { id: 'bw-short', title: 'BW Short', type: 'strength', duration: 15, exercises: [{ name: 'Push-Up', sets: 3, reps: '1', duration: 300, rest_seconds: 0 }] },
+    { id: 'bw-long', title: 'BW Long', type: 'strength', duration: 30, exercises: [{ name: 'Supported Deep Squat', sets: 3, reps: '1', duration: 600, rest_seconds: 0 }] },
   ]
   const none = { equipment_access: ['none'] };
   assert.equal(pickShorterWorkout(library, current, 40, none)?.id, 'bw-long');

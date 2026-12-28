@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import GlassCard from "@/components/shared/GlassCard";
 import { toast } from "sonner";
+import { celebratePR } from "@/lib/celebrations";
 import { savePR } from "@/lib/personalRecords";
 import { bestRecord } from "@/lib/recordComparison";
 import { track } from "@/lib/usageAnalytics";
@@ -43,7 +44,9 @@ export default function PersonalRecords() {
     }
     setSaving(true);
     try {
-      await savePR(user.uid, exercise, form.value, form.unit, form.notes);
+      const improved = await savePR(user.uid, exercise, form.value, form.unit, form.notes);
+      if (improved) celebratePR({ exercise, value: form.value, unit: form.unit });
+      else toast.success("Result saved. Your best is unchanged.");
       track('pr_saved', { source: 'manual' });
       setAdding(null);
       setForm({ value: "", unit: "lbs", notes: "" });

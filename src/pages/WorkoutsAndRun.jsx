@@ -254,7 +254,7 @@ export default function WorkoutsAndRun() {
                 <p className="text-[10px] font-bold uppercase tracking-wider text-accent-ink">Recommended today</p>
                 <h3 className="mt-1 text-lg font-black leading-tight text-foreground">{recommended.title || recommended.name}</h3>
                 <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                  {recommended.description || `A good ${workoutTypeLabel(recommended.type).toLowerCase()} session based on your profile.`}
+                  {recommended.description || `A good ${workoutTypeLabel(recommended).toLowerCase()} session based on your profile.`}
                 </p>
                 {recommendedGear?.missingLabels?.length > 0 && (
                   <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-amber-400/10 px-2.5 py-2 text-[11px] leading-snug text-amber-700 dark:text-amber-300">
@@ -272,17 +272,16 @@ export default function WorkoutsAndRun() {
                 <Clock className="h-3 w-3 text-muted-foreground" /> {minutesOf(recommended)} min
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium text-foreground">
-                <Target className="h-3 w-3 text-muted-foreground" /> {workoutTypeLabel(recommended.type)}
+                <Target className="h-3 w-3 text-muted-foreground" /> {workoutTypeLabel(recommended)}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium capitalize text-foreground">
                 {recommended.difficulty || 'all levels'}
               </span>
             </div>
             <div className="mt-4 flex items-center gap-2">
-              <span className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
-                Start workout
+              <span className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
+                View workout
               </span>
-              <span className="text-xs text-muted-foreground">One clear pick — no scrolling needed.</span>
             </div>
           </Link>
 
@@ -305,7 +304,7 @@ export default function WorkoutsAndRun() {
                     >
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-ink">{reason}</p>
                       <p className="mt-1 text-sm font-bold leading-snug text-foreground line-clamp-2">{w.title || w.name}</p>
-                      <p className="mt-1 text-[11px] text-muted-foreground">{minutesOf(w)} min · {workoutTypeLabel(w.type)}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">{minutesOf(w)} min · {workoutTypeLabel(w)}</p>
                     </Link>
                   );
                 })}

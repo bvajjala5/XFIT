@@ -18,6 +18,7 @@ import { Slider } from '@/components/ui/slider';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { localDateStr } from '@/lib/utils';
+import { formatDistance, unitConfig } from '@/lib/distanceUnits';
 import { computeXpPreview } from '@/lib/xpPreview';
 import { hasHealthConnection, displayWeight, manualHealthPatch } from '@/lib/healthSync';
 import { isHealthSyncSupported, isIosHealthSupported } from '@/lib/nativeHealth';
@@ -153,48 +154,49 @@ function WeightTracker({ userId }) {
 function HealthMetricCard({ metric, onClick }) {
   const { label, icon: Icon, color, colorClass, value, target, format, subtitle, source } = metric;
   const progress = target ? Math.min((value / target) * 100, 100) : 0;
-  const size = 56, strokeW = 6, r = (size - strokeW) / 2, circ = 2 * Math.PI * r;
+  const size = 44, strokeW = 6, r = (size - strokeW) / 2, circ = 2 * Math.PI * r;
 
   return (
     <button
       onClick={onClick}
-      className="card-hover flex min-h-[140px] w-full flex-col gap-3 rounded-2xl p-4 text-left glass transition-all hover:border-primary/40 hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="card-hover flex min-h-[132px] h-full w-full flex-col gap-3 rounded-2xl p-3 sm:p-4 text-left glass transition-all hover:border-primary/40 hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     >
       {/* Top row: label + icon */}
-      <div className="flex items-center justify-between">
+      <div className="flex w-full items-center justify-between">
         <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">{label}</p>
         <Icon className={`w-4 h-4 ${colorClass}`} />
       </div>
 
       {/* Middle: ring + value side by side */}
-      <div className="flex items-center gap-3">
-        {/* Ring */}
-        <div className="relative shrink-0" style={{ width: size, height: size }}>
-          <svg width={size} height={size} className="-rotate-90">
-            <circle cx={size/2} cy={size/2} r={r} fill="none"
-              stroke="hsl(var(--secondary))" strokeWidth={strokeW} />
-            <circle cx={size/2} cy={size/2} r={r} fill="none"
-              stroke={color} strokeWidth={strokeW} strokeLinecap="round"
-              strokeDasharray={circ}
-              strokeDashoffset={circ - (progress / 100) * circ}
-              style={{ transition: 'stroke-dashoffset 1s ease' }} />
-          </svg>
-          {/* Percentage inside ring */}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-[10px] font-bold" style={{ color }}>{target ? `${Math.round(progress)}%` : '—'}</span>
+      <div className="flex w-full flex-wrap items-center gap-2">
+        {target > 0 && (
+          <div className="relative shrink-0" style={{ width: size, height: size }}>
+            <svg width={size} height={size} className="-rotate-90">
+              <circle cx={size/2} cy={size/2} r={r} fill="none"
+                stroke="hsl(var(--secondary))" strokeWidth={strokeW} />
+              <circle cx={size/2} cy={size/2} r={r} fill="none"
+                stroke={color} strokeWidth={strokeW} strokeLinecap="round"
+                strokeDasharray={circ}
+                strokeDashoffset={circ - (progress / 100) * circ}
+                style={{ transition: 'stroke-dashoffset 1s ease' }} />
+            </svg>
+            {/* Percentage inside ring */}
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="text-[10px] font-bold" style={{ color }}>{target ? `${Math.round(progress)}%` : '—'}</span>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Value */}
-        <div className="flex-1 min-w-0">
-          <p className={`text-2xl font-black leading-none ${colorClass}`}>{format(value)}</p>
+        <div className="min-w-[4rem] flex-1">
+          <p className={`text-lg tabular-nums font-black leading-none ${colorClass}`}>{format(value)}</p>
           {subtitle && <p className="text-[10px] text-muted-foreground mt-1 leading-tight">{subtitle}</p>}
           {source && (
             <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${source === 'health_connect' ? 'bg-green-500/10 text-green-500' : 'bg-secondary/70 text-muted-foreground'}`}>
               {source === 'health_connect' ? 'Synced' : 'Manual'}
             </span>
           )}
-          {target && <p className="text-[10px] text-muted-foreground mt-0.5">of {target.toLocaleString()} goal</p>}
+          {target > 0 && <p className="text-[11px] text-muted-foreground mt-1">Goal {format(target)}</p>}
         </div>
       </div>
     </button>
@@ -240,15 +242,16 @@ function XpPreviewCard({ preview }) {
 }
 
 // ── LOG MODAL ─────────────────────────────────────────────────────────────
-function HealthLogModal({ open, onClose, existing, onSave, saving }) {
+function HealthLogModal({ initialTab, open, onClose, existing, onSave, saving }) {
   const [form, setForm] = useState(existing || {});
   const contentRef = useRef(null);
-  const changes = useRef({});
-  const set = (k, v) => {
-    changes.current[k] = v;
-    setForm(f => ({ ...f, [k]: v }));
-  };
-  const num = k => form[k] || '';
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const num = k => form[k] ?? '';
+  const numberInput = (key, raw) => set(key, raw === '' ? null : Number(raw));
+  const [original] = useState(existing || {});
+  const edits = Object.fromEntries(Object.entries(form).filter(([key, value]) =>
+    value != null && value !== '' && value !== original[key]
+  ));
   useFocusTrap(contentRef, open, onClose);
   if (!open) return null;
 
@@ -267,7 +270,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
         </div>
 
         <div className="p-5 space-y-4">
-          <Tabs defaultValue="activity">
+          <Tabs defaultValue={initialTab}>
             <TabsList className="w-full">
               <TabsTrigger value="activity" className="flex-1 text-xs">Activity</TabsTrigger>
               <TabsTrigger value="heart" className="flex-1 text-xs">Heart</TabsTrigger>
@@ -279,7 +282,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
                 {[['steps','Steps','8500'],['distance_km','Distance (km)','3.5'],['floors','Floors Climbed','10'],['spo2','SpO2 (%)','98']].map(([k,l,p]) => (
                   <div key={k} className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground">{l}</label>
-                    <Input aria-label={l} type="number" value={num(k)} onChange={e => set(k, +e.target.value)} placeholder={p}
+                    <Input aria-label={l} type="number" value={num(k)} onChange={e => numberInput(k, e.target.value)} placeholder={p}
                       className="bg-secondary/40 border-0 h-12 text-base" />
                   </div>
                 ))}
@@ -291,7 +294,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
                 {[['heart_rate_current','Current (bpm)','72'],['heart_rate_resting','Resting (bpm)','60'],['heart_rate_max','Max Today (bpm)','150']].map(([k,l,p]) => (
                   <div key={k} className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground">{l}</label>
-                    <Input aria-label={l} type="number" value={num(k)} onChange={e => set(k, +e.target.value)} placeholder={p}
+                    <Input aria-label={l} type="number" value={num(k)} onChange={e => numberInput(k, e.target.value)} placeholder={p}
                       className="bg-secondary/40 border-0 h-12 text-base" />
                   </div>
                 ))}
@@ -320,7 +323,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="health-sleep-duration" className="text-xs font-medium text-muted-foreground">Duration (hrs)</label>
-                  <Input id="health-sleep-duration" type="number" step="0.5" value={num('sleep_duration_hours')} onChange={e => set('sleep_duration_hours', +e.target.value)}
+                  <Input id="health-sleep-duration" type="number" step="0.5" value={num('sleep_duration_hours')} onChange={e => numberInput('sleep_duration_hours', e.target.value)}
                     placeholder="7.5" className="bg-secondary/40 border-0 h-12 text-base" />
                 </div>
               </div>
@@ -336,7 +339,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
             <Button variant="secondary" size="lg" className="flex-1 rounded-2xl h-14 text-base font-semibold" onClick={onClose}>
               Cancel
             </Button>
-            <Button size="lg" className="flex-1 rounded-2xl h-14 text-base font-bold" onClick={() => onSave(changes.current)} disabled={saving}>
+            <Button size="lg" className="flex-1 rounded-2xl h-14 text-base font-bold" onClick={() => onSave(edits)} disabled={saving || !Object.keys(edits).length}>
               {saving ? 'Saving...' : 'Save'}
             </Button>
           </div>
@@ -353,7 +356,7 @@ const HEALTH_TABS = ['overview', 'weight', 'nutrition', 'progress'];
 export default function HealthHub({ embedded = false } = {}) {
   const { user, userData, updateUserData } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [logModalOpen, setLogModalOpen] = useState(false);
+  const [logTab, setLogTab] = useState(null);
   const [checkinOpen, setCheckinOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
   // Health Connect grants live on this device; the account flag alone is not
@@ -419,7 +422,7 @@ export default function HealthHub({ embedded = false } = {}) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['health-log-today', user?.uid] });
       queryClient.invalidateQueries({ queryKey: ['goal-context', user?.uid] });
-      setLogModalOpen(false);
+      setLogTab(null);
       toast.success('Health data saved!');
     },
     onError: () => toast.error('Could not save health data. Check your connection and try again.')
@@ -474,13 +477,14 @@ export default function HealthHub({ embedded = false } = {}) {
     todayLog.distance_km ??
     (todayLog.distance_miles ? todayLog.distance_miles * 1.609344 : 0);
 
+  const distanceUnit = userData?.distance_unit || 'miles';
   const metrics = [
     { key:'steps',   label:'Steps',        icon:Footprints, color:'hsl(211,100%,52%)', colorClass:'text-blue-400',   value:todayLog.steps||0,                                       target:Number(localStorage.getItem('xfit_steps_goal')||10000), format:v=>v?.toLocaleString()||'0', source:sourceFor('steps') },
-    { key:'heart',   label:'Heart Rate',   icon:Heart,      color:'hsl(0,84%,60%)',    colorClass:'text-red-400',    value:todayLog.heart_rate_current||todayLog.heart_rate_resting||0, target:100,   format:v=>v?`${v} bpm`:'—', subtitle:todayLog.heart_rate_resting?`Resting: ${todayLog.heart_rate_resting} bpm`:null, source:sourceFor('heart_rate_current') },
+    { key:'heart',   label:'Heart Rate',   icon:Heart,      color:'hsl(0,84%,60%)',    colorClass:'text-red-400',    value:todayLog.heart_rate_current||todayLog.heart_rate_resting||0, format:v=>v?`${v} bpm`:'—', subtitle:todayLog.heart_rate_resting?`Resting: ${todayLog.heart_rate_resting} bpm`:null, source:sourceFor(todayLog.heart_rate_current ? 'heart_rate_current' : 'heart_rate_resting') },
     { key:'sleep',   label:'Sleep',        icon:Moon,       color:'hsl(270,65%,60%)',  colorClass:'text-purple-400', value:todayLog.sleep_duration_hours||0,                         target:Number(localStorage.getItem('xfit_sleep_goal')||8),     format:v=>v?`${v}h`:'—', subtitle:todayLog.sleep_quality?`Quality: ${todayLog.sleep_quality}/5 ★\uFE0E`:null, source:sourceFor('sleep_duration_hours') },
-    { key:'distance',label:'Distance',     icon:Route,      color:'hsl(150,60%,45%)',  colorClass:'text-emerald-400', value:distanceKm,                                              target:5,      format:v=>v?`${v.toFixed(1)} km`:'—', source:sourceFor('distance_km') },
+    { key:'distance',label:'Distance',     icon:Route,      color:'hsl(150,60%,45%)',  colorClass:'text-emerald-400', value:distanceKm,                                              format:v=>v?`${formatDistance(v * 1000, distanceUnit)} ${unitConfig(distanceUnit).short.toLowerCase()}`:'—', source:sourceFor('distance_km') },
     { key:'calories',label:'Cal Burned',   icon:Flame,      color:'hsl(35,100%,55%)',  colorClass:'text-orange-400', value:todayLog.calories_burned||0,                              target:Number(localStorage.getItem('xfit_calories_goal')||500), format:v=>v?.toLocaleString()||'0', source:sourceFor('calories_burned') },
-    { key:'spo2',    label:'Blood Oxygen', icon:Wind,       color:'hsl(175,70%,45%)',  colorClass:'text-teal-400',   value:todayLog.spo2||0,                                         target:100,   format:v=>v?`${v}%`:'—', source:sourceFor('spo2') },
+    { key:'spo2',    label:'Blood Oxygen', icon:Wind,       color:'hsl(175,70%,45%)',  colorClass:'text-teal-400',   value:todayLog.spo2||0,                                         format:v=>v?`${v}%`:'—', source:sourceFor('spo2') },
   ];
 
   const xpPreview = computeXpPreview({
@@ -532,10 +536,10 @@ export default function HealthHub({ embedded = false } = {}) {
       {isError && <p role="alert">Could not load health metrics. <button className="min-h-[44px] underline" onClick={() => refetch()}>Try again</button></p>}
       {!isError && <div data-tour="metrics" className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {isLoading
-          ? Array(7).fill(0).map((_,i) => <Skeleton key={i} className="h-36 rounded-2xl"/>)
+          ? Array(6).fill(0).map((_,i) => <Skeleton key={i} className="h-36 rounded-2xl"/>)
           : metrics.map((m) => (
             <div key={m.key}>
-              <HealthMetricCard metric={m} onClick={() => setLogModalOpen(true)} />
+              <HealthMetricCard metric={m} onClick={() => setLogTab(['heart', 'sleep'].includes(m.key) ? m.key : 'activity')} />
             </div>
           ))
         }
@@ -579,10 +583,11 @@ export default function HealthHub({ embedded = false } = {}) {
     </div>
   );
 
-  const logModal = logModalOpen && (
+  const logModal = logTab && (
     <HealthLogModal
-      open={logModalOpen}
-      onClose={() => setLogModalOpen(false)}
+      open
+      initialTab={logTab}
+      onClose={() => setLogTab(null)}
       existing={todayLog}
       onSave={data => saveMutation.mutate(data)}
       saving={saveMutation.isPending}
@@ -595,7 +600,6 @@ export default function HealthHub({ embedded = false } = {}) {
       open={checkinOpen}
       onDismiss={() => setCheckinOpen(false)}
       onComplete={() => {
-        setCheckinOpen(false);
         queryClient.invalidateQueries({ queryKey: ['checkin-readiness', user?.uid] });
         queryClient.invalidateQueries({ queryKey: ['goal-context', user?.uid] });
       }}
@@ -610,7 +614,7 @@ export default function HealthHub({ embedded = false } = {}) {
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">{tabSwitcher}</div>
           {activeTab === 'overview' && (
-            <Button onClick={() => setLogModalOpen(true)} size="sm" aria-label="Log health data" className="h-10 shrink-0 gap-1.5 rounded-xl px-3">
+            <Button onClick={() => setLogTab('activity')} size="sm" aria-label="Log health data" className="h-10 shrink-0 gap-1.5 rounded-xl px-3">
               <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Log</span>
             </Button>
           )}
@@ -630,7 +634,7 @@ export default function HealthHub({ embedded = false } = {}) {
           <p className="text-muted-foreground text-sm mt-0.5">Today's overview</p>
         </div>
         {activeTab === 'overview' && (
-          <Button onClick={() => setLogModalOpen(true)} size="lg" className="rounded-xl gap-2 h-11">
+          <Button onClick={() => setLogTab('activity')} size="lg" className="rounded-xl gap-2 h-11">
             <Plus className="w-4 h-4" /> Log Stats
           </Button>
         )}

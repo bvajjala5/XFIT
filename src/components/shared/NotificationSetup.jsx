@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bell, X } from 'lucide-react';
 import { registerPushNotifications } from '@/lib/notifications';
+import { feedbackBlocked } from '@/lib/overlayStacking';
+import { toast } from 'sonner';
 import { clearPendingPrompt } from '@/lib/firstRun';
 
 export default function NotificationSetup({ userId, open, onDismiss }) {
@@ -18,8 +20,21 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
   }
   useEffect(() => {
     if (!controlled || !open) return undefined;
-    const t = setTimeout(() => setShow(true), 1400);
-    return () => clearTimeout(t);
+    let timer;
+    let waiting = false;
+    const tryShow = () => {
+      if (feedbackBlocked(document) || document.querySelector('[data-celebration]')) {
+        waiting = true;
+        timer = setTimeout(tryShow, 500);
+      } else if (waiting) {
+        waiting = false;
+        timer = setTimeout(tryShow, 1400);
+      } else {
+        setShow(true);
+      }
+    };
+    timer = setTimeout(tryShow, 1400);
+    return () => clearTimeout(timer);
   }, [open, controlled]);
 
   // Uncontrolled mode: self-manage with 3 s delay
@@ -35,7 +50,13 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
 
   async function handleEnable() {
     setLoading(true);
-    await registerPushNotifications(userId);
+    try {
+      const token = await registerPushNotifications(userId);
+      if (token) toast.success('Push alerts enabled');
+      else toast('Push alerts are off. Check browser permissions and retry in Profile.');
+    } catch {
+      toast.error('Could not enable alerts. Retry in Profile.');
+    }
     clearPendingPrompt(userId, 'notifications');
     setLoading(false);
     setShow(false);
@@ -60,7 +81,7 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 40 }}
-          className="fixed z-[70] mx-auto max-w-sm left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))]"
+          data-notification-prompt="" className="fixed z-[70] mx-auto max-w-sm left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))]"
           style={{ bottom: 'calc(6rem + env(safe-area-inset-bottom))' }}
         >
           <div className="bg-card border border-border/60 rounded-2xl p-4 shadow-2xl flex items-start gap-3">
@@ -76,19 +97,19 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
                 <button
                   onClick={handleEnableAndDismiss}
                   disabled={loading}
-                  className="flex-1 h-8 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-60"
+                  className="flex-1 min-h-11 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-60"
                 >
                   {loading ? 'Enabling…' : 'Enable'}
                 </button>
                 <button
                   onClick={handleDismiss}
-                  className="flex-1 h-8 rounded-xl bg-secondary/50 text-xs font-semibold hover:bg-secondary transition-colors"
+                  className="flex-1 min-h-11 rounded-xl bg-secondary/50 text-xs font-semibold hover:bg-secondary transition-colors"
                 >
                   Not now
                 </button>
               </div>
             </div>
-            <button onClick={handleDismiss} className="text-muted-foreground hover:text-foreground shrink-0">
+            <button aria-label="Dismiss notification setup" onClick={handleDismiss} className="-m-2 grid h-10 w-10 place-items-center text-muted-foreground hover:text-foreground shrink-0">
               <X className="w-4 h-4" />
             </button>
           </div>

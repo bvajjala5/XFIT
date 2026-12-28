@@ -1,3 +1,4 @@
+import { isNewBest } from './recordComparison';
 import { db } from '@/lib/firestore';
 import { doc, runTransaction } from 'firebase/firestore/lite';
 
@@ -6,7 +7,7 @@ export async function savePR(uid, exercise, value, unit, notes = '') {
   const nextValue = Number(value);
   if (!Number.isFinite(nextValue) || nextValue <= 0) throw new Error('A PR must be a positive number');
 
-  await runTransaction(db, async (transaction) => {
+  return runTransaction(db, async (transaction) => {
     const snap = await transaction.get(ref);
     const records = snap.exists() ? snap.data() : {};
     const existing = records[exercise] || [];
@@ -22,5 +23,6 @@ export async function savePR(uid, exercise, value, unit, notes = '') {
       ...records,
       [exercise]: [newRecord, ...existing].slice(0, 10),
     });
+    return isNewBest(exercise, existing, newRecord);
   });
 }

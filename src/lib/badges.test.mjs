@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   BADGE_DEFS,
+  badgeProgress,
   LEGACY_BADGES_KEY,
   badgesStorageKey,
   evaluateUnlockedBadges,
@@ -68,4 +69,11 @@ test('writeUnlockedBadges persists ids and ignores corrupt stored JSON', () => {
   assert.equal(readUnlockedBadges('u1', storage).size, 0)
   assert.equal(writeUnlockedBadges('u1', new Set(['first_run']), storage), true)
   assert.deepEqual([...readUnlockedBadges('u1', storage)], ['first_run'])
+})
+
+test('badge detail distinguishes workout totals, streaks, and one-time actions', () => {
+  assert.deepEqual(badgeProgress('ten_workouts', 6, 2), { current: 6, target: 10, unit: 'workouts' })
+  assert.deepEqual(badgeProgress('streak_7', 6, 2), { current: 2, target: 7, unit: 'days' })
+  assert.equal(badgeProgress('first_run', 6, 2), null)
+  assert.deepEqual(evaluateUnlockedBadges({ logs: [{}] }).map(b => b.id), ['first_workout'])
 })

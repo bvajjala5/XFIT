@@ -2,7 +2,7 @@
 // useWorkoutLogs, which normalizes with these helpers so totals cannot diverge.
 import { capLoggedCalories } from './workoutCalories.js'
 
-const MIN_COMPLETED_SECONDS = 10;
+export const MIN_COMPLETED_SECONDS = 10;
 
 /** Accept Firestore Timestamps, serialized Timestamps, Dates, ISO strings and ms. */
 export function coerceDate(value) {

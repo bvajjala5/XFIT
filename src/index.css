@@ -21,6 +21,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* A dialog can open after a prompt was displayed. Keep the new task clear. */
+body:has([aria-modal="true"], [role="alertdialog"], [aria-label^="Tour:"], dialog[open])
+  :is([data-celebration], [data-notification-prompt]),
+body:has([data-celebration]) [data-notification-prompt] {
+  display: none;
+}
+
 /* Prevent iOS long-press link preview/callout and drag ghost in the app UI. */
 a, button { -webkit-touch-callout: none; }
 a, img { -webkit-user-drag: none; }

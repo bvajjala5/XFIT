@@ -268,7 +268,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Daily check-in</p>
-                    <p className="text-xs text-muted-foreground">Question {step + 1} of {STEPS.length} · skip anything</p>
+                    <p className="text-xs text-muted-foreground">Question {step + 1} of {STEPS.length} · optional</p>
                   </div>
                   <button onClick={() => onDismiss?.()} aria-label="Close" className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground">
                     <X className="h-5 w-5" />
@@ -420,6 +420,9 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
                   </button>
                 </div>
 
+                {isLast && !answered && (
+                  <p role="status" className="mt-2 text-center text-xs text-muted-foreground">Answer at least one question to save a check-in.</p>
+                )}
                 {!alreadyAnsweredToday && (
                   <button onClick={skipToday}
                     className="mt-2 min-h-[40px] w-full rounded-2xl text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/60 active:scale-[0.98]">

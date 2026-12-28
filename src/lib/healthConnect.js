@@ -22,7 +22,7 @@ export const HEALTH_SOURCES = [
 ];
 
 export const HEALTH_CONNECT_PROMPT =
-  'In the Android app, connect Google Health (Health Connect) to earn step-based XP and join the leaderboard. Apple Health is not available in the web app — selecting it only saves your preference.';
+  'For step-based XP, connect Google Health (Health Connect) on Android or Apple Health on iPhone. On the web, you can save a preference or log entries manually.';
 
 export const HEALTH_SOURCES_KEY = 'xfit_health_sources';
 export const HEALTH_PROMPT_DISMISSED_KEY = 'xfit_health_connect_prompt_dismissed';

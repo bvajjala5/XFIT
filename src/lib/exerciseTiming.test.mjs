@@ -66,6 +66,13 @@ test('explicit slider overrides win, then a saved total, then the exercise sum',
   assert.equal(plannedWorkoutSeconds({ duration: 12 }, {}), 12)
 })
 
+test('workout previews include repeated sets, rests, timer bounds and saved preferences', () => {
+  const workout = { exercises: [{ sets: 3, duration: 60 }, { sets: 2, duration: 15, rest_seconds: 0 }] }
+  assert.equal(plannedWorkoutSeconds(workout), 300)
+  assert.equal(plannedWorkoutSeconds(workout, { durationOverrides: [40] }), 240)
+  assert.equal(plannedWorkoutMinutes(workout, { totalOverride: '9' }), 9)
+})
+
 test('reps mode estimates include lifting time and short breaks', () => {
   assert.equal(estimatedRepsSeconds({ sets: 3, rest_seconds: 75 }, 10), 120)
   assert.equal(estimatedRepsSeconds({ sets: 2 }, '8-12', 15), 63)

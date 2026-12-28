@@ -922,11 +922,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         kind: 'workout',
         title: 'Workout complete!',
         subtitle: workout?.title || workout?.name || 'Session logged',
-        description: 'Logged — nice work showing up today.',
+        description: queued ? 'Saved on this device. Syncs when you’re online.' : 'Saved to your workout history.',
         icon: 'Trophy',
       });
-      if (queued) toast.success('Saved on this device — it will sync when you’re back online.');
-      else toast.success('Workout logged');
       queryClient.invalidateQueries({ queryKey: ['workout-logs', user.uid] });
     } catch(e) {
       console.error('handleLogWorkout error:', e);
@@ -948,11 +946,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       const savedValue = prValue;
       const savedUnit = prUnit;
       const savedNotes = prNotes.trim();
-      await savePR(user.uid, savedExercise, savedValue, savedUnit, savedNotes);
+      const improved = await savePR(user.uid, savedExercise, savedValue, savedUnit, savedNotes);
       queryClient.invalidateQueries({ queryKey: ['personal-records', user.uid] });
-      setRecentPR({ exercise: savedExercise, value: savedValue, unit: savedUnit, notes: savedNotes });
-      void hapticSuccess();
-      toast.success(`New PR for ${savedExercise}!`);
+      setRecentPR(improved ? { exercise: savedExercise, value: savedValue, unit: savedUnit, notes: savedNotes } : null);
+      if (improved) void hapticSuccess();
+      else toast.success('Result saved. Your best is unchanged.');
       setShowPRModal(false);
       setPrExercise(null);
       setPrValue('');

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { ArrowUpRight, Droplets, Dumbbell, Sparkles, Utensils, X } from 'lucide-react';
 import { useUttarAI } from '@/components/ai/UttarAIContext';
 import useGroundedInsight from '@/hooks/useGroundedInsight';
-import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
 import { clampGoalValue, getHomeWeeklyTargets } from '@/lib/profileGoals';
 import { localDateStr } from '@/lib/utils';
 import { thisWeekWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
@@ -49,7 +48,7 @@ function waterState() {
 }
 
 /** One dismissible, data-grounded focus card on Home. No health data, no writes. */
-export default function DailyCoachCard({ logs = [], userData, recommended, scheduled, todayLogged, checkedIn, userId, logsUnavailable = false }) {
+export default function DailyCoachCard({ logs = [], userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, userId, logsUnavailable = false }) {
   const openAI = useUttarAI();
 
   const focus = useMemo(() => {
@@ -74,7 +73,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
       : scheduled
         ? `${scheduled.workout_title || 'Planned workout'} · ${Math.max(1, Number(scheduled.workout_duration) || 0)} min`
         : recommended
-          ? `${recommended.title || 'Suggested workout'} · ${plannedWorkoutMinutes(recommended)} min`
+          ? `${recommended.title || 'Suggested workout'} · ${recommendedMinutes} min`
           : 'No workout planned';
 
     const habitText = checkedIn
@@ -115,7 +114,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
       fuelText: `≈${nutrition.calories.toLocaleString()} cal · ${nutrition.protein}g protein`,
       habitText,
     };
-  }, [logs, userData, recommended, scheduled, todayLogged, checkedIn, logsUnavailable]);
+  }, [logs, userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, logsUnavailable]);
 
   const signature = useMemo(() => hashInsight(JSON.stringify({
     date: focus.date,
