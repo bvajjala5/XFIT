@@ -8,6 +8,8 @@ import { useQuery } from '@tanstack/react-query'
 import { db } from '@/lib/firestore'
 import { useAuth } from '@/lib/AuthContext'
 import useFocusTrap from '@/hooks/useFocusTrap'
+import { celebrateGoal } from '@/lib/celebrations'
+import { noteActivityCompleted } from '@/lib/firstRun'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import {
@@ -95,10 +97,11 @@ function GoalRow({ item, ctx, onToggle, onDelete }) {
   )
 }
 
-export default function GoalsTrackerButton({ logs }) {
+export default function GoalsTrackerButton({ logs, logsReady = true }) {
   const { user } = useAuth()
   const uid = user?.uid
   const [items, setItems] = useState([])
+  const [goalsLoadedFor, setGoalsLoadedFor] = useState(null)
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
@@ -109,7 +112,7 @@ export default function GoalsTrackerButton({ logs }) {
   const todayStr = localDateStr()
   // Daily inputs live in other collections/keys. Aggregate them locally into
   // buckets for the goal rules; none of these values are sent to Uttar AI.
-  const { data: daily = {}, refetch: refetchDaily } = useQuery({
+  const { data: daily = {}, isFetched: dailyFetched, refetch: refetchDaily } = useQuery({
     queryKey: ['goal-context', uid, todayStr],
     queryFn: async () => {
       const [checkinSnap, healthSnap, mealSnap, scheduleSnap, aiWorkoutSnap, pastCheckins, mealDays] = await Promise.all([
@@ -190,7 +193,10 @@ export default function GoalsTrackerButton({ logs }) {
     const reqId = ++reqIdRef.current
     loadGoals(uid).then((next) => {
       // Only apply the newest load: anything older is stale by definition.
-      if (reqId === reqIdRef.current) setItems(Array.isArray(next) ? next : [])
+      if (reqId === reqIdRef.current) {
+        setItems(Array.isArray(next) ? next : [])
+        setGoalsLoadedFor(uid)
+      }
     })
   }, [uid])
 
@@ -244,6 +250,32 @@ export default function GoalsTrackerButton({ logs }) {
   const handleDelete = async (id) => {
     await persist(removeItem(itemsRef.current, id), 'Goal deleted')
   }
+
+  // Celebrate goals that flip to done, whether ticked by hand or completed
+  // automatically after a check-in, workout, run or meal. Baseline the first
+  // settled snapshot so already-finished goals never re-celebrate on load.
+  const prevDoneRef = useRef(null)
+  const baselineUidRef = useRef(null)
+  const celebratedRef = useRef(new Set())
+  useEffect(() => {
+    if (!uid || !logsReady || goalsLoadedFor !== uid || !dailyFetched) return
+    const current = new Map(items.map((item) => [item.id, evaluateGoal(item, ctx)]))
+    const prev = baselineUidRef.current === uid ? prevDoneRef.current : null
+    baselineUidRef.current = uid
+    prevDoneRef.current = current
+    if (!prev) return
+    const newly = items.filter((item) => current.get(item.id) && !prev.get(item.id))
+    if (!newly.length) return
+    let celebrated = false
+    for (const item of newly) {
+      const key = `${uid}:${item.id}:${localDateStr()}`
+      if (celebratedRef.current.has(key)) continue
+      celebratedRef.current.add(key)
+      celebrateGoal(item.text)
+      celebrated = true
+    }
+    if (celebrated) noteActivityCompleted(uid, 'goal')
+  }, [uid, logsReady, goalsLoadedFor, dailyFetched, items, ctx])
 
   return (
     <>

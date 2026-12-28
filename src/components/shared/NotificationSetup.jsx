@@ -3,13 +3,14 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bell, X } from 'lucide-react';
 import { registerPushNotifications } from '@/lib/notifications';
+import { clearPendingPrompt } from '@/lib/firstRun';
 
 export default function NotificationSetup({ userId, open, onDismiss }) {
   const controlled = open !== undefined;
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Controlled mode: show with 5 s delay when open becomes true
+  // Controlled mode: show soon after the contextual prompt is queued.
   const [prevOpen, setPrevOpen] = useState(open);
   if (controlled && open !== prevOpen) {
     setPrevOpen(open);
@@ -17,7 +18,7 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
   }
   useEffect(() => {
     if (!controlled || !open) return undefined;
-    const t = setTimeout(() => setShow(true), 5000);
+    const t = setTimeout(() => setShow(true), 1400);
     return () => clearTimeout(t);
   }, [open, controlled]);
 
@@ -35,12 +36,14 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
   async function handleEnable() {
     setLoading(true);
     await registerPushNotifications(userId);
+    clearPendingPrompt(userId, 'notifications');
     setLoading(false);
     setShow(false);
   }
 
   function handleDismiss() {
-    localStorage.setItem('xfit_notif_dismissed_' + userId, '1');
+    try { localStorage.setItem('xfit_notif_dismissed_' + userId, '1'); } catch { /* private mode */ }
+    clearPendingPrompt(userId, 'notifications');
     setShow(false);
     onDismiss?.();
   }

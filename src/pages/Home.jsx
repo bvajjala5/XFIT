@@ -19,10 +19,12 @@ import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import { track } from '@/lib/usageAnalytics'
 import DailyCheckIn from '@/components/home/DailyCheckIn'
-import GuidedTour, { TOUR_DONE_KEY } from '@/components/home/GuidedTour'
+import GuidedTour from '@/components/home/GuidedTour'
 import DailyCoachCard from '@/components/home/DailyCoachCard'
 import GoalsTrackerButton from '@/components/home/GoalsTrackerButton'
 import { HEALTH_PROMPT_DISMISSED_KEY, readHealthSources } from '@/lib/healthConnect'
+import { hasHealthConnection } from '@/lib/healthSync'
+import { CONTEXT_PROMPT_EVENT, clearPendingPrompt, isTourDone, resolveContextPrompt } from '@/lib/firstRun'
 import { getDailyQuote } from '@/components/home/DailyQuote'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation'
@@ -38,38 +40,27 @@ function getGreeting() {
   return 'Good evening'
 }
 
-const tourCompleted = () => {
-  try { return localStorage.getItem(TOUR_DONE_KEY) === '1' } catch { return false }
-}
-
-// Determine which popup should show next after `after` (or from scratch)
+// Determine which popup should show next after `after` (or from scratch).
+// Notifications and health prompts are handled contextually by firstRun.js
+// instead of competing with the first-run tour or daily check-in.
 function computeNextPopup(after, uid) {
   if (!uid) return null;
-  const steps = ['terms', 'checkin', 'notifications'];
+  const steps = ['terms', 'checkin'];
   const startIdx = after ? steps.indexOf(after) + 1 : 0;
   for (let i = startIdx; i < steps.length; i++) {
     const s = steps[i];
     if (s === 'terms' && !localStorage.getItem('xfit_terms_agreed_' + uid)) return 'terms';
-    // The first-run show-around comes before the daily prompts. It asks the
-    // person to tap Check-in on their own, then continues after they finish.
-    if ((s === 'checkin' || s === 'notifications') && !tourCompleted()) continue;
+    // The first-run show-around comes before the daily check-in prompt. It
+    // asks the person to tap Check-in on their own, then continues after they
+    // finish.
+    if (s === 'checkin' && !isTourDone()) continue;
     // Daily check-in: once per day, on the first app open after midnight.
     // The seen date is set on save and skip; the shown date is set the
-    // moment the sheet auto-opens, so even killing the app mid-sheet does
+    // moment the dialog auto-opens, so even killing the app mid-dialog does
     // not bring it back until tomorrow.
     if (s === 'checkin'
       && localStorage.getItem('xfit_checkin_date:' + uid) !== localDateStr()
       && localStorage.getItem('xfit_checkin_shown_date:' + uid) !== localDateStr()) return 'checkin';
-    if (s === 'recap') {
-      const today = new Date();
-      if (today.getDay() === 0) {
-        const thisWeek = `${today.getFullYear()}-W${Math.ceil(today.getDate()/7)}`;
-        if (localStorage.getItem('xfit_recap_shown') !== thisWeek) return 'recap';
-      }
-    }
-    if (s === 'notifications') {
-      if ('Notification' in window && Notification.permission === 'default' && !localStorage.getItem('xfit_notif_dismissed_' + uid)) return 'notifications';
-    }
   }
   return null;
 }
@@ -135,6 +126,9 @@ export default function Home() {
   const [sharingId, setSharingId] = useState(null)
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
+  const [tourDone, setTourDone] = useState(() => isTourDone())
+  const [contextPrompt, setContextPrompt] = useState(null)
+  const [promptTick, setPromptTick] = useState(0)
   // Green check-in icon once today's check-in is saved (or was saved earlier).
   const [checkinDate, setCheckinDate] = useState(() => {
     try { return localStorage.getItem('xfit_checkin_done_date:' + user?.uid) } catch { return null }
@@ -160,23 +154,60 @@ export default function Home() {
     }
   }, [manualCheckin, currentPopup])
 
-  // One-time reminder instead of a permanent home card: show it once after
-  // onboarding, then mark it seen locally and in the profile so it never nags.
+  // Activity completions (tour, check-in, workout, run, meal, goal) queue the
+  // contextual notification/health prompts. Re-evaluate when one fires.
   useEffect(() => {
-    if (!userDoc?.onboarding_complete || userDoc?.health_prompt_seen) return
-    const profileSources = Array.isArray(userDoc?.health_sources) ? userDoc.health_sources : []
-    if (readHealthSources().length > 0 || profileSources.length > 0) return
-    try {
-      if (localStorage.getItem(HEALTH_PROMPT_DISMISSED_KEY) === '1') return
-      localStorage.setItem(HEALTH_PROMPT_DISMISSED_KEY, '1')
-    } catch { return }
-    updateUserData({ health_prompt_seen: true }).catch(() => {})
-    toast('Connect your health app', {
-      description: 'Connect Apple Health or Health Connect in the mobile app to earn step-based XP.',
-      action: { label: 'Connect', onClick: () => navigate('/profile#health-data') },
-      duration: 9000,
+    const bump = () => setPromptTick((t) => t + 1)
+    window.addEventListener(CONTEXT_PROMPT_EVENT, bump)
+    window.addEventListener('storage', bump)
+    return () => {
+      window.removeEventListener(CONTEXT_PROMPT_EVENT, bump)
+      window.removeEventListener('storage', bump)
+    }
+  }, [])
+
+  // First-run sequencing: the tour/check-in finish first, then notifications
+  // and health-connect show one at a time after related activity, never as a
+  // pile of popups over onboarding.
+  useEffect(() => {
+    const uid = user?.uid
+    if (!uid || showOnboarding || contextPrompt) return
+    const readFlag = (key) => { try { return localStorage.getItem(key) } catch { return null } }
+    const next = resolveContextPrompt({
+      uid,
+      onboardingComplete: userDoc?.onboarding_complete === true,
+      termsAgreed: Boolean(readFlag('xfit_terms_agreed_' + uid)),
+      tourDone,
+      currentPopup,
+      manualCheckin,
+      showOnboarding,
+      notificationPermission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
+      notificationDismissed: Boolean(readFlag('xfit_notif_dismissed_' + uid)),
+      healthPromptSeen: Boolean(userDoc?.health_prompt_seen),
+      healthPromptDismissed: readFlag(HEALTH_PROMPT_DISMISSED_KEY) === '1',
+      healthSources: readHealthSources(),
+      healthConnected: hasHealthConnection(userDoc),
     })
-  }, [userDoc?.onboarding_complete, userDoc?.health_prompt_seen, userDoc?.health_sources, updateUserData, navigate])
+    if (next === 'notifications') {
+      const timer = window.setTimeout(() => setContextPrompt('notifications'), 0)
+      return () => window.clearTimeout(timer)
+    }
+    if (next === 'health') {
+      try { localStorage.setItem(HEALTH_PROMPT_DISMISSED_KEY, '1') } catch { /* private mode */ }
+      clearPendingPrompt(uid, 'health')
+      updateUserData({ health_prompt_seen: true }).catch(() => {})
+      toast('Connect your health app', {
+        description: 'Connect Apple Health or Health Connect in the mobile app to earn step-based XP.',
+        action: { label: 'Connect', onClick: () => navigate('/profile#health-data') },
+        duration: 9000,
+      })
+    }
+  }, [user?.uid, userDoc, tourDone, currentPopup, manualCheckin, showOnboarding, contextPrompt, promptTick, updateUserData, navigate])
+
+  const handleNotificationDismiss = () => {
+    if (user?.uid) clearPendingPrompt(user.uid, 'notifications')
+    setContextPrompt(null)
+  }
 
   const advancePopup = (from) => setCurrentPopup(computeNextPopup(from, user?.uid));
 
@@ -241,7 +272,7 @@ export default function Home() {
 
   // One shared log source for Home, History, Stats and Profile. It merges
   // queued offline sessions and excludes incomplete fragments everywhere.
-  const { logs, isError: logsError } = useWorkoutLogs()
+  const { logs, isError: logsError, isSuccess: logsReady } = useWorkoutLogs()
 
   const { data: customWorkouts = [] } = useQuery({
     queryKey: ['custom-workouts', user?.uid],
@@ -363,12 +394,18 @@ export default function Home() {
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
-      <DailyCheckIn key={todayStr} userId={user?.uid} guided={!tourCompleted()} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => { setCheckinDate(localDateStr()); window.dispatchEvent(new Event('xfit-checkin-completed')) }} />
+      <DailyCheckIn key={todayStr} userId={user?.uid} guided={!tourDone} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => { setCheckinDate(localDateStr()); window.dispatchEvent(new Event('xfit-checkin-completed')) }} />
       {currentPopup === null && !showOnboarding && (
-        <GuidedTour onClose={() => setCurrentPopup(computeNextPopup('checkin', user?.uid))} />
+        <GuidedTour
+          userId={user?.uid}
+          onClose={() => {
+            setTourDone(true)
+            setCurrentPopup(computeNextPopup(null, user?.uid))
+          }}
+        />
       )}
       <WeeklyRecap logs={logs} userData={userDoc} />
-      <NotificationSetup userId={user?.uid} open={currentPopup === 'notifications'} onDismiss={() => advancePopup('notifications')} />
+      <NotificationSetup userId={user?.uid} open={contextPrompt === 'notifications'} onDismiss={handleNotificationDismiss} />
 
       {/* Greeting + quote. The quote sits under the name so the right side of
           the header stays a single, predictable target on every screen width. */}
@@ -383,7 +420,7 @@ export default function Home() {
           </figure>
         </div>
         <div className="flex shrink-0 items-start gap-2">
-          <GoalsTrackerButton logs={logs} />
+          <GoalsTrackerButton logs={logs} logsReady={logsReady} />
           <div className="flex flex-col items-center gap-1.5">
             <ProfileAvatarLink />
             <NotificationsButton />

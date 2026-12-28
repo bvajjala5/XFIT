@@ -358,7 +358,7 @@ export default function Onboarding({ onComplete }) {
           <div className="mb-6 text-center">
             <Home className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
             <h2 className="text-2xl font-bold">A quick look around</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Five places you&rsquo;ll come back to</p>
+            <p className="mt-1 text-sm text-muted-foreground">Next, Uttar AI will walk you through Home, starting with your first check-in.</p>
           </div>
           <div className="space-y-2">
             {tour.map(({ icon: Icon, title, desc }) => (
@@ -405,7 +405,7 @@ export default function Onboarding({ onComplete }) {
           )}
           <Button className="h-12 flex-1 rounded-xl font-semibold" disabled={!canNext || saving}
             onClick={() => currentStep < STEP_IDS.length - 1 ? setStep((s) => s + 1) : handleFinish()}>
-            {saving ? 'Saving…' : currentStep < STEP_IDS.length - 1 ? 'Continue' : 'Get Started'}
+            {saving ? 'Saving…' : currentStep < STEP_IDS.length - 1 ? 'Continue' : 'Start the tour'}
             {!saving && <ArrowRight className="ml-2 h-4 w-4" />}
           </Button>
         </div>

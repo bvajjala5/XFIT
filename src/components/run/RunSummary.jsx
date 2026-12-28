@@ -8,6 +8,8 @@ import { makeRunId, saveRun as persistRun } from '@/lib/runSave'
 import { formatDistance, formatPace, normalizeDistanceUnit, unitConfig } from '@/lib/distanceUnits'
 import { toast } from 'sonner'
 import { track } from '@/lib/usageAnalytics'
+import { celebrateMilestone } from '@/lib/celebrations'
+import { noteActivityCompleted } from '@/lib/firstRun'
 
 function formatTime(s) {
   const m = Math.floor(s / 60)
@@ -24,6 +26,7 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
 
   const distText = formatDistance(distance, distanceUnit)
   const paceStr = formatPace(elapsed, distance, distanceUnit)
+  const reached5K = distance >= 5000
 
   // Build split chart data
   const splitData = splits.map((sp, i) => ({
@@ -51,6 +54,14 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
       // Queued runs are not durable completions yet, so they stay out of the
       // completed-run count until the queue flushes successfully.
       if (!queued) track('run_completed', { source: 'gps' })
+      noteActivityCompleted(userId, 'run')
+      celebrateMilestone({
+        kind: 'run',
+        title: reached5K ? '5K milestone!' : 'Run complete!',
+        subtitle: `${distText} · ${formatTime(elapsed)}`,
+        description: 'Saved to your history.',
+        icon: 'Footprints',
+      })
       toast.success(queued
         ? 'Saved on this device — it will sync when you’re back online.'
         : 'Run saved!')
@@ -61,8 +72,6 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
       setSaving(false)
     }
   }
-
-  const reached5K = distance >= 5000
 
   return (
     <div className="p-4 space-y-5 max-w-md mx-auto">

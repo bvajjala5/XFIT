@@ -11,6 +11,7 @@ import { localDateStr } from '@/lib/utils'
 import { foodSourceLabel } from '@/lib/foodCorrections'
 import { track } from '@/lib/usageAnalytics'
 import { toast } from 'sonner'
+import { noteActivityCompleted } from '@/lib/firstRun'
 
 const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack']
 
@@ -83,6 +84,7 @@ export default function MealTracker({ userId }) {
       batch.set(doc(collection(day, 'entries')), food)
       await batch.commit()
       track('food_logged', { source: foodSourceBucket(food) })
+      noteActivityCompleted(userId, 'meal')
       window.dispatchEvent(new Event('xfit-goals-changed'))
       queryClient.invalidateQueries({ queryKey: ['food-logs', userId, dateKey] })
       queryClient.invalidateQueries({ queryKey: ['goal-context', userId] })

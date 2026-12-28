@@ -17,6 +17,7 @@ import { buildInsightsCsv } from '@/lib/advancedInsightsCalc';
 import useProPlan from '@/hooks/useProPlan';
 import ProPaywallSheet from '@/components/profile/ProPaywallSheet';
 import { remindersEnabled, setRemindersEnabled, ensureReminderPermission, refreshReminderSchedule, cancelReminders } from '@/lib/localReminders';
+import { registerPushNotifications } from '@/lib/notifications';
 import { USER_DATA_COLLECTIONS, nestedCollectionsFor } from '@/lib/userDataInventory';
 import { avatarImageUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
@@ -431,6 +432,28 @@ export default function Profile() {
     return () => { window.removeEventListener('xfit:tour-step', onStep); setDemoCrown(false); };
   }, []);
   const [remindersOn, setRemindersOn] = useState(() => remindersEnabled());
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushPermission, setPushPermission] = useState(() => {
+    try { return typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'; } catch { return 'unsupported'; }
+  });
+  const enablePushAlerts = async () => {
+    if (!user?.uid || pushBusy) return;
+    setPushBusy(true);
+    try {
+      const token = await registerPushNotifications(user.uid);
+      const permission = (() => {
+        try { return typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'; } catch { return 'unsupported'; }
+      })();
+      setPushPermission(permission);
+      if (token || permission === 'granted') toast.success('Push alerts on');
+      else if (permission === 'denied') toast.error('Notifications are blocked', { description: 'Allow Uttar Fitness notifications in your phone or browser settings, then try again.' });
+      else toast('Push alerts are unavailable on this device');
+    } catch {
+      toast.error('Could not enable push alerts');
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   return (
     <div className="overflow-x-hidden p-4 md:p-8 max-w-2xl mx-auto space-y-6">
@@ -539,6 +562,24 @@ export default function Profile() {
           >
             <span className={`absolute top-1 h-5 w-5 rounded-full bg-background shadow transition-all ${remindersOn ? 'left-6' : 'left-1'}`} />
           </button>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-border/30 pt-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Push alerts</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+              Friend follows, reminders and announcements. You can turn these on here any time.
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={pushBusy || pushPermission === 'granted' || pushPermission === 'unsupported'}
+            onClick={enablePushAlerts}
+            className="shrink-0 rounded-xl"
+          >
+            {pushPermission === 'granted' ? 'On' : pushBusy ? 'Enabling…' : pushPermission === 'unsupported' ? 'Unavailable' : 'Enable'}
+          </Button>
         </div>
       </GlassCard>
       <GlassCard id="profile-settings" className={`scroll-mt-24 transition-shadow ${location.hash === '#profile-settings' ? 'ring-2 ring-primary/60' : ''}`}>

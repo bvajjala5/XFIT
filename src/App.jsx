@@ -6,6 +6,8 @@ import ScrollToTop from '@/components/layout/ScrollToTop'
 import NotFound from '@/components/shared/NotFound'
 import ProfileSheet from '@/components/layout/ProfileSheet'
 import { TourHost } from '@/components/home/GuidedTour';
+import BadgeWatcher from '@/components/shared/BadgeWatcher';
+import CelebrationHost from '@/components/shared/CelebrationHost';
 import Login from '@/pages/Login'
 import VerifyEmail from '@/pages/VerifyEmail'
 import Landing from '@/pages/Landing'
@@ -227,7 +229,9 @@ export default function App() {
           } />
         </Routes>
       )}
+      <BadgeWatcher />
       <TourHost />
+      <CelebrationHost />
     </>
   )
 }

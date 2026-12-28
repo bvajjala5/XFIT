@@ -36,6 +36,9 @@ import { movementFromExercise } from '@/lib/poseCounter';
 import { shareContent, dataUrlToFile } from '@/lib/shareContent';
 import { track, flushAnalytics } from '@/lib/usageAnalytics';
 import { hapticSuccess } from '@/lib/nativeApp';
+import { celebrateMilestone } from '@/lib/celebrations';
+import { noteActivityCompleted } from '@/lib/firstRun';
+import ConfettiBurst from '@/components/shared/ConfettiBurst';
 import {
   MODE_REPS, MODE_TIME, createSession, restoreSession, persistSession, workoutSessionKey,
   recordSet, nextPosition, setExerciseMode, adjust, sessionProgress, flattenSets,
@@ -343,6 +346,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
   // PR State
   const [showPRModal, setShowPRModal] = useState(false);
+  const [recentPR, setRecentPR] = useState(null);
   const [prExercise, setPrExercise] = useState(null);
   const [prValue, setPrValue] = useState('');
   const [prUnit, setPrUnit] = useState('lbs');
@@ -531,6 +535,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     completedRef.current = false;
     finishedRef.current = false;
     completionIdRef.current = null;
+    setRecentPR(null);
     track(
       sessionOrigin === 'resumed' ? 'workout_resumed' : 'workout_started',
       { workoutType: isCustom ? 'custom' : 'builtin' },
@@ -870,10 +875,12 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     completedRef.current = false;
     finishedRef.current = false;
     completionIdRef.current = null;
+    setRecentPR(null);
     toast.success('Workout restarted from the first set.');
   }, [exercises, storageKey, setSession, setExIndex, setSetIndex, setPhase, setElapsed,
     setRestLeft, setTransitionLeft, setPendingNext, setActual, setWeight, setTotalTime,
-    setIsPaused, setIsStarting, setStartCountdown, setIsComplete, setMotivation, setPoseEnabled]);
+    setIsPaused, setIsStarting, setStartCountdown, setIsComplete, setMotivation, setPoseEnabled,
+    setRecentPR]);
 
   const handleLogWorkout = async () => {
     if (!user) { navigate('/home'); return; }
@@ -910,6 +917,14 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       const workoutType = isCustom ? 'custom' : 'builtin';
       track('workout_logged', { workoutType, queued });
       trackCompleted();
+      noteActivityCompleted(user.uid, 'workout');
+      celebrateMilestone({
+        kind: 'workout',
+        title: 'Workout complete!',
+        subtitle: workout?.title || workout?.name || 'Session logged',
+        description: 'Logged — nice work showing up today.',
+        icon: 'Trophy',
+      });
       if (queued) toast.success('Saved on this device — it will sync when you’re back online.');
       else toast.success('Workout logged');
       queryClient.invalidateQueries({ queryKey: ['workout-logs', user.uid] });
@@ -929,9 +944,15 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     if (!prExercise || !(Number(prValue) > 0)) { toast.error('Enter a positive number.'); return; }
     setSavingPR(true);
     try {
-      await savePR(user.uid, prExercise, prValue, prUnit, prNotes);
+      const savedExercise = prExercise;
+      const savedValue = prValue;
+      const savedUnit = prUnit;
+      const savedNotes = prNotes.trim();
+      await savePR(user.uid, savedExercise, savedValue, savedUnit, savedNotes);
       queryClient.invalidateQueries({ queryKey: ['personal-records', user.uid] });
-      toast.success(`New PR for ${prExercise}!`);
+      setRecentPR({ exercise: savedExercise, value: savedValue, unit: savedUnit, notes: savedNotes });
+      void hapticSuccess();
+      toast.success(`New PR for ${savedExercise}!`);
       setShowPRModal(false);
       setPrExercise(null);
       setPrValue('');
@@ -1053,10 +1074,37 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     return (
       <div className="min-h-dvh-screen safe-p-lg flex items-center justify-center">
         <motion.div initial={{scale:0.8,opacity:0}} animate={{scale:1,opacity:1}} className="w-full max-w-md text-center space-y-6">
-          <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center mx-auto">
-            <Trophy className="w-10 h-10 text-accent-ink" />
+          <div className="relative mx-auto w-20">
+            <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center">
+              <Trophy className="w-10 h-10 text-accent-ink" />
+            </div>
+            <ConfettiBurst className="scale-125" />
           </div>
           <div><h1 className="text-3xl font-bold">Workout complete</h1></div>
+          <AnimatePresence>
+            {recentPR && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.92, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ type: 'spring', damping: 16, stiffness: 260 }}
+                role="status"
+                className="relative mx-auto flex w-full max-w-sm items-center gap-3 overflow-visible rounded-2xl border border-yellow-400/40 bg-yellow-400/10 px-4 py-3 text-left"
+              >
+                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-yellow-400/20 text-yellow-500">
+                  <Trophy className="h-5 w-5" aria-hidden="true" />
+                  <ConfettiBurst className="scale-[1.8]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-extrabold">New personal record!</span>
+                  <span className="mt-0.5 block text-xs font-semibold text-yellow-600 dark:text-yellow-400">
+                    {recentPR.exercise} · {recentPR.value} {recentPR.unit}
+                  </span>
+                  {recentPR.notes && <span className="mt-0.5 block text-[11px] text-muted-foreground">{recentPR.notes}</span>}
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <PostWorkoutDebrief
             workout={workout}
             totalTime={totalTime}

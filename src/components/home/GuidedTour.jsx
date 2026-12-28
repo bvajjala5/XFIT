@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { TOUR_DONE_KEY, isTourDone, markTourDone, noteActivityCompleted } from '@/lib/firstRun';
 
 /**
  * Guided tours: the Uttar AI emblem "flies" from point to point, spotlighting
@@ -14,7 +15,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
  *    steps chosen for the page the user is currently on.
  * Steps whose anchors are missing/hidden are passed over automatically.
  */
-const TOUR_DONE_KEY = 'xfit_guided_tour_v1';
 export { TOUR_DONE_KEY };
 
 export const HOME_TOUR_STEPS = [
@@ -588,22 +588,23 @@ export function TourHost() {
 }
 
 /** First-run Home tour: arms shortly after mount, once per device. */
-export default function GuidedTour({ onClose }) {
+export default function GuidedTour({ userId, onClose }) {
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
-    let done = false;
-    try { done = localStorage.getItem(TOUR_DONE_KEY) === '1'; } catch { /* ignore */ }
-    if (done) return undefined;
+    if (isTourDone()) return undefined;
     const timer = window.setTimeout(() => setArmed(true), 1400);
     return () => window.clearTimeout(timer);
   }, []);
 
   const close = useCallback(() => {
-    try { localStorage.setItem(TOUR_DONE_KEY, '1'); } catch { /* private mode */ }
+    markTourDone();
+    // Finishing (or skipping) the show-around counts as real exploration:
+    // notification/health prompts are queued for after the tour, never before.
+    noteActivityCompleted(userId, 'tour');
     setArmed(false);
     onClose?.();
-  }, [onClose]);
+  }, [onClose, userId]);
 
   if (!armed) return null;
   return <PageTour steps={HOME_TOUR_STEPS} onClose={close} />;
