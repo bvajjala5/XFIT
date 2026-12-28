@@ -38,6 +38,9 @@ export default function useFocusTrap(ref, active = true, onEscape) {
     (initial[0] ?? root).focus?.();
 
     const onKeyDown = event => {
+      // Let a nested or portaled dialog/menu handle its own Escape and Tab.
+      const owner = event.target?.closest?.('[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]');
+      if (event.defaultPrevented || (owner && owner !== root && !owner.contains(root))) return;
       if (event.key === 'Escape' && escapeRef.current) {
         event.preventDefault();
         escapeRef.current();

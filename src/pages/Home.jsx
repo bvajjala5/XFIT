@@ -54,12 +54,12 @@ function computeNextPopup(after, uid) {
     // person to tap Check-in on their own, then continues after they finish.
     if ((s === 'checkin' || s === 'notifications') && !tourCompleted()) continue;
     // Daily check-in: once per day, on the first app open after midnight.
-    // The done date is set on save *and* on skip; the shown date is set the
+    // The seen date is set on save and skip; the shown date is set the
     // moment the sheet auto-opens, so even killing the app mid-sheet does
     // not bring it back until tomorrow.
     if (s === 'checkin'
-      && localStorage.getItem('xfit_checkin_date') !== localDateStr()
-      && localStorage.getItem('xfit_checkin_shown_date') !== localDateStr()) return 'checkin';
+      && localStorage.getItem('xfit_checkin_date:' + uid) !== localDateStr()
+      && localStorage.getItem('xfit_checkin_shown_date:' + uid) !== localDateStr()) return 'checkin';
     if (s === 'recap') {
       const today = new Date();
       if (today.getDay() === 0) {
@@ -136,16 +136,16 @@ export default function Home() {
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
   // Green check-in icon once today's check-in is saved (or was saved earlier).
-  const [checkinDoneToday, setCheckinDoneToday] = useState(() => {
-    try { return localStorage.getItem('xfit_checkin_done_date') === localDateStr() } catch { return false }
+  const [checkinDate, setCheckinDate] = useState(() => {
+    try { return localStorage.getItem('xfit_checkin_done_date:' + user?.uid) } catch { return null }
   })
   const navigate = useNavigate()
 
   // Stamp the shown-date as soon as the auto check-in opens (once-a-day guard).
   useEffect(() => {
     if (currentPopup !== 'checkin') return
-    try { localStorage.setItem('xfit_checkin_shown_date', localDateStr()) } catch {}
-  }, [currentPopup])
+    try { localStorage.setItem('xfit_checkin_shown_date:' + user?.uid, localDateStr()) } catch {}
+  }, [currentPopup, user?.uid])
 
   // The first-run show-around waits while the check-in sheet is open, then
   // continues from the next stop once the person finishes or skips it.
@@ -154,6 +154,7 @@ export default function Home() {
     if (open) {
       document.body.dataset.checkinOpen = 'true'
       window.dispatchEvent(new CustomEvent('xfit-checkin-opened', { detail: { origin: 'home' } }))
+      return () => { delete document.body.dataset.checkinOpen }
     } else {
       delete document.body.dataset.checkinOpen
     }
@@ -171,7 +172,7 @@ export default function Home() {
     } catch { return }
     updateUserData({ health_prompt_seen: true }).catch(() => {})
     toast('Connect your health app', {
-      description: 'Step-based XP and the Rank tab need a connected health app — Google Health Connect in the Android app.',
+      description: 'Connect Apple Health or Health Connect in the mobile app to earn step-based XP.',
       action: { label: 'Connect', onClick: () => navigate('/profile#health-data') },
       duration: 9000,
     })
@@ -184,7 +185,7 @@ export default function Home() {
   // (save, skip, or close) marks today as seen so it won't reappear.
   const handleCheckinDismiss = () => {
     if (currentPopup === 'checkin') {
-      try { localStorage.setItem('xfit_checkin_date', localDateStr()) } catch {}
+      try { localStorage.setItem('xfit_checkin_date:' + user?.uid, localDateStr()) } catch {}
       advancePopup('checkin');
     }
     setManualCheckin(false);
@@ -309,6 +310,7 @@ export default function Home() {
     .map((e) => e && e.workout_id !== 'locked-in' ? e.workout_id : null)
     .filter(Boolean))
   const todayStr = localDateStr()
+  const checkinDoneToday = checkinDate === todayStr
   const todayLogged = logs.some(l => {
     const d = new Date(l.completedAt?.toDate?.() || l.completedAt || 0)
     return localDateStr(d) === todayStr
@@ -361,7 +363,7 @@ export default function Home() {
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
-      <DailyCheckIn userId={user?.uid} guided={!tourCompleted()} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => { setCheckinDoneToday(true); window.dispatchEvent(new Event('xfit-checkin-completed')) }} />
+      <DailyCheckIn key={todayStr} userId={user?.uid} guided={!tourCompleted()} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => { setCheckinDate(localDateStr()); window.dispatchEvent(new Event('xfit-checkin-completed')) }} />
       {currentPopup === null && !showOnboarding && (
         <GuidedTour onClose={() => setCurrentPopup(computeNextPopup('checkin', user?.uid))} />
       )}
@@ -450,7 +452,8 @@ export default function Home() {
           </div>
         </section>
 
-        <DailyCoachCard
+        <DailyCoachCard key={user?.uid + todayStr}
+          checkedIn={checkinDoneToday}
           logs={logs}
           userData={userDoc}
           recommended={recommended}

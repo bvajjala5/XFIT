@@ -26,6 +26,14 @@ export function needsEmailVerification(user) {
   return Boolean(user && user.emailVerified === false);
 }
 
+// A sign-out or account switch may finish while Firebase reloads the user.
+export async function reloadCurrentUser({ auth, reload }) {
+  const current = auth.currentUser;
+  if (!current) return null;
+  await reload(current);
+  return auth.currentUser === current ? current : null;
+}
+
 export const VERIFICATION_RESEND_COOLDOWN_MS = 60 * 1000;
 
 /** Whole seconds before another verification email can be sent. */

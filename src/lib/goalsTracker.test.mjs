@@ -5,6 +5,8 @@ import {
   GOALS_CHANGED,
   RULE_HINTS,
   RULE_PRIORITY,
+  starterGoals,
+  inferCadence,
   inferRule,
   evaluateGoal,
   autoSatisfied,
@@ -12,6 +14,8 @@ import {
   computeProgress,
   loadLocal,
   saveLocal,
+  saveGoals,
+  maybeSeedStarterGoals,
   addItem,
   removeItem,
   toggleDone,
@@ -113,6 +117,37 @@ test('evaluateGoal: workout rule', () => {
   const four = { id: '2', text: '4 workouts this week' }
   assert.equal(evaluateGoal(four, { ...emptyCtx, weekWorkouts: 3 }), false)
   assert.equal(evaluateGoal(four, { ...emptyCtx, weekWorkouts: 4 }), true)
+})
+
+test('all starter goals are individual milestones and recurring goals reset', () => {
+  const goals = starterGoals()
+  const today = new Date(2026, 3, 16, 12)
+  const pastWorkout = { completedAt: new Date(2026, 2, 15), duration_seconds: 600 }
+  const history = { hasCheckin: true, hasMeal: true, hasSplit: true, hasAIWorkout: true }
+  for (const [i, field] of ['hasCheckin', 'workout', 'hasMeal', 'hasSplit', 'hasAIWorkout'].entries()) {
+    const ctx = computeContext(field === 'workout' ? [pastWorkout] : [], today, { [field]: true })
+    assert.equal(inferCadence(goals[i].text), 'milestone', goals[i].text)
+    assert.deepEqual(goals.map(g => autoSatisfied(g, ctx)), goals.map((_, n) => i === n))
+  }
+  const yesterday = computeContext([pastWorkout], today, history)
+  const current = computeContext([], today, { mealLogged: true, checkinToday: true })
+  for (const text of ['daily check-in', 'log a meal today', 'eat today']) {
+    assert.equal(evaluateGoal({ text }, yesterday), false, text)
+    assert.equal(evaluateGoal({ text }, current), true, text)
+  }
+})
+
+test('local goals are isolated between signed-in accounts', () => {
+  const store = new Map()
+  const previous = globalThis.window
+  globalThis.window = { localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) } }
+  try {
+    const items = [{ id: '1', text: 'my private goal' }]
+    saveLocal(items, 'a')
+    assert.deepEqual(loadLocal('a'), items)
+    assert.deepEqual(loadLocal('b'), [])
+    assert.deepEqual(loadLocal(), [])
+  } finally { globalThis.window = previous }
 })
 
 test('evaluateGoal: checkin rule follows the saved daily check-in', () => {
@@ -428,4 +463,19 @@ test('loadLocal/saveLocal round-trip when a storage stub is present', () => {
   } finally {
     delete globalThis.window
   }
+})
+
+test('starter cache survives first load and does not resurrect a cleared list', async () => {
+  const store = new Map()
+  const previous = globalThis.window
+  globalThis.window = { localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) } }
+  try {
+    const first = maybeSeedStarterGoals([], 'alice')
+    assert.equal(first.length, 5)
+    assert.deepEqual(loadLocal('alice'), first)
+    saveLocal([], 'alice')
+    assert.deepEqual(maybeSeedStarterGoals(loadLocal('alice'), 'alice'), [])
+    assert.equal(maybeSeedStarterGoals([], 'bob').length, 5)
+    assert.equal(await saveGoals(null, first), true)
+  } finally { globalThis.window = previous }
 })

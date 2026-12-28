@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Shield, CheckCircle2, AlertTriangle, PhoneCall, Camera, RotateCcw, CameraOff, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import PoseRepCounter from '@/components/workout/PoseRepCounter';
 import {
+  eligibleFocusApps, eligibleFocusSelection, selectVisibleApps,
   FOCUS_ACTIVITIES,
   FOCUS_REP_OPTIONS,
   DEFAULT_FOCUS_ACTIVITY,
@@ -37,7 +38,7 @@ async function fetchGuardStatus() {
   const locking = !!status.locking;
   if (!usageGranted) return { usageGranted: false, overlayGranted, locking, apps: [] };
   const listed = await listLaunchableApps();
-  return { usageGranted: true, overlayGranted, locking, apps: listed.ok ? (listed.apps || []) : [] };
+  return { usageGranted: true, overlayGranted, locking, apps: listed.ok ? eligibleFocusApps(listed.apps || []) : [] };
 }
 
 function readLockedApps() {
@@ -99,10 +100,12 @@ export default function FocusMode() {
   const [usageGranted, setUsageGranted] = useState(false);
   const [overlayGranted, setOverlayGranted] = useState(false);
   const [launchableApps, setLaunchableApps] = useState([]);
-  const [selectedApps, setSelectedApps] = useState(readLockedApps);
+  const [savedApps, setSelectedApps] = useState(readLockedApps);
+  const selectedApps = useMemo(() => eligibleFocusSelection(savedApps, launchableApps), [savedApps, launchableApps]);
   const [appSearch, setAppSearch] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [nativeLocking, setNativeLocking] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const [completedUnlocked, setCompletedUnlocked] = useState(
     () => !!(state.completed && state.lockedSession),
   );
@@ -121,8 +124,8 @@ export default function FocusMode() {
   }, [state.completed, active]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCKED_APPS_KEY, JSON.stringify(selectedApps)); } catch { /* ignore */ }
-  }, [selectedApps]);
+    try { localStorage.setItem(LOCKED_APPS_KEY, JSON.stringify(savedApps)); } catch { /* ignore */ }
+  }, [savedApps]);
 
   useEffect(() => {
     if (!guardSupported) return undefined;
@@ -190,10 +193,15 @@ export default function FocusMode() {
     const sig = selectedApps.join(',');
     if (selectedApps.length === 0) {
       if (nativeLockingRef.current) {
-        void stopFocusLock();
-        nativeLockingRef.current = false;
-        lockArmedRef.current = false;
-        setNativeLocking(false);
+        void stopFocusLock().then(result => {
+          if (!result.ok) {
+            toast.error('Could not confirm that app locking stopped. Check app locking and try again.');
+          } else if (autoArmSigRef.current === '') {
+            nativeLockingRef.current = false;
+            lockArmedRef.current = false;
+            setNativeLocking(false);
+          }
+        });
       }
       autoArmSigRef.current = sig;
       return;
@@ -209,7 +217,8 @@ export default function FocusMode() {
 
   // The camera is the counter. Reaching the target completes the check-in in
   // the rep callback, so there is no manual +/- path to inflate reps.
-  const handleCameraRep = (delta = 1) => {
+  const handleCameraRep = async (delta = 1) => {
+    if (repsRef.current >= target) return;
     const next = Math.min(target, repsRef.current + delta);
     repsRef.current = next;
     setRepsDone(next);
@@ -219,6 +228,16 @@ export default function FocusMode() {
       const wasLocked =
         lockArmedRef.current || nativeLockingRef.current || nativeLocking || state.lockedSession;
       setActive(false);
+      if (wasLocked) {
+        setFinishing(true);
+        const result = await completeFocusSession({ unlockWindowMinutes });
+        setFinishing(false);
+        if (!result.ok) {
+          toast.error('Could not confirm the unlock. Check app locking and try again.');
+          return;
+        }
+      }
+      setNowTick(Date.now());
       setState((current) => ({
         ...current,
         completed: true,
@@ -229,9 +248,6 @@ export default function FocusMode() {
       lockArmedRef.current = false;
       nativeLockingRef.current = false;
       setNativeLocking(false);
-      if (wasLocked) {
-        void completeFocusSession({ unlockWindowMinutes: unlockWindowMinutes });
-      }
     }
   };
 
@@ -253,11 +269,15 @@ export default function FocusMode() {
     setActive(true);
   };
 
-  const stop = () => {
+  const stop = async () => {
     setActive(false);
     resetCount();
     if (lockArmedRef.current || nativeLockingRef.current) {
-      void stopFocusLock();
+      const result = await stopFocusLock();
+      if (!result.ok) {
+        toast.error('Could not confirm that app locking stopped. Check app locking and try again.');
+        return;
+      }
     }
     lockArmedRef.current = false;
     nativeLockingRef.current = false;
@@ -431,20 +451,14 @@ export default function FocusMode() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      const visible = filteredApps.map((app) => app.packageName);
-                      setSelectedApps((current) => [...new Set([...current, ...visible])]);
-                    }}
+                    onClick={() => setSelectedApps(current => selectVisibleApps(current, filteredApps, true))}
                     className="text-[11px] font-semibold text-accent-ink"
                   >
                     Select all
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      const visible = new Set(filteredApps.map((app) => app.packageName));
-                      setSelectedApps((current) => current.filter((pkg) => !visible.has(pkg)));
-                    }}
+                    onClick={() => setSelectedApps(current => selectVisibleApps(current, filteredApps, false))}
                     className="text-[11px] font-semibold text-muted-foreground hover:text-foreground"
                   >
                     Unselect all
@@ -534,9 +548,9 @@ export default function FocusMode() {
                 Your apps are locked — start the camera to finish.
               </p>
             )}
-            <Button className="h-12 w-full rounded-xl text-sm font-semibold" onClick={start}>
+            <Button className="h-12 w-full rounded-xl text-sm font-semibold" onClick={start} disabled={finishing}>
               <Camera className="mr-2 h-4 w-4" />
-              {nativeLocking ? 'Start camera to unlock' : 'Start camera check-in'}
+              {finishing ? 'Confirming unlock…' : nativeLocking ? 'Start camera to unlock' : 'Start camera check-in'}
             </Button>
           </>
         ) : (
@@ -585,7 +599,7 @@ export default function FocusMode() {
 
       <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-foreground">
         <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-        <span><span className="font-semibold">Safety:</span> Focus Mode never blocks emergency calls. To stop, turn off the camera or leave this page. <PhoneCall className="inline h-3 w-3" /> Emergency access stays available.</span>
+        <span><span className="font-semibold">Safety:</span> Focus Mode never blocks emergency calls. Tap Turn off during a check-in to stop. Leaving this page can leave app locking active. <PhoneCall className="inline h-3 w-3" /> Emergency access stays available.</span>
       </p>
     </div>
   );

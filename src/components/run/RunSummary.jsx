@@ -15,7 +15,7 @@ function formatTime(s) {
   return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
 }
 
-export default function RunSummary({ summary, userId, unit = 'miles', onClose }) {
+export default function RunSummary({ summary, userId, unit = 'miles', onClose, onSaved }) {
   const [saving, setSaving] = useState(false)
   const runIdRef = useRef(summary?.id || makeRunId())
   const { distance = 0, elapsed = 0, steps = 0, calories = 0, pace = 0, splits = [], distanceUnit: savedUnit } = summary || {}
@@ -33,7 +33,7 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose })
 
   async function saveRun() {
     if (!userId) { toast.error('Not signed in'); return }
-    if (saving) return
+    if (saving || summary?.saved) return
     setSaving(true)
     try {
       const { queued } = await persistRun(userId, {
@@ -44,7 +44,10 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose })
         pace,
         splits,
         distanceUnit,
+        completedAt: summary.completedAt,
+        source: 'gps',
       }, { id: runIdRef.current })
+      onSaved?.()
       // Queued runs are not durable completions yet, so they stay out of the
       // completed-run count until the queue flushes successfully.
       if (!queued) track('run_completed', { source: 'gps' })
@@ -59,8 +62,7 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose })
     }
   }
 
-  // Personal record detection (simplified — just celebrate if > 5km)
-  const isPR = distance >= 5000
+  const reached5K = distance >= 5000
 
   return (
     <div className="p-4 space-y-5 max-w-md mx-auto">
@@ -68,9 +70,9 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose })
       <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center py-6">
         <Footprints className="w-14 h-14 mx-auto mb-3 text-accent-ink" strokeWidth={1.5} />
         <h2 className="text-2xl font-black">Run Complete!</h2>
-        {isPR && (
+        {reached5K && (
           <div className="mt-2 inline-flex items-center gap-1.5 bg-yellow-500/20 text-yellow-300 text-xs font-bold px-3 py-1 rounded-full">
-            <Trophy className="w-3 h-3" /> Personal Best!
+            <Trophy className="w-3 h-3" /> {formatDistance(5000, distanceUnit)} {config.short} milestone!
           </div>
         )}
       </motion.div>
@@ -136,11 +138,11 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose })
 
       {/* Actions */}
       <div className="flex gap-3 pb-6">
-        <Button variant="outline" className="flex-1 rounded-xl h-12 gap-2" onClick={onClose}>
+        <Button variant="outline" className="flex-1 rounded-xl h-12 gap-2" onClick={onClose} disabled={saving}>
           <RotateCcw className="w-4 h-4" /> Restart
         </Button>
-        <Button className="flex-1 rounded-xl h-12 gap-2" onClick={saveRun} disabled={saving}>
-          <Navigation className="w-4 h-4" /> {saving ? 'Saving…' : 'Save Run'}
+        <Button className="flex-1 rounded-xl h-12 gap-2" onClick={saveRun} disabled={saving || summary?.saved}>
+          <Navigation className="w-4 h-4" /> {summary?.saved ? 'Saved' : saving ? 'Saving…' : 'Save Run'}
         </Button>
       </div>
     </div>

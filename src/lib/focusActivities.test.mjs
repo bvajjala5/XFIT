@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVEMENTS } from './poseCounter.js';
 import {
+  eligibleFocusApps, eligibleFocusSelection, selectVisibleApps,
   FOCUS_ACTIVITIES,
   FOCUS_REP_OPTIONS,
   DEFAULT_FOCUS_ACTIVITY,
@@ -47,3 +48,20 @@ test('normalizeFocusReps snaps to an offered rep count', () => {
   assert.equal(normalizeFocusReps(-3, 'pushups'), 10);
   assert.equal(normalizeFocusReps('nope', 'squats'), 15);
 });
+
+test('saved app selection is intersected with the current picker before locking', () => {
+  const apps = ['allowed', 'com.uttar.fitness', 'com.android.settings', 'com.android.dialer',
+    'com.google.android.dialer', 'com.android.emergency', 'com.android.launcher3'].map(packageName => ({ packageName }))
+  const saved = ['previous.launcher', 'old.app', 'allowed', ...apps.map(app => app.packageName)]
+  assert.deepEqual(eligibleFocusApps(apps), [apps[0]])
+  assert.deepEqual(eligibleFocusSelection(saved, apps), ['allowed'])
+  assert.deepEqual(eligibleFocusSelection(saved, []), [])
+})
+
+test('bulk selection affects only visible apps and preserves hidden selections', () => {
+  const visible = [{ packageName: 'a' }, { packageName: 'b' }]
+  const selected = selectVisibleApps(['hidden', 'a'], visible, true)
+  assert.deepEqual(selected, ['hidden', 'a', 'b'])
+  assert.deepEqual(selectVisibleApps(selected, visible, false), ['hidden'])
+  assert.deepEqual(selectVisibleApps(selected, [], false), selected)
+})

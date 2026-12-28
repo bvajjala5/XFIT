@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowUpRight, Droplets, Dumbbell, Sparkles, Utensils, X } from 'lucide-react';
 import { useUttarAI } from '@/components/ai/UttarAIContext';
 import useGroundedInsight from '@/hooks/useGroundedInsight';
@@ -49,7 +49,7 @@ function waterState() {
 }
 
 /** One dismissible, data-grounded focus card on Home. No health data, no writes. */
-export default function DailyCoachCard({ logs = [], userData, recommended, scheduled, todayLogged, userId, logsUnavailable = false }) {
+export default function DailyCoachCard({ logs = [], userData, recommended, scheduled, todayLogged, checkedIn, userId, logsUnavailable = false }) {
   const openAI = useUttarAI();
 
   const focus = useMemo(() => {
@@ -62,8 +62,6 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
     ).workouts;
 
     const today = localDateStr();
-    let checkedIn = false;
-    try { checkedIn = localStorage.getItem('xfit_checkin_date') === today } catch {}
 
     const water = waterState();
     const nutrition = nutritionTarget(userData);
@@ -117,7 +115,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
       fuelText: `≈${nutrition.calories.toLocaleString()} cal · ${nutrition.protein}g protein`,
       habitText,
     };
-  }, [logs, userData, recommended, scheduled, todayLogged, logsUnavailable]);
+  }, [logs, userData, recommended, scheduled, todayLogged, checkedIn, logsUnavailable]);
 
   const signature = useMemo(() => hashInsight(JSON.stringify({
     date: focus.date,
@@ -133,14 +131,6 @@ export default function DailyCoachCard({ logs = [], userData, recommended, sched
   const [dismissedSignature, setDismissedSignature] = useState(() => {
     try { return localStorage.getItem(storageKey) } catch { return null }
   });
-
-  // A new day, workout, check-in, or goal state produces a new signature and
-  // brings the card back even if the person hid the previous message.
-  useEffect(() => {
-    let stored = null;
-    try { stored = localStorage.getItem(storageKey) } catch {}
-    setDismissedSignature(stored);
-  }, [storageKey, signature]);
 
   const dismissed = dismissedSignature === signature;
 

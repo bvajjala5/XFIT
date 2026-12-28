@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { db } from '@/lib/firestore'
-import { collection, addDoc, getDocs, query, orderBy, deleteDoc, doc } from 'firebase/firestore/lite'
+import { collection, writeBatch, getDocs, query, orderBy, deleteDoc, doc } from 'firebase/firestore/lite'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import GlassCard from '@/components/shared/GlassCard'
 import { Button } from '@/components/ui/button'
@@ -62,24 +62,27 @@ export default function MealTracker({ userId }) {
   const queryClient = useQueryClient()
   const dateKey = localDateStr()
 
-  const { data: foodLogs = [] } = useQuery({
+  const { data: foodLogs = [], isError, refetch } = useQuery({
     queryKey: ['food-logs', userId, dateKey],
     queryFn: async () => {
       if (!userId) return []
-      try {
-        const q = query(collection(db,'users',userId,'foodLogs',dateKey,'entries'), orderBy('loggedAt'))
-        const snap = await getDocs(q)
-        return snap.docs.map(d => ({ docId: d.id, ...d.data() }))
-      } catch { return [] }
+      const q = query(collection(db,'users',userId,'foodLogs',dateKey,'entries'), orderBy('loggedAt'))
+      const snap = await getDocs(q)
+      return snap.docs.map(d => ({ docId: d.id, ...d.data() }))
     },
     enabled: !!userId
   })
 
   async function addFood(food) {
     try {
-      await addDoc(collection(db,'users',userId,'foodLogs',dateKey,'entries'), food)
+      // Export and account deletion enumerate day documents. A subcollection
+      // write alone does not create its parent in Firestore.
+      const day = doc(db, 'users', userId, 'foodLogs', dateKey)
+      const batch = writeBatch(db)
+      batch.set(day, { date: dateKey }, { merge: true })
+      batch.set(doc(collection(day, 'entries')), food)
+      await batch.commit()
       track('food_logged', { source: foodSourceBucket(food) })
-      try { localStorage.setItem('xfit_meal_logged', '1') } catch { /* private mode */ }
       window.dispatchEvent(new Event('xfit-goals-changed'))
       queryClient.invalidateQueries({ queryKey: ['food-logs', userId, dateKey] })
       queryClient.invalidateQueries({ queryKey: ['goal-context', userId] })
@@ -90,9 +93,16 @@ export default function MealTracker({ userId }) {
   async function deleteFood(docId) {
     try {
       await deleteDoc(doc(db,'users',userId,'foodLogs',dateKey,'entries',docId))
+      queryClient.invalidateQueries({ queryKey: ['goal-context', userId] })
       queryClient.invalidateQueries({ queryKey: ['food-logs', userId, dateKey] })
     } catch { toast.error('Failed to remove') }
   }
+
+  if (isError && !foodLogs.length) return (
+    <GlassCard role="alert" className="p-4 text-sm">
+      Could not load meals. <Button variant="ghost" onClick={() => refetch()}>Try again</Button>
+    </GlassCard>
+  )
 
   const totals = foodLogs.reduce((acc,f) => ({
     calories: acc.calories+(f.calories||0),

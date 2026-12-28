@@ -42,6 +42,8 @@ export function compositeFromItems(items) {
 
 /** A sensible starting amount for a food: its first "cup / slice / medium / tbsp…" serving, otherwise 100 g. */
 export function defaultGrams(food) {
+  if (food.servingGrams > 0) return Math.round(food.servingGrams);
+  if (food.source === 'curated' && food.servings?.[0]?.[1] > 0) return food.servings[0][1];
   const hit = (food.servings || []).find(([label]) => /cup|slice|medium|large|piece|oz|tbsp|fillet|patty|unit/i.test(label));
   return Math.round((hit ? hit[1] : 100) || 100);
 }
@@ -55,7 +57,7 @@ const NUMBER_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, 
  */
 export function splitAmount(phrase) {
   const raw = String(phrase || '').trim();
-  const match = /^(\d+(?:\.\d+)?|[a-z]+)\s*(g|grams?|kg|oz|ounces?|cups?|slices?|pieces?|medium|large|small|tbsp|tablespoons?)?\s+(.+)$/i.exec(raw);
+  const match = /^(\d+(?:\.\d+)?|[a-z]+)\s*(g|grams?|kg|oz|ounces?|cups?|bowls?|glass(?:es)?|slices?|pieces?|medium|large|small|tbsp|tablespoons?|tsp|teaspoons?)?\s+(.+)$/i.exec(raw);
   if (!match) return { text: raw, count: 1, unit: '' };
   const amount = match[1].toLowerCase();
   const count = /^\d/.test(amount) ? Number(amount) : NUMBER_WORDS[amount];
@@ -68,7 +70,14 @@ function amountGrams(food, count, unit) {
   if (/^(g|gram|grams)$/.test(unit)) grams = count;
   else if (unit === 'kg') grams = count * 1000;
   else if (/^(oz|ounce|ounces)$/.test(unit)) grams = count * 28;
-  else grams = defaultGrams(food) * count;      // "2 eggs", "1 cup oats", "3 slices toast"
+  else {
+    const wanted = unit.replace(/^tablespoons?$/, 'tbsp').replace(/^teaspoons?$/, 'tsp')
+      .replace(/^glasses$/, 'glass').replace(/([^s])s$/, '$1');
+    const serving = wanted && food.servings?.find(([label]) => tokenize(label).includes(wanted));
+    // A USDA row can represent multiple units, e.g. "2 tbsp" weighs 32 g.
+    const units = serving && Number(/^[\d.]+/.exec(serving[0])?.[0]);
+    grams = count * (serving ? serving[1] / (units || 1) : defaultGrams(food));
+  }
   return Math.min(3000, Math.max(1, Math.round(grams)));
 }
 
@@ -84,6 +93,12 @@ export function createFoodSearch(data, curated) {
     };
   });
   const byId = new Map(foods.map((f) => [f.id, f]));
+
+  // The cooked egg row only lists chopped volume. Use the bundled whole
+  // egg's large serving for counts, keeping the cooked row's nutrition.
+  const boiled = byId.get(1129);
+  const largeEgg = byId.get(1123)?.servings?.find(([label]) => label === '1 large');
+  if (boiled && largeEgg) boiled.servings = [largeEgg, ...boiled.servings];
 
   const cur = [];
   curated.forEach((entry, idx) => {
@@ -188,7 +203,7 @@ export function createFoodSearch(data, curated) {
    * { title, items:[{food, grams}] }. A plain single food stays a normal search
    * result; an explicit amount becomes a one-ingredient editable preview.
    */
-  function parseMealQuery(text) {
+  function parseMealQuery(text, resolveFood = food => food) {
     const parts = String(text || '').split(/\s*(?:\band\b|\bwith\b|\bw\/|\+|&|,|\/)\s*/i).map((s) => s.trim()).filter((s) => s.length >= 2);
     if (parts.length < 1 || parts.length > 5) return null;
 
@@ -198,8 +213,9 @@ export function createFoodSearch(data, curated) {
       const amount = splitAmount(p);
       const explicitAmount = amount.text !== p || amount.unit || amount.count !== 1;
       if (parts.length === 1 && !explicitAmount) return null;
-      const food = top(amount.text);
-      if (!food) return null;
+      const match = top(amount.text);
+      if (!match) return null;
+      const food = resolveFood(match);
       items.push({ food, grams: amountGrams(food, amount.count, amount.unit) });
       phrases.push(amount.text);
     }

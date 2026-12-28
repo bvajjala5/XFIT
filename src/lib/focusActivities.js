@@ -32,3 +32,21 @@ export function normalizeFocusReps(value, activityKey = DEFAULT_FOCUS_ACTIVITY.k
     Math.abs(option - number) < Math.abs(best - number) ? option : best
   ), FOCUS_REP_OPTIONS[0]);
 }
+
+// The native picker resolves protected roles (e.g. the current home app and dialer).
+// Never restore a saved package that is absent from that current list.
+export function eligibleFocusApps(apps) {
+  const reserved = new Set(['com.uttar.fitness', 'com.android.settings', 'com.android.dialer',
+    'com.google.android.dialer', 'com.android.emergency', 'com.android.launcher3'])
+  return apps.filter(app => app?.packageName && !reserved.has(app.packageName))
+}
+
+export function eligibleFocusSelection(saved, apps) {
+  const allowed = new Set(eligibleFocusApps(apps).map(app => app.packageName))
+  return [...new Set(saved.filter(pkg => allowed.has(pkg)))]
+}
+
+export function selectVisibleApps(current, visible, select) {
+  const packages = new Set(eligibleFocusApps(visible).map(app => app.packageName))
+  return select ? [...new Set([...current, ...packages])] : current.filter(pkg => !packages.has(pkg))
+}

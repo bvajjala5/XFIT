@@ -37,7 +37,7 @@ import { shareContent, dataUrlToFile } from '@/lib/shareContent';
 import { track, flushAnalytics } from '@/lib/usageAnalytics';
 import { hapticSuccess } from '@/lib/nativeApp';
 import {
-  MODE_REPS, MODE_TIME, createSession, restoreSession, persistSession,
+  MODE_REPS, MODE_TIME, createSession, restoreSession, persistSession, workoutSessionKey,
   recordSet, nextPosition, setExerciseMode, adjust, sessionProgress, flattenSets,
   signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
   DEFAULT_TRANSITION_SECONDS, transitionSeconds,
@@ -246,6 +246,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
+  const storageKey = workoutSessionKey(user?.uid, workoutId, isCustom);
   const queryClient = useQueryClient();
   const customDurationsParam = searchParams.get('durations');
   const customDurations = useMemo(() => {
@@ -468,10 +469,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   // this is the same pattern the old timer bootstrap used.
   const [sessionKey, setSessionKey] = useState(null);
   const [sessionOrigin, setSessionOrigin] = useState(null);
-  const nextSessionKey = exercises.length ? signatureFor(exercises) : null;
+  const nextSessionKey = exercises.length ? storageKey + signatureFor(exercises) : null;
   if (nextSessionKey && nextSessionKey !== sessionKey) {
     setSessionKey(nextSessionKey);
-    const saved = restoreSession(exercises);
+    const saved = restoreSession(exercises, storageKey);
     const resume = saved ? firstIncomplete(saved) : null;
     const resuming = Boolean(resume && !resume.done);
     const next = resuming ? saved : createSession(exercises);
@@ -479,7 +480,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setSessionOrigin(resuming ? 'resumed' : 'started');
     setIsStarting(!resuming);
     setStartCountdown(resuming ? null : 3);
-    persistSession(next);
+    persistSession(next, storageKey);
     setSession(next);
     setExIndex(start.exIndex);
     setSetIndex(start.setIndex);
@@ -621,7 +622,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     // before the exIndex effect runs so it cannot repeat an old exercise name.
     announcedRef.current = { exIndex: pos.exIndex, countdown: false };
     setPoseEnabled(false);
-  }, []);
+  }, [setPendingNext, setExIndex, setSetIndex, setPhase, setElapsed, setRestLeft,
+    setTransitionLeft, setActual, setWeight, setPoseEnabled]);
 
   // End the between-exercise break early. The pending position was saved when
   // the break started, so skipping never skips an extra exercise.
@@ -635,7 +637,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   // Move to the next set (or exercise) after the current set has been recorded.
   const goNext = useCallback((nextSession, fromEx, fromSet) => {
     const pos = nextPosition(nextSession, fromEx, fromSet);
-    persistSession(nextSession);
+    persistSession(nextSession, storageKey);
     if (pos.done) {
       pendingNextRef.current = null;
       setPendingNext(null);
@@ -675,7 +677,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     }
     commitNext(nextSession, pos);
     speakText(`Set ${pos.setIndex + 1}`, voiceEnabled);
-  }, [voiceEnabled, commitNext]);
+  }, [voiceEnabled, commitNext, storageKey]);
 
   const finishSet = useCallback((source = 'manual') => {
     const current = sessionRef.current;
@@ -690,7 +692,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setSession(next);
     sessionRef.current = next;
     // Persist before resting too: a reload mid-rest must not lose this set.
-    persistSession(next);
+    persistSession(next, storageKey);
     const pos = nextPosition(next, exIndexRef.current, setIndexRef.current);
     if (!pos.done && pos.exIndex === exIndexRef.current) {
       const rest = Math.max(0, Number(ex.restSeconds ?? 30) || 0);
@@ -704,7 +706,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     } else {
       goNext(next, exIndexRef.current, setIndexRef.current);
     }
-  }, [goNext, voiceEnabled]);
+  }, [goNext, voiceEnabled, storageKey, setSession, setPhase, setRestLeft]);
 
   const skipRest = useCallback(() => {
     if (phaseRef.current !== 'rest' || !sessionRef.current) return;
@@ -799,7 +801,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     const next = setExerciseMode(session, exIndex, mode);
     setSession(next);
     sessionRef.current = next;
-    persistSession(next);
+    persistSession(next, storageKey);
     setElapsed(0); elapsedRef.current = 0;
     setActual(0); actualRef.current = 0;
     cameraRepsRef.current = 0;
@@ -830,7 +832,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     const updated = setRestSeconds(sessionRef.current, exIndexRef.current, value);
     sessionRef.current = updated;
     setSession(updated);
-    persistSession(updated);
+    persistSession(updated, storageKey);
   };
   const handleRestAdjust = (delta) => applyRestSeconds(restLeftRef.current + delta);
 
@@ -841,7 +843,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     if (!exercises.length) return;
     const fresh = createSession(exercises);
     const firstWeight = fresh.exercises[0]?.weight || '';
-    persistSession(fresh);
+    persistSession(fresh, storageKey);
     sessionRef.current = fresh;
     setSession(fresh);
     setExIndex(0); exIndexRef.current = 0;
@@ -869,7 +871,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     finishedRef.current = false;
     completionIdRef.current = null;
     toast.success('Workout restarted from the first set.');
-  }, [exercises]);
+  }, [exercises, storageKey, setSession, setExIndex, setSetIndex, setPhase, setElapsed,
+    setRestLeft, setTransitionLeft, setPendingNext, setActual, setWeight, setTotalTime,
+    setIsPaused, setIsStarting, setStartCountdown, setIsComplete, setMotivation, setPoseEnabled]);
 
   const handleLogWorkout = async () => {
     if (!user) { navigate('/home'); return; }
@@ -917,15 +921,16 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       loggingRef.current = false;
       setLogging(false);
     }
-    persistSession(null);
+    persistSession(null, storageKey);
     navigate('/home');
   };
 
   const handleSavePR = async () => {
-    if (!prExercise || !prValue) { toast.error('Please enter a value'); return; }
+    if (!prExercise || !(Number(prValue) > 0)) { toast.error('Enter a positive number.'); return; }
     setSavingPR(true);
     try {
       await savePR(user.uid, prExercise, prValue, prUnit, prNotes);
+      queryClient.invalidateQueries({ queryKey: ['personal-records', user.uid] });
       toast.success(`New PR for ${prExercise}!`);
       setShowPRModal(false);
       setPrExercise(null);
@@ -1033,7 +1038,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const leaveWorkout = () => {
     setExitConfirming(false);
     if (sessionRef.current) trackDropOff('back');
-    persistSession(null);
+    persistSession(null, storageKey);
     if (location.key && location.key !== 'default') navigate(-1);
     else navigate('/home', { replace: true });
   };
@@ -1086,7 +1091,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               {sharing ? <Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" /> : <Share2 className="h-4 w-4 sm:h-5 sm:w-5" />}
             </Button>
           </div>
-          <Button variant="ghost" className="w-full" onClick={() => { trackDropOff('skip'); persistSession(null); navigate('/home') }}>Skip</Button>
+          <Button variant="ghost" className="w-full" onClick={() => { trackDropOff('skip'); persistSession(null, storageKey); navigate('/home') }}>Skip</Button>
         </motion.div>
 
         {/* ── LOG MODAL ── */}

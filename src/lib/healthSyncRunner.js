@@ -102,11 +102,9 @@ export async function replaceManualMetric({ uid, date, field }) {
   if ((data.sources || {})[field] !== MANUAL_SOURCE) {
     return { ok: false, reason: 'not_manual' };
   }
-  const sources = { ...(data.sources || {}) };
-  delete sources[field];
-  const updates = { [field]: deleteField() };
-  if (Object.keys(sources).length) updates.sources = sources;
-  else updates.sources = deleteField();
+  // A merge preserves omitted nested keys. Remove this source explicitly.
+  const updates = { [field]: deleteField(), sources: { [field]: deleteField() } };
+  if (field === 'steps') updates.steps_source = deleteField();
   await setDoc(logRef, updates, { merge: true });
   return { ok: true };
 }
@@ -126,6 +124,7 @@ export async function syncHealthForUser({
   }
 
   const result = await syncHealth({
+    platform: isHealthConnectSupported() ? 'android' : 'ios',
     now,
     reason,
     lastSyncAtMs,
@@ -168,7 +167,7 @@ export async function syncHealthForUser({
 /**
  * Background sync on app open: only when this device is linked and the last
  * successful sync is stale. Safe to call on every app start — it no-ops on
- * web/iOS, on unlinked devices, and inside the throttle window.
+ * web, on unlinked devices, and inside the throttle window.
  */
 export async function maybeAutoSyncHealth(uid, { updateUser } = {}) {
   if (!uid || !isHealthSyncSupported()) return { status: 'skipped', reason: 'unsupported' };
@@ -221,7 +220,7 @@ export async function connectHealth({
   }
 
   const metricStates = mapPermissionStates(sync.metricStates);
-  const granted = Object.values(metricStates).some((state) => state === 'granted');
+  const granted = Object.values(metricStates).some((state) => state === 'granted' || state === 'manual');
   if (!granted) {
     return { ok: false, reason: 'denied', metricStates };
   }
@@ -282,7 +281,8 @@ export async function disconnectHealthForUser({
           data.steps_source === HEALTH_CONNECT_SOURCE);
       if (!healthSourced) continue;
       updates[metric.field] = deleteField();
-      delete sources[metric.field];
+      updates.sources ??= {};
+      updates.sources[metric.field] = deleteField();
       dirty = true;
     }
 
@@ -293,8 +293,6 @@ export async function disconnectHealthForUser({
 
     if (!dirty) continue;
 
-    if (Object.keys(sources).length) updates.sources = sources;
-    else updates.sources = deleteField();
     updates.health_synced_at = deleteField();
 
     await setDoc(logDoc.ref, updates, { merge: true });

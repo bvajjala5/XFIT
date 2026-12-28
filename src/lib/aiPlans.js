@@ -1,5 +1,6 @@
 // Saving AI-built workouts and weekly plans. Kept in one place so the Uttar AI tab and the
 // Build Workout page write the same document shape the player and the Plan page already read.
+import { queryClientInstance } from '@/lib/query-client'
 import { db } from '@/lib/firestore'
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore/lite'
 import { restEntry, workoutEntry } from '@/lib/weeklyPlan'
@@ -36,6 +37,7 @@ export async function saveAIWorkout(uid, workout, prompt = '', profile = {}) {
   const ref = doc(collection(db, 'users', uid, 'customWorkouts'))
   batch.set(ref, workoutDocFromAI(safeWorkout, prompt))
   await batch.commit()
+  queryClientInstance.invalidateQueries({ queryKey: ['goal-context', uid] })
   try { window.dispatchEvent(new Event('xfit-goals-changed')) } catch { /* no-op */ }
   return ref.id
 }
@@ -77,6 +79,7 @@ export async function saveAIWeeklyPlan(uid, days, prompt = '', profile = {}) {
   }
 
   await batch.commit()
+  queryClientInstance.invalidateQueries({ queryKey: ['goal-context', uid] })
   try { window.dispatchEvent(new Event('xfit-goals-changed')) } catch { /* no-op */ }
   return workoutIds
 }

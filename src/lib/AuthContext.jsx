@@ -12,7 +12,7 @@ import {
   markSessionHint,
 } from './session';
 import { isNativeApp } from './platform';
-import { needsEmailVerification, normalizeEmail } from './emailAuth';
+import { needsEmailVerification, normalizeEmail, reloadCurrentUser } from './emailAuth';
 
 // Load Firestore on demand. Anonymous visitors only need Auth to reach the login
 // screen, so the Firestore SDK stays out of the first-paint bundle.
@@ -120,6 +120,7 @@ export const AuthProvider = ({ children }) => {
       const ref = doc(db, 'users', uid);
       // Firestore lite fetches can hang on flaky/offline networks; don't block app open.
       const snap = await withTimeout(getDoc(ref), 6000, 'fetchUserData');
+      if (authApiReady?.auth.currentUser?.uid !== uid) return;
       if (snap.exists()) {
         const data = snap.data();
         // Patch missing full_name from Google auth
@@ -127,6 +128,7 @@ export const AuthProvider = ({ children }) => {
           await setDoc(ref, { full_name: firebaseUser.displayName, profile_picture: firebaseUser.photoURL || '' }, { merge: true }).catch(() => {});
           data.full_name = firebaseUser.displayName;
         }
+        if (authApiReady?.auth.currentUser?.uid !== uid) return;
         setUserData({ id: uid, ...data });
         try { localStorage.setItem(`xfit_ud_cache_${uid}`, JSON.stringify({ id: uid, ...data })); } catch {}
       }
@@ -137,7 +139,7 @@ export const AuthProvider = ({ children }) => {
       try {
         const cached = JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`) || 'null');
         if (cached && !cached.id) cached.id = uid;
-        if (cached) setUserData((prev) => prev || cached);
+        if (cached && authApiReady?.auth.currentUser?.uid === uid) setUserData((prev) => prev || cached);
       } catch {}
     }
   }, []);
@@ -146,12 +148,14 @@ export const AuthProvider = ({ children }) => {
   // email/password sign-in. Creating the profile is idempotent: returning users
   // keep their document.
   const ensureUserDocument = useCallback(async (u, overrides = {}) => {
-    markSessionHint(u?.uid || '');
+    if (authApiReady?.auth.currentUser?.uid !== u.uid) return;
+    markSessionHint(u.uid);
     const displayName = overrides.displayName ?? u?.displayName ?? '';
     const photoURL = overrides.photoURL ?? u?.photoURL ?? '';
     const { db, doc, getDoc, setDoc, serverTimestamp } = await getFirestoreApi();
     const ref = doc(db, 'users', u.uid);
     const snap = await getDoc(ref);
+    if (authApiReady?.auth.currentUser?.uid !== u.uid) return;
     if (!snap.exists()) {
       await setDoc(ref, {
         email: u.email,
@@ -202,7 +206,9 @@ export const AuthProvider = ({ children }) => {
         unsubRef.current = onAuthStateChanged(auth, async (firebaseUser) => {
           try {
             if (firebaseUser) {
+              const wasPending = hasPendingVerification() && getSessionUid() === firebaseUser.uid;
               markSessionHint(firebaseUser.uid);
+              setUserData(prev => prev?.id === firebaseUser.uid ? prev : null);
               setUser(firebaseUser);
               if (needsEmailVerification(firebaseUser)) {
                 markPendingVerification();
@@ -213,7 +219,13 @@ export const AuthProvider = ({ children }) => {
                   trackedSignInRef.current = firebaseUser.uid;
                   trackEvent('sign_in_completed');
                 }
-                await fetchUserData(firebaseUser.uid, firebaseUser);
+                // The email link may have been opened while the app was closed.
+                if (wasPending) {
+                  try { await ensureUserDocument(firebaseUser); }
+                  catch { await fetchUserData(firebaseUser.uid, firebaseUser); }
+                } else {
+                  await fetchUserData(firebaseUser.uid, firebaseUser);
+                }
               }
             } else {
               clearSessionHint();
@@ -240,7 +252,7 @@ export const AuthProvider = ({ children }) => {
         }
         setLoading(false);
       });
-  }, [fetchUserData]);
+  }, [ensureUserDocument, fetchUserData]);
 
   useEffect(() => {
     cancelledRef.current = false;
@@ -364,10 +376,8 @@ export const AuthProvider = ({ children }) => {
 
   const refreshEmailVerification = async () => {
     const api = await getAuthApi();
-    const current = api.auth.currentUser;
-    if (!current) return false;
-    await api.reload(current);
-    const fresh = api.auth.currentUser || current;
+    const fresh = await reloadCurrentUser(api);
+    if (!fresh) return false;
     const verified = !needsEmailVerification(fresh);
     // reload() mutates the Firebase User in place; clone so React/router sees
     // the emailVerified change and route guards can leave /verify-email.
@@ -383,7 +393,9 @@ export const AuthProvider = ({ children }) => {
     // Refresh the ID token so email_verified is true in any rules/worker
     // checks made right after verification.
     try { await api.getIdToken(fresh, true); } catch (err) { console.warn('token refresh after verification failed:', err); }
+    if (api.auth.currentUser !== fresh) return false;
     try { await ensureUserDocument(nextUser); } catch (err) { console.warn('profile setup after verification failed:', err); }
+    if (api.auth.currentUser !== fresh) return false;
     if (trackedSignInRef.current !== fresh.uid) {
       trackedSignInRef.current = fresh.uid;
       trackEvent('sign_in_completed');
@@ -419,7 +431,7 @@ export const AuthProvider = ({ children }) => {
     const { db, doc, setDoc } = await getFirestoreApi();
     const ref = doc(db, 'users', user.uid);
     await setDoc(ref, updates, { merge: true });
-    setUserData(prev => ({ ...prev, ...updates }));
+    if (authApiReady?.auth.currentUser?.uid === user.uid) setUserData(prev => ({ ...prev, ...updates }));
   };
 
   const refreshUserData = async () => {

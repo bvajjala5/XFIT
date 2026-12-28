@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifyHealthError,
+  hasHealthConnection,
+  manualHealthPatch,
+  displayWeight,
   healthQueryParameters,
   healthWeightDocId,
   healthWeightPayload,
@@ -16,7 +19,13 @@ import {
   syncHealth,
   toHealthDate,
 } from './healthSync.js';
-import { metricByKey, syncableMetrics } from './healthMetrics.js';
+import { metricByKey, metricForField, syncableMetrics } from './healthMetrics.js';
+
+test('manual replacement can identify each syncable metric by its stored field', () => {
+  for (const metric of syncableMetrics()) {
+    assert.equal(metricForField(metric.field)?.label, metric.label);
+  }
+});
 
 const HC = 'health_connect';
 const MANUAL = 'manual';
@@ -158,6 +167,15 @@ test('error codes map to per-metric states', () => {
   assert.equal(classifyHealthError('OS-PLUG-HLFT-0401'), 'misconfigured');
   assert.equal(classifyHealthError('OS-PLUG-HLFT-0114'), 'error');
   assert.equal(classifyHealthError(undefined), 'error');
+});
+
+test('a foreground HealthKit sync keeps iOS as the profile platform', async () => {
+  let profile
+  await syncHealth({
+    platform: 'ios', reason: 'foreground', readMetric: fullReader({ steps: 2000 }),
+    writeHealthLog: async () => {}, updateUser: async (patch) => { profile = patch },
+  });
+  assert.equal(profile.health_sync_platform, 'ios');
 });
 
 function fullReader(values) {
@@ -365,4 +383,28 @@ test('no data today leaves fields untouched instead of writing 0', async () => {
 
 test('sync requires a reader', async () => {
   await assert.rejects(() => syncHealth({ reason: 'manual' }), /readMetric/);
+});
+
+test('account consent must exist independently of a device flag or provider preference', () => {
+  assert.equal(hasHealthConnection(null), false);
+  assert.equal(hasHealthConnection({ health_sources: ['apple'], health_metrics: { steps: 'denied' } }), false);
+  assert.equal(hasHealthConnection({ health_connected_at: new Date() }), true);
+  assert.equal(hasHealthConnection({ health_metrics: { steps: 'granted' } }), true);
+});
+
+test('manual edits mark only the edited metrics and do not replay a synced snapshot', () => {
+  const date = '2026-01-01';
+  assert.equal(manualHealthPatch({}, date), null);
+  assert.deepEqual(manualHealthPatch({ steps: 5400, floors: 3 }, date), {
+    steps: 5400, floors: 3, date, sources: { steps: 'manual' },
+  });
+  assert.deepEqual(manualHealthPatch({ sleep_quality: 4 }, date), { sleep_quality: 4, date });
+});
+
+test('mixed kg/lb history uses one display unit without changing stored data', () => {
+  const reading = { value: 70, unit: 'kg' };
+  const converted = displayWeight(reading, 'lbs');
+  assert.deepEqual(converted, { value: 154.3, unit: 'lbs' });
+  assert.deepEqual(displayWeight(converted, 'kg'), reading);
+  assert.equal(displayWeight(reading, 'kg').value, 70);
 });

@@ -19,7 +19,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { localDateStr } from '@/lib/utils';
 import { computeXpPreview } from '@/lib/xpPreview';
-import { isHealthSyncSupported } from '@/lib/nativeHealth';
+import { hasHealthConnection, displayWeight, manualHealthPatch } from '@/lib/healthSync';
+import { isHealthSyncSupported, isIosHealthSupported } from '@/lib/nativeHealth';
 import { connectHealth, readHealthLastSyncMs } from '@/lib/healthSyncRunner';
 import { isHealthDeviceConnected } from '@/lib/healthDevice';
 import { toast } from 'sonner';
@@ -27,19 +28,6 @@ import useFocusTrap from '@/hooks/useFocusTrap';
 import { hapticImpactLight } from '@/lib/nativeApp';
 
 const today = () => localDateStr();
-
-// Fields the health sync may write. Editing one by hand marks it manual for
-// the rest of the day, so the next sync leaves it alone.
-const MANUAL_TRACKED_FIELDS = [
-  'steps',
-  'distance_km',
-  'calories_burned',
-  'heart_rate_current',
-  'heart_rate_resting',
-  'heart_rate_max',
-  'sleep_duration_hours',
-  'spo2',
-];
 
 // ── WEIGHT TRACKER ────────────────────────────────────────────────────────
 function WeightTracker({ userId }) {
@@ -74,13 +62,14 @@ function WeightTracker({ userId }) {
     }
   }
 
-  const chartData = weightLogs.map(l => ({
+  const weights = weightLogs.map(log => displayWeight(log, unit));
+  const chartData = weights.map(l => ({
     date: l.date ? new Date(l.date + 'T12:00:00').toLocaleDateString('en', { month: 'short', day: 'numeric' }) : '',
     weight: l.value,
   }));
 
-  const latest = weightLogs[weightLogs.length - 1];
-  const prev = weightLogs[weightLogs.length - 2];
+  const latest = weights[weights.length - 1];
+  const prev = weights[weights.length - 2];
   const diff = latest && prev ? (latest.value - prev.value).toFixed(1) : null;
   const TrendIcon = diff === null ? null : diff > 0 ? TrendingUp : diff < 0 ? TrendingDown : Minus;
   const trendColor = diff === null ? '' : diff > 0 ? 'text-red-400' : diff < 0 ? 'text-green-400' : 'text-muted-foreground';
@@ -202,7 +191,7 @@ function HealthMetricCard({ metric, onClick }) {
           {subtitle && <p className="text-[10px] text-muted-foreground mt-1 leading-tight">{subtitle}</p>}
           {source && (
             <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${source === 'health_connect' ? 'bg-green-500/10 text-green-500' : 'bg-secondary/70 text-muted-foreground'}`}>
-              {source === 'health_connect' ? 'Health Connect' : 'Manual'}
+              {source === 'health_connect' ? 'Synced' : 'Manual'}
             </span>
           )}
           {target && <p className="text-[10px] text-muted-foreground mt-0.5">of {target.toLocaleString()} goal</p>}
@@ -243,7 +232,7 @@ function XpPreviewCard({ preview }) {
         <span className="font-bold">{preview.total} / {preview.cap} XP</span>
       </div>
       <p className="text-[10px] leading-relaxed text-muted-foreground">
-        Only values read from Google Health earn XP — manual entries never do. Steps earn 1 XP per
+        Only synced health values earn health XP — manual entries never do. Steps earn 1 XP per
         1,000 steps (max 20), so a short walk under 1,000 steps is still 0 XP. {preview.note}
       </p>
     </GlassCard>
@@ -252,22 +241,13 @@ function XpPreviewCard({ preview }) {
 
 // ── LOG MODAL ─────────────────────────────────────────────────────────────
 function HealthLogModal({ open, onClose, existing, onSave, saving }) {
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(existing || {});
   const contentRef = useRef(null);
-  const [prevOpen, setPrevOpen] = useState(open);
-  if (open !== prevOpen) {
-    setPrevOpen(open);
-    if (open) setForm(existing || {});
-  }
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = event => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const changes = useRef({});
+  const set = (k, v) => {
+    changes.current[k] = v;
+    setForm(f => ({ ...f, [k]: v }));
+  };
   const num = k => form[k] || '';
   useFocusTrap(contentRef, open, onClose);
   if (!open) return null;
@@ -299,7 +279,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
                 {[['steps','Steps','8500'],['distance_km','Distance (km)','3.5'],['floors','Floors Climbed','10'],['spo2','SpO2 (%)','98']].map(([k,l,p]) => (
                   <div key={k} className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground">{l}</label>
-                    <Input type="number" value={num(k)} onChange={e => set(k, +e.target.value)} placeholder={p}
+                    <Input aria-label={l} type="number" value={num(k)} onChange={e => set(k, +e.target.value)} placeholder={p}
                       className="bg-secondary/40 border-0 h-12 text-base" />
                   </div>
                 ))}
@@ -311,7 +291,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
                 {[['heart_rate_current','Current (bpm)','72'],['heart_rate_resting','Resting (bpm)','60'],['heart_rate_max','Max Today (bpm)','150']].map(([k,l,p]) => (
                   <div key={k} className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground">{l}</label>
-                    <Input type="number" value={num(k)} onChange={e => set(k, +e.target.value)} placeholder={p}
+                    <Input aria-label={l} type="number" value={num(k)} onChange={e => set(k, +e.target.value)} placeholder={p}
                       className="bg-secondary/40 border-0 h-12 text-base" />
                   </div>
                 ))}
@@ -356,7 +336,7 @@ function HealthLogModal({ open, onClose, existing, onSave, saving }) {
             <Button variant="secondary" size="lg" className="flex-1 rounded-2xl h-14 text-base font-semibold" onClick={onClose}>
               Cancel
             </Button>
-            <Button size="lg" className="flex-1 rounded-2xl h-14 text-base font-bold" onClick={() => onSave(form)} disabled={saving}>
+            <Button size="lg" className="flex-1 rounded-2xl h-14 text-base font-bold" onClick={() => onSave(changes.current)} disabled={saving}>
               {saving ? 'Saving...' : 'Save'}
             </Button>
           </div>
@@ -418,11 +398,12 @@ export default function HealthHub({ embedded = false } = {}) {
     }, { replace: true });
   };
 
-  const { data: todayLog = {}, isLoading } = useQuery({
-    queryKey: ['health-log-today', user?.uid],
+  const logDate = today();
+  const { data: todayLog = {}, isLoading, isError, refetch } = useQuery({
+    queryKey: ['health-log-today', user?.uid, logDate],
     queryFn: async () => {
       if (!user) return {};
-      const snap = await getDoc(doc(db, 'users', user.uid, 'healthLogs', today()));
+      const snap = await getDoc(doc(db, 'users', user.uid, 'healthLogs', logDate));
       return snap.exists() ? snap.data() : {};
     },
     enabled: !!user
@@ -431,28 +412,20 @@ export default function HealthHub({ embedded = false } = {}) {
   const saveMutation = useMutation({
     mutationFn: async (data) => {
       if (!user) return;
-      // Editing a health-synced value makes it the user's own entry: stamp
-      // `manual` so later syncs never overwrite it. Unchanged pre-filled values
-      // keep their existing source.
-      const sources = { ...(todayLog.sources || {}) };
-      for (const field of MANUAL_TRACKED_FIELDS) {
-        const after = data[field];
-        if (after == null) continue;
-        const before = todayLog[field];
-        if (before != null && Number(after) === Number(before)) continue;
-        sources[field] = 'manual';
-      }
-      const payload = { ...data, date: today() };
-      if (Object.keys(sources).length) payload.sources = sources;
-      await setDoc(doc(db, 'users', user.uid, 'healthLogs', today()), payload, { merge: true });
+      // Merge only edited fields. Copying a stale prefilled log can undo a sync.
+      const payload = manualHealthPatch(data, logDate);
+      if (payload) await setDoc(doc(db, 'users', user.uid, 'healthLogs', logDate), payload, { merge: true });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['health-log-today', user?.uid] });
+      queryClient.invalidateQueries({ queryKey: ['goal-context', user?.uid] });
       setLogModalOpen(false);
       toast.success('Health data saved!');
-    }
+    },
+    onError: () => toast.error('Could not save health data. Check your connection and try again.')
   });
 
+  const storeName = isIosHealthSupported() ? 'Apple Health' : 'Health Connect';
   const connectNow = async () => {
     if (!user || connecting) return;
     setConnecting(true);
@@ -465,25 +438,25 @@ export default function HealthHub({ embedded = false } = {}) {
       if (result.ok) {
         setDeviceConnected(true);
         if (result.sync?.status === 'written') {
-          toast.success('Google Health connected and synced');
+          toast.success(storeName + ' connected and synced');
           queryClient.invalidateQueries({ queryKey: ['health-log-today', user.uid] });
         } else {
-          toast.success('Google Health connected — no health data yet');
+          toast.success(storeName + ' connected — no health data yet');
         }
       } else if (result.reason === 'denied') {
         toast('No access granted', {
-          description: 'You can allow individual metrics in Health Connect settings.',
+          description: 'You can allow individual metrics in ' + storeName + ' settings.',
         });
       } else if (result.reason === 'unavailable' || result.reason === 'unsupported') {
-        toast.error('Health Connect is not available', {
-          description: 'Install Health Connect from the Play Store, then try again.',
+        toast.error(storeName + ' is not available', {
+          description: isIosHealthSupported() ? 'Check access in Apple Health and try again.' : 'Install Health Connect from the Play Store, then try again.',
         });
       } else {
-        toast.error('Could not connect Health Connect');
+        toast.error('Could not connect ' + storeName);
       }
     } catch (error) {
       console.error('Health connect failed:', error);
-      toast.error('Could not connect Health Connect');
+      toast.error('Could not connect ' + storeName);
     } finally {
       setConnecting(false);
     }
@@ -519,8 +492,7 @@ export default function HealthHub({ embedded = false } = {}) {
   // the account must still be connected. The marker alone survives a
   // disconnect made on another device, which would otherwise leave the
   // Hub showing "Sync" for an account that is no longer connected.
-  const accountHealthConnected = Boolean(userData?.health_connected_at)
-    || Object.values(userData?.health_metrics || {}).some((state) => state === 'granted');
+  const accountHealthConnected = hasHealthConnection(userData);
   const healthConnected = Boolean(deviceConnected && accountHealthConnected);
   const lastSyncMs = readHealthLastSyncMs();
   const lastSyncLabel = lastSyncMs
@@ -557,7 +529,8 @@ export default function HealthHub({ embedded = false } = {}) {
   const overview = activeTab === 'overview' && (
     <>
       <ReadinessCard userId={user?.uid} onCheckin={() => setCheckinOpen(true)} />
-      <div data-tour="metrics" className="grid grid-cols-2 md:grid-cols-3 gap-3">
+      {isError && <p role="alert">Could not load health metrics. <button className="min-h-[44px] underline" onClick={() => refetch()}>Try again</button></p>}
+      {!isError && <div data-tour="metrics" className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {isLoading
           ? Array(7).fill(0).map((_,i) => <Skeleton key={i} className="h-36 rounded-2xl"/>)
           : metrics.map((m) => (
@@ -566,8 +539,8 @@ export default function HealthHub({ embedded = false } = {}) {
             </div>
           ))
         }
-      </div>
-      <XpPreviewCard preview={xpPreview} />
+      </div>}
+      {!isError && !isLoading && <XpPreviewCard preview={xpPreview} />}
       {isHealthSyncSupported() && (
         <GlassCard data-tour="sync-card" className="flex items-center gap-3 py-3">
           <Activity className="text-accent-ink h-4 w-4 shrink-0" />
@@ -577,7 +550,7 @@ export default function HealthHub({ embedded = false } = {}) {
             </p>
             <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
               {healthConnected
-                ? `Read-only and on this device. Steps, distance, heart rate, sleep and weight refresh automatically — ${lastSyncLabel.toLowerCase()}.`
+                ? `Read-only access. Permitted metrics sync to your account — ${lastSyncLabel.toLowerCase()}.`
                 : 'Access is granted per device. Allow health access on this phone and your metrics sync automatically from then on.'}
             </p>
           </div>
@@ -606,7 +579,7 @@ export default function HealthHub({ embedded = false } = {}) {
     </div>
   );
 
-  const logModal = (
+  const logModal = logModalOpen && (
     <HealthLogModal
       open={logModalOpen}
       onClose={() => setLogModalOpen(false)}
@@ -624,6 +597,7 @@ export default function HealthHub({ embedded = false } = {}) {
       onComplete={() => {
         setCheckinOpen(false);
         queryClient.invalidateQueries({ queryKey: ['checkin-readiness', user?.uid] });
+        queryClient.invalidateQueries({ queryKey: ['goal-context', user?.uid] });
       }}
     />
   );

@@ -67,7 +67,7 @@ const recentKey = (uid) => `xfit_recent_foods_${uid}`
 const loadRecent = (uid) => { try { return JSON.parse(localStorage.getItem(recentKey(uid)) || '[]') } catch { return [] } }
 const saveRecent = (uid, food) => {
   try {
-    const slim = clean({ id: food.id, name: food.name, label: food.label, brand: food.brand, source: food.source, per100: food.per100, servings: food.servings || [], ingredients: food.ingredients })
+    const slim = clean({ id: food.id, name: food.name, label: food.label, brand: food.brand, source: food.source, servingGrams: food.servingGrams, per100: food.per100, servings: food.servings || [], ingredients: food.ingredients })
     const next = [slim, ...loadRecent(uid).filter((f) => f.id !== food.id)].slice(0, 15)
     localStorage.setItem(recentKey(uid), JSON.stringify(next))
   } catch { /* storage unavailable */ }
@@ -196,29 +196,18 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     if (!engine || !text.trim()) return null
     const found = engine.search(text)
     return {
-      curated: found.curated.map((food) => applyFoodCorrection(food, corrections)),
-      usda: found.usda.map((food) => applyFoodCorrection(food, corrections)),
+      curated: found.curated.map((food) => ({ ...applyFoodCorrection(food, corrections), recentBase: food })),
+      usda: found.usda.map((food) => ({ ...applyFoodCorrection(food, corrections), recentBase: food })),
     }
   }, [engine, text, corrections])
   const mealSuggestion = useMemo(() => {
     if (!engine || !text.trim()) return null
-    const parsed = engine.parseMealQuery(text)
-    if (!parsed) return null
-    return { ...parsed, items: parsed.items.map((item) => ({ ...item, food: applyFoodCorrection(item.food, corrections) })) }
+    return engine.parseMealQuery(text, food => applyFoodCorrection(food, corrections))
   }, [engine, text, corrections])
   const myMatches = useMemo(() => {
     const q = text.trim().toLowerCase()
     return q ? myFoods.filter((f) => f.name.toLowerCase().includes(q)) : myFoods.slice(0, 6)
   }, [myFoods, text])
-  useEffect(() => {
-    if (!open) return undefined
-    const onKey = event => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
   const recent = useMemo(() => {
     if (!open || !userId) return []
     return loadRecent(userId).map((food) => ({ ...applyFoodCorrection(food, corrections), recentBase: food }))
@@ -280,7 +269,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     })
   }
 
-  const canCorrect = selectedBase && ['usda', 'online'].includes(selectedBase.source)
+  const canCorrect = selectedBase && ['usda', 'online', 'curated'].includes(selectedBase.source)
 
   const startCorrection = () => {
     const base = selectedBase || selected
@@ -356,7 +345,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     setOnlineBusy(true)
     try {
       const found = await searchPackaged(text)
-      setOnline(found.map((food) => applyFoodCorrection(food, corrections)))
+      setOnline(found.map((food) => ({ ...applyFoodCorrection(food, corrections), recentBase: food })))
     } catch { toast.error("Couldn't reach the packaged-food database"); setOnline(null) } finally { setOnlineBusy(false) }
   }
 

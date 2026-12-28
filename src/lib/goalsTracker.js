@@ -179,7 +179,7 @@ export function evaluateGoal(item, ctx) {
     let auto = false
     switch (rule) {
       case 'meal_log':
-        auto = !!ctx.mealLogged
+        auto = !!ctx.mealLogged || !!ctx.hasMeal
         break
       case 'split':
         auto = !!ctx.hasSplit
@@ -215,8 +215,7 @@ export function evaluateGoal(item, ctx) {
       break
     case 'checkin':
       // A check-in goal follows the saved daily check-in, not a workout log.
-      // Milestone/first check-in goals can complete from any recorded check-in.
-      auto = !!ctx.checkinToday || !!ctx.hasCheckin
+      auto = !!ctx.checkinToday
       break
     case 'streak':
       auto = (ctx.streak || 0) >= targetNumber(item.text, 1)
@@ -281,6 +280,7 @@ const DISTANCE_GOAL = /\b(\d+(?:\.\d+)?\s*(k|km|mi|mile|miles|metres?|meters?)\b
 
 export function inferCadence(text, rule = inferRule(text)) {
   const t = (text || '').toLowerCase()
+  if (rule === 'split' && FIRST_TIME_MILESTONE.test(t)) return 'milestone'
   if (WEEKLY_WORDS.test(t)) return 'weekly'
   if (DAILY_WORDS.test(t)) return 'daily'
   // No auto rule: treat as a one-off milestone (manual on/off) unless it
@@ -359,6 +359,7 @@ export function computeContext(logs = [], now = new Date(), extra = {}) {
     sleepGoal: Math.max(1, number(extra.sleepGoal, 8)),
     nutritionOnTrack: !!extra.nutritionOnTrack,
     mealLogged: !!extra.mealLogged,
+    hasMeal: !!extra.hasMeal || !!extra.mealLogged,
     hasSplit: !!extra.hasSplit,
     hasAIWorkout: !!extra.hasAIWorkout,
   }
@@ -380,9 +381,12 @@ export function computeProgress(items = [], ctx = {}) {
 
 // ---- persistence -----------------------------------------------------------
 
-export function loadLocal() {
+// Never seed a signed-in account from another person's device cache.
+const scopedKey = (key, uid) => uid ? key + ':' + uid : key
+
+export function loadLocal(uid) {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const raw = window.localStorage.getItem(scopedKey(STORAGE_KEY, uid))
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed : []
@@ -391,9 +395,9 @@ export function loadLocal() {
   }
 }
 
-export function saveLocal(items) {
+export function saveLocal(items, uid) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.isArray(items) ? items : []))
+    window.localStorage.setItem(scopedKey(STORAGE_KEY, uid), JSON.stringify(Array.isArray(items) ? items : []))
   } catch {
     /* no-op in Node or when storage is blocked */
   }
@@ -409,11 +413,11 @@ export function broadcast() {
 
 // ---- firestore-backed persistence (dynamic imports only) -------------------
 
-function seededStarterFlag() {
-  try { return window.localStorage.getItem(STARTER_SEEDED_KEY) === '1' } catch { return false }
+function seededStarterFlag(uid) {
+  try { return window.localStorage.getItem(scopedKey(STARTER_SEEDED_KEY, uid)) === '1' } catch { return false }
 }
-function markStarterSeeded() {
-  try { window.localStorage.setItem(STARTER_SEEDED_KEY, '1') } catch { /* no-op */ }
+function markStarterSeeded(uid) {
+  try { window.localStorage.setItem(scopedKey(STARTER_SEEDED_KEY, uid), '1') } catch { /* no-op */ }
 }
 
 export function starterGoals() {
@@ -426,19 +430,17 @@ export function starterGoals() {
   }))
 }
 
-export function maybeSeedStarterGoals(items) {
+export function maybeSeedStarterGoals(items, uid) {
   const list = Array.isArray(items) ? items : []
-  if (list.length > 0 || seededStarterFlag()) return list
-  markStarterSeeded()
-  return starterGoals()
+  if (list.length > 0 || seededStarterFlag(uid)) return list
+  const starters = starterGoals()
+  saveLocal(starters, uid)
+  markStarterSeeded(uid)
+  return starters
 }
 
 export async function loadGoals(uid) {
-  if (!uid) {
-    const local = maybeSeedStarterGoals(loadLocal())
-    if (local !== loadLocal()) saveLocal(local)
-    return local
-  }
+  if (!uid) return maybeSeedStarterGoals(loadLocal())
   try {
     const [{ doc, getDoc }, { db }] = await Promise.all([
       import('firebase/firestore/lite'),
@@ -446,9 +448,8 @@ export async function loadGoals(uid) {
     ])
     const snap = await getDoc(doc(db, 'users', uid, 'goals', 'checklist'))
     if (!snap.exists()) {
-      const seeded = maybeSeedStarterGoals(loadLocal())
+      const seeded = maybeSeedStarterGoals(loadLocal(uid), uid)
       if (seeded.length > 0) {
-        saveLocal(seeded)
         // Persist seeded starter goals for signed-in users so they survive reinstalls.
         try {
           const { setDoc } = await import('firebase/firestore/lite')
@@ -459,24 +460,18 @@ export async function loadGoals(uid) {
     }
     const data = snap.data()
     const goals = Array.isArray(data?.items) ? data.items : []
-    const next = goals.length === 0 ? maybeSeedStarterGoals(goals) : goals
-    if (goals.length === 0 && next.length > 0) {
-      try {
-        const { setDoc } = await import('firebase/firestore/lite')
-        await setDoc(doc(db, 'users', uid, 'goals', 'checklist'), { items: next, updatedAt: Date.now() }, { merge: true })
-      } catch { /* no-op */ }
-    }
-    saveLocal(next)
-    if (next.length > 0) markStarterSeeded()
-    return next
+    // An existing empty checklist means the owner removed every goal.
+    saveLocal(goals, uid)
+    markStarterSeeded(uid)
+    return goals
   } catch {
-    return maybeSeedStarterGoals(loadLocal())
+    return maybeSeedStarterGoals(loadLocal(uid), uid)
   }
 }
 
 export async function saveGoals(uid, items) {
   const list = Array.isArray(items) ? items : []
-  saveLocal(list)
+  saveLocal(list, uid)
   try {
     if (uid) {
       const [{ doc, setDoc }, { db }] = await Promise.all([
@@ -486,13 +481,11 @@ export async function saveGoals(uid, items) {
       await setDoc(doc(db, 'users', uid, 'goals', 'checklist'), { items: list, updatedAt: Date.now() }, { merge: true })
     }
   } catch {
-    /* local copy already saved; sync can retry later */
-  } finally {
-    // Broadcast only after the (attempted) Firestore write so listeners that
-    // re-read the doc can't fetch the PRE-write snapshot and revert this save.
-    // Cross-tab listeners still update instantly via the 'storage' event.
-    broadcast()
+    // A reload would replace unsynced changes with the previous server copy.
+    return false
   }
+  broadcast()
+  return true
 }
 
 // ---- list mutations (each returns a fresh array and callers persist it) ----

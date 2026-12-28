@@ -1,3 +1,4 @@
+import { tourBlocked } from '@/lib/overlayStacking';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -94,7 +95,7 @@ export const PAGE_TOUR_STEPS = {
       selector: '[data-tour="sync-card"]',
       activate: ['[data-tour-tab="insights-health"]', '[data-tour-tab="overview"]'],
       title: 'It just syncs',
-      text: 'On Android, Health Connect refreshes automatically when you open the app. Connect once here and never think about it again.',
+      text: 'Connect Apple Health or Health Connect here. Permitted metrics refresh when you open the app.',
     },
     {
       selector: '[data-tour="nutrition-tab"]',
@@ -261,36 +262,33 @@ export function PageTour({ steps, onClose, onStepChange }) {
 
   // Pause the tour while another modal/sheet/drawer is open so it doesn't
   // fight with or sit behind the user's current task.
+  const host = useRef(null);
+  const blocked = useCallback(() => {
+    const step = steps[stepIndex];
+    const leaving = step?.path && step.path !== host.current?.path;
+    return tourBlocked(document, step?.selector, leaving ? host.current?.el : null);
+  }, [steps, stepIndex]);
+
   useEffect(() => {
-    const hasBlockingOverlay = () => {
-      if (typeof document === 'undefined') return false;
-      if (document.body.dataset.checkinOpen === 'true') return true;
-      const dialogs = [...document.querySelectorAll('[role="dialog"][data-state="open"], [role="dialog"][aria-modal="true"], [data-radix-dialog-content], [data-vaul-drawer]')];
-      return dialogs.some((el) => {
-        if (!(el instanceof HTMLElement)) return false;
-        if (el.closest('[aria-label^="Tour:"]')) return false;
-        if (el.getAttribute('aria-label')?.startsWith('Tour:')) return false;
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-        const rect = el.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
-      });
+    const sync = () => {
+      const paused = blocked();
+      if (paused) notFoundSince.current.delete(stepIndex);
+      setPausedForOverlay(paused);
     };
-    const sync = () => setPausedForOverlay(hasBlockingOverlay());
     sync();
     const obs = new MutationObserver(() => sync());
-    obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state', 'style', 'class', 'aria-modal', 'open'] });
+    obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state', 'style', 'class', 'aria-modal', 'open', 'data-checkin-open'] });
     window.addEventListener('focus', sync);
     return () => {
       obs.disconnect();
       window.removeEventListener('focus', sync);
     };
-  }, []);
+  }, [blocked, stepIndex]);
 
   const measure = useCallback(() => {
     const step = steps[stepIndex];
     if (!step) return;
-    if (failedSteps.current.has(stepIndex)) return;
+    if (failedSteps.current.has(stepIndex) || pausedForCheckin || blocked()) return;
 
     // Cross-page stops (step.path): navigate first; the 300ms poll
     // re-measures and spotlights the anchor once the page renders it.
@@ -310,6 +308,7 @@ export function PageTour({ steps, onClose, onStepChange }) {
 
     const found = findVisible(step.selector);
     if (found) {
+      host.current = { path: step.path, el: found.el.closest('[role="dialog"], [data-vaul-drawer]') };
       notFoundSince.current.delete(stepIndex);
       attemptsForStep.current.delete(stepIndex);
       clickedForStep.current.delete(stepIndex);
@@ -393,7 +392,7 @@ export function PageTour({ steps, onClose, onStepChange }) {
     // Already on last shown step, or nothing was ever shown.
     if (prevShown >= 0) return;
     onClose();
-  }, [stepIndex, steps, onClose, reduceMotion, nextCandidate, syncDots, rect, location.pathname, location.search, navigate]);
+  }, [blocked, pausedForCheckin, stepIndex, steps, onClose, reduceMotion, nextCandidate, syncDots, rect, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(measure);

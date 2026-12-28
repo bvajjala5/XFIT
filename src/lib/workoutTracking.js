@@ -12,6 +12,10 @@ export const DEFAULT_REST_SECONDS = 30
 export const DEFAULT_TRANSITION_SECONDS = 15
 export const SESSION_KEY = 'xfit_active_session_v1'
 
+export function workoutSessionKey(uid, workoutId, custom) {
+  return SESSION_KEY + ':' + JSON.stringify([uid, workoutId, !!custom])
+}
+
 const HOLD_NAME = /plank|hold|stretch|breath|savasana|pose|wall\s?sit|bridge|bird\s?dog|dead\s?bug/i
 
 const clampInt = (value, fallback, min, max) => {
@@ -89,6 +93,8 @@ function sessionSignature(exercises) {
 export function createSession(exercises) {
   const list = Array.isArray(exercises) ? exercises : []
   return {
+    // In-session mode and rest edits change the active signature, not the source routine.
+    originalSignature: signatureFor(list),
     signature: signatureFor(list),
     savedAt: null,
     exercises: list.map((raw, index) => {
@@ -252,8 +258,9 @@ export function restoreSession(exercises, key = SESSION_KEY) {
     const raw = localStorage.getItem(key)
     if (!raw) return null
     const saved = JSON.parse(raw)
-    if (saved?.signature !== signatureFor(exercises)) return null
+    if ((saved?.originalSignature ?? saved?.signature) !== signatureFor(exercises)) return null
     if (!Array.isArray(saved.exercises) || saved.exercises.length !== exercises.length) return null
+    if (!saved.exercises.every(ex => Array.isArray(ex?.sets) && ex.sets.length === ex.setCount)) return null
     return saved
   } catch {
     return null

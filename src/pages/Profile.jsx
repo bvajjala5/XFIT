@@ -217,9 +217,14 @@ export default function Profile() {
 
   const handleSave = async () => {
     setSaving(true);
-    await updateUserData(form);
-    setSaving(false);
-    setEditing(false);
+    try {
+      await updateUserData(form);
+      setEditing(false);
+    } catch {
+      toast.error('Could not save your profile. Check your connection and try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSignOut = async () => {
@@ -228,7 +233,11 @@ export default function Profile() {
   };
 
   const handleDeleteAccount = async () => {
-    if (!user) return;
+    const account = auth.currentUser;
+    if (!account || account.uid !== user?.uid) {
+      toast.error('Sign in again before deleting your account.');
+      return;
+    }
     if (isPasswordAccount && !deletePassword) {
       toast.error('Enter your password to delete your account.');
       return;
@@ -243,7 +252,7 @@ export default function Profile() {
       try {
         const email = user.email || auth.currentUser?.email || '';
         await reauthenticateWithCredential(
-          auth.currentUser,
+          account,
           EmailAuthProvider.credential(email, deletePassword),
         );
         setDeletePassword('');
@@ -262,9 +271,7 @@ export default function Profile() {
       }
     } else if (!isNativeApp()) {
       try {
-        if (auth.currentUser) {
-          await reauthenticateWithPopup(auth.currentUser, googleProvider);
-        }
+        await reauthenticateWithPopup(account, googleProvider);
       } catch (reauthError) {
         const code = reauthError?.code || '';
         if (code === 'auth/popup-blocked') {
@@ -277,9 +284,15 @@ export default function Profile() {
           toast('Account not deleted', { description: 'Google sign-in was cancelled, so nothing was changed.' });
           return;
         }
-        // Unsupported environments fall through to the normal delete attempt.
-        console.warn('Reauthentication before deletion was skipped:', code || reauthError);
+        setDeletingAccount(false);
+        toast.error('Could not verify your Google account. Account not deleted.');
+        return;
       }
+    }
+    if (auth.currentUser !== account) {
+      setDeletingAccount(false);
+      toast.error('Your sign-in changed. Account not deleted.');
+      return;
     }
     try {
       for (const c of USER_DATA_COLLECTIONS) {
@@ -321,7 +334,7 @@ export default function Profile() {
       await clearAppCaches();
       clearUserLocalData();
       queryClientInstance.clear();
-      await deleteUser(auth.currentUser);
+      await deleteUser(account);
       toast.success('Your account was deleted.');
       navigate('/', { replace: true });
     } catch(e) {
@@ -891,7 +904,7 @@ export default function Profile() {
                 </button>
                 <p className="text-[10px] leading-relaxed text-muted-foreground">90-day readiness, workouts and patterns in one CSV file.{plan?.plan !== 'pro' ? ' Uttar Pro feature.' : ''}</p>
                 <div className="border-t border-border/30" />
-                <p className="text-[10px] leading-relaxed text-muted-foreground">On Android, Google Health (Health Connect) sync is available in the Android app; on iPhone, Apple Health sync is available in the iOS app. The web app can&rsquo;t read health data. Sync stays opt-in, read-only and on-device, asks for permission explicitly, and is never read silently in the background.</p>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">On Android, Google Health (Health Connect) sync is available in the Android app; on iPhone, Apple Health sync is available in the iOS app. The web app cannot access your device’s health store. If you connect, the app reads permitted metrics when you open it or sync manually and saves them to your account. It cannot write to your health store.</p>
               </div>
             )}
           </GlassCard>

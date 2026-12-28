@@ -245,3 +245,30 @@ test('groups and challenges: member-readable, server-write-only', async () => {
   await assertFails(adb.doc('challenges/c2').set({ groupId: 'g1', memberUids: [aliceUid] }));
   await assertFails(adb.doc('groupCodes/ABCD2345').get());
 });
+
+test('meal batch creates an enumerable day and private entries together', async () => {
+  const { alice, bob } = contexts();
+  const db = alice.firestore();
+  const day = db.doc('users/alice/foodLogs/2026-01-01');
+  const entry = day.collection('entries').doc('breakfast');
+  const batch = db.batch();
+  batch.set(day, { date: day.id }, { merge: true });
+  batch.set(entry, { name: 'Toast' });
+  await assertSucceeds(batch.commit());
+  assert.equal((await day.parent.get()).size, 1);
+  assert.equal((await day.collection('entries').get()).size, 1);
+  await assertFails(bob.firestore().doc(day.path).get());
+  await assertFails(bob.firestore().doc(entry.path).get());
+});
+
+test('replacing a manual field clears the nested flag without disturbing other sources', async () => {
+  const { default: firebase } = await import('firebase/compat/app');
+  await import('firebase/compat/firestore');
+  const ref = contexts().alice.firestore().doc('users/alice/healthLogs/2026-01-01');
+  await ref.set({ steps: 100, sleep: 7, sources: { steps: 'manual', sleep: 'manual' } });
+  await ref.set({ sources: { sleep: 'manual' } }, { merge: true });
+  assert.equal((await ref.get()).data().sources.steps, 'manual');
+  const remove = firebase.firestore.FieldValue.delete();
+  await ref.set({ steps: remove, sources: { steps: remove } }, { merge: true });
+  assert.deepEqual((await ref.get()).data(), { sleep: 7, sources: { sleep: 'manual' } });
+});

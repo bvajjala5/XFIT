@@ -9,12 +9,49 @@
 
 import {
   HEALTH_CONNECT_SOURCE,
+  MANUAL_SOURCE,
   HEALTH_SYNC_THROTTLE_MS,
   isManualField,
   syncableMetrics,
   toStorageValue,
 } from './healthMetrics.js';
 const DATE_KEY_FORMATTER = new Intl.DateTimeFormat('en-CA');
+
+// Fields the health sync may write. Editing one by hand marks it manual for
+// the rest of the day, so the next sync leaves it alone.
+const MANUAL_TRACKED_FIELDS = [
+  'steps',
+  'distance_km',
+  'calories_burned',
+  'heart_rate_current',
+  'heart_rate_resting',
+  'heart_rate_max',
+  'sleep_duration_hours',
+  'spo2',
+];
+
+export function manualHealthPatch(edits, date) {
+  const changes = Object.entries(edits).filter(([, value]) => value != null);
+  if (!changes.length) return null;
+  const patch = { ...Object.fromEntries(changes), date };
+  for (const [field] of changes) {
+    if (!MANUAL_TRACKED_FIELDS.includes(field)) continue;
+    patch.sources ??= {};
+    patch.sources[field] = MANUAL_SOURCE;
+  }
+  return patch;
+}
+
+export function displayWeight(log, unit) {
+  if (!log.unit || log.unit === unit) return log;
+  const value = log.unit === 'kg' ? log.value / 0.45359237 : log.value * 0.45359237;
+  return { ...log, value: Math.round(value * 10) / 10, unit };
+}
+
+export function hasHealthConnection(profile) {
+  return Boolean(profile?.health_connected_at) ||
+    Object.values(profile?.health_metrics || {}).some(state => state === 'granted');
+}
 
 /** Local calendar date as yyyy-mm-dd, matching the rest of the app. */
 export function localDateKey(date = new Date()) {
@@ -229,6 +266,7 @@ export const HEALTH_STATUS_COPY = Object.freeze({
  * @param {(updates) => Promise<void>} [options.updateUser]
  */
 export async function syncHealth({
+  platform = 'android',
   now = new Date(),
   reason = 'manual',
   lastSyncAtMs = null,
@@ -328,7 +366,7 @@ export async function syncHealth({
   if (typeof updateUser === 'function') {
     await updateUser({
       health_last_sync_at: new Date(now),
-      health_sync_platform: 'android',
+      health_sync_platform: platform,
     });
   }
 

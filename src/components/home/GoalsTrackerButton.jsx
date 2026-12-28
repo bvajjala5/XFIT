@@ -45,7 +45,7 @@ const LEVEL_STYLES = {
 function goalHint(item, rule) {
   if (!rule) return 'On/off milestone — tap to check it off when done'
   const cadence = inferCadence(item.text, rule)
-  if (cadence === 'milestone') return 'On/off milestone — tap to check it off when done'
+  if (cadence === 'milestone') return RULE_HINTS[rule]?.hint || 'On/off milestone — tap to check it off when done'
   const period = cadence === 'daily' ? 'today' : 'this week'
   const base = RULE_HINTS[rule]?.hint || 'Auto-tracked from your activity'
   // Make activity hints match the actual evaluation window.
@@ -112,23 +112,20 @@ export default function GoalsTrackerButton({ logs }) {
   const { data: daily = {}, refetch: refetchDaily } = useQuery({
     queryKey: ['goal-context', uid, todayStr],
     queryFn: async () => {
-      const [checkinSnap, healthSnap, mealSnap, scheduleSnap, aiWorkoutSnap] = await Promise.all([
+      const [checkinSnap, healthSnap, mealSnap, scheduleSnap, aiWorkoutSnap, pastCheckins, mealDays] = await Promise.all([
         getDoc(doc(db, 'users', uid, 'checkins', todayStr)),
         getDoc(doc(db, 'users', uid, 'healthLogs', todayStr)),
         getDocs(query(collection(db, 'users', uid, 'foodLogs', todayStr, 'entries'), limit(1))).catch(() => null),
         getDocs(query(collection(db, 'users', uid, 'schedule'), limit(8))).catch(() => null),
         getDocs(query(collection(db, 'users', uid, 'customWorkouts'), where('source', '==', 'uttar_ai'), limit(1))).catch(() => null),
+        getDocs(query(collection(db, 'users', uid, 'checkins'), limit(1))).catch(() => null),
+        getDocs(query(collection(db, 'users', uid, 'foodLogs'), limit(1))).catch(() => null),
       ])
       const checkin = checkinSnap.exists() ? checkinSnap.data() : {}
       const health = healthSnap.exists() ? healthSnap.data() : {}
-      let checkinToday = checkinSnap.exists()
-      if (!checkinToday) {
-        try { checkinToday = localStorage.getItem('xfit_checkin_date') === todayStr } catch { /* private mode */ }
-      }
-      let hasCheckin = checkinToday
-      if (!hasCheckin) {
-        try { hasCheckin = !!localStorage.getItem('xfit_last_checkin') } catch { /* private mode */ }
-      }
+      // Skip/dismiss also stamp xfit_checkin_date. Only saved documents count.
+      const checkinToday = checkinSnap.exists()
+      const hasCheckin = checkinToday || !!pastCheckins?.size
       const read = (key, fallback) => {
         try {
           const value = Number(localStorage.getItem(key))
@@ -136,11 +133,11 @@ export default function GoalsTrackerButton({ logs }) {
         } catch { return fallback }
       }
       const sleepHours = checkin.sleepHours != null ? Number(checkin.sleepHours) : Number(health.sleep_duration_hours)
-      let mealLogged = !!(mealSnap && !mealSnap.empty)
-      if (!mealLogged) { try { mealLogged = localStorage.getItem('xfit_meal_logged') === '1' } catch { /* private mode */ } }
+      const mealLogged = !!mealSnap?.size
+      const hasMeal = mealLogged || !!mealDays?.size
       const hasSplit = !!(scheduleSnap && scheduleSnap.docs.some((d) => {
         const data = d.data() || {}
-        return !data.is_rest_day && !!(data.workout_id || data.workout_title)
+        return !data.is_rest_day && data.workout_id !== 'locked-in' && !!(data.workout_id || data.workout_title)
       }))
       const hasAIWorkout = !!(aiWorkoutSnap && !aiWorkoutSnap.empty)
       return {
@@ -151,6 +148,7 @@ export default function GoalsTrackerButton({ logs }) {
         sleepHours: Number.isFinite(sleepHours) ? sleepHours : 0,
         nutritionOnTrack: checkin.nutritionOnTrack === 'yes',
         mealLogged,
+        hasMeal,
         hasSplit,
         hasAIWorkout,
       }
@@ -169,6 +167,7 @@ export default function GoalsTrackerButton({ logs }) {
     sleepGoal: readGoalNumber('xfit_sleep_goal', 8),
     nutritionOnTrack: daily.nutritionOnTrack,
     mealLogged: daily.mealLogged,
+    hasMeal: daily.hasMeal,
     hasSplit: daily.hasSplit,
     hasAIWorkout: daily.hasAIWorkout,
   }), [logs, daily])
@@ -218,8 +217,9 @@ export default function GoalsTrackerButton({ logs }) {
     setItems(next)
     setSaving(true)
     try {
-      await saveGoals(uid, next)
-      if (okMsg) toast.success(okMsg)
+      const synced = await saveGoals(uid, next)
+      if (!synced) toast.error('Could not sync goals. Check your connection and try again before leaving.')
+      else if (okMsg) toast.success(okMsg)
     } catch {
       toast.error('Could not save goals')
     } finally {

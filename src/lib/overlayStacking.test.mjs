@@ -1,3 +1,4 @@
+import { tourBlocked } from './overlayStacking.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -29,4 +30,27 @@ test('confirmation dialogs and dropdowns stack above the profile sheet', () => {
     select > sheet,
     `select (z-${select}) must stack above ProfileSheet (z-${sheet})`,
   )
+})
+
+test('tour can use its host sheet, pauses for other overlays and resumes after closure', () => {
+  const sheet = {
+    dataset: {}, closest: () => null, querySelector: sel => sel === '#anchor',
+    getBoundingClientRect: () => ({ width: 100, height: 100 }),
+  }
+  const alert = { ...sheet, dataset: {}, querySelector: () => null }
+  const dialogs = [sheet]
+  const doc = {
+    body: { dataset: {} }, querySelectorAll: () => dialogs,
+    defaultView: { getComputedStyle: () => ({ display: 'block' }) },
+  }
+  assert.equal(tourBlocked(doc, '#anchor'), false)
+  assert.equal(tourBlocked(doc, '#next'), true)
+  assert.equal(tourBlocked(doc, '#next', sheet), false)
+  dialogs.push(alert)
+  assert.equal(tourBlocked(doc, '#anchor'), true)
+  assert.equal(tourBlocked(doc, '#next', sheet), true)
+  alert.dataset.state = 'closed'
+  assert.equal(tourBlocked(doc, '#anchor'), false)
+  doc.body.dataset.checkinOpen = 'true'
+  assert.equal(tourBlocked(doc, '#anchor'), true)
 })

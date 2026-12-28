@@ -6,6 +6,7 @@ import { formatDistance, formatPace, normalizeDistanceUnit, paceLabel, splitLabe
 import { Play, Pause, Square, Navigation, Footprints, Flame } from 'lucide-react'
 import { track } from '@/lib/usageAnalytics'
 import { VITAL_DEMOS } from '@/lib/vitalDemos'
+import { activeSeconds, trackFix, paceFromWindow, splitTimes } from '@/lib/runTracking'
 import 'leaflet/dist/leaflet.css'
 
 const RUN_DEMO = VITAL_DEMOS.find((d) => String(d.name || '').toLowerCase() === 'run') || null
@@ -19,17 +20,6 @@ function MapFollower({ position }) {
   return null
 }
 
-// Haversine distance in meters
-function haversine(a, b) {
-  const R = 6371000
-  const dLat = ((b[0] - a[0]) * Math.PI) / 180
-  const dLon = ((b[1] - a[1]) * Math.PI) / 180
-  const lat1 = (a[0] * Math.PI) / 180
-  const lat2 = (b[0] * Math.PI) / 180
-  const x = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x))
-}
-
 // Color path by pace (min/km). Keep ranges generous so walking/jogging reads clearly.
 function getPaceColor(pace) {
   if (!pace || !Number.isFinite(pace)) return '#94a3b8' // unknown - gray
@@ -37,25 +27,6 @@ function getPaceColor(pace) {
   if (pace > 7) return '#fb923c'  // moderate - orange
   if (pace > 5.5) return '#4ade80' // good - green
   return '#60a5fa'                // fast - blue
-}
-
-function paceFromWindow(points, windowMs = 20000) {
-  if (!Array.isArray(points) || points.length < 2) return 0
-  const end = points[points.length - 1]
-  let start = points[0]
-  for (let i = points.length - 2; i >= 0; i--) {
-    start = points[i]
-    if ((end.timestamp - start.timestamp) >= windowMs) break
-  }
-  const dt = (end.timestamp - start.timestamp) / 1000
-  if (dt < 5) return 0
-  let meters = 0
-  const startIdx = Math.max(0, points.indexOf(start))
-  for (let i = startIdx + 1; i < points.length; i++) {
-    meters += haversine(points[i - 1].pos, points[i].pos)
-  }
-  if (meters < 5) return 0
-  return (dt / 60) / (meters / 1000) // min/km
 }
 
 export default function RunTracker({ onComplete, onStatusChange, fullScreen = false, unit = 'miles' }) {
@@ -74,8 +45,8 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   const [gpsAccuracy, setGpsAccuracy] = useState(null)
   const [currentPace, setCurrentPace] = useState(0) // min/km
 
-  const watchIdRef = useRef(null)
-  const timerRef = useRef(null)
+  const activeMsRef = useRef(0)
+  const sinceRef = useRef(null)
   const stepCountRef = useRef(0)
   const lastStepTimeRef = useRef(0)
   const splitDistRef = useRef(0)
@@ -124,23 +95,29 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
 
   // Timer
   useEffect(() => {
-    if (status === 'running') {
-      timerRef.current = setInterval(() => {
-        elapsedRef.current += 1
-        setElapsed(elapsedRef.current)
-      }, 1000)
-    } else {
-      clearInterval(timerRef.current)
+    if (status !== 'running') return
+    sinceRef.current = Date.now()
+    const tick = () => {
+      elapsedRef.current = activeSeconds(activeMsRef.current, sinceRef.current, Date.now())
+      setElapsed(elapsedRef.current)
+      if (Date.now() - positionsRef.current.at(-1)?.timestamp > 20000) setCurrentPace(0)
     }
-    return () => clearInterval(timerRef.current)
+    const timer = setInterval(tick, 1000)
+    return () => {
+      clearInterval(timer)
+      if (sinceRef.current != null) activeMsRef.current += Date.now() - sinceRef.current
+      sinceRef.current = null
+    }
   }, [status])
 
-  // GPS tracking
   useEffect(() => {
+    let cancelled = false
+    let segmentStart = true
     if (status === 'running') {
       if (!navigator.geolocation) return
-      watchIdRef.current = navigator.geolocation.watchPosition(
+      const watchId = navigator.geolocation.watchPosition(
         (pos) => {
+          if (cancelled || sinceRef.current == null) return
           const accuracy = Number(pos?.coords?.accuracy)
           if (Number.isFinite(accuracy)) setGpsAccuracy(accuracy)
           // Skip very inaccurate fixes; they create fake distance jumps.
@@ -149,25 +126,11 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
             return
           }
           setGpsError(null)
-          const newPt = [pos.coords.latitude, pos.coords.longitude]
-          const previous = positionsRef.current[positionsRef.current.length - 1]
-
-          if (!previous) {
-            const firstPoint = { pos: newPt, pace: 0, timestamp: pos.timestamp }
-            positionsRef.current = [firstPoint]
-            setPositions(positionsRef.current)
-            setCurrentPos(newPt)
-            return
-          }
-
-          const d = haversine(previous.pos, newPt)
-          const dtSec = Math.max(0.5, (pos.timestamp - (previous.timestamp || pos.timestamp)) / 1000)
-          if (d < 2) return // ignore tiny jitter
-          const speedMps = d / dtSec
-          // Ignore impossible jumps from GPS glitches.
-          if (d > 80 && speedMps > 12) return
-          if (speedMps > 18) return
-
+          const previous = positionsRef.current.at(-1)
+          const point = trackFix(previous, pos, segmentStart, activeSeconds(activeMsRef.current, sinceRef.current, Date.now()))
+          if (!point) return
+          segmentStart = false
+          const d = point.meters
           const newDist = distanceRef.current + d
           distanceRef.current = newDist
           const newCalories = Math.round((newDist / 1000) * 62) // rough running estimate
@@ -176,51 +139,45 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           setCalories(newCalories)
 
           // Splits, measured in the user's preferred distance unit.
-          const totalSplitDistance = splitDistRef.current + d
-          if (totalSplitDistance >= splitDist) {
-            splitDistRef.current = totalSplitDistance - splitDist
-            setSplits((sp) => {
-              const index = sp.length + 1
-              return [...sp, { index, meters: splitDist, label: splitLabel(index, distanceUnit), time: elapsedRef.current }]
-            })
-          } else {
-            splitDistRef.current = totalSplitDistance
+          const { times, remaining } = splitTimes(splitDistRef.current, d, splitDist, previous?.elapsed, point.elapsed)
+          splitDistRef.current = remaining
+          if (times.length) {
+            setSplits((sp) => [...sp, ...times.map((time, offset) => {
+              const index = sp.length + offset + 1
+              return { index, meters: splitDist, label: splitLabel(index, distanceUnit), time }
+            })])
           }
 
-          const segPace = (dtSec / 60) / (d / 1000) // min/km
-          const point = { pos: newPt, pace: Number.isFinite(segPace) ? segPace : 0, timestamp: pos.timestamp }
           const next = [...positionsRef.current, point]
           positionsRef.current = next
           setPositions(next)
-          setCurrentPos(newPt)
+          setCurrentPos(point.pos)
           setCurrentPace(paceFromWindow(next))
         },
         (err) => {
-          console.warn('GPS error', err)
+          if (cancelled) return
+          setCurrentPace(0)
           setGpsError(err?.code === 1
             ? 'Location permission denied — enable location access to track distance.'
             : 'Waiting for a GPS signal — distance may be inaccurate.')
         },
         { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
       )
-    } else {
-      if (watchIdRef.current) {
-        navigator.geolocation.clearWatch(watchIdRef.current)
-        watchIdRef.current = null
+      return () => {
+        cancelled = true
+        navigator.geolocation.clearWatch(watchId)
       }
-    }
-    return () => {
-      if (watchIdRef.current) navigator.geolocation.clearWatch(watchIdRef.current)
     }
   }, [status, distanceUnit, splitDist])
 
   // Wake Lock
   useEffect(() => {
     let lock = null
+    let released = false
     if (status === 'running' && 'wakeLock' in navigator) {
-      navigator.wakeLock.request('screen').then((l) => { lock = l }).catch(() => {})
+      navigator.wakeLock.request('screen').then((l) => { if (released) return l.release(); lock = l }).catch(() => {})
     }
-    return () => { if (lock) lock.release() }
+    return () => { released = true; if (lock) lock.release().catch(() => {}) }
   }, [status])
 
   function startRun() {
@@ -229,6 +186,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     positionsRef.current = []
     distanceRef.current = 0
     caloriesRef.current = 0
+    activeMsRef.current = 0
     elapsedRef.current = 0
     splitDistRef.current = 0
     stepCountRef.current = 0
@@ -250,6 +208,11 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   }
 
   function pauseRun() {
+    setCurrentPace(0)
+    if (sinceRef.current != null) activeMsRef.current += Date.now() - sinceRef.current
+    sinceRef.current = null
+    elapsedRef.current = activeSeconds(activeMsRef.current, null, Date.now())
+    setElapsed(elapsedRef.current)
     setStatus('paused')
   }
 
@@ -260,7 +223,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   function finishRun() {
     setStatus('done')
     const finalDistance = distanceRef.current
-    const finalElapsed = elapsedRef.current
+    const finalElapsed = activeSeconds(activeMsRef.current, sinceRef.current, Date.now())
     const summary = {
       distance: finalDistance,
       elapsed: finalElapsed,
@@ -271,13 +234,14 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
       splits,
       route: positionsRef.current.map((p) => p.pos),
       startTime: startTimeRef.current,
+      completedAt: new Date().toISOString(),
       avgPace: finalDistance > 0 && finalElapsed > 0 ? (finalElapsed / 60) / (finalDistance / 1000) : 0,
     }
     if (onComplete) onComplete(summary)
   }
 
   const pathSegments = positions.reduce((acc, pt, i) => {
-    if (i === 0) return acc
+    if (i === 0 || pt.segmentStart) return acc
     const prev = positions[i - 1]
     acc.push({ points: [prev.pos, pt.pos], color: getPaceColor(pt.pace) })
     return acc
@@ -399,10 +363,10 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
         {splits.length > 0 && (
           <div className="glass rounded-2xl p-3 space-y-1 max-h-32 overflow-y-auto">
             <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Splits</p>
-            {splits.map((sp) => (
+            {splits.map((sp, i) => (
               <div key={sp.index} className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{sp.label}</span>
-                <span className="font-mono font-semibold">{formatTime(sp.time)}</span>
+                <span className="font-mono font-semibold">{formatTime(sp.time - (splits[i - 1]?.time || 0))}</span>
               </div>
             ))}
           </div>

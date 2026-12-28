@@ -4,6 +4,7 @@ import {
   MODE_REPS, MODE_TIME, DEFAULT_REST_SECONDS, DEFAULT_TRANSITION_SECONDS, transitionSeconds,
   detectMode, targetFor, createSession, setExerciseMode, adjust,
   parseQuantity, recordSet, nextPosition, sessionProgress, flattenSets,
+  workoutSessionKey, persistSession, restoreSession,
   signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
 } from './workoutTracking.js'
 import { normalizeExercise } from './exerciseTiming.js'
@@ -194,4 +195,36 @@ test('changing mode keeps historical set metrics intact', () => {
   assert.equal(next.exercises[0].sets[0].mode, MODE_REPS)
   assert.equal(next.exercises[0].sets[0].actual, 5)
   assert.equal(next.exercises[0].sets[0].target, 5)
+})
+
+test('an interrupted session belongs to one user and workout, even for identical exercise lists', () => {
+  const previous = globalThis.localStorage
+  const store = new Map()
+  globalThis.localStorage = { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }
+  try {
+    const key = workoutSessionKey('alice', 'routine', false)
+    persistSession(recordSet(createSession(exercises), 0, 0, { actual: 5 }), key)
+    assert.equal(firstIncomplete(restoreSession(exercises, key)).setIndex, 1)
+    assert.equal(restoreSession(exercises, workoutSessionKey('bob', 'routine', false)), null)
+    assert.equal(restoreSession(exercises, workoutSessionKey('alice', 'other', false)), null)
+    assert.equal(restoreSession(exercises, workoutSessionKey('alice', 'routine', true)), null)
+    assert.equal(restoreSession(exercises.slice(1), key), null)
+    const edited = setExerciseMode(setRestSeconds(restoreSession(exercises, key), 0, 75), 1, MODE_REPS)
+    persistSession(edited, key)
+    const resumed = restoreSession(exercises, key)
+    assert.ok(resumed, 'in-session changes must not invalidate the original routine')
+    assert.equal(resumed.exercises[0].restSeconds, 75)
+    assert.equal(resumed.exercises[1].mode, MODE_REPS)
+    assert.equal(firstIncomplete(resumed).setIndex, 1)
+    assert.equal(restoreSession(exercises.map(ex => ({ ...ex, rest_seconds: 10 })), key), null)
+    const invalid = createSession(exercises)
+    invalid.exercises[0].sets = null
+    persistSession(invalid, key)
+    assert.equal(restoreSession(exercises, key), null)
+    persistSession(null, key)
+    assert.equal(store.size, 0)
+  } finally {
+    if (previous === undefined) delete globalThis.localStorage
+    else globalThis.localStorage = previous
+  }
 })

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
+import { toast } from 'sonner'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence, useReducedMotion, useDragControls } from 'framer-motion'
@@ -65,7 +66,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
   const [result, setResult] = useState(null)
   const contentRef = useRef(null)
   const goal = waterGoal()
-  const alreadyAnsweredToday = (() => { try { return localStorage.getItem('xfit_checkin_done_date') === localDateStr() } catch { return false } })()
+  const alreadyAnsweredToday = (() => { try { return localStorage.getItem('xfit_checkin_done_date:' + userId) === localDateStr() } catch { return false } })()
 
   // Prefill today's earlier answers when reopening to update, instead of
   // presenting blank defaults that hide what was already chosen.
@@ -152,15 +153,14 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
   const skipToday = () => {
     try {
       const today = localDateStr()
-      localStorage.setItem('xfit_checkin_date', today)
-      localStorage.setItem('xfit_last_checkin', today)
+      localStorage.setItem('xfit_checkin_date:' + userId, today)
     } catch {}
     track('checkin_skipped')
     onDismiss?.()
   }
 
   const save = async () => {
-    if (saving) return
+    if (saving || !userId) return
     setSaving(true)
     const today = localDateStr()
     const data = {
@@ -171,12 +171,16 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
     const score = checkinReadiness({ sleepHours: data.sleepHours, sleepFeel, energy, soreness, jointPain, stress })
     data.readiness = score
     try {
-      if (userId) await setDoc(doc(db, 'users', userId, 'checkins', today), data)
-    } catch (e) { console.error('Check-in save error:', e) }
+      await setDoc(doc(db, 'users', userId, 'checkins', today), data)
+    } catch {
+      setSaving(false)
+      toast.error('Check-in could not be saved. Check your connection and try again.')
+      return
+    }
     try {
-      localStorage.setItem('xfit_checkin_date', today)
+      localStorage.setItem('xfit_checkin_date:' + userId, today)
       localStorage.setItem('xfit_last_checkin', today)
-      localStorage.setItem('xfit_checkin_done_date', today)
+      localStorage.setItem('xfit_checkin_done_date:' + userId, today)
     } catch {}
     track('checkin_saved')
     const checkinData = {

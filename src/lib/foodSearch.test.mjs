@@ -12,9 +12,33 @@ const nm = (f) => f?.label || f?.name;
 
 test('database loaded', () => assert.ok(fs_.size > 8000));
 
-test('every curated id exists in the USDA data', () => {
-  const missing = CURATED.filter(([id]) => !fs_.byId.has(id)).map(([id, l]) => `${id} ${l}`);
+test('every USDA-backed curated id exists in the USDA data', () => {
+  const missing = CURATED.filter(Array.isArray).filter(([id]) => !fs_.byId.has(id)).map(([id, l]) => `${id} ${l}`);
   assert.deepEqual(missing, []);
+});
+
+test('direct foods preserve labels, aliases, nutrition and serving sizes', () => {
+  const direct = CURATED.filter((row) => !Array.isArray(row));
+  assert.ok(direct.length > 0);
+  for (const row of direct) {
+    const food = fs_.search(row.name, { curatedLimit: CURATED.length }).curated.find((f) => f.name === row.name);
+    assert.ok(food, row.name);
+    assert.deepEqual(food.per100, row.per100);
+    assert.deepEqual(food.servings, row.servings);
+  }
+  assert.equal(first('phulka').name, 'Roti / Chapati');
+  assert.equal(first('daal').name, 'Dal (cooked lentils)');
+  assert.equal(first('dahi').name, 'Curd / Dahi');
+  assert.equal(first('biryani').name, 'Chicken biryani');
+});
+
+test('counted foods use the listed serving and explicit units scale per unit', () => {
+  for (const [text, grams] of [['2 rotis', 80], ['1 chapati', 40], ['2 idlis', 78], ['1 dosa', 97],
+    ['1 bowl dal', 150], ['1 cup dal', 200], ['1 tbsp peanut butter', 16], ['2 tablespoons peanut butter', 32],
+    ['1 cup peanut butter', 258], ['100g paneer', 100], ['1 glass lassi', 250]]) {
+    assert.equal(fs_.parseMealQuery(text)?.items[0].grams, grams, text);
+  }
+  assert.equal(calcNutrition(first('roti').per100, 80).calories, 238);
 });
 
 test('THE BUG: "banana" returns the banana itself first, not banana cereal/oats', () => {
@@ -70,7 +94,7 @@ test('typed meal amounts become grams before food matching', () => {
   const m = fs_.parseMealQuery('2 eggs, toast, and coffee');
   assert.ok(m);
   assert.deepEqual(m.items.map((i) => i.food.label), ['Egg, hard-boiled', 'White bread', 'Black coffee']);
-  assert.ok(m.items[0].grams > defaultGrams(fs_.byId.get(1129)));
+  assert.equal(m.items[0].grams, 100);
   assert.ok(m.items.every((i) => i.grams > 0 && i.grams <= 3000));
   assert.deepEqual(splitAmount('200g chicken'), { text: 'chicken', count: 200, unit: 'g' });
   assert.deepEqual(splitAmount('2 slices toast'), { text: 'toast', count: 2, unit: 'slices' });
@@ -96,4 +120,11 @@ test('nutrition maths', () => {
 test('tokenizer', () => {
   assert.deepEqual(tokenize('Tomatoes, Berries & Peaches'), ['tomato', 'berry', 'peach']);
   assert.deepEqual(tokenize('chicken and rice', { query: true }), ['chicken', 'rice']);
+});
+
+test('meal counts use corrected portions while explicit gram amounts remain exact', () => {
+  const patch = food => ({ ...food, servingGrams: 55 });
+  assert.equal(fs_.parseMealQuery('2 rotis', patch).items[0].grams, 110);
+  assert.equal(fs_.parseMealQuery('60g roti', patch).items[0].grams, 60);
+  assert.equal(fs_.parseMealQuery('2 rotis').items[0].grams, 80);
 });

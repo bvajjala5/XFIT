@@ -43,7 +43,7 @@ export default function Run() {
   function requestExit() {
     // Idle has nothing to lose, so it closes instantly. A running or finished
     // run gets a confirmation because leaving discards unsaved progress.
-    if (!runActive && !summary) {
+    if (summary?.saved || (!runActive && !summary)) {
       leaveRun()
       return
     }
@@ -93,7 +93,8 @@ export default function Run() {
         {summary ? (
           <motion.div key="summary" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto overscroll-contain pt-[calc(1rem+var(--safe-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] bg-background/90 backdrop-blur-md md:pt-[calc(2rem+var(--safe-top))] md:pb-[calc(2rem+env(safe-area-inset-bottom))] md:pl-[calc(2rem+env(safe-area-inset-left))] md:pr-[calc(2rem+env(safe-area-inset-right))]">
             <div className="my-auto w-full max-w-md">
-              <RunSummary summary={summary} userId={user?.uid} unit={distanceUnit} onClose={handleClose} />
+              <RunSummary summary={summary} userId={user?.uid} unit={distanceUnit} onClose={handleClose}
+                onSaved={() => setSummary(current => current === summary ? { ...current, saved: true } : current)} />
             </div>
           </motion.div>
         ) : (

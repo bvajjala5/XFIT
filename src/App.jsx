@@ -13,6 +13,7 @@ import BrandLoader from '@/components/brand/BrandLoader'
 import { hasSessionHint } from '@/lib/session'
 import { needsEmailVerification } from '@/lib/emailAuth'
 import { isNativeApp } from '@/lib/platform'
+import { hasHealthConnection } from '@/lib/healthSync'
 import { maybeAutoSyncHealth } from '@/lib/healthSyncRunner'
 import { initNativeBackButton } from '@/lib/nativeApp'
 
@@ -87,19 +88,19 @@ function PublicHome() {
 }
 
 /**
- * Runs once per signed-in session: if this device is linked to Health
- * Connect and the last sync is stale, refresh today's metrics in the
- * background. No-ops everywhere else (web, iOS, unlinked devices).
+ * Refresh stale metrics only after the signed-in profile and this device
+ * both confirm an active health connection.
  */
 function HealthAutoSync() {
-  const { user, updateUserData } = useAuth()
+  const { user, userData, updateUserData } = useAuth()
   const startedFor = useRef(null)
   const uid = user?.uid
-  const gated = needsEmailVerification(user)
+  const gated = !uid || user?.isOfflineStub || needsEmailVerification(user) || userData?.id !== uid || !hasHealthConnection(userData)
   useEffect(() => {
-    if (gated || !uid || startedFor.current === uid) return
+    if (gated) { startedFor.current = null; return }
+    if (startedFor.current === uid) return
     startedFor.current = uid
-    void maybeAutoSyncHealth(uid, { updateUser: updateUserData })
+    void maybeAutoSyncHealth(uid, { updateUser: updateUserData }).catch(() => { startedFor.current = null })
   }, [uid, updateUserData, gated])
   return null
 }

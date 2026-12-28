@@ -33,10 +33,8 @@ export const MOVEMENTS = {
       const right = angleAt(point(lm, 12), point(lm, 14), point(lm, 16))
       // Taking the deeper of the two arms catches a side-on camera where one
       // arm is partly hidden; the average used to flatten the bend.
-      const value = Math.min(
-        Number.isFinite(left) ? left : 180,
-        Number.isFinite(right) ? right : 180,
-      )
+      const angles = [left, right].filter(Number.isFinite)
+      const value = angles.length ? Math.min(...angles) : null
       return {
         value,
         start: value <= 98, end: value >= 145,

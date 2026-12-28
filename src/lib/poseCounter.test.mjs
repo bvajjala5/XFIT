@@ -94,6 +94,17 @@ test('rapid frames are debounced so one rep cannot double-count', () => {
   assert.equal(state.count, 2)
 })
 
+test('missing elbow angles cannot finish an armed push-up', () => {
+  const down = makeLandmarks({
+    11: { x: 0, y: 0 }, 13: { x: 0, y: 1 }, 15: { x: 1, y: 1 },
+  })
+  const armed = updateRepCounter(initialCounter(), down, 'pushup', { now: 1000 })
+  assert.equal(armed.phase, 'armed')
+  const lost = updateRepCounter(armed, makeLandmarks(), 'pushup', { now: 1500 })
+  assert.equal(lost.count, 0)
+  assert.equal(lost.reliable, false)
+})
+
 test('bicep curls count in the opposite direction', () => {
   const straight = makeLandmarks({
     11: { x: 0.42, y: 0.35 }, 13: { x: 0.42, y: 0.55 }, 15: { x: 0.42, y: 0.75 },

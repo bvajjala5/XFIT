@@ -32,7 +32,7 @@ export default function Community() {
     }
   }, [shareToken]);
 
-  const { data: sharedWorkouts = [], isLoading } = useQuery({
+  const { data: sharedWorkouts = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['shared-workouts'],
     queryFn: async () => {
       const snap = await getDocs(
@@ -143,7 +143,13 @@ export default function Community() {
         </div>
       )}
 
-      {!isLoading && sharedWorkouts.length === 0 && (
+      {isError && (
+        <div role="alert" className="glass rounded-3xl p-4 text-center text-sm">
+          Could not load shared workouts. <button className="min-h-[44px] underline" onClick={() => refetch()}>Try again</button>
+        </div>
+      )}
+
+      {!isLoading && !isError && sharedWorkouts.length === 0 && (
         <div className="glass rounded-3xl p-8 text-center space-y-2">
           <Dumbbell className="w-8 h-8 text-muted-foreground mx-auto" />
           <p className="font-semibold text-sm">No workouts shared yet</p>

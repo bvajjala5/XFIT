@@ -20,8 +20,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/lib/AuthContext';
-import { HEALTH_METRICS, MANUAL_SOURCE, metricByKey, syncableMetrics } from '@/lib/healthMetrics';
-import { HEALTH_STATUS_COPY, localDateKey } from '@/lib/healthSync';
+import { HEALTH_METRICS, MANUAL_SOURCE, metricForField, syncableMetrics } from '@/lib/healthMetrics';
+import { HEALTH_STATUS_COPY, hasHealthConnection, localDateKey } from '@/lib/healthSync';
 import {
   HEALTH_CONNECT_STORE_URL,
   isHealthSyncSupported,
@@ -82,7 +82,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
   const setDeviceConnected = (connected) => setDeviceOverride({ uid: user?.uid, connected });
 
   // Manual entries for today that the next sync would otherwise leave alone.
-  // Each one gets a one-tap "Use Health Connect for this?" choice.
+  // Each one gets a one-tap "Use {storeName} for this?" choice.
   useEffect(() => {
     let cancelled = false;
     loadHealthLog(user?.uid || '', localDateKey())
@@ -98,8 +98,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
   const provider = iosHealth ? 'apple' : 'google';
 
   const metricStates = userData?.health_metrics || {};
-  const anyGranted = Object.values(metricStates).some((state) => state === 'granted');
-  const accountConnected = Boolean(userData?.health_connected_at) || anyGranted;
+  const accountConnected = hasHealthConnection(userData);
   const elsewhere = accountConnected && !deviceConnected;
   const connected = accountConnected && deviceConnected;
   const metrics = syncableMetrics();
@@ -107,7 +106,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
     .filter((metric) => (todayLog?.sources || {})[metric.field] === MANUAL_SOURCE)
     .map((metric) => metric);
   const replaceLabel = replaceConfirm
-    ? metricByKey(replaceConfirm.field)?.label
+    ? metricForField(replaceConfirm.field)?.label
     : null;
 
   const connect = async () => {
@@ -148,7 +147,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
       }
     } catch (error) {
       console.error('Health connect failed:', error);
-      toast.error('Could not connect Health Connect');
+      toast.error('Could not connect ' + storeName);
     } finally {
       setWorking(false);
     }
@@ -167,7 +166,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
       });
 
       if (result.status === 'written') {
-        track('health_sync_completed', { provider: 'google' });
+        track('health_sync_completed', { provider });
         toast.success('Health data synced');
       } else if (result.status === 'empty') {
         toast('Nothing new to sync');
@@ -399,11 +398,10 @@ export default function HealthConnectCard({ className = '' } = {}) {
       >
         <AlertDialogContent className="bg-card border-border">
           <AlertDialogHeader>
-            <AlertDialogTitle>Use Health Connect for this?</AlertDialogTitle>
+            <AlertDialogTitle>Use {storeName} for this?</AlertDialogTitle>
             <AlertDialogDescription>
-              {replaceLabel
-                ? `The Health Connect reading for ${replaceLabel} will replace your manual entry for today. The old value is removed, and the next sync writes the Health Connect value.`
-                : 'This metric will be replaced by its Health Connect reading on the next sync.'}
+              This removes today’s manual entry for {replaceLabel || 'this metric'}.
+              The next sync will use a reading from {storeName} if one is available.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -415,7 +413,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
               disabled={working}
               onClick={confirmReplace}
             >
-              Use Health Connect
+              Use {storeName}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -424,10 +422,11 @@ export default function HealthConnectCard({ className = '' } = {}) {
       <AlertDialog open={confirmDisconnect} onOpenChange={setConfirmDisconnect}>
         <AlertDialogContent className="bg-card border-border">
           <AlertDialogHeader>
-            <AlertDialogTitle>Disconnect Google Health?</AlertDialogTitle>
+            <AlertDialogTitle>Disconnect {brandName}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Uttar will stop reading Health Connect, revoke its access, and delete the health values it
+              Uttar will stop reading {storeName} and delete the health values it
               synced in the last 30 days. Anything you entered yourself stays.
+              {iosHealth ? ' To revoke permission, use Apple Health.' : ' You can review access in Health Connect.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

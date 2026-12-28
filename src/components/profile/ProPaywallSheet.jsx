@@ -138,7 +138,7 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
               {isPro ? (
                 <>You&rsquo;re on Pro until <span className="font-semibold text-foreground">{formatProEndsOn(proUntil)}</span> · {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left.</>
               ) : (
-                'Planned at $5/month — not purchasable yet, and no payment is taken in this build. The final price is shown in your local currency at checkout.'
+                'Planned at $5/month — not purchasable yet, and no payment is taken in this build. There is no checkout in this build.'
               )}
             </p>
           </div>
@@ -169,12 +169,12 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Price</span>
-              <span className="font-semibold">{isPro ? 'Gifted Pro' : '$5/month (planned)'}</span>
+              <span className="font-semibold">{isPro ? 'Pro active' : '$5/month (planned)'}</span>
             </div>
             {!isPro && (
               <div className="flex items-center justify-between gap-3">
                 <span className="shrink-0 text-muted-foreground">Billing</span>
-                <span className="text-right text-[13px] font-semibold leading-snug">Renews automatically until you cancel</span>
+                <span className="text-right text-[13px] font-semibold leading-snug">No charges or automatic renewals</span>
               </div>
             )}
             {isPro && (

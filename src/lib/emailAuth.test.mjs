@@ -4,6 +4,7 @@ import {
   emailAuthErrorMessage,
   needsEmailVerification,
   normalizeEmail,
+  reloadCurrentUser,
   validateEmail,
   validateNewPassword,
   verificationResendSeconds,
@@ -59,4 +60,17 @@ test('verificationResendSeconds reports the remaining cooldown', () => {
 test('emailAuthErrorMessage has verification-specific copy', () => {
   assert.match(emailAuthErrorMessage({ code: 'auth/too-many-requests' }, 'verify'), /Too many email requests/);
   assert.equal(emailAuthErrorMessage({}, 'verify'), "Couldn't send the verification email. Please try again.");
+});
+
+test('verification ignores stale reloads after sign-out or account switch', async () => {
+  const original = { uid: 'old', emailVerified: false };
+  const auth = { currentUser: original };
+  const reload = async (u) => { u.emailVerified = true; };
+  assert.equal(await reloadCurrentUser({ auth, reload }), original);
+  for (const next of [null, { uid: 'other' }]) {
+    auth.currentUser = original;
+    assert.equal(await reloadCurrentUser({ auth, reload: async () => { auth.currentUser = next; } }), null);
+  }
+  auth.currentUser = null;
+  assert.equal(await reloadCurrentUser({ auth, reload: () => assert.fail() }), null);
 });
