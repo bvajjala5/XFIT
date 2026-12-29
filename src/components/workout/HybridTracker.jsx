@@ -1,25 +1,11 @@
-import { Camera, Dumbbell, Mic, MicOff, Minus, Pause, Play, Plus, Timer, Zap } from 'lucide-react'
-import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking'
+import { Camera, Dumbbell, Mic, Minus, Pause, Play, Plus, Zap, Film } from 'lucide-react'
+import WorkoutModeToggle from './WorkoutModeToggle'
+import { MODE_REPS } from '@/lib/workoutTracking'
 import { MOVEMENTS } from '@/lib/poseCounter'
-import PoseRepCounter from './PoseRepCounter'
 
 const formatClock = (seconds) => {
   const s = Math.max(0, Math.round(seconds))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
-
-function SegmentedButton({ active, onClick, icon: Icon, disabled = false, children }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      disabled={disabled}
-      className={`flex min-h-[var(--player-control)] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[length:var(--player-label)] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
-    >
-      <Icon className="h-3.5 w-3.5" /> {children}
-    </button>
-  )
 }
 
 /** The whole timer is the pause control, with a visible icon in its corner. */
@@ -48,14 +34,14 @@ function TimerSurface({ paused, onPauseToggle, tone = 'work', children }) {
 /**
  * Presentational core of the active workout screen: one huge primary metric,
  * the single action the user is here to take, and on-device camera counting
- * tucked into a compact options row. Everything fits without scrolling.
+ * tucked into a compact options row.
  */
 export default function HybridTracker({
   exercise, phase, restLeft, transitionLeft, nextExerciseName, elapsed, actual, weight, paused,
-  poseEnabled, movement, setIndex = 0, expanded = false,
-  voiceSupported = false, voiceEnabled = false, voiceStatus = 'idle', voiceLastHeard = '', onVoiceToggle,
+  poseEnabled, cameraSupported, movement, setIndex = 0, expanded = false,
+  voiceSupported = false, voiceEnabled = false, voiceStatus = 'idle', onVoiceToggle,
   onPoseToggle, onAdjust, onWeightChange, onModeChange, onCompleteSet, onSkipRest, onSkipBreak,
-  onCameraReps, onRestAdjust, onPauseToggle,
+  onRestAdjust, onPauseToggle, isLastExercise,
 }) {
   const isReps = exercise?.mode === MODE_REPS
   const isRest = phase === 'rest'
@@ -66,27 +52,23 @@ export default function HybridTracker({
   const progress = Math.min(100, Math.round((elapsed / target) * 100))
   const cameraLabel = movement ? MOVEMENTS[movement]?.label : null
   const hasAnotherSet = setIndex + 1 < (exercise?.setCount || 1)
-  const voiceLabel = !voiceSupported ? 'Voice unavailable'
-    : voiceStatus === 'blocked' ? 'Mic blocked'
-      : voiceStatus === 'error' ? 'Voice error'
-        : voiceEnabled ? 'Listening…' : 'Voice · en-US'
-  const voiceMessage = voiceStatus === 'listening'
-    ? voiceLastHeard
-      ? `Heard “${voiceLastHeard}” — waiting for ${actual + 1}.`
-      : 'Say the next rep number. Stops when you pause.'
-    : voiceStatus === 'blocked'
-      ? 'Microphone blocked. Use + to count.'
-      : voiceStatus === 'error'
-        ? 'Voice counting unavailable. Use + to count.'
-        : voiceEnabled
-          ? 'Next number only. +/− always works.'
-          : ''
+  const voiceLabel = voiceStatus === 'starting' ? 'Starting…'
+    : voiceEnabled ? (paused ? 'Voice paused' : 'Listening…') : 'Voice count'
+  const voiceMessage = !voiceSupported ? 'Voice counting not supported on this device/browser. Use + to count.'
+    : ({
+      listening: `Say “${actual + 1}” in English. Tap Listening to stop.`,
+      paused: 'Voice paused. Use + to count manually.',
+      blocked: 'Allow microphone and speech access in Settings, then retry Voice count.',
+      microphone: 'Microphone unavailable. Close other audio apps and retry.',
+      network: 'Speech service offline. Check your connection and retry.',
+      error: 'Voice could not start. Retry Voice count or use +.',
+    })[voiceStatus]
 
   const actionLabel = isTransition
     ? 'Start next now'
     : isRest
       ? (hasAnotherSet ? 'Next set' : 'Next exercise')
-      : (hasAnotherSet ? 'Complete set' : 'Next exercise')
+      : hasAnotherSet ? 'Complete set' : isLastExercise ? 'Finish workout' : 'Next exercise'
 
   const handleAction = () => {
     if (isTransition) onSkipBreak()
@@ -101,10 +83,7 @@ export default function HybridTracker({
 
   return (
     <div className={`player-tracker mx-auto w-full max-w-sm space-y-[var(--player-gap)] ${expanded ? 'player-tracker--expanded' : ''}`}>
-      <div className="flex gap-1.5 rounded-2xl bg-secondary/30 p-1">
-        <SegmentedButton active={isReps} disabled={!isWork} onClick={() => onModeChange(MODE_REPS)} icon={Dumbbell}>Reps</SegmentedButton>
-        <SegmentedButton active={!isReps} disabled={!isWork} onClick={() => onModeChange(MODE_TIME)} icon={Timer}>Time</SegmentedButton>
-      </div>
+      {isWork && <WorkoutModeToggle mode={exercise.mode} onChange={onModeChange} />}
 
       {isTransition ? (
         <TimerSurface paused={paused} onPauseToggle={onPauseToggle} tone="transition">
@@ -126,7 +105,7 @@ export default function HybridTracker({
             </span>
           )}
           <span className="block text-[length:var(--player-label)] font-black uppercase tracking-[0.25em] text-muted-foreground">
-            {isReps ? 'Reps done' : 'Seconds left'}
+            {isReps ? 'Reps done' : 'Time left'}
           </span>
           <span className="mt-1 flex items-baseline justify-center gap-1">
             <span className="text-[length:var(--player-metric)] font-black leading-none tabular-nums text-foreground">
@@ -142,51 +121,53 @@ export default function HybridTracker({
         </TimerSurface>
       )}
 
-      {/* Camera counting, voice counting and the optional weight share one compact row. */}
-      {isWork && (cameraLabel || isReps) && (
+      {isWork && !isReps && cameraLabel && cameraSupported && (
+        <div className="text-center">
+          <button type="button" onClick={onPoseToggle} disabled={paused}
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-bold text-accent-ink disabled:opacity-50">
+            <Camera size={16} /> Count reps with camera
+          </button>
+          <p className="text-[11px] text-muted-foreground">{paused ? 'Resume to start the camera.' : 'Counting reps pauses this set’s timer.'}</p>
+        </div>
+      )}
+      {isWork && !poseEnabled && (!cameraLabel || !cameraSupported) && (
+        <p className="text-center text-xs leading-snug text-muted-foreground">
+          {cameraLabel ? 'Camera unavailable here.' : 'No camera counting for this exercise.'}
+          {!isReps && (voiceSupported ? ' Choose Count reps for voice or +/−.' : ' Choose Count reps for +/−.')}
+        </p>
+      )}
+
+      {isWork && isReps && (
         <>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {cameraLabel && (
-              <button
-                type="button"
-                onClick={onPoseToggle}
-                aria-pressed={poseEnabled}
-                className={`flex h-[var(--player-chip)] items-center gap-1.5 rounded-full px-2.5 text-[length:var(--player-label)] font-bold transition-colors ${poseEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
-              >
-                <Camera className="h-3.5 w-3.5" /> {poseEnabled ? 'Camera on' : `Count ${cameraLabel.toLowerCase()}`}
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {cameraLabel && cameraSupported && (
+              <button type="button" onClick={onPoseToggle} disabled={paused && !poseEnabled}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-bold text-accent-ink disabled:opacity-50">
+                {poseEnabled ? <Film size={16} /> : <Camera size={16} />}
+                {poseEnabled ? 'Switch to animation' : 'Switch to camera'}
               </button>
             )}
-            {isReps && !cameraLabel && (
-              <button
-                type="button"
-                onClick={onVoiceToggle}
-                disabled={!voiceSupported}
-                aria-pressed={voiceEnabled}
-                aria-label={voiceSupported ? 'Count reps by voice' : 'Voice counting is not supported in this browser'}
-                title={voiceSupported
-                  ? 'Experimental browser speech recognition. US English only; say just the next rep number. Uttar Fitness does not record or store audio, and +/− always works.'
-                  : 'Voice counting is not supported in this browser. Use +/− to count.'}
-                className={`flex h-[var(--player-chip)] items-center gap-1.5 rounded-full px-2.5 text-[length:var(--player-label)] font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${voiceEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:text-foreground'}`}
-              >
-                {voiceSupported ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />} {voiceLabel}
+            {!poseEnabled && voiceSupported && (
+              <button type="button" onClick={onVoiceToggle} disabled={paused}
+                aria-pressed={voiceEnabled} aria-label={voiceEnabled ? 'Stop voice counting' : 'Count reps by voice'}
+                className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold disabled:opacity-50 ${voiceEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary/60 text-foreground'}`}>
+                <Mic size={15} /> {voiceLabel}
               </button>
             )}
-            {isReps && (
-              <label className="flex h-[var(--player-chip)] items-center gap-1.5 rounded-full border border-border/60 bg-secondary/40 px-2.5">
-                <Dumbbell className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="text-[length:var(--player-label)] font-bold text-muted-foreground">Weight</span>
-                <input
-                  value={weight}
-                  onChange={(event) => onWeightChange(event.target.value)}
-                  placeholder="optional"
-                  aria-label="Weight used for this set"
-                  className="w-16 min-w-0 bg-transparent text-right text-[length:var(--player-label)] font-bold outline-none placeholder:font-normal placeholder:text-muted-foreground/60"
-                />
-              </label>
-            )}
+            <label className="flex h-[var(--player-chip)] items-center gap-1.5 rounded-full border border-border/60 bg-secondary/40 px-2.5">
+              <Dumbbell className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <span className="text-[length:var(--player-label)] font-bold text-muted-foreground">Weight</span>
+              <input
+                value={weight}
+                onChange={(event) => onWeightChange(event.target.value)}
+                placeholder="optional"
+                aria-label="Weight used for this set"
+                className="w-16 min-w-0 bg-transparent text-right text-[length:var(--player-label)] font-bold outline-none placeholder:font-normal placeholder:text-muted-foreground/60"
+              />
+            </label>
           </div>
-          {isReps && !cameraLabel && voiceMessage && (
-            <p aria-live="polite" className="text-center text-[9px] leading-tight text-muted-foreground">{voiceMessage}</p>
+          {voiceMessage && (!poseEnabled || voiceEnabled) && (
+            <p role="status" className="text-center text-xs leading-snug text-muted-foreground">{voiceMessage}</p>
           )}
         </>
       )}
@@ -197,11 +178,13 @@ export default function HybridTracker({
           <button
             type="button"
             onClick={isRest ? () => onRestAdjust(-15) : () => onAdjust(isReps ? -1 : -5)}
+            disabled={isRest ? restLeft <= 0 : isReps ? actual <= 0 : remaining <= 0}
             aria-label={minusLabel}
             title={minusLabel}
-            className="icon-button flex h-[var(--player-control)] w-[var(--player-button-width)] shrink-0 items-center justify-center rounded-2xl active:scale-95"
+            className="icon-button flex h-[var(--player-control)] w-[var(--player-button-width)] shrink-0 items-center justify-center rounded-2xl active:scale-95 disabled:opacity-40"
           >
-            <Minus className="h-5 w-5" />
+            <Minus className={isReps && !isRest ? 'h-5 w-5' : 'h-3.5 w-3.5'} />
+            {(isRest || !isReps) && <span className="text-xs font-bold">{isRest ? '15s' : '5s'}</span>}
           </button>
         )}
         <button
@@ -216,23 +199,17 @@ export default function HybridTracker({
           <button
             type="button"
             onClick={isRest ? () => onRestAdjust(15) : () => onAdjust(isReps ? 1 : 5)}
+            disabled={isRest ? restLeft >= 600 : isReps ? actual >= target : elapsed <= 0}
             aria-label={plusLabel}
             title={plusLabel}
-            className="flex h-[var(--player-control)] w-[var(--player-button-width)] shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary text-primary-foreground shadow-sm transition-all active:scale-95"
+            className="flex h-[var(--player-control)] w-[var(--player-button-width)] shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary text-primary-foreground shadow-sm transition-all active:scale-95 disabled:opacity-40"
           >
-            <Plus className="h-5 w-5" />
+            <Plus className={isReps && !isRest ? 'h-5 w-5' : 'h-3.5 w-3.5'} />
+            {(isRest || !isReps) && <span className="text-xs font-bold">{isRest ? '15s' : '5s'}</span>}
           </button>
         )}
       </div>
 
-      {isWork && poseEnabled && cameraLabel && (
-        <PoseRepCounter
-          active={poseEnabled && !paused}
-          movement={movement}
-          onRep={onCameraReps}
-          onClose={onPoseToggle}
-        />
-      )}
     </div>
   )
 }

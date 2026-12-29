@@ -4,6 +4,7 @@ import {
   buildPrepQuery, normalizePrepMode, normalizeRepsOverrides,
   parsePrepJson, prepareWorkoutExercises, previewMinutes, previewSeconds,
 } from './workoutPrep.js'
+import { TEMPLATES } from '../data/splits.js'
 import { MODE_REPS, MODE_TIME } from './workoutTracking.js'
 
 const exercises = [
@@ -53,12 +54,12 @@ test('time prep keeps duration sliders and the source mode', () => {
   assert.equal(prepared[1].rest_seconds, 60)
 })
 
-test('prep query carries reps only in reps mode', () => {
+test('prep query retains both targets for in-player mode changes', () => {
   assert.equal(
     buildPrepQuery({ mode: MODE_REPS, durations: [90, 60], reps: [12, 15] }),
     '?durations=%5B90%2C60%5D&mode=reps&reps=%5B12%2C15%5D',
   )
-  assert.equal(buildPrepQuery({ mode: MODE_TIME, durations: [90, 60], reps: [12] }), '?durations=%5B90%2C60%5D&mode=time')
+  assert.equal(buildPrepQuery({ mode: MODE_TIME, durations: [90, 60], reps: [12] }), '?durations=%5B90%2C60%5D&mode=time&reps=%5B12%5D')
   assert.equal(parsePrepJson('[12,15]')[1], 15)
   assert.equal(parsePrepJson('{bad json'), null)
 })
@@ -92,4 +93,19 @@ test('saved AI workouts use current prep, including zero rests, without changing
   prefs.clear()
   prefs.set('xfit_total_duration_abc', '30')
   assert.equal(previewMinutes(workout, prefs, 'abc'), 3)
+})
+
+test('split timers are per set, with rest added only between sets', () => {
+  const upper = TEMPLATES.upper.exercises
+  assert.deepEqual(prepareWorkoutExercises(upper, { mode: MODE_TIME }).map(ex => ex.duration),
+    [90, 30, 30, 30, 30, 36, 36])
+  const old = { ...upper[1], duration: 210 }
+  assert.equal(previewSeconds({ exercises: [old] }), 210)
+  assert.equal(prepareWorkoutExercises([old])[0].duration, 30)
+  assert.equal(prepareWorkoutExercises([old], { durations: [70] })[0].duration, 70)
+  assert.equal(prepareWorkoutExercises([{ ...old, instructions: '' }])[0].duration, 210)
+  assert.equal(prepareWorkoutExercises([{ ...old, duration: 80 }])[0].duration, 80)
+  const hold = TEMPLATES.lower.exercises.at(-1)
+  assert.equal(hold.duration, 40)
+  assert.equal(prepareWorkoutExercises([{ ...hold, duration: 180 }])[0].duration, 40)
 })

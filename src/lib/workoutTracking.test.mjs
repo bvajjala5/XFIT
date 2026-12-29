@@ -83,7 +83,19 @@ test('setExerciseMode switches the metric and keeps the session immutable', () =
   assert.equal(setExerciseMode(session, 99, MODE_TIME), session)
   const reps = setExerciseMode(createSession(exercises), 1, MODE_REPS)
   assert.equal(reps.exercises[1].mode, MODE_REPS)
-  assert.equal(reps.exercises[1].restSeconds, DEFAULT_TRANSITION_SECONDS)
+  assert.equal(reps.exercises[1].restSeconds, DEFAULT_REST_SECONDS)
+})
+
+test('switching tracking preserves rest, both targets and completed sets', () => {
+  for (const rest_seconds of [0, 90]) {
+    const start = createSession([{ ...exercises[0], mode: MODE_TIME, duration: 45, rest_seconds }])
+    const logged = recordSet(start, 0, 0, { seconds: 45 })
+    const counted = setExerciseMode(logged, 0, MODE_REPS)
+    assert.equal(counted.exercises[0].target, 5)
+    assert.equal(counted.exercises[0].restSeconds, rest_seconds)
+    const timed = setExerciseMode(counted, 0, MODE_TIME)
+    assert.deepEqual(timed.exercises, logged.exercises)
+  }
 })
 
 test('adjust clamps to a safe range and rounds', () => {

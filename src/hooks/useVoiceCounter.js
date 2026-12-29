@@ -1,181 +1,172 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { parseSpokenRepNear } from '@/lib/voiceCounting';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { spokenCandidate, voiceError } from '@/lib/voiceCounting';
 
-function getRecognitionClass() {
-  if (typeof window === 'undefined') return null;
-  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+function recognitionClass() {
+  if (typeof window === 'undefined' || window.isSecureContext === false) return null;
+  return [window.SpeechRecognition, window.webkitSpeechRecognition].find(api => typeof api === 'function');
 }
 
-/**
- * Opt-in spoken rep counting for exercises the camera counter cannot see.
- *
- * The microphone stays off until toggle() is called. Recognition is stopped on
- * pause, set completion, exercise change and unmount. Only a single spoken
- * number matching the exact next rep advances the count, so coaching phrases
- * and background chatter cannot skip reps.
- */
-export default function useVoiceCounter({ active = true, exerciseKey = 'default', expectedRep = 1, onCount }) {
-  const Recognition = getRecognitionClass();
-  const supported = Boolean(Recognition);
-  const [enabled, setEnabled] = useState(false);
+// One opt-in per set. Pause and camera view release the microphone without
+// forgetting that choice. A fresh recognizer discards all prior result slots.
+export default function useVoiceCounter({ active, suspended, exerciseKey, expectedRep, onCount }) {
+  const Recognition = recognitionClass();
   const [status, setStatus] = useState('idle');
-  const [lastHeard, setLastHeard] = useState('');
+  const [enabled, setEnabled] = useState(false);
+  const key = active ? exerciseKey : null;
+  const [previousKey, setPreviousKey] = useState(key);
+  if (key !== previousKey) {
+    setPreviousKey(key);
+    setEnabled(false);
+    setStatus(prev => prev === 'unsupported' ? prev : 'idle');
+  }
+  const session = useRef(null);
+  const expected = useRef(expectedRep);
+  const count = useRef(onCount);
+  const lastAt = useRef(-Infinity);
+  const lastHeard = useRef(null);
+  const supported = !!Recognition && status !== 'unsupported';
 
-  const recognitionRef = useRef(null);
-  const wantRef = useRef(false);
-  const activeRef = useRef(active);
-  const expectedRef = useRef(expectedRep);
-  const lastCountedRef = useRef(Math.max(0, expectedRep - 1));
-  const onCountRef = useRef(onCount);
-  const lastAtRef = useRef(0);
-  const restartTimerRef = useRef(null);
-  const startLaterRef = useRef(() => {});
-  const fatalErrorRef = useRef(false);
+  useLayoutEffect(() => {
+    count.current = onCount;
+    if (expected.current !== expectedRep) {
+      // Manual correction invalidates pending speech for the previous number.
+      clearTimeout(session.current?.pending);
+      lastAt.current = Date.now();
+    }
+    expected.current = expectedRep;
+  }, [onCount, expectedRep]);
 
-  useEffect(() => { activeRef.current = active; }, [active]);
-  useEffect(() => {
-    expectedRef.current = expectedRep;
-    lastCountedRef.current = Math.max(0, expectedRep - 1);
-  }, [expectedRep]);
-  useEffect(() => { onCountRef.current = onCount; }, [onCount]);
-
-  const teardown = useCallback(() => {
-    const recognition = recognitionRef.current;
-    recognitionRef.current = null;
-    if (!recognition) return;
-    recognition.onresult = null;
-    recognition.onerror = null;
-    recognition.onend = null;
-    try { recognition.stop(); } catch { /* already stopped */ }
-    try { recognition.abort(); } catch { /* already aborted */ }
+  const release = useCallback(() => {
+    const current = session.current;
+    session.current = null;
+    if (!current) return;
+    clearTimeout(current.restart);
+    clearTimeout(current.pending);
+    clearTimeout(current.timeout);
+    const mic = current.mic;
+    if (mic) {
+      mic.onstart = mic.onresult = mic.onend = mic.onerror = null;
+      try { mic.abort(); } catch { try { mic.stop(); } catch { /* already stopped */ } }
+    }
   }, []);
 
   const start = useCallback(() => {
-    if (!Recognition || !activeRef.current || recognitionRef.current) return;
-    clearTimeout(restartTimerRef.current);
-    fatalErrorRef.current = false;
-
-    const recognition = new Recognition();
-    recognition.continuous = true;
-    // Interim results are the difference between reacting on the spoken number
-    // and waiting for the recognizer's end-of-sentence silence (~2–3s). We still
-    // only advance once per expected number; the ref below rejects repeats.
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-    // Number words are English; don't inherit a device locale that would
-    // transcribe "one" into a different language.
-    try { recognition.lang = 'en-US'; } catch { /* use browser default */ }
-
-    recognition.onresult = (event) => {
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const result = event.results[i];
-        const transcript = String(result?.[0]?.transcript || '').trim();
-        const spoken = parseSpokenRepNear(transcript, expectedRef.current, lastCountedRef.current);
-        if (spoken === null) continue;
-
-        setLastHeard(transcript.replace(/[.!]+$/, ''));
-        if (spoken !== expectedRef.current) continue;
-        // Small guard for a stale final result arriving right after the
-        // interim one that already counted this rep. The expected number has
-        // moved on, so a genuine next rep still passes immediately.
-        const now = Date.now();
-        if (now - lastAtRef.current < 120) continue;
-        lastAtRef.current = now;
-        lastCountedRef.current = expectedRef.current;
-        expectedRef.current += 1;
-        setLastHeard('');
-        onCountRef.current?.();
-      }
-    };
-
-    recognition.onerror = (event) => {
-      const code = event?.error;
-      if (code === 'not-allowed' || code === 'service-not-allowed') {
-        wantRef.current = false;
-        fatalErrorRef.current = true;
-        setEnabled(false);
-        setStatus('blocked');
-        teardown();
-        return;
-      }
-      if (code === 'no-speech' || code === 'aborted') return;
-      fatalErrorRef.current = true;
-      wantRef.current = false;
-      setStatus('error');
-      teardown();
-    };
-
-    recognition.onend = () => {
-      teardown();
-      setStatus('idle');
-      if (!fatalErrorRef.current && wantRef.current && activeRef.current) {
-        clearTimeout(restartTimerRef.current);
-        restartTimerRef.current = setTimeout(() => {
-          if (wantRef.current && activeRef.current && !recognitionRef.current) startLaterRef.current();
-        }, 120);
-      }
-    };
-
-    recognitionRef.current = recognition;
-    wantRef.current = true;
-    setEnabled(true);
-    setStatus('listening');
-
-    const fail = () => {
-      wantRef.current = false;
-      fatalErrorRef.current = true;
+    if (!Recognition || session.current) return;
+    const current = { emptyStarts: 0 };
+    session.current = current;
+    const fail = reason => {
+      if (session.current !== current) return;
+      release();
       setEnabled(false);
-      setStatus('error');
-      teardown();
+      setStatus(reason);
     };
 
-    try {
-      recognition.start();
-    } catch {
-      // Some WebKit builds reject continuous recognition. Retry once as a
-      // short utterance recognizer; onend will restart it for the next rep.
+    function listen(continuous = true) {
+      if (session.current !== current) return;
+      let mic;
+      const live = () => session.current === current && current.mic === mic;
+      const accepted = new Map();
+      const began = Date.now();
       try {
-        recognition.continuous = false;
-        recognition.start();
-      } catch {
-        fail();
+        setStatus('starting');
+        mic = new Recognition();
+        current.mic = mic;
+        mic.lang = 'en-US';
+        mic.continuous = continuous;
+        mic.interimResults = true;
+        mic.onstart = () => {
+          if (!live()) return;
+          clearTimeout(current.timeout);
+          setStatus('listening');
+        };
+        mic.onresult = event => {
+          if (!live()) return;
+          clearTimeout(current.timeout);
+          clearTimeout(current.pending);
+          setStatus('listening');
+          const results = event.results;
+          for (let i = event.resultIndex ?? 0; i < results.length; i++) {
+            const result = results[i];
+            const transcript = result?.[0]?.transcript || '';
+            const confidence = result?.[0]?.confidence;
+            if (confidence > 0 && confidence < 0.35) continue;
+            const rep = expected.current;
+            if (!spokenCandidate(transcript, rep, accepted.get(i))) continue;
+            const commit = () => {
+              if (!live() || document.hidden || window.speechSynthesis?.speaking ||
+                  expected.current !== rep || Date.now() - lastAt.current < 260) return;
+              if (lastHeard.current === rep && Date.now() - lastAt.current < 900) return;
+              accepted.set(i, rep);
+              lastHeard.current = rep;
+              lastAt.current = Date.now();
+              expected.current++;
+              current.emptyStarts = 0;
+              count.current?.();
+            };
+            // Wait briefly for unstable interim guesses to settle. A final
+            // result supersedes the timer instead of adding a second rep.
+            if (result.isFinal) commit();
+            else current.pending = setTimeout(commit, 180);
+            break;
+          }
+        };
+        mic.onerror = event => {
+          if (!live()) return;
+          clearTimeout(current.pending);
+          if (event.error === 'no-speech') {
+            // Some engines omit onend after a silence timeout.
+            clearTimeout(current.timeout);
+            current.timeout = setTimeout(() => fail('error'), 1500);
+          } else fail(voiceError(event.error));
+        };
+        mic.onend = () => {
+          if (!live()) return;
+          clearTimeout(current.timeout);
+          clearTimeout(current.pending);
+          current.mic = null;
+          current.emptyStarts = Date.now() - began < 1200 ? current.emptyStarts + 1 : 0;
+          if (current.emptyStarts >= 3) return fail('unsupported');
+          setStatus('starting');
+          current.restart = setTimeout(() => listen(continuous), 240);
+        };
+        current.timeout = setTimeout(() => fail('error'), 12000);
+        mic.start();
+      } catch (err) {
+        clearTimeout(current.timeout);
+        current.mic = null;
+        try { mic?.abort(); } catch { /* no active recognizer */ }
+        const reason = voiceError(err.name);
+        if (continuous && mic && (reason === 'error' || err.name === 'NotSupportedError')) {
+          listen(false);
+        } else {
+          fail(mic ? reason : 'unsupported');
+        }
       }
     }
-  }, [Recognition, teardown]);
+    listen();
+  }, [Recognition, release]);
 
-  useEffect(() => { startLaterRef.current = start; }, [start]);
+  useLayoutEffect(() => {
+    lastAt.current = -Infinity;
+    lastHeard.current = null;
+    return release;
+  }, [exerciseKey, active, release]);
 
-  const stop = useCallback(() => {
-    wantRef.current = false;
-    fatalErrorRef.current = true;
-    clearTimeout(restartTimerRef.current);
-    teardown();
-    setEnabled(false);
-    setStatus('idle');
-    setLastHeard('');
-  }, [teardown]);
+  useLayoutEffect(() => {
+    if (active && enabled && !suspended && supported) start();
+    else release();
+  }, [active, enabled, suspended, supported, start, release]);
 
-  const toggle = useCallback(() => {
-    if (!supported) return;
-    if (wantRef.current) stop();
-    else start();
-  }, [supported, start, stop]);
-
-  useEffect(() => {
-    if (!active && wantRef.current) stop();
-  }, [active, stop]);
-
-  // A new exercise gets a fresh count and a fresh mic decision.
-  useEffect(() => {
-    if (wantRef.current) stop();
-  }, [exerciseKey, stop]);
-
-  useEffect(() => () => {
-    wantRef.current = false;
-    fatalErrorRef.current = true;
-    clearTimeout(restartTimerRef.current);
-    teardown();
-  }, [teardown]);
-
-  return { supported, enabled, status, lastHeard, toggle };
+  function toggle() {
+    if (!supported || !active || suspended) return;
+    if (enabled) {
+      release();
+      setEnabled(false);
+      setStatus('idle');
+    } else {
+      setEnabled(true);
+      start(); // Keep the first permission request inside the user gesture.
+    }
+  }
+  return { supported, enabled, status: enabled && suspended ? 'paused' : status, toggle };
 }

@@ -128,9 +128,6 @@ export function setExerciseMode(session, exIndex, mode) {
       ...ex,
       mode: nextMode,
       target: targetFor(raw, nextMode),
-      // Rep sets move on after a short break instead of a full rest period.
-      restSeconds: nextMode === MODE_REPS ? DEFAULT_TRANSITION_SECONDS : ex.restSeconds,
-      // Completed sets keep the metric they were actually performed with.
     }
   })
   return { ...session, signature: sessionSignature(exercises), exercises }

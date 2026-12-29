@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Play, Clock, Flame, Dumbbell, Signal, Save, Check, RotateCcw, ScanFace, Repeat, Timer, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Play, Clock, Flame, Dumbbell, Signal, Save, Check, RotateCcw, ScanFace, Camera, AlertTriangle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import GlassCard from '@/components/shared/GlassCard';
 import NotFound from '@/components/shared/NotFound';
@@ -18,6 +18,8 @@ import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 import { buildPrepQuery, normalizePrepMode } from '@/lib/workoutPrep';
 import { vitalDemoForExercise } from '@/lib/vitalDemos';
 import { workoutEquipmentLabel, workoutEquipmentStatus } from '@/lib/workoutPersonalization';
+import WorkoutModeToggle from '@/components/workout/WorkoutModeToggle';
+import { movementFromExercise } from '@/lib/poseCounter';
 import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking';
 import FormCheck from '@/components/workout/FormCheck';
 import WhyThisWorkout from '@/components/workout/WhyThisWorkout';
@@ -318,21 +320,12 @@ export default function WorkoutDetail() {
 
         <ShortOnTimeCard workout={workout} durationMinutes={totalCustomMins} />
 
-        {/* Reps/time switch: one tap swaps every slider on this page. */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setPrepMode((current) => (current === MODE_REPS ? MODE_TIME : MODE_REPS))}
-            aria-pressed={isRepsMode}
-            className={`soft-button min-h-[44px] text-sm ${isRepsMode ? 'border-primary/40 bg-primary/20 text-accent-ink' : 'text-foreground hover:text-accent-ink'}`}
-          >
-            {isRepsMode ? <Timer className="w-4 h-4" /> : <Repeat className="w-4 h-4" />}
-            {isRepsMode ? 'Switch to time' : 'Switch to reps'}
-          </button>
-          <p className="text-[11px] text-muted-foreground">
+        <div className="mx-auto w-full max-w-sm space-y-1.5 text-center">
+          <WorkoutModeToggle mode={prepMode} onChange={setPrepMode} />
+          <p className="text-xs text-muted-foreground">
             {isRepsMode
-              ? 'Set reps for each exercise. 15s break between sets.'
-              : 'Set how long each exercise lasts.'}
+              ? 'Set a rep target per set. Count with +, voice or camera where available.'
+              : 'Set a countdown per set. Choose Count reps to use voice or camera.'}
           </p>
         </div>
 
@@ -405,7 +398,11 @@ export default function WorkoutDetail() {
                             >
                               {i + 1}
                             </span>
-                            <div className="min-w-0 font-medium text-sm leading-snug">{demo?.name || ex.name}</div>
+                            <div className="min-w-0 font-medium text-sm leading-snug">{demo?.name || ex.name}
+                              {movementFromExercise(ex.name) && (
+                                <Camera className="ml-1.5 inline-block h-3.5 w-3.5 text-accent-ink" role="img" aria-label="Supports camera rep counting" />
+                              )}
+                            </div>
                           </div>
                           <div className="mt-0.5 text-[11px] text-muted-foreground">
                             {sets} {sets === 1 ? 'set' : 'sets'} · {isRepsMode ? `${reps} reps` : displayTime} · {rest}s rest

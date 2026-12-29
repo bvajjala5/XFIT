@@ -6,7 +6,7 @@ import {
   normalizeDurationOverrides,
   plannedWorkoutMinutes,
   plannedWorkoutSeconds,
-  estimatedRepsSeconds,
+  estimatedRepsSeconds, sessionTargetSeconds,
 } from './exerciseTiming.js'
 
 test('typed duration becomes the value shown on the timer', () => {
@@ -84,4 +84,11 @@ test('duration overrides keep their exercise index', () => {
   const fromArray = normalizeDurationOverrides([60, 0, 120])
   assert.deepEqual([...fromArray], [60, undefined, 120])
   assert.equal(normalizeDurationOverrides(null), null)
+})
+
+test('player uses every set target and only breaks between sets, including mixed modes', () => {
+  const ex = { mode: 'time', target: 30, setCount: 3, restSeconds: 60, sets: [null, null, null] }
+  assert.equal(sessionTargetSeconds([ex]), 210)
+  ex.sets[0] = { mode: 'time', target: 30, seconds: 25 }
+  assert.equal(sessionTargetSeconds([{ ...ex, mode: 'reps', target: 12 }]), 30 + 2 * 36 + 120)
 })

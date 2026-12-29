@@ -3,6 +3,8 @@
 
 export const MOVEMENTS = {
   squat: {
+    matches: /^(?:(?:barbell|dumbbell|kettlebell|smith machine|band|weighted) )?(?:bodyweight |body weight |back |front |goblet |sumo |full |supported deep |bench |air |clean grip front |overhead )?squats?$/,
+    minTravel: 46,
     label: 'Squats',
     hint: 'Stand sideways to the camera so hips, knees and ankles stay visible.',
     points: [23, 24, 25, 26, 27, 28],
@@ -22,7 +24,11 @@ export const MOVEMENTS = {
     },
   },
   pushup: {
+    matches: /^(?:(?:standard|classic|regular|wide|wide grip|close grip|diamond|kneeling|knee|incline|decline|deep|plyo|plyometric|single arm|modified|normal) )?(?:push|press) ?ups?(?: on (?:knees|bench))?$/,
+    minTravel: 34,
     label: 'Push-ups',
+    requireDescent: true,
+    singleSide: true,
     hint: 'Prop the phone at a side or slight front angle. Keep one whole arm in view.',
     points: [11, 12, 13, 14, 15, 16],
     cueStart: 'Lower your chest',
@@ -34,15 +40,17 @@ export const MOVEMENTS = {
       // A lower angle still needs both elbow travel and a chest rise.
       return {
         ...arm,
-        points: [arm.side, arm.side + 2, arm.side + 4],
         startAt: v => v <= 116,
         endAt: v => v >= 138 || (v >= 132 && arm.height >= 0.8 * arm.length),
       }
     },
   },
   curl: {
+    matches: /^(?:(?:barbell|dumbbell|plate|smith machine|cable|ez bar) )?(?:standing |seated |incline )?(?:rope |close grip |hammer |biceps? |reverse )?curls?$/,
+    minTravel: 78,
     label: 'Bicep curls',
-    hint: 'Face the camera and keep your upper arm still.',
+    decreasing: true,
+    hint: 'Keep both elbows in view and curl both arms together.',
     points: [11, 12, 13, 14, 15, 16],
     cueStart: 'Lower the weight',
     cueEnd: 'Curl up',
@@ -58,25 +66,28 @@ export const MOVEMENTS = {
     },
   },
   press: {
+    matches: /^(?:(?:barbell|dumbbell|smith machine|smith|kettlebell) )?(?:seated |standing )?(?:overhead|shoulder|military) press(?:es)?$/,
+    minTravel: 48,
     label: 'Overhead press',
-    hint: 'Face slightly sideways so the elbow and wrist stay visible overhead.',
-    points: [11, 12, 13, 14, 15, 16, 23, 24],
+    hint: 'Keep both shoulders, elbows and wrists in view overhead.',
+    points: [11, 12, 13, 14, 15, 16],
     cueStart: 'Lower to shoulders',
     cueEnd: 'Press overhead',
     read(lm) {
       const shoulder = averagePoint(point(lm, 11), point(lm, 12))
       const wrist = averagePoint(point(lm, 15), point(lm, 16))
       const value = average(angleAt(lm[11], lm[13], lm[15]), angleAt(lm[12], lm[14], lm[16]))
-      const overhead = !!wrist && !!shoulder && wrist.y < shoulder.y - 0.05
+      const overhead = wrist.y < shoulder.y - 0.12
       return {
         value,
-        end: value >= 145 && overhead,
-        startAt: (v) => v <= 100 && !overhead,
+        startAt: (v) => v <= 105 && wrist.y >= shoulder.y - 0.2,
         endAt: (v) => v >= 145 && overhead,
       }
     },
   },
   jacks: {
+    matches: /^jumping jacks?$/,
+    minTravel: 0.17,
     label: 'Jumping jacks',
     hint: 'Face the camera with your full body in frame.',
     points: [11, 12, 15, 16, 23, 24],
@@ -96,18 +107,95 @@ export const MOVEMENTS = {
       }
     },
   },
+  dip: {
+    matches: /^(?:weighted )?(?:bench |triceps? |chest |parallel bar |straight bar chest )?dips?(?: on floor)?$/,
+    label: 'Dips',
+    requireDescent: true,
+    hint: 'Use a side view with your shoulder, elbow and planted hand visible.',
+    points: [11, 12, 13, 14, 15, 16],
+    singleSide: true,
+    minTravel: 40,
+    cueStart: 'Lower with control',
+    cueEnd: 'Press back up',
+    read(lm, side) {
+      const arm = visibleArm(lm, side)
+      if (!arm) return null
+      return {
+        ...arm,
+        startAt: v => v <= 118,
+        endAt: v => v >= 148 && arm.height > 0.7 * arm.length,
+      }
+    },
+  },
+  pullup: {
+    matches: /^(?:weighted |assisted )?(?:standing |wide grip |close grip |neutral grip )?(?:pull|chin) ?ups?$/,
+    label: 'Pull-ups and chin-ups',
+    hint: 'Keep your hands, elbows and shoulders in view from the front or slightly to one side.',
+    points: [11, 12, 13, 14, 15, 16],
+    singleSide: true,
+    decreasing: true,
+    minTravel: 55,
+    cueStart: 'Start with arms extended overhead',
+    cueEnd: 'Pull up toward the bar',
+    read(lm, side) {
+      const arm = visibleArm(lm, side)
+      if (!arm) return null
+      return {
+        ...arm,
+        startAt: v => v >= 145 && arm.height < -0.65 * arm.length,
+        endAt: v => v <= 90 && arm.height > -0.62 * arm.length,
+      }
+    },
+  },
+  hinge: {
+    matches: /^(?:(?:barbell|dumbbell|kettlebell) )?(?:(?:romanian|straight leg|stiff leg) dead ?lifts?|rdls?)$/,
+    label: 'Romanian and straight-leg deadlifts',
+    singleSide: true,
+    hint: 'Stand sideways with your shoulder, hip, knee and foot in frame.',
+    points: [11, 12, 23, 24, 25, 26, 27, 28],
+    minTravel: 44,
+    cueStart: 'Hinge at the hips',
+    cueEnd: 'Return to standing',
+    read(lm, side) {
+      const leg = visibleChain(lm, side, [11, 23, 25, 27])
+      if (!leg) return null
+      const [shoulder, hip, knee, ankle] = leg.points.map(i => lm[i])
+      if (hip.y >= ankle.y || shoulder.y > hip.y + leg.length * 0.25) return null
+      return {
+        ...leg, height: ankle.y - shoulder.y,
+        startAt: v => v <= 110,
+        endAt: v => v >= 148 && angleAt(hip, knee, ankle) >= 145,
+      }
+    },
+  },
+  raise: {
+    matches: /^(?:dumbbell )?(?:seated |standing )?(?:two arm )?(?:lateral|side) raises?$/,
+    label: 'Two-arm raises',
+    hint: 'Face forward. Keep both shoulders, elbows and hips in view.',
+    points: [11, 12, 13, 14, 23, 24],
+    minTravel: 48,
+    cueStart: 'Lower both arms to your sides',
+    cueEnd: 'Lift both elbows toward shoulder level',
+    read(lm) {
+      const angles = [11, 12].map(i => angleAt(lm[i + 12], lm[i], lm[i + 2]))
+      if (!angles.every(Number.isFinite)) return null
+      return {
+        value: average(...angles),
+        confidence: Math.min(...this.points.map(i => lm[i].visibility)),
+        startAt: v => v <= 32 && Math.max(...angles) <= 38,
+        endAt: v => v >= 74 && Math.min(...angles) >= 64,
+      }
+    },
+  },
 }
 
 export const SUPPORTED_MOVEMENTS = Object.keys(MOVEMENTS)
 
+// Match complete names and slugs. A wrist curl, squat hold or squat-to-press
+// must not inherit a counter just because it contains a familiar word.
 export function movementFromExercise(name = '') {
-  const text = String(name).toLowerCase()
-  if (/squat|goblet/.test(text)) return 'squat'
-  if (/push.?up|press.?up/.test(text)) return 'pushup'
-  if (/curl/.test(text)) return 'curl'
-  if (/overhead|shoulder press|military press/.test(text)) return 'press'
-  if (/jumping jack|jack/.test(text)) return 'jacks'
-  return null
+  const text = String(name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  return SUPPORTED_MOVEMENTS.find(key => MOVEMENTS[key].matches.test(text)) ?? null
 }
 
 export function point(landmarks, index) {
@@ -144,18 +232,25 @@ const averagePoint = (a, b) => {
 // Measure the same arm through a push-up. A hidden far elbow should neither
 // veto a visible arm nor provide the other half of its rep.
 function visibleArm(lm, side) {
+  return visibleChain(lm, side, [11, 13, 15])
+}
+
+function visibleChain(lm, side, indices) {
   let best = null
   for (const i of [11, 12]) {
-    const a = point(lm, i), b = point(lm, i + 2), c = point(lm, i + 4)
+    const points = indices.map(index => index + i - 11)
+    const joints = points.map(index => point(lm, index))
+    if (!joints.every(Boolean)) continue
+    const [a, b, c] = joints
     const value = angleAt(a, b, c)
     if (!Number.isFinite(value)) continue
-    const confidence = Math.min(a.visibility, b.visibility, c.visibility)
+    const confidence = Math.min(...joints.map(joint => joint.visibility))
     const length = distance(a, b) + distance(b, c)
     if (!Number.isFinite(confidence) || length < 0.06 || Math.min(distance(a, b), distance(b, c)) < 0.012) continue
     const score = confidence >= 0.55 ? confidence * Math.sqrt(length) : 0
-    const arm = { side: i, confidence, score, value, length, height: c.y - a.y }
-    if (side === i && confidence >= 0.55) return arm
-    if (!best || score > best.score) best = arm
+    const chain = { points, side: i, confidence, score, value, length, height: c.y - a.y }
+    if (side === i && confidence >= 0.55) return chain
+    if (!best || score > best.score) best = chain
   }
   return best
 }
@@ -163,7 +258,7 @@ function visibleArm(lm, side) {
 export function confidenceFor(landmarks, movement) {
   const cfg = MOVEMENTS[movement]
   if (!cfg?.points) return 0
-  if (movement === 'pushup') return visibleArm(landmarks)?.confidence ?? 0
+  if (cfg.singleSide) return cfg.read(landmarks)?.confidence ?? 0
   const values = cfg.points
     .map((i) => landmarks?.[i]?.visibility)
     .filter((v) => Number.isFinite(v))
@@ -191,10 +286,10 @@ function interrupted(state, reason) {
 function frameGeometry(lm, movement, signal) {
   const points = (signal.points || MOVEMENTS[movement].points).map(i => lm[i])
   const center = averagePoint(points[0], points[1])
-  if (movement === 'pushup') {
-    return { points, anchor: points[2], scale: signal.length }
+  if (signal.points) {
+    return { points, anchor: points.at(-1), scale: signal.length }
   }
-  if (movement === 'jacks') {
+  if (movement === 'jacks' || movement === 'raise') {
     return { points, anchor: center, scale: distance(center, averagePoint(points[4], points[5])) }
   }
   const end = averagePoint(points[4], points[5])
@@ -216,8 +311,6 @@ function jumped(prev, next, dt, movement) {
   return next.points.some((p, i) => distance(p, prev.points[i]) > limit)
 }
 
-const minTravel = { pushup: 34, squat: 46, press: 48, curl: 78, jacks: 0.17 }
-
 export function updateRepCounter(state = initialCounter(), landmarks, movement, options = {}) {
   const cfg = MOVEMENTS[movement]
   if (!cfg?.points || !landmarks?.length) return interrupted(state, 'lost')
@@ -234,9 +327,9 @@ export function updateRepCounter(state = initialCounter(), landmarks, movement, 
     if (!p || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1 || !(p.visibility >= 0.35)) continue
     lm[i] = { x: p.x * ratio, y: p.y, visibility: p.visibility }
   }
-  const push = movement === 'pushup'
-  if (!push && cfg.points.some(i => !lm[i])) return interrupted(state, 'lost')
-  const signal = cfg.read(lm, state.side)
+  const push = cfg.requireDescent
+  if (!cfg.singleSide && cfg.points.some(i => !lm[i])) return interrupted(state, 'lost')
+  const signal = cfg.read(lm, movement === 'hinge' && state.phase === 'ready' ? undefined : state.side)
   if (!Number.isFinite(signal?.value)) return interrupted(state, 'lost')
   const confidence = signal.confidence ?? confidenceFor(lm, movement)
   if (confidence < (options.minConfidence ?? 0.55)) return interrupted(state, 'lost')
@@ -260,7 +353,7 @@ export function updateRepCounter(state = initialCounter(), landmarks, movement, 
   const heldStart = start && now - next.startSince >= 40
   const heldEnd = end && now - next.endSince >= 40
 
-  // For push-ups, establish an extended position and see a descent first.
+  // For push-ups and dips, establish an extended position and see a descent first.
   // This also protects against acquiring a new pose halfway through a rep.
   if (push && next.top && distance(next.top.wrist, frame.anchor) > Math.max(0.045, next.top.scale * 0.21)) {
     return interrupted(state, 'unstable')
@@ -279,14 +372,19 @@ export function updateRepCounter(state = initialCounter(), landmarks, movement, 
       next.armedAt = now
       next.extreme = value
       next.low = signal.height
+      next.origin = frame.anchor
+      next.scale = frame.scale
       next.traversed = false
     }
     return next
   }
 
+  if (cfg.singleSide && distance(next.origin, frame.anchor) > next.scale * 0.22) {
+    return interrupted(state, 'unstable')
+  }
   if (start) {
-    next.extreme = movement === 'curl' ? Math.max(next.extreme, value) : Math.min(next.extreme, value)
-    if (push) next.low = Math.min(next.low, signal.height)
+    next.extreme = cfg.decreasing ? Math.max(next.extreme, value) : Math.min(next.extreme, value)
+    if (signal.height != null) next.low = Math.min(next.low, signal.height)
     next.traversed = false
   } else if (!end) {
     next.traversed = true
@@ -295,10 +393,10 @@ export function updateRepCounter(state = initialCounter(), landmarks, movement, 
 
   const travel = Math.abs(value - next.extreme)
   const debounce = options.debounceMs ?? (movement === 'jacks' ? 260 : 320)
-  const rose = !push || signal.height - next.low >= next.top.scale * 0.14
+  const rose = signal.height == null || signal.height - next.low >= next.scale * 0.14
   // A slow extension can reach the end zone before it has sufficient
   // travel. Keep measuring that same extension until it actually finishes.
-  if (travel < minTravel[movement] || !rose) return next
+  if (travel < cfg.minTravel || !rose) return next
   if (next.traversed && now - next.armedAt >= 150 &&
       (!next.count || now - next.lastCountAt >= debounce)) {
     next.count++

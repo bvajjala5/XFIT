@@ -14,6 +14,18 @@ export function normalizeExercise(ex = {}) {
   const sets = Math.max(1, Number(ex.sets) || 1)
   const reps = firstNumber(ex.reps)
   const explicit = Number(ex.duration ?? ex.duration_seconds) || 0
+  // Older split templates saved a total including rests in the per-set field.
+  // Match both the generated instruction and the exact old formula so custom
+  // timers and explicit slider overrides still win.
+  const rest = Number(ex.rest_seconds)
+  if (sets > 1 && rest >= 0) {
+    const hold = /^3 holds of (\d+) seconds\.$/.exec(ex.instructions || '')
+    const seconds = hold && sets === 3 ? Number(hold[1])
+      : ex.instructions === `Rest ${rest}s between sets.` && reps ? reps * 3 : 0
+    if (seconds && explicit === sets * seconds + (sets - 1) * rest) {
+      return { ...ex, sets, duration: Math.max(MIN_EXERCISE_SECONDS, seconds) }
+    }
+  }
   const duration = explicit || (ex.sets ? (reps || 10) * 3 : 30)
   return { ...ex, sets, duration }
 }
@@ -93,6 +105,17 @@ export function estimatedRepsSeconds(ex = {}, reps, restSeconds = 15) {
   const count = Math.max(1, Math.round(Number(firstNumber(reps)) || 10))
   const rest = Math.max(0, Math.round(Number(restSeconds ?? ex.rest_seconds) || 0))
   return sets * count * 3 + Math.max(0, sets - 1) * rest
+}
+
+// Completed sets retain their original targets when later sets switch modes.
+export function sessionTargetSeconds(exercises) {
+  return exercises.reduce((sum, ex) => {
+    const work = ex.sets.reduce((seconds, record) => {
+      const { mode, target } = record ?? ex
+      return seconds + (mode === MODE_REPS ? estimatedRepsSeconds({}, target) : target)
+    }, 0)
+    return sum + work + (ex.setCount - 1) * ex.restSeconds
+  }, 0)
 }
 
 /** "3 sets of 10 reps", "12 reps", "45 seconds" */

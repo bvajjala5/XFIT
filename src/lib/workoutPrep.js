@@ -169,7 +169,7 @@ export function buildPrepQuery({ mode, durations, reps, sets, rests } = {}) {
   if (normalizePrepMode(mode)) {
     // Send `time` explicitly too, so a saved reps choice cannot leak back in.
     params.set('mode', mode)
-    if (mode === MODE_REPS && Array.isArray(reps) && reps.length) {
+    if (Array.isArray(reps) && reps.length) {
       params.set('reps', JSON.stringify(reps))
     }
   }

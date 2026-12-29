@@ -5,10 +5,10 @@
 const WARMUP = { name: 'Step-Back Overhead Reach', duration: 90, instructions: 'Easy pace to loosen shoulders and hips.' }
 
 const mk = (rows) => [WARMUP, ...rows.map((r) => {
-  if (r[1] === 'timed') return { name: r[0], sets: 3, duration: r[2] * 3 + 2 * 30, reps: '', rest_seconds: 30, instructions: `3 holds of ${r[2]} seconds.` }
+  if (r[1] === 'timed') return { name: r[0], sets: 3, duration: r[2], reps: '', rest_seconds: 30, instructions: `3 holds of ${r[2]} seconds.` }
   const [name, sets, reps, rest] = r
   const per = String(reps).match(/\d+/) ? Number(String(reps).match(/\d+/)[0]) : 10
-  return { name, sets, reps: String(reps), rest_seconds: rest, duration: sets * per * 3 + (sets - 1) * rest, instructions: `Rest ${rest}s between sets.` }
+  return { name, sets, reps: String(reps), rest_seconds: rest, duration: Math.max(30, per * 3), instructions: `Rest ${rest}s between sets.` }
 })]
 
 export const TEMPLATES = {

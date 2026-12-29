@@ -23,7 +23,8 @@ const NUMBER_WORDS = {
   seventeen: 17,
   eighteen: 18,
   nineteen: 19,
-  twenty: 20,
+  twenty: 20, thirty: 30, forty: 40, fifty: 50,
+  sixty: 60, seventy: 70, eighty: 80, ninety: 90,
 };
 
 const FILLER = /\b(rep|reps|count|number|okay|ok|please)\b/g;
@@ -41,6 +42,10 @@ function cleanTokens(transcript) {
 
 export function parseSpokenRep(transcript = '') {
   const tokens = cleanTokens(transcript);
+  if (tokens.length === 2) {
+    const tens = NUMBER_WORDS[tokens[0]], units = NUMBER_WORDS[tokens[1]];
+    return tens >= 20 && units > 0 && units < 10 ? tens + units : null;
+  }
   if (tokens.length !== 1) return null;
 
   const token = tokens[0];
@@ -48,7 +53,7 @@ export function parseSpokenRep(transcript = '') {
     const value = Number(token);
     return value >= 1 && value <= 999 ? value : null;
   }
-  return Number.isInteger(NUMBER_WORDS[token]) ? NUMBER_WORDS[token] : null;
+  return NUMBER_WORDS[token] > 0 ? NUMBER_WORDS[token] : null;
 }
 
 /**
@@ -61,19 +66,53 @@ export function parseSpokenRepNear(transcript = '', expected, lastCounted = 0) {
   const tokens = cleanTokens(transcript);
   if (!tokens.length || !Number.isInteger(expected) || expected < 1) return null;
 
-  const expectedText = String(expected);
-  const joined = tokens.join('');
-  // A merged run such as "12" is ambiguous. Treat it as the next rep only when
-  // the part before it is the rep we just counted; otherwise leave it as the
-  // literal number and let the strict expected-value check ignore it.
-  if (/^\d+$/.test(joined) && joined.length > expectedText.length && joined.endsWith(expectedText)) {
-    const prefix = joined.slice(0, -expectedText.length);
-    if (prefix === String(lastCounted) || prefix.endsWith(String(lastCounted))) return expected;
+  const literal = parseSpokenRep(transcript);
+  if (literal === expected) return expected;
+  if (lastCounted !== expected - 1 || lastCounted < 1) return literal;
+
+  // Browsers can extend one interim result for the entire set. Only accept
+  // a contiguous sequence ending in the next rep, never an arbitrary suffix.
+  if (tokens.length === 1 && /^\d+$/.test(tokens[0])) {
+    let joined = String(expected);
+    for (let n = lastCounted; n > 0 && joined.length < tokens[0].length; n--) {
+      joined = String(n) + joined;
+    }
+    return joined === tokens[0] ? expected : literal;
   }
+  const sequence = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const compound = i + 1 < tokens.length ? parseSpokenRep(tokens[i] + ' ' + tokens[i + 1]) : null;
+    const number = compound ?? parseSpokenRep(tokens[i]);
+    if (!number) return null;
+    if (compound) i++;
+    if (number !== sequence.at(-1)) sequence.push(number);
+  }
+  if (sequence.at(-1) === expected &&
+      sequence.every((n, i) => n === expected - sequence.length + 1 + i)) return expected;
+  return literal;
+}
 
-  const wordSequence = parseSpokenRep(tokens[tokens.length - 1]) === expected
-    && parseSpokenRep(tokens.slice(0, -1).join(' ')) === lastCounted;
-  if (wordSequence && tokens.length > 1) return expected;
+/** A result slot can be revised many times before it becomes final. */
+export function spokenCandidate(transcript, expected, previous) {
+  if (parseSpokenRepNear(transcript, expected, expected - 1) !== expected) return false;
+  // A changed guess for one utterance is not a second rep. Require an
+  // extension ("one" -> "one two") before reusing the same result slot.
+  if (previous != null) {
+    if (expected !== previous + 1) return false;
+    const tokens = cleanTokens(transcript);
+    if (tokens.length === 1) return tokens[0].endsWith(String(previous) + String(expected));
+    return tokens.some((token, i) => parseSpokenRep(token) === previous ||
+      parseSpokenRep(tokens.slice(i, i + 2).join(' ')) === previous);
+  }
+  return true;
+}
 
-  return parseSpokenRep(transcript);
+export function voiceError(code) {
+  switch (code) {
+    case 'not-allowed': case 'NotAllowedError': case 'SecurityError': return 'blocked';
+    case 'service-not-allowed': case 'language-not-supported': case 'NotSupportedError': return 'unsupported';
+    case 'audio-capture': case 'NotFoundError': case 'NotReadableError': return 'microphone';
+    case 'network': return 'network';
+    default: return 'error';
+  }
 }

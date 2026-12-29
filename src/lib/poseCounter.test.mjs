@@ -50,7 +50,7 @@ test('movementFromExercise maps supported names', () => {
   assert.equal(movementFromExercise('Overhead Press'), 'press')
   assert.equal(movementFromExercise('Jumping Jacks'), 'jacks')
   assert.equal(movementFromExercise('Plank'), null)
-  assert.deepEqual(SUPPORTED_MOVEMENTS, ['squat', 'pushup', 'curl', 'press', 'jacks'])
+  assert.deepEqual(SUPPORTED_MOVEMENTS, ['squat', 'pushup', 'curl', 'press', 'jacks', 'dip', 'pullup', 'hinge', 'raise'])
   assert.ok(Object.values(MOVEMENTS).every((m) => m.label && m.hint && m.points.length))
 })
 
@@ -190,4 +190,65 @@ test('a full curl, press or jack counts while a sudden endpoint swap does not', 
     assert.equal(sequence(cycle(a, b), movement).count, 1, movement)
     assert.equal(sequence([...hold(a), ...hold(b)], movement).count, 0, movement)
   }
+})
+
+test('catalog names and slugs match only supported movement variants', () => {
+  for (const [name, movement] of [
+    ['Dumbbell Seated Lateral Raise', 'raise'], ['bench-dip-on-floor', 'dip'],
+    ['Close-Grip Chin-Up', 'pullup'], ['Wide-Grip Pull-Ups', 'pullup'],
+    ['dumbbell-romanian-deadlift', 'hinge'], ['Barbell Straight Leg Deadlift', 'hinge'],
+    ['Dumbbell Biceps Curl', 'curl'], ['Smith Machine Overhead Press', 'press'],
+  ]) assert.equal(movementFromExercise(name), movement, name)
+  for (const name of ['Squat hold', 'Lever Lying Leg Curl', 'Wrist Curls', 'Plank Jack',
+    'Dumbbell One-Arm Lateral Raise', 'Dumbbell Lunge With Biceps Curl', 'Overhead Triceps Extension',
+    'Dumbbell Alternating Biceps Curl', 'Squat to Press', 'Single Leg Deadlift', 'Dead Hang', 'Barbell Deadlift', 'Dumbbell Front Raise']) {
+    assert.equal(movementFromExercise(name), null, name)
+  }
+})
+
+function raisePose(degrees) {
+  const rad = degrees * Math.PI / 180
+  return makeLandmarks({
+    11: { x: 0.4, y: 0.3 }, 12: { x: 0.6, y: 0.3 },
+    13: { x: 0.4 - 0.19 * Math.sin(rad), y: 0.3 + 0.19 * Math.cos(rad) },
+    14: { x: 0.6 + 0.19 * Math.sin(rad), y: 0.3 + 0.19 * Math.cos(rad) },
+    23: { x: 0.4, y: 0.62 }, 24: { x: 0.6, y: 0.62 },
+  })
+}
+
+function hingePose(degrees) {
+  const rad = degrees * Math.PI / 180
+  return makeLandmarks({
+    11: { x: 0.48 + 0.25 * Math.sin(rad), y: 0.50 + 0.25 * Math.cos(rad) },
+    23: { x: 0.48, y: 0.50 }, 25: { x: 0.48, y: 0.68 }, 27: { x: 0.48, y: 0.88 },
+    12: { visibility: 0.1 },
+  })
+}
+
+for (const [movement, pose, degrees] of [
+  ['dip', angle => pushPose(angle), angles],
+  ['pullup', angle => pushPose(angle).map(p => ({ ...p, y: 1 - p.y })), [165,165,165,150,135,118,99,80,64,55,55,55]],
+  ['hinge', hingePose, [95,95,95,105,120,135,150,165,172,172,172]],
+  ['raise', raisePose, [12,12,12,22,36,48,62,78,90,92,92]],
+]) {
+  test(movement + ' needs sustained travel, stable framing and continuous tracking', () => {
+    const frames = degrees.map(pose)
+    const end = frames.at(-1)
+    assert.equal(sequence(frames, movement).count, 1)
+    assert.equal(sequence([...frames, ...hold(end, 12)], movement).count, 1)
+    const again = movement === 'dip' ? frames : [...frames].reverse().concat(frames)
+    assert.equal(sequence([...frames, ...again], movement).count, 2)
+    assert.equal(sequence([...hold(frames[0]), ...hold(end)], movement).count, 0)
+    const mid = movement === 'dip' ? 12 : 5
+    for (const lost of [null, frames[mid].map(p => ({ ...p, x: p.x + 0.22 }))]) {
+      assert.equal(sequence([...frames.slice(0, mid), lost, ...frames.slice(mid)], movement).count, 0)
+    }
+    assert.equal(sequence([82,84,83,85,83,84,85,84].map(pose), movement).count, 0)
+  })
+}
+
+test('one swinging arm does not count as a two-arm lateral raise', () => {
+  const frames = cycle(raisePose(10), raisePose(105))
+  frames.forEach(lm => { lm[14] = raisePose(10)[14] })
+  assert.equal(sequence(frames, 'raise').count, 0)
 })
