@@ -24,6 +24,33 @@ test('Rank preview is an allowlisted destination', () => {
   const actions = resolveNavActions([{ path: '/ranks', label: 'Open Rank' }])
   assert.deepEqual(actions.map((action) => action.path), ['/ranks'])
   assert.match(describeLocation('/ranks'), /Rank/i)
+  const rank = APP_DESTINATIONS.find((destination) => destination.path === '/ranks')
+  assert.match(rank.description, /Profile/i)
+})
+
+test('manual builder is an allowlisted destination with safe aliases', () => {
+  const destination = APP_DESTINATIONS.find((item) => item.path === '/builder/manual')
+  assert.ok(destination)
+  assert.match(destination.description, /exercises, sets, reps and rest/i)
+  assert.deepEqual(
+    resolveNavActions([
+      { path: '/builder/manual' },
+      { path: '/manual' },
+      { path: '/custom/manual' },
+    ]).map((action) => action.path),
+    ['/builder/manual']
+  )
+})
+
+test('clarity destinations describe the three Workouts tabs and calm Home', () => {
+  const workouts = APP_DESTINATIONS.find((item) => item.path === '/workouts')
+  assert.match(workouts.description, /For you/)
+  assert.match(workouts.description, /Library/)
+  assert.match(workouts.description, /My workouts/)
+  const home = APP_DESTINATIONS.find((item) => item.path === '/home')
+  assert.match(home.description, /Today’s workout/)
+  assert.match(home.description, /Daily habits/)
+  assert.match(home.description, /Edit Home/)
 })
 
 test('resolveNavActions drops unknown paths and duplicates', () => {

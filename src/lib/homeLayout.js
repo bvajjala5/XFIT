@@ -1,20 +1,25 @@
 import { accountStorage } from './accountStorage.js'
 
 const KEY = 'home-layout-v1'
-export const HOME_SECTIONS = ['resume', 'today', 'week', 'focus', 'start', 'links']
+// Calm default: today's workout first, then daily habits and weekly progress.
+// Extra widgets stay one tap away from Edit Home instead of competing at once.
+export const HOME_SECTIONS = ['resume', 'start', 'today', 'week', 'focus', 'links']
+export const HOME_DEFAULT_HIDDEN = ['focus', 'links']
 const HIDEABLE = [...HOME_SECTIONS, 'quote']
 
 // Keep one position per section, even while hidden. Ignore unknown IDs and
 // append new sections in their default order when reading an older layout.
 // The header quote is hideable too, but stays in the header instead of the
-// card order.
+// card order. A saved layout keeps whatever visibility the person chose.
 export function homeLayout(value) {
   const known = (ids, allowed = HOME_SECTIONS) => Array.isArray(ids)
     ? ids.filter(id => allowed.includes(id))
     : []
   return {
     order: [...new Set([...known(value?.order), ...HOME_SECTIONS])],
-    hidden: [...new Set(known(value?.hidden, HIDEABLE))],
+    hidden: Array.isArray(value?.hidden)
+      ? [...new Set(known(value.hidden, HIDEABLE))]
+      : [...HOME_DEFAULT_HIDDEN],
   }
 }
 

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Dumbbell, BarChart2, Trophy, Sparkles } from 'lucide-react';
+import { Home, Dumbbell, BarChart2, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -10,14 +10,13 @@ import InstallBanner from '@/components/shared/InstallBanner';
 import UttarAILauncher, { preloadUttarAI } from '@/components/ai/UttarAILauncher';
 import { UttarAIProvider, normalizeAIPrefill } from '@/components/ai/UttarAIContext';
 import BrandMark, { BrandEmblem } from '@/components/brand/BrandMark';
-import { useSocialEnabled } from '@/lib/socialConfig';
 import { tourStepsForPathname } from '@/components/home/GuidedTour';
 import { describeLocation } from '@/lib/appNavigation';
 import { hapticImpactLight, hapticImpactMedium } from '@/lib/nativeApp';
 import { detectThreeButtonNav } from '@/lib/navMode';
 
-// Profile opens from the Home avatar instead of a tab. Rank is opt-in so
-// people who ignore the leaderboard never see a button they don't use.
+// Profile opens from the Home avatar instead of a tab. Rank is opt-in and
+// opens from Profile, keeping the bottom bar to the three daily destinations.
 const BASE_NAV_ITEMS = [
   { path: '/home',      icon: Home,           label: 'Home'     },
   { path: '/workouts',  icon: Dumbbell,       label: 'Workouts' },
@@ -27,13 +26,7 @@ const BASE_NAV_ITEMS = [
 export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, userData } = useAuth();
-  // Kill switch (config/social): missing/off hides Rank entirely, even for
-  // opted-in users, without affecting any other tab.
-  const socialEnabled = useSocialEnabled(user?.uid);
-  const navItems = useMemo(() => (userData?.leaderboard_opt_in === true && socialEnabled)
-    ? [...BASE_NAV_ITEMS, { path: '/ranks', icon: Trophy, label: 'Rank' }]
-    : BASE_NAV_ITEMS, [userData?.leaderboard_opt_in, socialEnabled]);
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrefill, setAiPrefill] = useState(null);
@@ -128,7 +121,7 @@ export default function AppLayout() {
   }, []);
 
   const isPathActive = (path) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
-  const activeTab = navItems.find((item) => isPathActive(item.path))?.label ?? 'Home';
+  const activeTab = BASE_NAV_ITEMS.find((item) => isPathActive(item.path))?.label ?? 'Home';
 
   // Auto mode only schedules work when it is the saved preference.
 
@@ -261,7 +254,7 @@ export default function AppLayout() {
             <Sparkles className="h-2.5 w-2.5" />
           </span>
         </button>
-        {navItems.map(({ path, icon: Icon, label }) => {
+        {BASE_NAV_ITEMS.map(({ path, icon: Icon, label }) => {
           const isActive = isPathActive(path);
           return (
             <Link key={path} to={path}
@@ -287,7 +280,7 @@ export default function AppLayout() {
           and a detached accent circle for Uttar AI, above the home bar. */}
       <nav aria-label="Main navigation" className={`fixed bottom-[calc(var(--safe-bottom)+8px)] left-[max(1rem,var(--safe-left))] right-[max(1rem,var(--safe-right))] z-50 flex items-center gap-[11px] transition-all duration-200 md:hidden ${keyboardOpen ? 'pointer-events-none opacity-0' : ''}`} style={{ transform: keyboardOpen ? 'translateY(160%)' : 'translateZ(0)', backfaceVisibility: 'hidden' }}>
         <div className="nav-pill">
-          {navItems.map(renderMobileNav)}
+          {BASE_NAV_ITEMS.map(renderMobileNav)}
         </div>
         <button
           type="button"

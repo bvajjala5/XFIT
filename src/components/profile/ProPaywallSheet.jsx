@@ -50,7 +50,7 @@ export const PRO_TOUR_STEPS = [
   {
     path: '/workouts',
     selector: '[data-tour="workout-card"]',
-    activate: '[data-tour="browse-toggle"]',
+    activate: '[data-tour-tab="library"]',
     formCheck: true,
     title: 'Camera form-check',
     text: 'This is the pre-workout screen. Tap Check Form on any exercise to count reps with the camera and check your form \u2014 Pro gets priority access and a much bigger daily pool for this.',

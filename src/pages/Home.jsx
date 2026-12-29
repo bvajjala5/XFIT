@@ -9,12 +9,11 @@ import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/l
 import { getHomeWeeklyTargets } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
-import { SlidersHorizontal, Sparkles, ChevronRight, Play, Trophy, Check, Zap, Share2, CalendarDays, AlertTriangle } from 'lucide-react'
+import { SlidersHorizontal, Sparkles, ChevronRight, Play, Trophy, Check, Zap, CalendarDays, AlertTriangle } from 'lucide-react'
 import TermsModal from '@/components/shared/TermsModal'
 import { resumeCard } from '@/lib/workoutTracking'
 import { nextBadge } from '@/lib/progress'
 import NotificationSetup from '@/components/shared/NotificationSetup'
-import { shareCustomWorkout } from '@/lib/workoutShareLink'
 import ProfileAvatarLink from '@/components/layout/ProfileAvatarLink'
 import HomeEditor from '@/components/home/HomeEditor'
 import { loadLayout, saveLayout, watchLayout } from '@/lib/homeLayout'
@@ -23,7 +22,6 @@ import NotificationsButton from '@/components/home/NotificationsButton'
 import { seedWorkouts } from '@/lib/seedWorkouts'
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
-import { track } from '@/lib/usageAnalytics'
 import DailyCheckIn from '@/components/home/DailyCheckIn'
 import GuidedTour from '@/components/home/GuidedTour'
 import DailyCoachCard from '@/components/home/DailyCoachCard'
@@ -72,58 +70,6 @@ function computeNextPopup(after, uid) {
   return null;
 }
 
-// One row shape for every session in "Start a workout". The suggested row
-// keeps an accent border; custom sessions use the same card, icon tile and
-// Start affordance so the list reads as one set instead of two styles.
-function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onShare, sharing = false }) {
-  const title = workout?.title || workout?.name || 'Workout'
-  const href = `/workouts/${workout.id}`
-  return (
-    <li>
-      <div className="flex min-h-[64px] items-center gap-1.5 rounded-2xl border border-border/60 bg-secondary/30 px-3 py-2.5 transition-colors duration-200 hover:bg-secondary/60">
-        <Link to={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 sm:flex">
-            <Play className="h-4 w-4 fill-current text-accent-ink" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="line-clamp-3 break-words text-sm font-semibold leading-tight min-[375px]:line-clamp-2 min-[375px]:text-base sm:line-clamp-1">{title}</p>
-            <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground sm:text-xs">
-              {suggested && <span className="font-bold text-accent-ink">Suggested · </span>}
-              {meta}
-            </p>
-            {warning && (
-              <p className="mt-0.5 flex items-start gap-1 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{warning}</span>
-              </p>
-            )}
-          </div>
-        </Link>
-        {onShare && (
-          <button
-            type="button"
-            onClick={() => onShare(workout)}
-            disabled={sharing}
-            aria-label={`Share ${title}`}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-accent-ink disabled:opacity-50"
-          >
-            <Share2 className="h-4 w-4" />
-          </button>
-        )}
-        <Link
-          to={href}
-          aria-label={`Start ${title}`}
-          className="inline-flex shrink-0 items-center justify-center gap-0.5 rounded-full border border-border/60 bg-card px-3 py-1.5 text-xs font-bold text-accent-ink transition-transform duration-200 hover:bg-secondary active:scale-95 max-[375px]:size-11"
-        >
-          <span className="max-[375px]:sr-only">Start</span>
-          <Play className="size-4 fill-current min-[375px]:hidden" />
-          <ChevronRight className="h-3.5 w-3.5 max-[375px]:hidden" />
-        </Link>
-      </div>
-    </li>
-  )
-}
-
 export default function Home() {
   const { user, userDoc, refreshUserDoc, updateUserData } = useAuth()
   const uid = user?.uid
@@ -159,7 +105,6 @@ export default function Home() {
   }
   const openAI = useUttarAI()
   const [showOnboarding, setShowOnboarding] = useState(false)
-  const [sharingId, setSharingId] = useState(null)
   const [currentPopup, setCurrentPopup] = useState(() => (user?.uid ? computeNextPopup(null, user.uid) : null))
   const [manualCheckin, setManualCheckin] = useState(false)
   const [tourDone, setTourDone] = useState(() => isTourDone())
@@ -264,19 +209,6 @@ export default function Home() {
     window.dispatchEvent(new CustomEvent('xfit-checkin-done', { detail: { origin: 'home' } }))
   };
 
-  async function handleShare(w) {
-    setSharingId(w.id)
-    try {
-      const result = await shareCustomWorkout(w)
-      // Only `channel` is allowlisted; the raw share result is never recorded.
-      track('custom_workout_shared', { channel: 'link' })
-      if (result === 'copied') toast.success('Workout link copied — send it to anyone')
-      else if (result === 'failed') toast.error('Could not share workout')
-    } finally {
-      setSharingId(null)
-    }
-  }
-
   // Show onboarding once the profile loads and the terms are agreed (either
   // already, or when the user accepts them while this page is open).
   const [prevUserDoc, setPrevUserDoc] = useState(null)
@@ -299,7 +231,7 @@ export default function Home() {
     seedWorkouts(user?.uid)
   }, [user?.uid])
 
-  const { data: workouts = [] } = useQuery({
+  const { data: workouts = [], isLoading: workoutsLoading } = useQuery({
     queryKey: ['workouts'],
     queryFn: fetchWorkoutLibrary,
   })
@@ -308,13 +240,13 @@ export default function Home() {
   // queued offline sessions and excludes incomplete fragments everywhere.
   const { logs, isError: logsError, isSuccess: logsReady, refetch: retryLogs } = useWorkoutLogs()
 
-  const { data: customWorkouts = [] } = useQuery({
+  const { data: customWorkouts = [], isLoading: customLoading } = useQuery({
     queryKey: ['custom-workouts', user?.uid],
     queryFn: () => fetchCustomWorkouts(user.uid),
     enabled: !!user,
   })
 
-  const { data: schedule = {} } = useQuery({
+  const { data: schedule = {}, isLoading: scheduleLoading } = useQuery({
     queryKey: ['schedule', user?.uid],
     queryFn: async () => {
       if (!user) return {}
@@ -325,6 +257,7 @@ export default function Home() {
     },
     enabled: !!user,
   })
+  const startLoading = workoutsLoading || customLoading || scheduleLoading
 
   const [now, setNow] = useState(() => Date.now())
 
@@ -396,9 +329,9 @@ export default function Home() {
     dayKey: todayStr,
   })
   const recommendedWarning = recommended ? workoutEquipmentStatus(recommended, userDoc) : null
-  // Keep the section to three rows total. The suggestion takes one slot so the
-  // list stays calm instead of growing into a second workout library.
-  const startCustom = startableCustom.slice(0, recommended ? 2 : 3)
+  // Home shows one main workout, not a list. The person's own session is the
+  // fallback when there is no plan or suggestion for today.
+  const primaryCustom = startableCustom[0] || null
 
   const quote = getDailyQuote()
   // Workouts and minutes are saved as weekly goals; only daily active calories
@@ -424,13 +357,44 @@ export default function Home() {
   ]
   const completed = tasks.filter(t => t.done).length
   const ready = logsReady && !logsError && daily && !dailyError
-  const todayText = logsError ? 'Session history unavailable.' : !logsReady ? 'Loading today’s activity…'
-    : ready && completed === tasks.length ? 'All daily tasks complete.'
-    : todayLogged ? 'Workout logged.'
-    : scheduled ? `${scheduled.workout_title}${scheduledMinutes ? ` · ${scheduledMinutes} min` : ''}`
-    : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
-    : 'Your day is ready when you are.'
   const scheduledWarning = scheduledWorkout ? workoutEquipmentStatus(scheduledWorkout, userDoc) : null
+  const habitsText = logsError ? 'Session history unavailable.'
+    : !logsReady ? 'Loading today’s activity…'
+    : ready && completed === tasks.length ? 'All daily habits complete.'
+    : rest ? 'Rest day. Recovery counts.'
+    : `${completed} of ${tasks.length} done today.`
+
+  // One strong "today" action: the planned session first, then the suggestion,
+  // then the person's own workout. Everything else lives in Workouts.
+  const todayPrimary = scheduled
+    ? {
+        id: scheduled.workout_id || scheduledWorkout?.id,
+        title: scheduled.workout_title || scheduledWorkout?.title || scheduledWorkout?.name || 'Planned workout',
+        minutes: scheduledMinutes,
+        type: scheduled.workout_type || scheduledWorkout?.type,
+        warning: scheduledWarning?.missingLabels || [],
+        kicker: 'Scheduled today',
+      }
+    : recommended
+      ? {
+          id: recommended.id,
+          title: recommended.title || recommended.name,
+          minutes: durationOf(recommended),
+          type: recommended.type,
+          warning: recommendedWarning?.missingLabels || [],
+          kicker: 'Suggested for you',
+        }
+      : primaryCustom
+        ? {
+            id: primaryCustom.workout.id,
+            title: primaryCustom.workout.title || primaryCustom.workout.name,
+            minutes: durationOf(primaryCustom.workout),
+            type: primaryCustom.workout.type,
+            warning: primaryCustom.status.missingLabels || [],
+            kicker: 'Your workout',
+          }
+        : null
+  const todayHref = todayPrimary?.id ? `/workouts/${todayPrimary.id}` : '/workouts'
 
   const sections = {
     resume: (
@@ -444,7 +408,7 @@ export default function Home() {
     today: (
       <section className={`${cardCls} p-4`}>
         <div className="flex items-center gap-3">
-        <div aria-label={ready ? `${completed} of ${tasks.length} daily activities completed` : 'Daily progress unavailable'}
+        <div aria-label={ready ? `${completed} of ${tasks.length} daily habits completed` : 'Daily progress unavailable'}
           role="img" className="relative grid h-14 w-14 shrink-0 place-items-center text-sm font-bold tabular-nums">
           <svg aria-hidden="true" viewBox="0 0 48 48" className="absolute inset-0 -rotate-90 fill-none stroke-[4]">
             <circle cx="24" cy="24" r="21" className="stroke-secondary" />
@@ -454,22 +418,10 @@ export default function Home() {
           {ready ? `${completed}/${tasks.length}` : '–'}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold">Today’s checklist</p>
-          <p className="text-sm text-muted-foreground leading-snug">{todayText}</p>
-          {!todayLogged && scheduledWarning?.missingLabels?.length > 0 && (
-            <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
-              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>{equipmentCardNote(scheduledWarning.missingLabels)}</span>
-            </p>
-          )}
+          <p className="font-semibold">Daily habits</p>
+          <p className="text-sm text-muted-foreground leading-snug">{habitsText}</p>
           {!hasAnyPlan && !todayLogged && <Link to="/plan" onClick={() => hapticImpactLight()} className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
         </div>
-        {scheduled && !todayLogged && (
-          <Link to={scheduledLink} aria-label={`Start ${scheduled.workout_title}`}
-            className="w-11 h-11 rounded-full primary-gradient flex items-center justify-center shrink-0 active:scale-95 transition-transform">
-            <Play className="w-4 h-4 text-primary-foreground fill-current" />
-          </Link>
-        )}
         </div>
         <div className="mt-3 flex gap-1.5">
           {tasks.map(t => {
@@ -546,35 +498,71 @@ export default function Home() {
       />
     ),
     start: (
-      (startCustom.length > 0 || recommended) && (
-        <section data-tour="start" className={`${cardCls} overflow-hidden`}>
-          <div className="flex items-center justify-between px-5 pt-4 pb-1">
-            <h2 className="font-semibold">Start a workout</h2>
-            <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
+      <section data-tour="start" className={`${cardCls} overflow-hidden`}>
+        {todayLogged ? (
+          <div className="flex items-center gap-3 p-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/12 text-accent-ink">
+              <Check className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">Workout done today</p>
+              <p className="text-xs leading-snug text-muted-foreground">Nice work. Recover well and come back tomorrow.</p>
+            </div>
+            <Link to="/workouts" onClick={() => hapticImpactLight()} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-accent-ink transition-colors hover:bg-secondary/50">
+              Workouts <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
-          {recommended && personal && <p className="px-5 pb-1 text-xs text-muted-foreground">For you · {personal}</p>}
-          <ul className="space-y-2 px-3 pb-3 pt-1">
-            {recommended && (
-              <StartWorkoutRow
-                workout={recommended}
-                suggested
-                meta={`${durationOf(recommended)} min · ${workoutTypeLabel(recommended)}`}
-                warning={equipmentCardNote(recommendedWarning?.missingLabels || [])}
-              />
-            )}
-            {startCustom.map(({ workout: w, status }) => (
-              <StartWorkoutRow
-                key={w.id}
-                workout={w}
-                meta={`${durationOf(w)} min · ${w.exercises?.length || 0} ${w.exercises?.length === 1 ? 'exercise' : 'exercises'}`}
-                warning={equipmentCardNote(status.missingLabels)}
-                onShare={handleShare}
-                sharing={sharingId === w.id}
-              />
-            ))}
-          </ul>
-        </section>
-      )
+        ) : startLoading ? (
+          <div aria-label="Loading today’s workout" className="p-4">
+            <div className="h-3 w-24 animate-pulse rounded-full bg-secondary" />
+            <div className="mt-2 h-5 w-32 animate-pulse rounded-full bg-secondary" />
+            <div className="mt-3 rounded-2xl border border-border/50 bg-secondary/30 p-4">
+              <div className="h-6 w-2/3 animate-pulse rounded-full bg-secondary" />
+              <div className="mt-2 h-3 w-1/3 animate-pulse rounded-full bg-secondary" />
+              <div className="mt-4 h-12 w-full animate-pulse rounded-xl bg-secondary" />
+            </div>
+          </div>
+        ) : todayPrimary ? (
+          <div className="p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-accent-ink">{todayPrimary.kicker}</p>
+                <h2 className="mt-0.5 text-lg font-bold leading-tight">Today’s workout</h2>
+              </div>
+              {personal && (
+                <span className="hidden shrink-0 rounded-full border border-border/60 bg-secondary/40 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground sm:inline-flex">{personal}</span>
+              )}
+            </div>
+            <Link to={todayHref} onClick={() => hapticImpactLight()}
+              className="mt-3 block rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 transition-transform active:scale-[0.99]">
+              <h3 className="break-words text-xl font-bold leading-snug text-foreground">{todayPrimary.title}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {todayPrimary.minutes ? `${todayPrimary.minutes} min · ` : ''}{workoutTypeLabel({ type: todayPrimary.type })}
+              </p>
+              {todayPrimary.warning.length > 0 && (
+                <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-amber-400/10 px-2.5 py-2 text-[11px] leading-snug text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{equipmentCardNote(todayPrimary.warning)}</span>
+                </p>
+              )}
+              <span className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Start workout
+              </span>
+            </Link>
+            <Link to="/workouts" onClick={() => hapticImpactLight()} className="mt-2 flex min-h-10 w-full items-center justify-center gap-1 rounded-xl text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground">
+              Choose another workout <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        ) : (
+          <div className="p-4">
+            <h2 className="font-semibold">Today’s workout</h2>
+            <p className="mt-1 text-sm text-muted-foreground">No workout is available right now.</p>
+            <Link to="/workouts" onClick={() => hapticImpactLight()} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent-ink">
+              Browse workouts <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        )}
+      </section>
     ),
     links: (
       <div className="grid grid-cols-3 gap-3">

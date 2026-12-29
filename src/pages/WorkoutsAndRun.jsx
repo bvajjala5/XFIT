@@ -5,7 +5,7 @@ import { db } from '@/lib/firestore';
 import { deleteDoc, doc } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Search, Dumbbell, Footprints, ChevronRight, SlidersHorizontal, X, Sparkles, Clock, Target, AlertTriangle, Plus } from 'lucide-react';
+import { Search, Dumbbell, Footprints, ChevronRight, SlidersHorizontal, X, Sparkles, Clock, Target, AlertTriangle, Plus, Pencil } from 'lucide-react';
 import WorkoutCard from '@/components/shared/WorkoutCard';
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,11 @@ import { hapticImpactLight } from '@/lib/nativeApp';
 const TYPES = ['All','hiit','strength','cardio','yoga','mobility'];
 const DIFFICULTIES = ['All','beginner','intermediate','advanced'];
 const MUSCLE_GROUPS = ['All','Chest','Back','Shoulders','Arms','Core','Legs','Glutes'];
+const WORKOUT_TABS = [
+  { key: 'forYou', label: 'For you' },
+  { key: 'library', label: 'Library' },
+  { key: 'mine', label: 'My workouts' },
+];
 // Searchable exercise cards: full Vital Animations 480p package.
 const ALL_EXERCISES = [...VITAL_DEMOS];
 const exerciseEquipmentText = (entry) => entry.equipmentLabel
@@ -38,16 +43,35 @@ const chipClass = (active) => `pill-button text-xs capitalize ${
   active ? 'border-transparent bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground' : ''
 }`;
 
+const createdSeconds = (workout) => {
+  const value = workout?.created_at;
+  if (value && typeof value === 'object' && typeof value.seconds === 'number') return value.seconds;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : 0;
+};
+
+function WorkoutCardSkeleton() {
+  return (
+    <div className="glass rounded-2xl overflow-hidden">
+      <div className="w-full h-36 animate-pulse bg-secondary/60" />
+      <div className="p-3 space-y-2">
+        <div className="h-4 w-3/4 animate-pulse bg-secondary/60 rounded-xl" />
+        <div className="h-3 w-1/2 animate-pulse bg-secondary/60 rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
 export default function WorkoutsAndRun() {
   const { user, userData } = useAuth();
   const qc = useQueryClient();
+  const [tab, setTab] = useState('forYou');
   const [search, setSearch] = useState('');
   const [type, setType] = useState('All');
   const [difficulty, setDifficulty] = useState('All')
   const [muscleGroup, setMuscleGroup] = useState('All');
   const [quick, setQuick] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [browseOpen, setBrowseOpen] = useState(false);
   const [sharingId, setSharingId] = useState(null);
   const [searchMode, setSearchMode] = useState('workouts');
   const [selectedExercise, setSelectedExercise] = useState(null);
@@ -83,7 +107,9 @@ export default function WorkoutsAndRun() {
     Glutes: ['glute','hip raise','bridge','bulgarian'],
   }
 
-  const filtered = allWorkouts.filter(w => {
+  // Library is the bundled / shared workout catalogue. Personal and AI-made
+  // sessions live in My workouts so the two never blend into one long list.
+  const filtered = workouts.filter(w => {
     const title = w.title || w.name || '';
     const matchSearch = !search || title.toLowerCase().includes(search.toLowerCase());
     const matchType = type === 'All' || w.type === type;
@@ -134,15 +160,15 @@ export default function WorkoutsAndRun() {
   const visibleExercises = showGearExercises ? [...compatibleExercises, ...gearExercises] : compatibleExercises;
   const gearExerciseLabels = [...new Set(gearExercises.flatMap((entry) => exerciseEquipmentStatus(entry, userData || {}).missingLabels))];
 
-  const recommended = !isFiltered ? pickRecommendedWorkout(allWorkouts, {
+  const recommended = pickRecommendedWorkout(allWorkouts, {
     profile: userData,
     logs,
     dayKey: localDateStr(),
-  }) : null;
+  });
   const recommendedGear = recommended ? workoutEquipmentStatus(recommended, userData || {}) : null;
 
   const quickPicks = (() => {
-    if (isFiltered || !allWorkouts.length) return [];
+    if (!allWorkouts.length) return [];
     // Every quick option must be doable with the saved equipment (or have no
     // equipment answers yet, where all sessions remain eligible).
     const compatiblePool = allWorkouts.filter((w) => w?.id && workoutEquipmentStatus(w, userData || {}).compatible);
@@ -159,12 +185,24 @@ export default function WorkoutsAndRun() {
     }).slice(0, 3);
   })();
 
+  const myWorkouts = [...customWorkouts].sort((a, b) => createdSeconds(b) - createdSeconds(a));
+
   const goalLabel = ({
     lose_weight: 'your weight-loss goal',
     build_muscle: 'your strength goal',
     improve_endurance: 'your endurance goal',
     flexibility: 'your mobility goal',
   })[userData?.fitness_goal] || 'your goals';
+
+  const headerSubtitle = isLoading
+    ? 'Loading workouts…'
+    : tab === 'mine'
+      ? `${myWorkouts.length} saved ${myWorkouts.length === 1 ? 'workout' : 'workouts'}`
+      : tab === 'library' && isFiltered
+        ? searchMode === 'exercises'
+          ? `${visibleExercises.length} exercises match`
+          : `${visibleFiltered.length} of ${workouts.length} workouts match`
+        : `${allWorkouts.length} workouts available`;
 
   async function handleDeleteWorkout(workout) {
     if (!workout.isCustom) return;
@@ -194,6 +232,12 @@ export default function WorkoutsAndRun() {
     }
   }
 
+  function selectTab(next) {
+    if (next === tab) return;
+    hapticImpactLight();
+    setTab(next);
+  }
+
   return (
     <div className="max-w-2xl mx-auto px-4 pt-5 pb-2 space-y-4 md:pb-8">
 
@@ -206,133 +250,168 @@ export default function WorkoutsAndRun() {
           <h1 className="text-xl font-black flex items-center justify-center gap-2">
             <Dumbbell className="w-5 h-5 text-accent-ink"/> Workouts
           </h1>
-          <p className="text-muted-foreground text-xs mt-0.5">
-            {isLoading
-              ? 'Loading workouts…'
-              : isFiltered
-                ? `${visibleFiltered.length} of ${allWorkouts.length} workouts match`
-                : `${allWorkouts.length} workouts available`}
-          </p>
+          <p className="text-muted-foreground text-xs mt-0.5">{headerSubtitle}</p>
         </div>
-        <Link to="/builder" onClick={() => hapticImpactLight()} className="soft-button min-h-[44px] justify-self-end border-primary/25 bg-primary/10 text-xs text-accent-ink hover:bg-primary/20">
-          + Build
-        </Link>
+        <span aria-hidden="true" />
       </div>
 
-      {/* ── Run tracker (kept above the fold) ────────────────── */}
-      <Link to="/run" className="flex items-center gap-3 rounded-2xl glass p-3 transition-transform active:scale-[0.99]">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-accent-ink">
-          <Footprints className="w-4 h-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold">Run Tracker</span>
-          <span className="block text-[11px] text-muted-foreground">GPS tracking &amp; pace</span>
-        </span>
-        <ChevronRight className="w-4 h-4 shrink-0 text-muted-foreground" />
-      </Link>
+      {/* ── Three clear sections ─────────────────────────────── */}
+      <div role="tablist" aria-label="Workouts sections" className="grid grid-cols-3 gap-1 rounded-2xl border border-border/60 bg-card/60 p-1">
+        {WORKOUT_TABS.map(({ key, label }) => {
+          const active = tab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              id={`workouts-tab-${key}`}
+              aria-selected={active}
+              aria-controls={`workouts-panel-${key}`}
+              data-tour-tab={key === 'library' ? 'library' : undefined}
+              data-tour={key === 'library' ? 'workouts-library-tab' : undefined}
+              onClick={() => selectTab(key)}
+              className={`flex min-h-10 items-center justify-center rounded-xl px-2 text-xs font-semibold transition-colors sm:text-sm ${
+                active
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
+              }`}
+            >
+              <span className="truncate">{label}</span>
+              {key === 'mine' && myWorkouts.length > 0 && (
+                <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums ${active ? 'bg-primary-foreground/20' : 'bg-secondary'}`}>
+                  {myWorkouts.length}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
-      {/* ── Suggested for you ────────────────────────────────── */}
-      {!isLoading && !isFiltered && recommended && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Start here</p>
-              <h2 className="text-sm font-bold text-foreground">Suggested for you</h2>
-            </div>
-            <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-accent-ink">
-              <Sparkles className="h-3 w-3" /> Matches {goalLabel}
-            </span>
-          </div>
-
+      {/* Run and the custom builder stay available, but as a small secondary row. */}
+      {tab !== 'mine' && (
+        <div className="grid grid-cols-2 gap-2">
           <Link
-            to={`/workouts/${recommended.id}`}
-            onClick={() => track('workout_recommendation_opened', { workout_id: recommended.id, surface: 'workouts_tab' })}
-            className="block rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/12 via-card to-card p-4 shadow-sm transition-transform active:scale-[0.99]"
+            to="/run"
+            onClick={() => hapticImpactLight()}
+            className="soft-button min-h-[38px] justify-center gap-1.5 px-3 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-accent-ink">Recommended today</p>
-                <h3 className="mt-1 text-lg font-black leading-tight text-foreground">{recommended.title || recommended.name}</h3>
-                <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                  {recommended.description || `A good ${workoutTypeLabel(recommended).toLowerCase()} session based on your profile.`}
-                </p>
-                {recommendedGear?.missingLabels?.length > 0 && (
-                  <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-amber-400/10 px-2.5 py-2 text-[11px] leading-snug text-amber-700 dark:text-amber-300">
-                    <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{equipmentCardNote(recommendedGear.missingLabels)}</span>
-                  </p>
+            <Footprints className="h-3.5 w-3.5" aria-hidden="true" /> Run tracker
+          </Link>
+          <Link
+            to="/builder/manual"
+            onClick={() => hapticImpactLight()}
+            className="soft-button min-h-[38px] justify-center gap-1.5 px-3 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Custom workout
+          </Link>
+        </div>
+      )}
+
+      {/* ── For you ──────────────────────────────────────────── */}
+      {tab === 'forYou' && (
+        <div id="workouts-panel-forYou" role="tabpanel" aria-labelledby="workouts-tab-forYou" className="space-y-4">
+          {workoutsLoading && !recommended ? (
+            <div className="grid grid-cols-2 gap-3">
+              {[1,2].map(i => <WorkoutCardSkeleton key={i} />)}
+            </div>
+          ) : recommended ? (
+            <>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Start here</p>
+                    <h2 className="text-sm font-bold text-foreground">Suggested for you</h2>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-accent-ink">
+                    <Sparkles className="h-3 w-3" /> Matches {goalLabel}
+                  </span>
+                </div>
+
+                <Link
+                  to={`/workouts/${recommended.id}`}
+                  onClick={() => track('workout_recommendation_opened', { workout_id: recommended.id, surface: 'workouts_tab' })}
+                  className="block rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/12 via-card to-card p-4 shadow-sm transition-transform active:scale-[0.99]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-accent-ink">Recommended today</p>
+                      <h3 className="mt-1 text-lg font-black leading-tight text-foreground">{recommended.title || recommended.name}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+                        {recommended.description || `A good ${workoutTypeLabel(recommended).toLowerCase()} session based on your profile.`}
+                      </p>
+                      {recommendedGear?.missingLabels?.length > 0 && (
+                        <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-amber-400/10 px-2.5 py-2 text-[11px] leading-snug text-amber-700 dark:text-amber-300">
+                          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{equipmentCardNote(recommendedGear.missingLabels)}</span>
+                        </p>
+                      )}
+                    </div>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+                      <ChevronRight className="h-5 w-5" />
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium text-foreground">
+                      <Clock className="h-3 w-3 text-muted-foreground" /> {minutesOf(recommended)} min
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium text-foreground">
+                      <Target className="h-3 w-3 text-muted-foreground" /> {workoutTypeLabel(recommended)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium capitalize text-foreground">
+                      {recommended.difficulty || 'all levels'}
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-center gap-2">
+                    <span className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
+                      View workout
+                    </span>
+                  </div>
+                </Link>
+
+                {quickPicks.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">More good options</p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {quickPicks.map((w) => {
+                        const reason = ['mobility', 'yoga'].includes(String(w.type || '').toLowerCase())
+                          ? 'Recovery / mobility'
+                          : minutesOf(w) <= 20
+                            ? 'Short on time'
+                            : 'Matches your goal';
+                        return (
+                          <Link
+                            key={w.id}
+                            to={`/workouts/${w.id}`}
+                            onClick={() => track('workout_quick_pick_opened', { workout_id: w.id, surface: 'workouts_tab' })}
+                            className="rounded-2xl border border-border/60 bg-card/70 p-3 transition-colors hover:bg-secondary/30 active:scale-[0.99]"
+                          >
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-ink">{reason}</p>
+                            <p className="mt-1 text-sm font-bold leading-snug text-foreground line-clamp-2">{w.title || w.name}</p>
+                            <p className="mt-1 text-[11px] text-muted-foreground">{minutesOf(w)} min · {workoutTypeLabel(w)}</p>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
               </div>
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
-                <ChevronRight className="h-5 w-5" />
-              </span>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-              <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium text-foreground">
-                <Clock className="h-3 w-3 text-muted-foreground" /> {minutesOf(recommended)} min
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium text-foreground">
-                <Target className="h-3 w-3 text-muted-foreground" /> {workoutTypeLabel(recommended)}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-secondary/70 px-2.5 py-1 font-medium capitalize text-foreground">
-                {recommended.difficulty || 'all levels'}
-              </span>
-            </div>
-            <div className="mt-4 flex items-center gap-2">
-              <span className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
-                View workout
-              </span>
-            </div>
-          </Link>
-
-          {quickPicks.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">More good options</p>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {quickPicks.map((w) => {
-                  const reason = ['mobility', 'yoga'].includes(String(w.type || '').toLowerCase())
-                    ? 'Recovery / mobility'
-                    : minutesOf(w) <= 20
-                      ? 'Short on time'
-                      : 'Matches your goal';
-                  return (
-                    <Link
-                      key={w.id}
-                      to={`/workouts/${w.id}`}
-                      onClick={() => track('workout_quick_pick_opened', { workout_id: w.id, surface: 'workouts_tab' })}
-                      className="rounded-2xl border border-border/60 bg-card/70 p-3 transition-colors hover:bg-secondary/30 active:scale-[0.99]"
-                    >
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-ink">{reason}</p>
-                      <p className="mt-1 text-sm font-bold leading-snug text-foreground line-clamp-2">{w.title || w.name}</p>
-                      <p className="mt-1 text-[11px] text-muted-foreground">{minutesOf(w)} min · {workoutTypeLabel(w)}</p>
-                    </Link>
-                  );
-                })}
-              </div>
+            </>
+          ) : (
+            <div className="rounded-3xl border border-dashed border-border/70 bg-card/40 px-4 py-10 text-center">
+              <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30" />
+              <p className="text-sm text-muted-foreground">No workouts available right now.</p>
+              <button type="button" onClick={() => selectTab('library')} className="soft-button mt-3 min-h-[40px] px-4 text-xs">
+                Open Library
+              </button>
             </div>
           )}
         </div>
       )}
 
-      <button
-        type="button"
-        data-tour="browse-toggle"
-        onClick={() => setBrowseOpen((o) => !o)}
-        aria-expanded={browseOpen || isFiltered}
-        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-left transition-colors hover:bg-secondary/30"
-      >
-        <div>
-          <p className="text-sm font-bold text-foreground">Browse all workouts</p>
-          <p className="text-xs text-muted-foreground">
-            {browseOpen || isFiltered ? 'Search or filter when you want something specific.' : 'See the full library when you want something different.'}
-          </p>
-        </div>
-        <ChevronRight className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${(browseOpen || isFiltered) ? 'rotate-90' : ''}`} />
-      </button>
-
-      {(browseOpen || isFiltered) && (
-        <>
-          {searchMode === 'workouts' && !isLoading && !search && (
+      {/* ── Library ──────────────────────────────────────────── */}
+      {tab === 'library' && (
+        <div id="workouts-panel-library" role="tabpanel" aria-labelledby="workouts-tab-library" className="space-y-3">
+          {searchMode === 'workouts' && !workoutsLoading && !search && (
             <div className="flex flex-wrap gap-2">
               {[
                 { key: 'short', label: 'Short (10–20 min)' },
@@ -408,25 +487,6 @@ export default function WorkoutsAndRun() {
             )}
           </div>
 
-          {/* Manual custom workout builder */}
-          {searchMode === 'workouts' && (
-            <Link
-              to="/builder/manual"
-              data-tour="custom-workout"
-              onClick={() => hapticImpactLight()}
-              className="flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary/10 px-3.5 py-3 transition-colors hover:bg-primary/15 active:scale-[0.99]"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-foreground">Custom workout</span>
-                <span className="block text-[11px] text-muted-foreground">Build your own manually from the exercise library</span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            </Link>
-          )}
-
           {/* Active filters */}
           {searchMode === 'workouts' && isFiltered && (
             <div className="flex flex-wrap items-center gap-2">
@@ -488,19 +548,12 @@ export default function WorkoutsAndRun() {
             </div>
           )}
 
-          {isLoading && (
+          {workoutsLoading && (
             <div className="grid grid-cols-2 gap-3">
-              {[1,2,3,4,5,6].map(i => (
-                <div key={i} className="glass rounded-2xl overflow-hidden">
-                  <div className="w-full h-36 animate-pulse bg-secondary/60" />
-                  <div className="p-3 space-y-2">
-                    <div className="h-4 w-3/4 animate-pulse bg-secondary/60 rounded-xl" />
-                    <div className="h-3 w-1/2 animate-pulse bg-secondary/60 rounded-xl" />
-                  </div>
-                </div>
-              ))}
+              {[1,2,3,4,5,6].map(i => <WorkoutCardSkeleton key={i} />)}
             </div>
           )}
+
           {/* Exercise grid (search-by-exercise mode) */}
           {searchMode === 'exercises' && (
             <>
@@ -598,7 +651,7 @@ export default function WorkoutsAndRun() {
           )}
 
           {/* Workout grid */}
-          {searchMode === 'workouts' && !isLoading && (
+          {searchMode === 'workouts' && !workoutsLoading && (
             <>
               {visibleFiltered.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
@@ -662,7 +715,77 @@ export default function WorkoutsAndRun() {
               )}
             </>
           )}
-        </>
+        </div>
+      )}
+
+      {/* ── My workouts ──────────────────────────────────────── */}
+      {tab === 'mine' && (
+        <div id="workouts-panel-mine" role="tabpanel" aria-labelledby="workouts-tab-mine" className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Link
+              to="/builder/manual"
+              onClick={() => hapticImpactLight()}
+              className="flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary/10 px-3.5 py-3 transition-colors hover:bg-primary/15 active:scale-[0.99]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-foreground">Create manually</span>
+                <span className="block text-[11px] text-muted-foreground">Pick exercises, sets and reps</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/builder"
+              onClick={() => hapticImpactLight()}
+              className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/70 px-3.5 py-3 transition-colors hover:bg-secondary/40 active:scale-[0.99]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-accent-ink">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-foreground">Build with AI</span>
+                <span className="block text-[11px] text-muted-foreground">Describe it and AI creates it</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {customLoading ? (
+            <div className="grid grid-cols-2 gap-3">
+              {[1,2].map(i => <WorkoutCardSkeleton key={i} />)}
+            </div>
+          ) : myWorkouts.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-border/70 bg-card/40 px-4 py-10 text-center">
+              <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
+              <p className="text-sm font-semibold">No custom workouts yet</p>
+              <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
+                Create one manually or describe it to Uttar AI. Your saved workouts show up here.
+              </p>
+            </div>
+          ) : (
+            <>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Your saved workouts</p>
+              <div className="grid grid-cols-2 gap-3">
+                {myWorkouts.map((w) => {
+                  const missingLabels = workoutEquipmentStatus(w, userData || {}).missingLabels;
+                  return (
+                    <WorkoutCard
+                      key={w.id}
+                      workout={w}
+                      isCustom
+                      note={equipmentCardNote(missingLabels)}
+                      onDelete={handleDeleteWorkout}
+                      onShare={handleShareWorkout}
+                      sharing={sharingId === w.id}
+                    />
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       {/* Exercise detail sheet */}

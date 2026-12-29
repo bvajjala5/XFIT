@@ -1,4 +1,4 @@
-// Goal-aware workout recommendation for Home's "Start a workout" card.
+// Goal-aware workout recommendation for Home's "Today's workout" card.
 //
 // The library is intentionally small and ordered by convenience, not by what
 // suits the person. Picking the first unplanned workout therefore kept landing

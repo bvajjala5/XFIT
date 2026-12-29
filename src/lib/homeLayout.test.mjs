@@ -1,15 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HOME_SECTIONS, homeLayout, moveSection, loadLayout, saveLayout } from './homeLayout.js'
+import { HOME_DEFAULT_HIDDEN, HOME_SECTIONS, homeLayout, moveSection, loadLayout, saveLayout } from './homeLayout.js'
 
-test('default layout preserves the order and shows every existing card', () => {
-  assert.deepEqual(homeLayout(), { order: ['resume', 'today', 'week', 'focus', 'start', 'links'], hidden: [] })
+test('default layout is calm and puts today’s workout first', () => {
+  assert.deepEqual(homeLayout(), {
+    order: ['resume', 'start', 'today', 'week', 'focus', 'links'],
+    hidden: ['focus', 'links'],
+  })
   assert.deepEqual(homeLayout({ order: 'bad', hidden: null }), homeLayout())
+  // A saved layout that deliberately shows everything stays that way.
+  assert.deepEqual(homeLayout({ hidden: [] }).hidden, [])
 })
 
 test('missing, unknown or duplicate sections cannot produce duplicate cards', () => {
   const layout = homeLayout({ order: ['week', 'obsolete', 'today', 'week'], hidden: ['focus', 'bad', 'focus'] })
-  assert.deepEqual(layout.order, ['week', 'today', 'resume', 'focus', 'start', 'links'])
+  assert.deepEqual(layout.order, ['week', 'today', 'resume', 'start', 'focus', 'links'])
   assert.deepEqual(layout.hidden, ['focus'])
   assert.equal(moveSection(layout.order, 'week', -1), layout.order)
   assert.equal(moveSection(layout.order, 'links', 1), layout.order)
@@ -37,6 +42,7 @@ test('saved layout is private to the active UID, including after reset and corru
     setItem: (key, value) => store.set(key, value),
   } })
   const draft = { order: moveSection(HOME_SECTIONS, 'today', -1), hidden: ['start'] }
+  assert.deepEqual(HOME_DEFAULT_HIDDEN, ['focus', 'links'])
   assert.deepEqual(loadLayout('a'), homeLayout())
   assert.equal(saveLayout('a', draft), true)
   assert.equal(saveLayout(null, draft), false)

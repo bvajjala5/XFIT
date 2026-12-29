@@ -31,8 +31,8 @@ export const HOME_TOUR_STEPS = [
   },
   {
     selector: '[data-tour="start"]',
-    title: 'Just start',
-    text: 'Tap a session and go. Short sessions count too — showing up is the metric that matters.',
+    title: 'Today’s workout',
+    text: 'Tap Start workout and go — or choose another session. Short sessions count too; showing up is the metric that matters.',
   },
   {
     selector: '[data-tour="goals"]',
@@ -55,19 +55,19 @@ export const PAGE_TOUR_STEPS = {
   workouts: [
     {
       selector: '[data-tour="workout-search"]',
-      activate: '[data-tour="browse-toggle"]',
+      activate: '[data-tour-tab="library"]',
       title: 'Find your session',
       text: 'Search by workout name, or use Filters to narrow by type, level, muscle and equipment.',
     },
     {
       selector: '[data-tour="workout-filters"]',
-      activate: '[data-tour="browse-toggle"]',
+      activate: '[data-tour-tab="library"]',
       title: 'Filters',
       text: 'Set your equipment once — bodyweight, dumbbells or full gym — and every list respects it.',
     },
     {
       selector: '[data-tour="workout-card"]',
-      activate: '[data-tour="browse-toggle"]',
+      activate: '[data-tour-tab="library"]',
       title: 'Tap a card',
       text: 'Open any workout to see its exercises and your personal records. Short sessions count too.',
     },
@@ -138,7 +138,7 @@ export const PAGE_TOUR_STEPS = {
     {
       selector: '[data-tour="leaderboard-card"]',
       title: 'Leaderboard switch',
-      text: 'Off by default. Turning it on adds the Rank tab — you only become visible after picking a handle in Rank.',
+      text: 'Off by default. Turn it on to unlock Rank here in Profile — then open Rank and pick a handle to join. You only become visible after that.',
     },
     {
       selector: '[data-tour="focus-link"]',

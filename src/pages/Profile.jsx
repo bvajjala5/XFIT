@@ -688,49 +688,56 @@ export default function Profile() {
           <div className="min-w-0">
             <p className="text-sm font-semibold">Leaderboard</p>
             <p className="text-[10px] leading-relaxed text-muted-foreground">
-              Off by default. Connect a health app first, then turn this on to join the optional leaderboard. Your profile is visible only to other opted-in users, and only while you stay joined.
+              Off by default. Connect a health app first, then turn this on to unlock Rank here and join the optional leaderboard. Your profile is visible only to other opted-in users, and only while you stay joined.
             </p>
           </div>
         </div>
-        <button type="button" role="switch" aria-checked={userData?.leaderboard_opt_in === true}
-          aria-label="Turn leaderboard on or off"
-          disabled={saving}
-          onClick={async () => {
-            const next = userData?.leaderboard_opt_in !== true;
-            if (next && !hasHealthSource) {
-              toast('Connect a health app first', {
-                description: 'Step-based XP and the Rank tab need a connected health app — Google Health Connect in the Android app.',
-                action: {
-                  label: 'Choose health app',
-                  onClick: () => document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
-                },
-              });
-              document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              return;
-            }
-            if (next) {
-              // Ask first: turning this on adds the Rank tab, and joining
-              // the leaderboard from there makes a public profile.
-              setLeaderboardConfirmOpen(true);
-              return;
-            }
-            try {
-              if (!next && userData?.handle) {
-                // Leaving deletes the public projection, handle claim, and
-                // friend code server-side (ledger stays private to the user).
-                const { leaveLeaderboardViaWorker } = await import('@/lib/socialAward');
-                const left = await leaveLeaderboardViaWorker();
-                if (!left.ok) throw new Error(left.error || 'leave failed');
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <button type="button" role="switch" aria-checked={userData?.leaderboard_opt_in === true}
+            aria-label="Turn leaderboard on or off"
+            disabled={saving}
+            onClick={async () => {
+              const next = userData?.leaderboard_opt_in !== true;
+              if (next && !hasHealthSource) {
+                toast('Connect a health app first', {
+                  description: 'Step-based XP and Rank need a connected health app — Google Health Connect in the Android app.',
+                  action: {
+                    label: 'Choose health app',
+                    onClick: () => document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+                  },
+                });
+                document.getElementById('health-data')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
               }
-              await updateUserData({ leaderboard_opt_in: next });
-              toast.success(next ? 'Rank tab added' : 'Rank tab hidden');
-            } catch {
-              toast.error('Could not save that setting. Please try again.');
-            }
-          }}
-          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${userData?.leaderboard_opt_in === true ? 'bg-primary' : 'bg-secondary'}`}>
-          <span className={`absolute top-1 h-5 w-5 rounded-full bg-primary-foreground shadow transition-all ${userData?.leaderboard_opt_in === true ? 'left-6' : 'left-1'}`} />
-        </button>
+              if (next) {
+                // Ask first: turning this on unlocks Rank in Profile, and
+                // joining from Rank makes a public profile.
+                setLeaderboardConfirmOpen(true);
+                return;
+              }
+              try {
+                if (!next && userData?.handle) {
+                  // Leaving deletes the public projection, handle claim, and
+                  // friend code server-side (ledger stays private to the user).
+                  const { leaveLeaderboardViaWorker } = await import('@/lib/socialAward');
+                  const left = await leaveLeaderboardViaWorker();
+                  if (!left.ok) throw new Error(left.error || 'leave failed');
+                }
+                await updateUserData({ leaderboard_opt_in: next });
+                toast.success(next ? 'Leaderboard turned on' : 'Leaderboard turned off');
+              } catch {
+                toast.error('Could not save that setting. Please try again.');
+              }
+            }}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${userData?.leaderboard_opt_in === true ? 'bg-primary' : 'bg-secondary'}`}>
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-primary-foreground shadow transition-all ${userData?.leaderboard_opt_in === true ? 'left-6' : 'left-1'}`} />
+          </button>
+          {userData?.leaderboard_opt_in === true && (
+            <Link to="/ranks" className="inline-flex min-h-9 items-center gap-0.5 rounded-lg px-1.5 text-[11px] font-semibold text-accent-ink transition-colors hover:bg-secondary/50">
+              Open Rank <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </GlassCard>
       {userData?.leaderboard_opt_in === true && !hasHealthSource && (
         <GlassCard className="space-y-2">
@@ -1000,7 +1007,7 @@ export default function Profile() {
           <AlertDialogHeader>
             <AlertDialogTitle>Turn on the leaderboard?</AlertDialogTitle>
             <AlertDialogDescription>
-              This adds the Rank tab. Nothing is public yet — you choose a handle in Rank to join, and only then do other opted-in users see your handle, avatar, level, XP, and streak. Your real name, email, and health values are never shown.
+              This unlocks Rank here in Profile. Nothing is public yet — open Rank and choose a handle to join, and only then do other opted-in users see your handle, avatar, level, XP, and streak. Your real name, email, and health values are never shown.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1009,7 +1016,7 @@ export default function Profile() {
               setSaving(true);
               try {
                 await updateUserData({ leaderboard_opt_in: true });
-                toast.success('Rank tab added — pick a handle in Rank to join the leaderboard');
+                toast.success('Leaderboard turned on — open Rank in Profile to pick a handle');
               } catch {
                 toast.error('Could not save that setting. Please try again.');
               } finally {

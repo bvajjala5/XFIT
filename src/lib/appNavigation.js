@@ -7,8 +7,8 @@ export const APP_DESTINATIONS = [
     path: '/home',
     label: 'Go to Home',
     title: 'Home',
-    description: 'Daily dashboard with today’s workout, weekly progress, the daily check-in (which produces a 0–100 readiness score), and quick links to Plan, Build, and Run.',
-    keywords: ['home', 'dashboard', 'today', 'check-in', 'check in', 'daily check-in', 'daily check in', 'readiness', 'readiness score'],
+    description: 'Daily dashboard with one clear Today’s workout, Daily habits (including the check-in that produces a 0–100 readiness score), and weekly progress. Extra widgets such as Today’s focus and Quick links stay one tap away in Edit Home.',
+    keywords: ['home', 'dashboard', 'today', 'today workout', 'today’s workout', 'daily habits', 'edit home', 'check-in', 'check in', 'daily check-in', 'daily check in', 'readiness', 'readiness score'],
   },
   {
     path: '/insights',
@@ -42,8 +42,8 @@ export const APP_DESTINATIONS = [
     path: '/workouts',
     label: 'Browse workouts',
     title: 'Workouts',
-    description: 'Search and filter the workout library, open your custom workouts, and jump to Plan, Build, or the Run tracker. A recommended "Start here" session appears first; the full library opens under Browse all workouts.',
-    keywords: ['workouts', 'workout library', 'browse workouts', 'exercise library', 'custom workouts', 'start here', 'recommended workout'],
+    description: 'Three sections: For you shows a suggested session and quick picks; Library searches and filters workouts and exercises; My workouts holds your saved custom and AI-made sessions, with Create manually and Build with AI. The Run tracker is a small shortcut.',
+    keywords: ['workouts', 'for you', 'workout library', 'library', 'browse workouts', 'exercise library', 'search exercises', 'my workouts', 'custom workouts', 'recommended workout', 'run tracker'],
   },
   {
     path: '/plan',
@@ -54,16 +54,23 @@ export const APP_DESTINATIONS = [
   },
   {
     path: '/builder',
-    label: 'Build a workout',
-    title: 'Build',
-    description: 'Create a custom workout manually or describe one and let AI build it.',
-    keywords: ['builder', 'build', 'create workout', 'custom workout', 'make a workout', 'new workout'],
+    label: 'Build with AI',
+    title: 'Build with AI',
+    description: 'Describe the workout you want and AI creates a custom session for you to review and save.',
+    keywords: ['builder', 'build with ai', 'ai workout', 'create with ai', 'make a workout', 'new workout'],
+  },
+  {
+    path: '/builder/manual',
+    label: 'Create a workout manually',
+    title: 'Manual workout builder',
+    description: 'Pick exercises, sets, reps and rest to build a custom workout yourself. Save it to My workouts or start it right away.',
+    keywords: ['manual workout', 'workout builder', 'manual builder', 'build manually', 'create manually', 'custom workout', 'create workout', 'new workout'],
   },
   {
     path: '/ranks',
     label: 'Open Rank',
     title: 'Rank',
-    description: 'Opt-in leaderboards with Friends, Groups and Global tabs, live weekly XP, friend groups (up to 20 people with a shared 8-character code) and consistency challenges. Manual entries never earn XP.',
+    description: 'Opt-in leaderboards with Friends, Groups and Global tabs, live weekly XP, friend groups (up to 20 people with a shared 8-character code) and consistency challenges. Turn it on in Profile to unlock Rank; manual entries never earn XP.',
     keywords: ['rank', 'ranks', 'leaderboard', 'friends leaderboard', 'global leaderboard', 'group', 'challenge', 'xp'],
   },
   {
@@ -161,7 +168,7 @@ export const APP_DESTINATIONS = [
 
 export const APP_GUIDE = [
   ...APP_DESTINATIONS.map(({ title, path, description }) => `- ${title} (${path}): ${description}`),
-  '- Guided show-around: long-press the Uttar AI icon on Home, Workouts, Insights, Rank, or Profile to start a short tour of that screen. When a screen has no tour, long-press opens Uttar AI with an explain-this-screen prompt.',
+  '- Guided show-around: long-press the Uttar AI icon on Home, Workouts, Insights, Profile, or Rank (open Rank from Profile) to start a short tour of that screen. When a screen has no tour, long-press opens Uttar AI with an explain-this-screen prompt.',
 ].join('\n')
 
 export const NAV_OUTPUT_RULES = `App navigation:
@@ -198,6 +205,9 @@ const ALIASES = {
   '/plans': '/plan',
   '/custom': '/builder',
   '/custom-workout': '/builder',
+  '/custom/manual': '/builder/manual',
+  '/manual': '/builder/manual',
+  '/manual-builder': '/builder/manual',
   '/personal-records': '/records',
   '/prs': '/records',
 }

@@ -19,10 +19,10 @@ import { haptic } from '@/lib/haptics'
 
 const sections = {
   resume: ['Resume workout', 'Pick up where you left off'],
-  today: ['Today', 'Daily checklist and check-in'],
-  week: ['This week', 'Activity and achievements'],
+  today: ['Daily habits', 'Workout, check-in and meal'],
+  week: ['This week', 'Progress, streak and achievements'],
   focus: ['Today’s focus', 'Coaching, nutrition and habits'],
-  start: ['Start a workout', 'Suggested and saved workouts'],
+  start: ['Today’s workout', 'One main session with a big Start button'],
   links: ['Quick links', 'Plan, Ask AI and Run'],
   quote: ['Daily quote', 'Short line under your name and goal'],
 }
@@ -61,8 +61,8 @@ function WidgetPreview({ id }) {
             1/3
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold">Today’s checklist</p>
-            <p className="mt-0.5 text-[10px] text-muted-foreground">Workout logged.</p>
+            <p className="text-xs font-semibold">Daily habits</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">1 of 3 done today.</p>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-1.5">
@@ -128,24 +128,16 @@ function WidgetPreview({ id }) {
   if (id === 'start') {
     return (
       <div className={shell}>
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold">Start a workout</p>
-          <span className="text-[9px] font-semibold text-accent-ink">All ›</span>
+        <p className="text-[8px] font-bold uppercase tracking-wider text-accent-ink">Suggested for you</p>
+        <p className="mt-0.5 text-xs font-semibold">Today’s workout</p>
+        <div className="mt-2 flex-1 rounded-xl border border-primary/25 bg-gradient-to-br from-primary/12 via-card to-card p-2.5">
+          <div className="h-2.5 w-3/4 rounded bg-foreground/25" />
+          <p className="mt-1.5 text-[9px] text-muted-foreground">15 min · Full body</p>
+          <span className="mt-2 flex items-center justify-center gap-1 rounded-lg bg-primary py-1.5 text-[9px] font-bold text-primary-foreground">
+            <Play className="h-2.5 w-2.5 fill-current" /> Start workout
+          </span>
         </div>
-        <div className="mt-2 space-y-1.5">
-          {['Suggested · 15 min', 'My workout · 20 min'].map((meta, i) => (
-            <div key={meta} className="flex items-center gap-2 rounded-xl border border-border/60 bg-secondary/30 px-2 py-2">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-primary/10 text-accent-ink">
-                <Play className="h-2.5 w-2.5 fill-current" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className={`h-2 rounded ${i === 0 ? 'w-2/3 bg-foreground/25' : 'w-1/2 bg-foreground/15'}`} />
-                <p className="mt-1 truncate text-[9px] text-muted-foreground">{meta}</p>
-              </div>
-              <span className="rounded-full border border-border/60 px-1.5 py-0.5 text-[8px] font-bold text-accent-ink">Start</span>
-            </div>
-          ))}
-        </div>
+        <p className="mt-1.5 text-center text-[9px] font-semibold text-muted-foreground">Choose another workout ›</p>
       </div>
     )
   }
