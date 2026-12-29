@@ -6,16 +6,16 @@ function recognitionClass() {
   return [window.SpeechRecognition, window.webkitSpeechRecognition].find(api => typeof api === 'function');
 }
 
-// One opt-in per set. Pause and camera view release the microphone without
-// forgetting that choice. A fresh recognizer discards all prior result slots.
-export default function useVoiceCounter({ active, suspended, exerciseKey, expectedRep, onCount }) {
+// Voice counting stays on for the rest of the workout session once enabled.
+// Pause and camera view release the microphone without forgetting that choice.
+// A fresh recognizer discards all prior result slots.
+export default function useVoiceCounter({ active, suspended, exerciseKey, resetKey = exerciseKey, expectedRep, onCount }) {
   const Recognition = recognitionClass();
   const [status, setStatus] = useState('idle');
   const [enabled, setEnabled] = useState(false);
-  const key = active ? exerciseKey : null;
-  const [previousKey, setPreviousKey] = useState(key);
-  if (key !== previousKey) {
-    setPreviousKey(key);
+  const [previousResetKey, setPreviousResetKey] = useState(resetKey);
+  if (resetKey !== previousResetKey) {
+    setPreviousResetKey(resetKey);
     setEnabled(false);
     setStatus(prev => prev === 'unsupported' ? prev : 'idle');
   }

@@ -15,6 +15,7 @@ import GlassCard from '@/components/shared/GlassCard';
 import NotFound from '@/components/shared/NotFound';
 import useFocusTrap from '@/hooks/useFocusTrap';
 import useVoiceCounter from '@/hooks/useVoiceCounter';
+import { vitalDemoForExercise } from '@/lib/vitalDemos';
 import WorkoutDemo from '@/components/workout/WorkoutDemo';
 import FormCheck from '@/components/workout/FormCheck';
 import PostWorkoutDebrief from '@/components/workout/PostWorkoutDebrief';
@@ -315,6 +316,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const [weight, setWeight] = useState('');
   const [manualRevision, setManualRevision] = useState(0);
   const [poseEnabled, setPoseEnabled] = useState(false);
+  const [cameraPreferred, setCameraPreferred] = useState(false);
+  const cameraPreferredRef = useRef(false);
   const [tempoEnabled, setTempoEnabled] = useState(false);
   const cameraRepsRef = useRef(0);
   const lastCueRef = useRef(-1);
@@ -330,7 +333,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     catch { return true; }
   });
   const toggleMedia = () => {
-    if (poseEnabled) setPoseEnabled(false);
+    if (poseEnabled) {
+      cameraPreferredRef.current = false;
+      setCameraPreferred(false);
+      setPoseEnabled(false);
+    }
     const visible = showMedia && !poseEnabled;
     try { prefs.setItem('xfit_show_exercise_media', String(!visible)); }
     catch { /* private mode: the choice just won't persist */ }
@@ -500,6 +507,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setPendingNext(null);
     setActual(0);
     setWeight(next.exercises[start.exIndex]?.weight || '');
+    setCameraPreferred(false);
     setPoseEnabled(false);
   }
 
@@ -536,6 +544,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     pendingNextRef.current = null;
     actualRef.current = 0;
     announcedRef.current = { exIndex: -1, countdown: false };
+    cameraPreferredRef.current = false;
   }, [sessionKey]);
 
   // One tick per second, then release the timer. Keeping this separate from the
@@ -652,7 +661,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     // The transition line already introduced this exercise. Mark it announced
     // before the exIndex effect runs so it cannot repeat an old exercise name.
     announcedRef.current = { exIndex: pos.exIndex, countdown: false };
-    setPoseEnabled(false);
+    setPoseEnabled(cameraPreferredRef.current);
   }, [setPendingNext, setExIndex, setSetIndex, setPhase, setElapsed, setRestLeft,
     setTransitionLeft, setActual, setWeight, setPoseEnabled]);
 
@@ -683,6 +692,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       }
       speakText('Workout complete. You crushed it today.', voiceEnabled);
       haptic('finish');
+      cameraPreferredRef.current = false;
+      setCameraPreferred(false);
       setIsComplete(true);
       setPoseEnabled(false);
       return;
@@ -695,6 +706,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       const nextName = nextSession.exercises[pos.exIndex]?.name;
       pendingNextRef.current = pos;
       setPendingNext(pos);
+      // Keep the camera preference across the transition; the next set restores it.
+      setPoseEnabled(cameraPreferredRef.current);
       setPhase('transition'); phaseRef.current = 'transition';
       setRestLeft(0); restLeftRef.current = 0;
       setTransitionLeft(seconds); transitionLeftRef.current = seconds;
@@ -833,8 +846,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setSession(next);
     sessionRef.current = next;
     persistSession(next, storageKey);
-    // Both counters belong to this set. Only commitNext resets their progress.
-    setPoseEnabled(false);
+    // Keep camera/voice count preference; camera view follows support/mode automatically.
     announcedRef.current.countdown = false;
   };
   const handleDetectedRep = (camera) => {
@@ -886,7 +898,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setStartCountdown(3);
     setIsComplete(false);
     setMotivation('');
-    setPoseEnabled(false);
+    // Keep counting preferences within the same workout session.
+    setPoseEnabled(cameraPreferredRef.current);
     cameraRepsRef.current = 0;
     lastCueRef.current = -1;
     announcedRef.current = { exIndex: -1, countdown: false };
@@ -939,9 +952,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       trackCompleted();
       noteActivityCompleted(user.uid, 'workout');
       celebrateMilestone({
+        logId,
         kind: 'workout',
         title: 'Workout complete!',
-        logId,
         subtitle: workout?.title || workout?.name || 'Session logged',
         description: queued ? 'Saved on this device. Syncs when you’re online.' : historyReady && !historyError ? sessionReward(historyLogs, logId, user.uid) : 'Saved to history.',
         icon: 'Trophy',
@@ -1037,6 +1050,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     active: countingActive,
     suspended: suspended || cameraView,
     exerciseKey: setKey,
+    resetKey: isComplete ? '__complete__' : (sessionKey || '__none__'),
     expectedRep: actual + 1,
     onCount: () => handleDetectedRep(false),
   });
@@ -1058,7 +1072,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const toggleCamera = () => {
     if (!cameraView && exState.mode === MODE_TIME) handleModeChange(MODE_REPS);
     if (cameraView && !showMedia) setShowMedia(true);
-    setPoseEnabled(!cameraView);
+    const next = !cameraView;
+    cameraPreferredRef.current = next;
+    setCameraPreferred(next);
+    setPoseEnabled(next);
   };
 
   const closeLogModal = () => setShowLogModal(false);
@@ -1095,6 +1112,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   };
   const closeFormCheck = () => {
     setFormOpen(false);
+    if (cameraPreferredRef.current) setPoseEnabled(true);
     if (!formWasPausedRef.current) setIsPaused(false);
   };
   const restartFromSettings = () => {
@@ -1454,18 +1472,24 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
             </motion.div>
           </AnimatePresence>
 
+          {transitionIndex !== null && !showMedia && vitalDemoForExercise(visibleExercise?.name) && (
+            <Button variant="outline" className="mx-auto mb-2 min-h-11 rounded-xl" onClick={toggleMedia}>
+              Show animation
+            </Button>
+          )}
+
           {exState ? (
             <HybridTracker
               exercise={exState}
               phase={phase}
               restLeft={restLeft}
               transitionLeft={transitionLeft}
-              nextExerciseName={exercises[exIndex + 1]?.name}
               elapsed={elapsed}
               actual={actual}
               weight={weight}
               paused={isPaused}
               poseEnabled={cameraView}
+              cameraPreferred={cameraPreferred}
               cameraSupported={cameraSupported}
               movement={movement}
               voiceSupported={voiceCounter.supported}
@@ -1499,7 +1523,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               )}
             </div>
           ) : showMedia && !formOpen && (
-            <div className="flex shrink-0 items-start justify-center py-[var(--player-gap)]">
+            <div className={`flex shrink-0 items-start justify-center py-[var(--player-gap)] ${transitionIndex !== null ? '[--player-demo:clamp(140px,32dvh,300px)]' : ''}`}>
               <WorkoutDemo compact paused={isPaused} exerciseName={visibleExercise?.name} />
             </div>
           )}

@@ -37,8 +37,8 @@ function TimerSurface({ paused, onPauseToggle, tone = 'work', children }) {
  * tucked into a compact options row.
  */
 export default function HybridTracker({
-  exercise, phase, restLeft, transitionLeft, nextExerciseName, elapsed, actual, weight, paused,
-  poseEnabled, cameraSupported, movement, setIndex = 0, expanded = false,
+  exercise, phase, restLeft, transitionLeft, elapsed, actual, weight, paused,
+  poseEnabled, cameraPreferred = false, cameraSupported, movement, setIndex = 0, expanded = false,
   voiceSupported = false, voiceEnabled = false, voiceStatus = 'idle', onVoiceToggle,
   onPoseToggle, onAdjust, onWeightChange, onModeChange, onCompleteSet, onSkipRest, onSkipBreak,
   onRestAdjust, onPauseToggle, isLastExercise,
@@ -82,13 +82,12 @@ export default function HybridTracker({
     : isReps ? 'Increase reps' : 'Add five seconds'
 
   return (
-    <div className={`player-tracker mx-auto w-full max-w-sm space-y-[var(--player-gap)] ${expanded ? 'player-tracker--expanded' : ''}`}>
+    // Keep the same demo mounted above the countdown and below the work controls.
+    <div className={`player-tracker ${isTransition ? 'order-last' : ''} mx-auto w-full max-w-sm space-y-[var(--player-gap)] ${expanded ? 'player-tracker--expanded' : ''}`}>
       {isWork && <WorkoutModeToggle mode={exercise.mode} onChange={onModeChange} />}
 
       {isTransition ? (
         <TimerSurface paused={paused} onPauseToggle={onPauseToggle} tone="transition">
-          <span className="block text-[length:var(--player-label)] font-black uppercase tracking-[0.2em] text-accent-ink">Up next</span>
-          <span className="mt-1 block text-base font-bold">{nextExerciseName || 'Next exercise'}</span>
           <span aria-live="polite" className="mt-1 block text-[length:var(--player-metric-lg)] font-black leading-none tabular-nums text-accent-ink">{formatClock(transitionLeft)}</span>
         </TimerSurface>
       ) : isRest ? (
@@ -134,6 +133,11 @@ export default function HybridTracker({
         <p className="text-center text-xs leading-snug text-muted-foreground">
           {cameraLabel ? 'Camera unavailable here.' : 'No camera counting for this exercise.'}
           {!isReps && (voiceSupported ? ' Choose Count reps for voice or +/−.' : ' Choose Count reps for +/−.')}
+        </p>
+      )}
+      {isWork && cameraPreferred && !poseEnabled && (!cameraLabel || !cameraSupported) && (
+        <p className="text-center text-xs leading-snug text-muted-foreground">
+          {cameraLabel ? 'Camera unavailable here.' : 'No camera counting for this exercise.'} Camera count stays on for supported exercises.
         </p>
       )}
 
