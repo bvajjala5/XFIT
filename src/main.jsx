@@ -13,6 +13,7 @@ import { applyAccent } from '@/lib/accent'
 import { getPublicWallpaper } from '@/lib/publicWallpaper'
 import { applyNativePlatformClass } from '@/lib/platform'
 import { registerSW } from 'virtual:pwa-register'
+import { hapticForControl } from '@/lib/haptics'
 import { initNativeApp } from '@/lib/nativeApp'
 import { needsEmailVerification } from '@/lib/emailAuth'
 
@@ -28,6 +29,9 @@ applyAccent('neutral')
 
 // Configure native status bar / platform affordances (no-op on web).
 void initNativeApp()
+// React handlers run first, so a set completion can take priority over a tap.
+document.addEventListener('click', hapticForControl)
+if (import.meta.hot) import.meta.hot.dispose(() => document.removeEventListener('click', hapticForControl))
 
 // Register the PWA worker after the page has loaded so it never competes with
 // the critical rendering path. registerSW() is the plugin's own entry point:

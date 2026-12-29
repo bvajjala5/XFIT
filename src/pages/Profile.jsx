@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/AuthContext';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { clearAppCaches, clearUserLocalData } from '@/lib/cache';
 import { queryClientInstance } from '@/lib/query-client';
+import HapticSetting from '@/components/shared/HapticSetting';
 import { getThemeMode, setThemeMode, THEME_KEY } from '@/lib/theme';
 import { ACCENT_KEY, customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
 import { localDateStr } from '@/lib/utils';
@@ -762,7 +763,7 @@ export default function Profile() {
             <span className="min-w-0">
               <span className="block text-sm font-semibold">Customization</span>
               <span className="block text-[10px] leading-relaxed text-muted-foreground">
-                Your theme and accent are saved for this account on this device.
+                Theme, accent and haptic feedback on this device.
               </span>
             </span>
           </span>
@@ -771,6 +772,7 @@ export default function Profile() {
 
         {customizationOpen && (
         <div id="customization-content" className="space-y-4 pt-4">
+        <HapticSetting />
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
             <Moon className="h-3 w-3 text-muted-foreground" />

@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight, Eye, EyeOff, RotateCcw, ScanFace, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
+import HapticSetting from '@/components/shared/HapticSetting';
 import useFocusTrap from '@/hooks/useFocusTrap';
 
 function SettingRow({ icon: Icon, title, detail, onClick, pressed, disabled = false, trailing }) {
@@ -109,11 +110,12 @@ export default function PlayerSettingsMenu({
               pressed={voiceEnabled}
               trailing={<StatePill active={voiceEnabled} />}
             />
+            <HapticSetting />
             <SettingRow
               icon={Vibrate}
               title="Tempo cues"
               detail={tempoIntervalSeconds > 0
-                ? (tempoEnabled ? `Beep + vibrate every ${tempoIntervalSeconds}s` : `Off (interval: ${tempoIntervalSeconds}s)`)
+                ? (tempoEnabled ? `Tempo beep every ${tempoIntervalSeconds}s` : `Off (interval: ${tempoIntervalSeconds}s)`)
                 : 'Not available for this exercise'}
               onClick={onToggleTempo}
               pressed={tempoEnabled}

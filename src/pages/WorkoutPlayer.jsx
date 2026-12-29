@@ -36,7 +36,7 @@ import BrandLoader from '@/components/brand/BrandLoader';
 import { movementFromExercise } from '@/lib/poseCounter';
 import { shareContent, dataUrlToFile } from '@/lib/shareContent';
 import { track, flushAnalytics } from '@/lib/usageAnalytics';
-import { hapticSuccess } from '@/lib/nativeApp';
+import { haptic } from '@/lib/haptics';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import { sessionReward } from '@/lib/progress'
 import { celebrateMilestone } from '@/lib/celebrations';
@@ -683,7 +683,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         window.setTimeout(() => { void maybePromptForReview(); }, 2500);
       }
       speakText('Workout complete. You crushed it today.', voiceEnabled);
-      void hapticSuccess();
+      haptic('finish');
       setIsComplete(true);
       setPoseEnabled(false);
       return;
@@ -726,6 +726,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     // Persist before resting too: a reload mid-rest must not lose this set.
     persistSession(next, storageKey);
     const pos = nextPosition(next, exIndexRef.current, setIndexRef.current);
+    if (!pos.done) haptic('set');
     if (!pos.done && pos.exIndex === exIndexRef.current) {
       const rest = Math.max(0, Number(ex.restSeconds ?? 30) || 0);
       if (rest <= 0) {
@@ -760,6 +761,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         if (next <= 0) {
           // skipBreak owns the completion beep so a click on the same tick
           // cannot produce two sounds.
+          haptic('rest');
           skipBreak();
         }
         return;
@@ -770,7 +772,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         restLeftRef.current = next;
         setRestLeft(next);
         if (next <= 0) {
-          playBeep(880, 0.2);
+          haptic('rest');
           skipRest();
         }
         return;
@@ -788,7 +790,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       }
       if (tempoEnabled && ex.intervalSeconds > 0 && next % ex.intervalSeconds === 0) {
         playBeep(660, 0.08);
-        navigator.vibrate?.(25);
+        if (next < ex.target) haptic('tap');
       }
       if (next >= ex.target) {
         triggerFlash();
@@ -846,14 +848,14 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     cameraRepsRef.current += delta;
     setPrimaryValue(actualRef.current + delta);
     playBeep(720, 0.06);
-    navigator.vibrate?.(20);
+    haptic('tap');
   };
   const handleVoiceRep = () => {
     const ex = sessionRef.current?.exercises[exIndexRef.current];
     if (!ex || ex.mode !== MODE_REPS || phaseRef.current !== 'work' || isPaused) return;
     setPrimaryValue(actualRef.current + 1);
     playBeep(780, 0.05);
-    navigator.vibrate?.(15);
+    haptic('tap');
   };
 
   const applyRestSeconds = (seconds) => {
@@ -978,7 +980,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       const improved = await savePR(user.uid, savedExercise, savedValue, savedUnit, savedNotes);
       queryClient.invalidateQueries({ queryKey: ['personal-records', user.uid] });
       setRecentPR(improved ? { exercise: savedExercise, value: savedValue, unit: savedUnit, notes: savedNotes } : null);
-      if (improved) void hapticSuccess();
+      if (improved) haptic('achievement');
       else toast.success('Result saved. Your best is unchanged.');
       setShowPRModal(false);
       setPrExercise(null);

@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
-import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { haptic } from './haptics.js';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 const isNative = () => {
@@ -93,19 +93,6 @@ export function initNativeBackButton(navigate, getLocation) {
   return () => { try { remove?.remove?.(); } catch {} };
 }
 
-async function safeHaptic(run) {
-  if (!isNative()) return;
-  try { await run(); } catch { /* unsupported / web */ }
-}
-
-export function hapticImpactLight() {
-  return safeHaptic(() => Haptics.impact({ style: ImpactStyle.Light }));
-}
-
-export function hapticImpactMedium() {
-  return safeHaptic(() => Haptics.impact({ style: ImpactStyle.Medium }));
-}
-
-export function hapticSuccess() {
-  return safeHaptic(() => Haptics.notification({ type: NotificationType.Success }));
-}
+export const hapticImpactLight = () => haptic('tap');
+export const hapticImpactMedium = () => haptic('set');
+export const hapticSuccess = () => haptic('success');

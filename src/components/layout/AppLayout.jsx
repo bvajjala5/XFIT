@@ -111,7 +111,6 @@ export default function AppLayout() {
     longPressRef.current.timer = window.setTimeout(() => {
       longPressRef.current.fired = true;
       void hapticImpactMedium();
-      try { navigator.vibrate?.(12); } catch {}
       handleHelp();
     }, 520);
   }, [handleHelp]);
@@ -129,11 +128,6 @@ export default function AppLayout() {
   }, []);
 
   const isPathActive = (path) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
-  // Short tactile cue on tab switch (native haptic on Android, no-op on web).
-  const tabHaptic = () => {
-    try { navigator.vibrate?.([0, 26, 7, 16]); } catch { /* ignore */ }
-    void hapticImpactLight();
-  };
   const activeTab = navItems.find((item) => isPathActive(item.path))?.label ?? 'Home';
 
   // Auto mode only schedules work when it is the saved preference.
@@ -201,7 +195,6 @@ export default function AppLayout() {
     const isActive = isPathActive(path);
     return (
       <Link key={path} to={path}
-        onClick={tabHaptic}
         aria-current={isActive ? 'page' : undefined}
         data-active={isActive ? 'true' : undefined}
         data-tour-nav={path}
@@ -246,6 +239,7 @@ export default function AppLayout() {
       <nav aria-label="Main navigation" className="hidden md:flex fixed left-[max(1rem,var(--safe-left))] top-[max(1rem,var(--safe-top))] bottom-[max(1rem,var(--safe-bottom))] w-[76px] flex-col items-center gap-2 overflow-y-auto scrollbar-none rounded-[28px] border border-border/40 bg-card/55 px-2 py-4 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.75)] backdrop-blur-xl z-50">
         <button
           type="button"
+          data-haptic="off"
           onClick={handleAiClick}
           onPointerEnter={preloadUttarAI}
           onFocus={preloadUttarAI}
@@ -271,7 +265,6 @@ export default function AppLayout() {
           const isActive = isPathActive(path);
           return (
             <Link key={path} to={path}
-              onClick={tabHaptic}
               aria-current={isActive ? 'page' : undefined}
               data-tour-nav={path}
               className={`relative flex min-h-[58px] w-full flex-col items-center justify-center gap-1 rounded-2xl border p-2 transition-all ${isActive ? 'border-primary/35 bg-primary/15 text-accent-ink shadow-sm' : 'border-border/50 bg-secondary/45 text-muted-foreground hover:border-primary/30 hover:bg-secondary/70 hover:text-foreground'}`}>
@@ -298,6 +291,7 @@ export default function AppLayout() {
         </div>
         <button
           type="button"
+          data-haptic="off"
           onClick={handleAiClick}
           onPointerEnter={preloadUttarAI}
           onFocus={preloadUttarAI}

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { feedbackBlocked } from '@/lib/overlayStacking'
 import { CELEBRATE_EVENT } from '@/lib/celebrations'
-import { hapticImpactMedium, hapticSuccess } from '@/lib/nativeApp'
+import { haptic } from '@/lib/haptics'
 import { resolveBadgeIcon } from './badgeIcons'
 import ConfettiBurst from './ConfettiBurst'
 
@@ -63,8 +63,10 @@ export default function CelebrationHost() {
 
   useEffect(() => {
     if (!active?.id) return undefined
-    if (active.kind === 'goal') void hapticImpactMedium()
-    else void hapticSuccess()
+    // The workout player already signalled the final set before the log form.
+    if (active.kind === 'run') haptic('finish')
+    else if (active.kind === 'badge' || active.kind === 'pr') haptic('achievement')
+    else if (active.kind !== 'workout') haptic('success')
     const timer = window.setTimeout(() => setActive(null), SHOW_MS)
     return () => window.clearTimeout(timer)
   }, [active?.id, active?.kind])
