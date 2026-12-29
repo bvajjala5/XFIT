@@ -608,22 +608,29 @@ export default function Home() {
 
       {/* Static on purpose: any transform or motion wrapper on the greeting
           leaves a composited layer on iOS Safari and softens the top text. */}
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 pt-3 pb-5 md:pt-8">
+      <header className="flex items-start justify-between gap-4 pb-5 pt-3 md:pt-8">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-sm">{getGreeting()}</p>
           <h1 className="text-3xl font-extrabold tracking-tight truncate">{firstName}</h1>
+          {personal && (
+            <p className="mt-1.5 inline-flex max-w-full items-center rounded-full border border-border/60 bg-card px-2.5 py-1 text-[11px] font-semibold leading-tight text-muted-foreground">
+              <span className="min-w-0 truncate">{personal}</span>
+            </p>
+          )}
+          <blockquote className="mt-1.5 text-pretty break-words text-[13px] italic leading-snug text-muted-foreground">
+            “{quote}”
+          </blockquote>
         </div>
-        <div className="flex items-center gap-0.5 sm:gap-1.5">
+        <div className="grid shrink-0 grid-cols-2 items-center gap-1.5">
           <GoalsTrackerButton logs={logs} logsReady={logsReady && !logsError} />
+          <ProfileAvatarLink />
           <button type="button" aria-label="Edit Home" title="Edit Home" aria-haspopup="dialog"
             data-haptic="off" onClick={editHome}
             className="grid size-11 place-items-center rounded-full border border-border/60 bg-secondary/40 text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground">
             <SlidersHorizontal size={19} />
           </button>
           <NotificationsButton />
-          <ProfileAvatarLink />
         </div>
-        <blockquote className="col-span-2 text-sm italic leading-snug text-muted-foreground">“{quote}”</blockquote>
       </header>
 
       {editing && <HomeEditor layout={layout} focusDismissed={focusDismissed} onSave={saveHome} onCancel={() => setEditing(false)} />}

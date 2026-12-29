@@ -175,8 +175,8 @@ export default function Achievements() {
   return <div className="mx-auto max-w-2xl space-y-4 px-4 py-5 pb-28">
     <div className="relative flex min-h-11 items-center justify-center px-12">
       <button type="button" aria-label="Back" onClick={goBack}
-        className="absolute left-0 grid size-11 place-items-center rounded-full transition-colors hover:bg-secondary active:bg-secondary">
-        <ArrowLeft size={22} />
+        className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
       </button>
       <h1 className="text-xl font-black tracking-tight">Achievements</h1>
     </div>
