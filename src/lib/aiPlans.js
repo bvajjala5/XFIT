@@ -4,11 +4,11 @@ import { queryClientInstance } from '@/lib/query-client'
 import { db } from '@/lib/firestore'
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore/lite'
 import { restEntry, workoutEntry } from '@/lib/weeklyPlan'
-import { totalMinutes } from '@/lib/exerciseTiming'
+import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { personalizePlanDays, personalizeWorkout } from '@/lib/workoutPersonalization'
 
 export function workoutDocFromAI(workout, prompt = '') {
-  const minutes = Math.max(1, Number(workout.estimated_duration) || totalMinutes(workout.exercises))
+  const minutes = plannedWorkoutMinutes({ exercises: workout.exercises })
   return {
     name: workout.name,
     title: workout.name,
@@ -26,7 +26,7 @@ export function workoutDocFromAI(workout, prompt = '') {
 }
 
 /**
- * Save a single AI workout to users/{uid}/customWorkouts and return its id.
+ * Save a single AI workout to users/{uid}/customWorkouts and return its id and final exercise list.
  * The profile safety pass makes sure only exercises with bundled demos and
  * equipment the person owns can be persisted, even from an older draft.
  */
@@ -39,7 +39,7 @@ export async function saveAIWorkout(uid, workout, prompt = '', profile = {}) {
   await batch.commit()
   queryClientInstance.invalidateQueries({ queryKey: ['goal-context', uid] })
   try { window.dispatchEvent(new Event('xfit-goals-changed')) } catch { /* no-op */ }
-  return ref.id
+  return { id: ref.id, workout: safeWorkout }
 }
 
 /**
@@ -50,12 +50,13 @@ export async function saveAIWorkout(uid, workout, prompt = '', profile = {}) {
 export async function saveAIWeeklyPlan(uid, days, prompt = '', profile = {}) {
   const safeDays = personalizePlanDays(days || [], profile || {}).days
   const batch = writeBatch(db)
-  const workoutIds = []
+  const appliedDays = []
 
   for (const day of safeDays) {
     if (!day?.dayKey) continue
     if (day.isRest || !day.exercises?.length) {
       batch.set(doc(db, 'users', uid, 'schedule', day.dayKey), { ...restEntry(day.dayKey), updatedAt: new Date() })
+      appliedDays.push({ ...day, isRest: true, minutes: 0 })
       continue
     }
 
@@ -63,23 +64,23 @@ export async function saveAIWeeklyPlan(uid, days, prompt = '', profile = {}) {
     const workout = {
       name: day.title,
       exercises: day.exercises,
-      estimated_duration: day.minutes,
       difficulty: day.difficulty,
     }
-    batch.set(ref, workoutDocFromAI(workout, prompt))
+    const savedWorkout = workoutDocFromAI(workout, prompt)
+    batch.set(ref, savedWorkout)
     const entry = workoutEntry(day.dayKey, day.title, {
       id: ref.id,
       title: day.title,
-      minutes: day.minutes,
+      minutes: savedWorkout.duration,
       difficulty: day.difficulty,
       custom: true,
     })
     batch.set(doc(db, 'users', uid, 'schedule', day.dayKey), { ...entry, updatedAt: new Date() })
-    workoutIds.push(ref.id)
+    appliedDays.push({ ...day, minutes: savedWorkout.duration, savedId: ref.id })
   }
 
   await batch.commit()
   queryClientInstance.invalidateQueries({ queryKey: ['goal-context', uid] })
   try { window.dispatchEvent(new Event('xfit-goals-changed')) } catch { /* no-op */ }
-  return workoutIds
+  return appliedDays
 }

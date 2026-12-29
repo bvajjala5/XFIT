@@ -13,7 +13,7 @@ import GlassCard from '@/components/shared/GlassCard';
 import NotFound from '@/components/shared/NotFound';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
 import { cacheWorkout, findCachedWorkout } from '@/lib/workoutCache';
-import { firstNumber, normalizeExercise, plannedWorkoutSeconds, estimatedRepsSeconds, MIN_EXERCISE_SECONDS, MAX_EXERCISE_SECONDS } from '@/lib/exerciseTiming';
+import { firstNumber, normalizeExercise, plannedWorkoutSeconds, MIN_EXERCISE_SECONDS, MAX_EXERCISE_SECONDS } from '@/lib/exerciseTiming';
 import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 import { buildPrepQuery, normalizePrepMode } from '@/lib/workoutPrep';
 import { vitalDemoForExercise } from '@/lib/vitalDemos';
@@ -183,15 +183,8 @@ export default function WorkoutDetail() {
     } catch {
       // Private mode: the current session still uses these values.
     }
-    const totalSecs = workout?.exercises?.reduce((sum, ex, i) => {
-      const sets = getSets(ex, i);
-      const rest = getRest(ex, i);
-      return sum + (isRepsMode
-        ? estimatedRepsSeconds({ sets, rest_seconds: rest }, getReps(ex, i), rest)
-        : (sets * getDuration(ex, i) + Math.max(0, sets - 1) * rest));
-    }, 0) || 0;
     try {
-      prefs.setItem(totalKey, String(Math.max(1, Math.round(totalSecs / 60))));
+      prefs.setItem(totalKey, String(totalCustomMins));
     } catch { /* storage may be disabled */ }
     setJustSaved(true);
     setTimeout(() => setJustSaved(false), 2000);
@@ -222,29 +215,18 @@ export default function WorkoutDetail() {
     } catch { /* storage may be disabled */ }
   };
 
-  const customDurationList = workout?.exercises?.map((_, i) => customDurations[i]) ?? null;
-  let savedTotalOverride = null;
-  try { savedTotalOverride = prefs.getItem(totalKey); } catch {}
-  const repsPlannedSeconds = isRepsMode && workout?.exercises?.length
-    ? workout.exercises.reduce((sum, ex, i) => {
-        const sets = getSets(ex, i);
-        const rest = getRest(ex, i);
-        return sum + estimatedRepsSeconds({ sets, rest_seconds: rest }, getReps(ex, i), rest);
-      }, 0)
-    : 0;
-  // Use the values on screen, not a total saved in the other tab. The saved
-  // total is only a fallback for workouts with no exercise list.
-  const timePlannedSeconds = workout?.exercises?.length
-    ? workout.exercises.reduce((sum, ex, i) => {
-        const sets = getSets(ex, i);
-        const rest = getRest(ex, i);
-        return sum + (sets * getDuration(ex, i) + Math.max(0, sets - 1) * rest);
-      }, 0)
-    : plannedWorkoutSeconds(workout, {
-        durationOverrides: customDurationList,
-        totalOverride: savedTotalOverride,
-      });
-  const plannedSeconds = workout ? (repsPlannedSeconds || timePlannedSeconds) : 0;
+  // Send exactly the settings used for this preview to the player.
+  const prep = {
+    mode: prepMode,
+    durations: workout?.exercises?.map(getDuration),
+    reps: workout?.exercises?.map(getReps),
+    sets: workout?.exercises?.map(getSets),
+    rests: workout?.exercises?.map(getRest),
+  };
+  const plannedSeconds = workout ? plannedWorkoutSeconds(workout, {
+    prep,
+    totalOverride: workout.exercises?.length ? null : prefs.getItem(totalKey),
+  }) : 0;
   const totalCustomMins = Math.max(1, Math.round(plannedSeconds / 60));
   // Calories follow the duration currently on screen, not the fixed catalog
   // number. A one-minute version of a five-minute routine should not promise
@@ -253,12 +235,8 @@ export default function WorkoutDetail() {
 
   const buildPlayerUrl = () => {
     if (!workout) return '#';
-    const durations = workout.exercises?.map((ex, i) => getDuration(ex, i)) || [];
-    const reps = workout.exercises?.map((ex, i) => getReps(ex, i)) || [];
-    const sets = workout.exercises?.map((ex, i) => getSets(ex, i)) || [];
-    const rests = workout.exercises?.map((ex, i) => getRest(ex, i)) || [];
     const base = isCustom ? `/player/custom/${workout.id}` : `/player/${workout.id}`;
-    return `${base}${buildPrepQuery({ mode: prepMode, durations, reps, sets, rests })}`;
+    return `${base}${buildPrepQuery(prep)}`;
   };
 
   if (isLoading) return (

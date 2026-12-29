@@ -23,7 +23,7 @@ function waterState(hadWater, goal) {
 }
 
 /** One dismissible, data-grounded focus card on Home. No health data, no writes. */
-export default function DailyCoachCard({ dismissedSignature, onSignature, onDismiss, logs = [], userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, glasses = 0, logsUnavailable = false }) {
+export default function DailyCoachCard({ dismissedSignature, onSignature, onDismiss, logs = [], userData, recommended, recommendedMinutes, scheduled, scheduledMinutes, todayLogged, checkedIn, glasses = 0, logsUnavailable = false }) {
   const openAI = useUttarAI();
 
   const focus = useMemo(() => {
@@ -43,7 +43,7 @@ export default function DailyCoachCard({ dismissedSignature, onSignature, onDism
     const workoutText = todayLogged
       ? 'Done — recovery next'
       : scheduled
-        ? `${scheduled.workout_title || 'Planned workout'} · ${Math.max(1, Number(scheduled.workout_duration) || 0)} min`
+        ? `${scheduled.workout_title || 'Planned workout'} · ${Math.max(1, Number(scheduledMinutes ?? scheduled.workout_duration) || 0)} min`
         : recommended
           ? `${recommended.title || 'Suggested workout'} · ${recommendedMinutes} min`
           : 'No workout planned';
@@ -86,7 +86,7 @@ export default function DailyCoachCard({ dismissedSignature, onSignature, onDism
       fuelText: `≈${nutrition.calories.toLocaleString()} cal · ${nutrition.protein}g protein`,
       habitText,
     };
-  }, [logs, userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, glasses, logsUnavailable]);
+  }, [logs, userData, recommended, recommendedMinutes, scheduled, scheduledMinutes, todayLogged, checkedIn, glasses, logsUnavailable]);
 
   const signature = useMemo(() => hashInsight(JSON.stringify({
     date: focus.date,

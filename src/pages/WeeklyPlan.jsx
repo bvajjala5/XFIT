@@ -12,7 +12,7 @@ import { getLocalWeekday } from '@/lib/utils'
 import { DAYS, PRESETS, TEMPLATES } from '@/data/splits'
 import { buildTemplatesForProfile } from '@/lib/planPersonalization'
 import { equipmentListLabel, equipmentProfile, workoutEquipmentStatus } from '@/lib/workoutPersonalization'
-import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
+import { previewMinutes } from '@/lib/workoutPrep'
 import { applyPreset, ensureTemplate, fetchSchedule, restEntry, saveDay, workoutEntry } from '@/lib/weeklyPlan'
 import { buildWeeklyAdjustSuggestion } from '@/lib/weeklyPlanSuggestion'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
@@ -22,11 +22,7 @@ import useFocusTrap from '@/hooks/useFocusTrap'
 const card = 'glass rounded-3xl'
 const EMPTY_PROFILE = {}
 const presetWeek = (p) => p.week.map((k) => (k ? TEMPLATES[k].label : 'Rest')).join(' · ')
-const workoutMinutes = (w, uid) => {
-  let saved = null
-  try { saved = accountStorage(uid).getItem(`xfit_total_duration_${w.id}`) } catch {}
-  return Math.max(1, plannedWorkoutMinutes(w, { totalOverride: saved })) || '—'
-}
+const workoutMinutes = (w, uid) => previewMinutes(w, accountStorage(uid))
 
 function PickerItem({ title, sub, onClick, icon }) {
   return (
@@ -149,6 +145,9 @@ export default function WeeklyPlan() {
     todayKey: today,
   })), [schedule, logs, userData?.goals, today, logsError]);
 
+  const findWorkout = id => custom.find(w => w.id === id) || library.find(w => w.id === id)
+  const entryMinutes = (entry, workout) => workout ? workoutMinutes(workout, uid) : entry.workout_duration
+
   function applyAdjustment() {
     if (!suggestion || !uid) return;
     const e = suggestion.entry;
@@ -158,7 +157,7 @@ export default function WeeklyPlan() {
       await saveDay(uid, workoutEntry(suggestion.moveToDayKey, e.label || e.workout_title, {
         id: e.workout_id,
         title: e.workout_title,
-        minutes: e.workout_duration,
+        minutes: entryMinutes(e, findWorkout(e.workout_id)),
         difficulty: e.workout_difficulty,
         custom: e.is_custom,
       }));
@@ -251,7 +250,8 @@ export default function WeeklyPlan() {
             const e = schedule[key]
             const isToday = key === today
             const rest = !e || e.is_rest_day
-            const entryWorkout = !rest ? (custom.find((w) => w.id === e.workout_id) || library.find((w) => w.id === e.workout_id)) : null
+            const entryWorkout = !rest ? findWorkout(e.workout_id) : null
+            const minutes = !rest && entryMinutes(e, entryWorkout)
             const entryMissing = entryWorkout ? workoutEquipmentStatus(entryWorkout, profile).missingLabels : []
             return (
               <li key={key} className={`flex items-center ${isToday ? 'bg-primary/8' : ''}`}>
@@ -259,7 +259,7 @@ export default function WeeklyPlan() {
                   <span className={`w-9 text-sm font-semibold ${isToday ? 'text-accent-ink' : 'text-muted-foreground'}`}>{short}</span>
                   <span className="flex-1 min-w-0">
                     <span className={`block font-semibold truncate ${rest ? 'text-muted-foreground' : ''}`}>{!e ? 'Not set' : rest ? 'Rest' : e.label || e.workout_title}</span>
-                    {!rest && <span className="block text-xs text-muted-foreground truncate">{e.workout_title}{e.workout_duration ? ` · ${e.workout_duration} min` : ''}</span>}
+                    {!rest && <span className="block text-xs text-muted-foreground truncate">{e.workout_title}{minutes ? ` · ${minutes} min` : ''}</span>}
                     {!rest && entryMissing.length > 0 && (
                       <span className="mt-0.5 flex items-start gap-1 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
                         <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />

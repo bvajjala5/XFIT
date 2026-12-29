@@ -33,7 +33,7 @@ import { hasHealthConnection } from '@/lib/healthSync'
 import { isHealthSyncSupported } from '@/lib/nativeHealth'
 import { CONTEXT_PROMPT_EVENT, promptsPaused, quietPrompts, notificationPaused, clearPendingPrompt, isTourDone, resolveContextPrompt } from '@/lib/firstRun'
 import { getDailyQuote } from '@/components/home/DailyQuote'
-import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
+import { previewMinutes } from '@/lib/workoutPrep'
 import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation'
 import { equipmentCardNote, workoutEquipmentStatus } from '@/lib/workoutPersonalization'
 import { useUttarAI } from '@/components/ai/UttarAIContext'
@@ -82,19 +82,15 @@ function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onSha
     <li>
       <div className="flex min-h-[64px] items-center gap-1.5 rounded-2xl border border-border/60 bg-secondary/30 px-3 py-2.5 transition-colors duration-200 hover:bg-secondary/60">
         <Link to={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 sm:flex">
             <Play className="h-4 w-4 fill-current text-accent-ink" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold">{title}</p>
-            {suggested && typeof meta === 'string' && meta.startsWith('Suggested') ? (
-              <p className="truncate text-xs">
-                <span className="font-bold text-accent-ink">{meta.slice(0, 9)}</span>
-                <span className="text-muted-foreground">{meta.slice(9)}</span>
-              </p>
-            ) : (
-              <p className="truncate text-xs text-muted-foreground">{meta}</p>
-            )}
+            <p className="line-clamp-3 break-words text-sm font-semibold leading-tight min-[375px]:line-clamp-2 min-[375px]:text-base sm:line-clamp-1">{title}</p>
+            <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground sm:text-xs">
+              {suggested && <span className="font-bold text-accent-ink">Suggested · </span>}
+              {meta}
+            </p>
             {warning && (
               <p className="mt-0.5 flex items-start gap-1 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
@@ -117,9 +113,11 @@ function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onSha
         <Link
           to={href}
           aria-label={`Start ${title}`}
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/60 bg-card px-3 py-1.5 text-xs font-bold text-accent-ink transition-transform duration-200 hover:bg-secondary active:scale-95"
+          className="inline-flex shrink-0 items-center justify-center gap-0.5 rounded-full border border-border/60 bg-card px-3 py-1.5 text-xs font-bold text-accent-ink transition-transform duration-200 hover:bg-secondary active:scale-95 max-[375px]:size-11"
         >
-          Start <ChevronRight className="h-3.5 w-3.5" />
+          <span className="max-[375px]:sr-only">Start</span>
+          <Play className="size-4 fill-current min-[375px]:hidden" />
+          <ChevronRight className="h-3.5 w-3.5 max-[375px]:hidden" />
         </Link>
       </div>
     </li>
@@ -383,9 +381,7 @@ export default function Home() {
   const focus = { build_muscle: 'Build muscle', lose_weight: 'Lose weight', improve_endurance: 'Get fitter', flexibility: 'Move better' }[userDoc?.fitness_goal]
   const level = userDoc?.experience_level
   const personal = [focus, level && level.charAt(0).toUpperCase() + level.slice(1)].filter(Boolean).join(' · ')
-  const todayLogged = logs.some(l => {
-    return l.completedDate && localDateStr(l.completedDate) === todayStr
-  })
+  const todayLogged = weekLogs.some(l => localDateStr(l.completedDate) === todayStr)
 
   const startableCustom = (customWorkouts || [])
     .filter((w) => !w.is_split_template && !plannedIds.has(w.id))
@@ -412,8 +408,7 @@ export default function Home() {
   const goalMinutes = weeklyTargets.minutes
   const cardCls = 'glass rounded-3xl'
   const fmt = (n) => n.toLocaleString()
-  const savedTotal = (w) => { try { return accountStorage(user?.uid).getItem('xfit_total_duration_' + w.id) } catch { return null } }
-  const durationOf = (w) => Math.max(1, plannedWorkoutMinutes(w, { totalOverride: savedTotal(w) })) || '—'
+  const durationOf = w => previewMinutes(w, accountStorage(user?.uid))
 
   const scheduled = todaySchedule && !todaySchedule.is_rest_day ? todaySchedule : null
   const scheduledLink = scheduled ? `/workouts/${scheduled.workout_id}` : null
@@ -421,11 +416,6 @@ export default function Home() {
     ? (customWorkouts.find((w) => w.id === scheduled.workout_id) || workouts.find((w) => w.id === scheduled.workout_id) || null)
     : null
   const scheduledMinutes = scheduledWorkout ? durationOf(scheduledWorkout) : (Number(scheduled?.workout_duration) || null)
-  const todayText = logsError ? 'Session history unavailable.' : !logsReady ? 'Loading today’s activity…' : todayLogged
-    ? 'Workout done. Rest up and recover.'
-    : scheduled ? `${scheduled.workout_title}${scheduledMinutes ? ` · ${scheduledMinutes} min` : ''}`
-    : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
-    : 'Your day is ready when you are.'
   const rest = todaySchedule?.is_rest_day && !todayLogged
   const tasks = [
     ...(!rest ? [{ label: 'Workout', done: todayLogged, path: scheduled ? scheduledLink : '/workouts' }] : []),
@@ -434,6 +424,12 @@ export default function Home() {
   ]
   const completed = tasks.filter(t => t.done).length
   const ready = logsReady && !logsError && daily && !dailyError
+  const todayText = logsError ? 'Session history unavailable.' : !logsReady ? 'Loading today’s activity…'
+    : ready && completed === tasks.length ? 'All daily tasks complete.'
+    : todayLogged ? 'Workout logged.'
+    : scheduled ? `${scheduled.workout_title}${scheduledMinutes ? ` · ${scheduledMinutes} min` : ''}`
+    : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
+    : 'Your day is ready when you are.'
   const scheduledWarning = scheduledWorkout ? workoutEquipmentStatus(scheduledWorkout, userDoc) : null
 
   const sections = {
@@ -458,7 +454,7 @@ export default function Home() {
           {ready ? `${completed}/${tasks.length}` : '–'}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold">Today</p>
+          <p className="font-semibold">Today’s checklist</p>
           <p className="text-sm text-muted-foreground leading-snug">{todayText}</p>
           {!todayLogged && scheduledWarning?.missingLabels?.length > 0 && (
             <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
@@ -524,12 +520,11 @@ export default function Home() {
         <Link to="/achievements" className="mt-4 flex min-h-11 items-center gap-3 border-t border-border/60 pt-3">
           <Trophy className="h-5 w-5 shrink-0 text-accent-ink"/>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">Achievements</p>
+            <p className="flex items-center gap-1 text-sm font-semibold">Achievements <ChevronRight size={15} aria-hidden="true" /></p>
             <p className="text-xs text-muted-foreground">{logsReady && !logsError && badge
               ? badge.target ? `${badge.remaining} more ${badge.remaining === 1 ? badge.unit.slice(0,-1) : badge.unit} to unlock ${badge.label}` : badge.desc
               : 'Weekly challenges, badges and records'}</p>
           </div>
-          <ChevronRight size={16}/>
         </Link>
       </section>
     ),
@@ -545,6 +540,7 @@ export default function Home() {
         recommended={recommended}
         recommendedMinutes={recommended ? durationOf(recommended) : null}
         scheduled={scheduled}
+        scheduledMinutes={scheduledMinutes}
         todayLogged={todayLogged}
         logsUnavailable={logsError}
       />
@@ -556,13 +552,13 @@ export default function Home() {
             <h2 className="font-semibold">Start a workout</h2>
             <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
           </div>
-          {recommended && personal && <p className="px-5 pb-1 text-xs text-muted-foreground">Recommended for your setup · {personal}</p>}
+          {recommended && personal && <p className="px-5 pb-1 text-xs text-muted-foreground">For you · {personal}</p>}
           <ul className="space-y-2 px-3 pb-3 pt-1">
             {recommended && (
               <StartWorkoutRow
                 workout={recommended}
                 suggested
-                meta={`Suggested · ${workoutTypeLabel(recommended)} · ${durationOf(recommended)} min`}
+                meta={`${durationOf(recommended)} min · ${workoutTypeLabel(recommended)}`}
                 warning={equipmentCardNote(recommendedWarning?.missingLabels || [])}
               />
             )}
@@ -570,7 +566,7 @@ export default function Home() {
               <StartWorkoutRow
                 key={w.id}
                 workout={w}
-                meta={`Mine · ${durationOf(w)} min · ${w.exercises?.length || 0} exercises`}
+                meta={`${durationOf(w)} min · ${w.exercises?.length || 0} ${w.exercises?.length === 1 ? 'exercise' : 'exercises'}`}
                 warning={equipmentCardNote(status.missingLabels)}
                 onShare={handleShare}
                 sharing={sharingId === w.id}
@@ -610,28 +606,24 @@ export default function Home() {
       )}
       <NotificationSetup userId={user?.uid} open={contextPrompt === 'notifications'} onDismiss={handleNotificationDismiss} />
 
-      {/* Greeting + quote. The quote sits under the name so the right side of
-          the header stays a single, predictable target on every screen width. */}
       {/* Static on purpose: any transform or motion wrapper on the greeting
           leaves a composited layer on iOS Safari and softens the top text. */}
-      <header className="pt-3 pb-5 flex items-start justify-between gap-4 md:pt-8">
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 pt-3 pb-5 md:pt-8">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-sm">{getGreeting()}</p>
           <h1 className="text-3xl font-extrabold tracking-tight truncate">{firstName}</h1>
-          <figure className="mt-1.5 block w-fit max-w-full rounded-2xl bg-card px-2.5 py-1 ring-1 ring-border/60">
-            <blockquote className="text-[11px] italic leading-snug text-muted-foreground">{personal || `“${quote}”`}</blockquote>
-          </figure>
         </div>
-        <div className="grid shrink-0 grid-cols-2 items-center gap-1.5">
+        <div className="flex items-center gap-0.5 sm:gap-1.5">
           <GoalsTrackerButton logs={logs} logsReady={logsReady && !logsError} />
-          <ProfileAvatarLink />
           <button type="button" aria-label="Edit Home" title="Edit Home" aria-haspopup="dialog"
             data-haptic="off" onClick={editHome}
             className="grid size-11 place-items-center rounded-full border border-border/60 bg-secondary/40 text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground">
             <SlidersHorizontal size={19} />
           </button>
           <NotificationsButton />
+          <ProfileAvatarLink />
         </div>
+        <blockquote className="col-span-2 text-sm italic leading-snug text-muted-foreground">“{quote}”</blockquote>
       </header>
 
       {editing && <HomeEditor layout={layout} focusDismissed={focusDismissed} onSave={saveHome} onCancel={() => setEditing(false)} />}

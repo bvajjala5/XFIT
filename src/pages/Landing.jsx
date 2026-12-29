@@ -332,7 +332,7 @@ export default function Landing() {
   // recolours the landing page. The saved app preference stays untouched.
   usePreviewWallpaper()
   usePageMeta({
-    title: 'Uttar Fitness — The all-in-one fitness app',
+    title: 'Uttar Fitness | The All In One Fitness App',
     description: 'The all-in-one fitness app for workouts, weekly plans, nutrition, sleep, health metrics, AI coaching, friend groups, consistency challenges, and private progress check-ins. Try the interactive demo free — no account needed.',
     path: '/',
   })

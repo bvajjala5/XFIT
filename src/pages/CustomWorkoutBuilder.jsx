@@ -11,7 +11,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Loader2, Sparkles, Play, Pencil, ChevronLeft, Trash2, Plus, Calendar, AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import { callAI } from '@/lib/ai'
-import { parseAIResponse } from '@/lib/aiPlanParse'
+import { AI_TIMING_RULE, parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
 import { track } from '@/lib/usageAnalytics'
 import {
@@ -65,7 +65,6 @@ export default function CustomWorkoutBuilder() {
 Given a workout description, respond ONLY with valid JSON (no markdown fences, no extra text) in this exact shape:
 {
   "name": "Workout Name",
-  "estimated_duration": 20,
   "estimated_calories": 250,
   "difficulty": "beginner|intermediate|advanced",
   "exercises": [
@@ -83,7 +82,7 @@ OR if they ask for a plan/weekly schedule:
 {
   "type": "plan",
   "plan": {
-    "Monday": { "type": "workout", "workout_title": "Chest Day", "workout_duration": 45, "exercises": [...] },
+    "Monday": { "type": "workout", "workout_title": "Chest Day", "exercises": [...] },
     "Tuesday": { "type": "rest", "label": "Rest Day" },
     ...
   }
@@ -92,7 +91,7 @@ Rules:
 - duration_seconds: how long to perform the exercise (or null if pure reps)
 - reps: can be a number string like "12" or a range like "8-12" or "To failure"
 - Include 5-15 exercises appropriate to the description
-- Be realistic with timing and difficulty
+- ${AI_TIMING_RULE}
 - HARD EQUIPMENT RULE: Use ONLY exercises the person can do with their listed equipment. If Equipment available says bodyweight only (no equipment), every exercise must be bodyweight-only — never include dumbbells, barbells, kettlebells, cable, machines, benches, pull-up bars, dip bars, bands or balls.
 - IMPORTANT: Use ONLY exact exercise names from this allowed list (pick the closest match by equipment/goal). Do not invent or rename exercise names.
 Allowed exercises: ${allowedExercises}
@@ -150,13 +149,9 @@ ${personalization.join('\n')}`
       const safe = applyProfileToExercises(exercises, userData || {})
       if (!safe.exercises.length) { toast.error('Add at least one exercise that matches your equipment'); return }
       if (safe.notice) toast.info(safe.notice)
-      const minutes = Math.round(
-        safe.exercises.reduce((s, ex) => s + (ex.duration_seconds || 40) * (ex.sets || 1) + (ex.rest_seconds || 30) * (ex.sets || 1), 0) / 60
-      )
-      const id = await saveAIWorkout(user.uid, {
+      const { id } = await saveAIWorkout(user.uid, {
         name: workoutName,
         exercises: safe.exercises,
-        estimated_duration: minutes,
       }, prompt, userData || {})
       track('custom_workout_saved', { source: 'builder' })
       queryClient.invalidateQueries({ queryKey: ['custom-workouts', user.uid] })

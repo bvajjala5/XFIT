@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore/lite'
-import { ChevronRight, Share2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { db } from '@/lib/firestore'
 import { useAuth } from '@/lib/AuthContext'
@@ -134,6 +134,11 @@ function Month({ logs, now }) {
 }
 
 export default function Achievements() {
+  const navigate = useNavigate()
+  const goBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1)
+    else navigate('/home', { replace: true })
+  }
   const { user, userData } = useAuth()
   const social = useSocialEnabled(user.uid) && userData?.leaderboard_opt_in === true
   const { logs, isLoading, isError, refetch } = useWorkoutLogs()
@@ -168,9 +173,12 @@ export default function Achievements() {
   const xp = Number(userData?.xpTotal) || 0
   const level = 1 + Math.floor(Math.sqrt(xp/100))
   return <div className="mx-auto max-w-2xl space-y-4 px-4 py-5 pb-28">
-    <div className="flex items-center justify-between">
-      <h1 className="text-2xl font-bold tracking-tight">Achievements</h1>
-      <Link to="/home" className={action}>Home</Link>
+    <div className="relative flex min-h-11 items-center justify-center px-12">
+      <button type="button" aria-label="Back" onClick={goBack}
+        className="absolute left-0 grid size-11 place-items-center rounded-full transition-colors hover:bg-secondary active:bg-secondary">
+        <ArrowLeft size={22} />
+      </button>
+      <h1 className="text-xl font-black tracking-tight">Achievements</h1>
     </div>
     {isLoading ? <p role="status">Loading your progress…</p>
       : isError ? <Retry onClick={refetch}>Couldn’t refresh progress. Check your connection.</Retry>

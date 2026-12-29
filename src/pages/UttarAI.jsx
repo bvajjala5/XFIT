@@ -15,6 +15,8 @@ import BrandLoader from '@/components/brand/BrandLoader'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { previewMinutes } from '@/lib/workoutPrep'
+import { accountStorage } from '@/lib/accountStorage'
 import { useAuth } from '@/lib/AuthContext'
 import { equipmentLabel } from '@/lib/equipment';
 import {
@@ -25,7 +27,7 @@ import { db } from '@/lib/firestore'
 import { doc, getDoc } from 'firebase/firestore/lite'
 import { localDateStr } from '@/lib/utils'
 import { callAI } from '@/lib/ai'
-import { parseAIResponse } from '@/lib/aiPlanParse'
+import { AI_TIMING_RULE, parseAIResponse } from '@/lib/aiPlanParse'
 import { saveAIWeeklyPlan, saveAIWorkout } from '@/lib/aiPlans'
 import { getHomeWeeklyTargets, goalCurrent } from '@/lib/profileGoals'
 import { FREE_DAILY_AI_LIMIT, UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan'
@@ -102,9 +104,10 @@ ${NAV_OUTPUT_RULES}`
 
 const WORKOUT_SYSTEM = `You are Uttar AI, a strength and conditioning coach inside the Uttar Fitness app.
 Turn the request into ONE workout. Return ONLY a JSON object, with no markdown fences and no prose, in this shape:
-{"name":"Workout name","estimated_duration":30,"estimated_calories":250,"difficulty":"beginner|intermediate|advanced","exercises":[{"name":"Exercise","sets":3,"reps":"10","duration_seconds":null,"rest_seconds":45,"notes":"short cue"}]}
+{"name":"Workout name","estimated_calories":250,"difficulty":"beginner|intermediate|advanced","exercises":[{"name":"Exercise","sets":3,"reps":"10","duration_seconds":null,"rest_seconds":45,"notes":"short cue"}]}
 Rules:
 - 4-10 exercises that fit the requested time, equipment, and experience.
+- ${AI_TIMING_RULE}
 - Use duration_seconds (number) for holds or timed cardio, otherwise null.
 - reps is a string: "10", "8-12", "10 per leg", or "to failure".
 - rest_seconds must be 0-180. Keep notes under 12 words.
@@ -116,11 +119,11 @@ Rules:
 
 const PLAN_SYSTEM = `You are Uttar AI, a strength and conditioning coach inside the Uttar Fitness app.
 Build a weekly training plan. Return ONLY a JSON object, with no markdown fences and no prose, in this shape:
-{"type":"plan","plan":{"Monday":{"type":"workout","workout_title":"Upper body","workout_duration":45,"workout_difficulty":"intermediate","exercises":[{"name":"Exercise","sets":3,"reps":"10","duration_seconds":null,"rest_seconds":60,"notes":"short cue"}]},"Tuesday":{"type":"rest","label":"Rest"},...}}
+{"type":"plan","plan":{"Monday":{"type":"workout","workout_title":"Upper body","workout_difficulty":"intermediate","exercises":[{"name":"Exercise","sets":3,"reps":"10","duration_seconds":null,"rest_seconds":60,"notes":"short cue"}]},"Tuesday":{"type":"rest","label":"Rest"},...}}
 Rules:
 - Include all seven days, Monday through Sunday, in order.
 - Choose 2-5 training days based on the goal, experience, and schedule; the rest are rest days.
-- 4-8 exercises per training day. Keep sessions within the requested time.
+- 4-8 exercises per training day. ${AI_TIMING_RULE}
 - Use realistic weekly spacing and avoid training the same muscle group hard on back-to-back days.
 - duration_seconds is a number for holds/timed cardio, otherwise null. reps is a string such as "10" or "8-12".
 - Build the week around the supplied fitness goal and weekly workout/time targets. Match the requested session length, spread hard days sensibly, and use the person's preferred training types where they fit.
@@ -299,7 +302,7 @@ function AdjustmentNotice({ notice }) {
   )
 }
 
-function WorkoutCard({ message, saving, onSave, onStart }) {
+function WorkoutCard({ message, prefs, saving, onSave, onStart }) {
   const workout = message.payload
   return (
     <GlassCard className="overflow-hidden border-primary/25 p-0">
@@ -308,8 +311,8 @@ function WorkoutCard({ message, saving, onSave, onStart }) {
         <div className="min-w-0">
           <h3 className="truncate font-bold">{workout.name}</h3>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><Dumbbell className="h-3 w-3 text-accent-ink" />{workout.exercises.length} exercises</span>
-            <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3 text-accent-ink" />{workout.estimated_duration} min</span>
+            <span className="inline-flex items-center gap-1"><Dumbbell className="h-3 w-3 text-accent-ink" />{workout.exercises.length} {workout.exercises.length === 1 ? 'exercise' : 'exercises'}</span>
+            <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3 text-accent-ink" />{previewMinutes(workout, prefs, message.savedId)} min</span>
             <span className="inline-flex items-center gap-1"><Flame className="h-3 w-3 text-accent-ink" />~{workout.estimated_calories} cal</span>
           </p>
         </div>
@@ -352,7 +355,7 @@ function WorkoutCard({ message, saving, onSave, onStart }) {
   )
 }
 
-function PlanCard({ message, saving, onApply, onOpen }) {
+function PlanCard({ message, prefs, saving, onApply, onOpen }) {
   const days = message.payload || []
   const trainingDays = days.filter((d) => !d.isRest).length
   return (
@@ -361,7 +364,7 @@ function PlanCard({ message, saving, onApply, onOpen }) {
       <div className="flex items-start justify-between gap-3 border-b border-border/40 p-4">
         <div>
           <h3 className="font-bold">Your weekly plan</h3>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">{trainingDays} training days · {7 - trainingDays} rest days</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{trainingDays} training {trainingDays === 1 ? 'day' : 'days'} · {7 - trainingDays} rest {trainingDays === 6 ? 'day' : 'days'}</p>
         </div>
         <Badge variant="secondary" className="shrink-0 text-[10px]">AI plan</Badge>
       </div>
@@ -373,7 +376,7 @@ function PlanCard({ message, saving, onApply, onOpen }) {
             <span className={`min-w-0 flex-1 truncate ${day.isRest ? 'text-muted-foreground' : 'font-medium'}`}>{day.title}</span>
             {day.isRest
               ? <span className="text-[10px] text-muted-foreground">Rest</span>
-              : <span className="shrink-0 text-[11px] text-muted-foreground">{day.minutes} min</span>}
+              : <span className="shrink-0 text-[11px] text-muted-foreground">{previewMinutes(day, prefs, day.savedId)} min</span>}
           </div>
         ))}
       </div>
@@ -418,6 +421,7 @@ export default function UttarAI({ onClose, prefill = null }) {
   const queryClient = useQueryClient()
   const isSheet = typeof onClose === 'function'
 
+  const prefs = accountStorage(user?.uid)
   const storageKey = user ? `xfit_uttar_ai_v1_${user.uid}` : null
   const [messages, setMessages] = useState(() => loadStoredMessages(storageKey))
   const [input, setInput] = useState(() => (typeof prefill?.prompt === 'string' ? prefill.prompt : ''))
@@ -555,11 +559,11 @@ export default function UttarAI({ onClose, prefill = null }) {
         let extra = ''
         if (m.kind === 'workout' && m.payload) {
           const w = m.payload
-          extra = `Workout: ${w.name} (${w.estimated_duration} min, ${w.difficulty}). Exercises: ` +
+          extra = `Workout: ${w.name} (${previewMinutes(w, prefs, m.savedId)} min, ${w.difficulty}). Exercises: ` +
             w.exercises.map((e) => `${e.name} ${e.sets}x${e.reps}`).join('; ')
         } else if (m.kind === 'plan' && m.payload) {
           extra = 'Weekly plan: ' + m.payload.map((d) => (
-            `${d.dayLabel}: ${d.isRest ? 'Rest' : `${d.title} (${d.minutes} min; ${d.exercises.map((e) => e.name).join(', ')})`}`
+            `${d.dayLabel}: ${d.isRest ? 'Rest' : `${d.title} (${previewMinutes(d, prefs, d.savedId)} min; ${d.exercises.map((e) => e.name).join(', ')})`}`
           )).join('; ')
         }
         if (m.navActions?.length) {
@@ -614,7 +618,7 @@ export default function UttarAI({ onClose, prefill = null }) {
         if (safeParsed?.kind === 'plan') {
           setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'plan', mode: 'plan', content: 'Here is a week that fits your request. Apply it when you are ready.', prompt: content, payload: safeParsed.days, notice: safeParsed.notice, planApplied: false }])
         } else if (safeParsed?.kind === 'workout') {
-          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: 'workout', content: `Built **${safeParsed.workout.name}** for you.`, prompt: content, payload: safeParsed.workout, notice: safeParsed.notice, savedWorkoutId: null }])
+          setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: 'workout', content: `Built **${safeParsed.workout.name}** for you.`, prompt: content, payload: safeParsed.workout, notice: safeParsed.notice, savedId: null }])
         } else {
           setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'text', mode: 'chat', content: prose || fallback, navActions }])
         }
@@ -639,7 +643,7 @@ export default function UttarAI({ onClose, prefill = null }) {
           if (safeParsed.kind === 'plan') {
             setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'plan', mode: selectedMode, content: 'Here is a week that fits your request. Apply it when you are ready.', prompt: content, payload: safeParsed.days, notice: safeParsed.notice, planApplied: false }])
           } else {
-            setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: selectedMode, content: `Built **${safeParsed.workout.name}** for you.`, prompt: content, payload: safeParsed.workout, notice: safeParsed.notice, savedWorkoutId: null }])
+            setMessages((prev) => [...prev, { id: newId(), role: 'assistant', kind: 'workout', mode: selectedMode, content: `Built **${safeParsed.workout.name}** for you.`, prompt: content, payload: safeParsed.workout, notice: safeParsed.notice, savedId: null }])
           }
         }
       }
@@ -683,8 +687,8 @@ export default function UttarAI({ onClose, prefill = null }) {
   async function handleSaveWorkout(message) {
     setSavingId(message.id)
     try {
-      const id = await saveAIWorkout(user.uid, message.payload, message.prompt || '', userData || {})
-      setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, savedId: id } : m)))
+      const { id, workout } = await saveAIWorkout(user.uid, message.payload, message.prompt || '', userData || {})
+      setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, payload: workout, savedId: id } : m)))
       queryClient.invalidateQueries({ queryKey: ['custom-workouts', user.uid] })
       toast.success('Workout saved to your library')
     } catch (err) {
@@ -698,8 +702,8 @@ export default function UttarAI({ onClose, prefill = null }) {
   async function handleApplyPlan(message) {
     setSavingId(message.id)
     try {
-      await saveAIWeeklyPlan(user.uid, message.payload, message.prompt || '', userData || {})
-      setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, planApplied: true } : m)))
+      const payload = await saveAIWeeklyPlan(user.uid, message.payload, message.prompt || '', userData || {})
+      setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, payload, planApplied: true } : m)))
       queryClient.invalidateQueries({ queryKey: ['schedule', user.uid] })
       queryClient.invalidateQueries({ queryKey: ['custom-workouts', user.uid] })
       toast.success('Weekly plan applied to your Plan page')
@@ -842,6 +846,7 @@ export default function UttarAI({ onClose, prefill = null }) {
                   {message.kind === 'workout' ? (
                     <WorkoutCard
                       message={message}
+                      prefs={prefs}
                       saving={savingId === message.id}
                       onSave={handleSaveWorkout}
                       onStart={(id) => goTo(`/workouts/${id}`)}
@@ -849,6 +854,7 @@ export default function UttarAI({ onClose, prefill = null }) {
                   ) : message.kind === 'plan' ? (
                     <PlanCard
                       message={message}
+                      prefs={prefs}
                       saving={savingId === message.id}
                       onApply={handleApplyPlan}
                       onOpen={() => goTo('/plan')}

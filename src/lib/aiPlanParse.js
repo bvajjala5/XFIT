@@ -1,7 +1,11 @@
 // Turns a model reply into the app's workout / weekly-plan shapes.
 // The model is asked for JSON-only output, but models sometimes wrap it in fences or prose,
 // so this parser is deliberately forgiving about the wrapper and strict about the contents.
-import { totalMinutes } from './exerciseTiming.js'
+import { plannedWorkoutMinutes } from './exerciseTiming.js'
+
+// Keep generated routines close to the requested length even when the model
+// would otherwise supply a plausible but unrelated duration label.
+export const AI_TIMING_RULE = 'Match the requested minutes using the exercises themselves. Count each set as duration_seconds or 3 seconds per rep (first number in a range, default 10 reps), minimum 30 seconds per set. Add rest_seconds only between sets of the same exercise.'
 
 const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 const DAY_LABELS = {
@@ -113,10 +117,7 @@ export function normalizeWorkout(raw = {}, fallbackName = 'AI Workout') {
   const exercises = withIds(Array.isArray(list) ? list.map(normalizeExercise).filter(Boolean) : [])
   if (!exercises.length) return null
 
-  const minutes = clampInt(
-    raw.estimated_duration ?? raw.workout_duration ?? raw.duration ?? raw.minutes,
-    1, 240, totalMinutes(exercises)
-  )
+  const minutes = plannedWorkoutMinutes({ exercises })
   const difficulty = DIFFICULTIES.includes(String(raw.difficulty || '').toLowerCase())
     ? String(raw.difficulty).toLowerCase()
     : 'intermediate'
@@ -160,10 +161,7 @@ export function normalizePlan(raw = {}) {
       : [])
     const isRest = data.type === 'rest' || data.is_rest_day === true || exercises.length === 0
     const rawTitle = data.workout_title || data.title || data.label || (isRest ? 'Rest' : 'Workout')
-    const minutes = clampInt(
-      data.workout_duration ?? data.duration ?? data.estimated_duration,
-      0, 240, exercises.length ? totalMinutes(exercises) : 0
-    )
+    const minutes = isRest ? 0 : plannedWorkoutMinutes({ exercises })
     return {
       dayKey,
       dayLabel: DAY_LABELS[dayKey],

@@ -31,6 +31,8 @@ test('parseAIResponse builds a normalized workout', () => {
   const result = parseAIResponse(reply)
   assert.equal(result.kind, 'workout')
   assert.equal(result.workout.name, 'Morning HIIT')
+  // 3 × 30s + 2 × 15s, then 3 × 30s + 2 × 45s. Ignore the model's 18 min.
+  assert.equal(result.workout.estimated_duration, 5)
   assert.equal(result.workout.difficulty, 'beginner')
   assert.equal(result.workout.exercises.length, 2)
   assert.equal(result.workout.exercises[1].reps, '8-12')
@@ -60,6 +62,7 @@ test('parseAIResponse reads a plan with weekday aliases and rest days', () => {
   assert.equal(result.kind, 'plan')
   assert.deepEqual(result.days.map((d) => d.dayKey), ['monday', 'tuesday', 'wednesday'])
   assert.equal(result.days[0].title, 'Push')
+  assert.deepEqual(result.days.map(d => d.minutes), [3, 0, 4])
   assert.equal(result.days[1].isRest, true)
   assert.equal(result.days[1].title, 'Rest Day')
   assert.equal(result.days[2].exercises[0].name, 'Squats')

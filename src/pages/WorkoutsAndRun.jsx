@@ -20,7 +20,7 @@ import {
   exerciseEquipmentStatus, workoutEquipmentStatus, workoutRequirementIds,
 } from '@/lib/workoutPersonalization';
 import ExerciseDemo from '@/components/workout/ExerciseDemo';
-import { plannedWorkoutMinutes } from '@/lib/exerciseTiming';
+import { previewMinutes } from '@/lib/workoutPrep';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { localDateStr } from '@/lib/utils';
 import { hapticImpactLight } from '@/lib/nativeApp';
@@ -71,8 +71,7 @@ export default function WorkoutsAndRun() {
 
   const allWorkouts = [...workouts, ...customWorkouts];
   const isLoading = workoutsLoading || customLoading;
-  const savedTotal = (w) => { try { return accountStorage(user?.uid).getItem('xfit_total_duration_' + w.id) } catch { return null } }
-  const minutesOf = (w) => Math.max(1, plannedWorkoutMinutes(w, { totalOverride: savedTotal(w) })) || 20;
+  const minutesOf = w => previewMinutes(w, accountStorage(user?.uid))
 
   const MUSCLE_MAP = {
     Chest: ['chest','push','press','fly'],

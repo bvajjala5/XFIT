@@ -194,7 +194,7 @@ test('personalizeWorkout and personalizePlanDays adapt AI payloads safely', () =
   };
   const result = personalizeWorkout(workout, NONE);
   assert.equal(result.workout.name, 'AI Full Body');
-  assert.equal(result.workout.estimated_duration, 25);
+  assert.equal(result.workout.estimated_duration, 7);
   assert.equal(result.workout.exercises[0].id, 'ex-1');
   assert.ok(result.workout.exercises.length > 0);
   assert.ok(result.workout.exercises.every((exercise) => exerciseRequipmentAllowed(exercise.name)));
@@ -206,6 +206,7 @@ test('personalizeWorkout and personalizePlanDays adapt AI payloads safely', () =
     { dayKey: 'tuesday', dayLabel: 'Tuesday', isRest: true, title: 'Rest', exercises: [] },
   ], NONE);
   assert.equal(plan.days[0].isRest, false);
+  assert.equal(plan.days[0].minutes, 1);
   assert.ok(plan.days[0].exercises.every((exercise) => exerciseRequipmentAllowed(exercise.name)));
   assert.equal(plan.days[1].isRest, true);
   assert.match(plan.notice, /Swapped Dumbbell Incline Bench Press/);

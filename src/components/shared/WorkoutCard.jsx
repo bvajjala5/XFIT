@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, Clock, Flame, MoreVertical, Share2, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { plannedWorkoutSeconds } from '@/lib/exerciseTiming';
+import { previewSeconds } from '@/lib/workoutPrep';
 import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 
 const label = (t = '') => t.replace(/_/g, ' ');
@@ -13,9 +13,7 @@ const label = (t = '') => t.replace(/_/g, ' ');
 export default function WorkoutCard({ workout, isCustom = false, note = '', onDelete, onShare, sharing = false }) {
   const { user } = useAuth();
   const [showMenu, setShowMenu] = useState(false);
-  let savedTotal = null;
-  try { savedTotal = accountStorage(user?.uid).getItem('xfit_total_duration_' + workout.id); } catch {}
-  const plannedSeconds = plannedWorkoutSeconds(workout, { totalOverride: savedTotal });
+  const plannedSeconds = previewSeconds(workout, accountStorage(user?.uid));
   const minutes = Math.max(1, Math.round(plannedSeconds / 60)) || '—';
   const calories = estimateWorkoutCalories(workout, plannedSeconds) || '—';
   return (

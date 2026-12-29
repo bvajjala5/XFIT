@@ -3,6 +3,7 @@
 // and the exercise browser all call these helpers so a bodyweight-only answer
 // is respected everywhere instead of only in one scoring loop.
 
+import { plannedWorkoutMinutes } from './exerciseTiming.js';
 import { equipmentLabel, normalizeEquipmentIds } from './equipment.js';
 import { VITAL_DEMOS, vitalDemoForExercise } from './vitalDemos.js';
 
@@ -369,7 +370,11 @@ export function adjustmentNotice({ changes = [], removed = [] } = {}) {
 export function personalizeWorkout(workout, profile = {}) {
   const result = applyProfileToExercises(workout?.exercises || [], profile);
   return {
-    workout: { ...(workout || {}), exercises: result.exercises },
+    workout: {
+      ...workout,
+      exercises: result.exercises,
+      estimated_duration: plannedWorkoutMinutes({ exercises: result.exercises }),
+    },
     changes: result.changes,
     removed: result.removed,
     notice: result.notice,
@@ -385,7 +390,7 @@ export function personalizePlanDays(days = [], profile = {}) {
     const result = applyProfileToExercises(day.exercises, profile);
     changes.push(...result.changes);
     removed.push(...result.removed);
-    return { ...day, exercises: result.exercises };
+    return { ...day, exercises: result.exercises, minutes: plannedWorkoutMinutes({ exercises: result.exercises }) };
   });
   return { days: out, changes, removed, notice: adjustmentNotice({ changes, removed }) };
 }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildPrepQuery, normalizePrepMode, normalizeRepsOverrides,
-  parsePrepJson, prepareWorkoutExercises,
+  parsePrepJson, prepareWorkoutExercises, previewMinutes, previewSeconds,
 } from './workoutPrep.js'
 import { MODE_REPS, MODE_TIME } from './workoutTracking.js'
 
@@ -61,4 +61,35 @@ test('prep query carries reps only in reps mode', () => {
   assert.equal(buildPrepQuery({ mode: MODE_TIME, durations: [90, 60], reps: [12] }), '?durations=%5B90%2C60%5D&mode=time')
   assert.equal(parsePrepJson('[12,15]')[1], 15)
   assert.equal(parsePrepJson('{bad json'), null)
+})
+
+test('AI previews match the timed player and count each set and break once', () => {
+  const exercises = [
+    { sets: 4, reps: '12', duration_seconds: null, rest_seconds: 45 },
+    { sets: 2, duration_seconds: 45, rest_seconds: 0 },
+  ]
+  const workout = { estimated_duration: 45, exercises }
+  const player = prepareWorkoutExercises(exercises, { mode: 'time' })
+  assert.equal(player[0].duration, 36)
+  assert.equal(player[1].rest_seconds, 0)
+  assert.equal(previewSeconds(workout), 369)
+  assert.equal(previewMinutes(workout), 6)
+})
+
+test('saved AI workouts use current prep, including zero rests, without changing unsaved drafts', () => {
+  const workout = { exercises: [{ sets: 3, reps: '10', rest_seconds: 45 }] }
+  const prefs = new Map([
+    ['xfit_total_duration_abc', '30'], ['xfit_prep_mode_abc', 'time'],
+    ['xfit_sets_abc', '{"0":4}'], ['xfit_rests_abc', '{"0":0}'],
+    ['xfit_durations_abc', '{"0":60}'], ['xfit_reps_abc', '{"0":10}'],
+  ])
+  prefs.getItem = key => prefs.get(key)
+  assert.equal(previewMinutes(workout, prefs), 3)
+  assert.equal(previewMinutes(workout, prefs, 'abc'), 4)
+  prefs.set('xfit_prep_mode_abc', 'reps')
+  assert.equal(previewMinutes({ ...workout, id: 'abc' }, prefs), 2)
+  assert.equal(previewMinutes(workout, prefs, 'other'), 3)
+  prefs.clear()
+  prefs.set('xfit_total_duration_abc', '30')
+  assert.equal(previewMinutes(workout, prefs, 'abc'), 3)
 })

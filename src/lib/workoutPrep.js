@@ -1,7 +1,7 @@
 // Shared pre-workout settings: the detail page writes them, the player reads
 // them. Pure module so `node --test` can exercise it without a browser.
 import {
-  normalizeExercise, normalizeDurationOverrides, firstNumber,
+  normalizeExercise, normalizeDurationOverrides, firstNumber, plannedWorkoutSeconds,
   MIN_EXERCISE_SECONDS, MAX_EXERCISE_SECONDS,
 } from './exerciseTiming.js'
 import {
@@ -91,6 +91,29 @@ export function parsePrepJson(value) {
   }
 }
 
+// Prefer the actual saved settings to totals cached by older versions.
+// An unsaved AI draft has no id and must never pick up another workout's edits.
+export function previewSeconds(workout, prefs, id = workout.id) {
+  if (!id || !prefs) return plannedWorkoutSeconds(workout)
+  const mode = normalizePrepMode(prefs.getItem(`xfit_prep_mode_${id}`))
+  if (!workout.exercises?.length) {
+    return plannedWorkoutSeconds(workout, { totalOverride: prefs.getItem(`xfit_total_duration_${id}`) })
+  }
+  if (!mode && !prefs.getItem(`xfit_total_duration_${id}`)) return plannedWorkoutSeconds(workout)
+  const read = key => parsePrepJson(prefs.getItem(`xfit_${key}_${id}`))
+  return plannedWorkoutSeconds(workout, { prep: {
+    mode,
+    durations: read('durations'),
+    sets: read('sets'),
+    rests: read('rests'),
+    reps: read('reps'),
+  } })
+}
+
+export function previewMinutes(workout, prefs, id) {
+  return Math.max(1, Math.round(previewSeconds(workout, prefs, id) / 60))
+}
+
 /**
  * Turn a saved/URL prep choice into the exercise list the player actually runs.
  * A reps choice applies to every exercise; the time sliders stay available as
@@ -115,7 +138,7 @@ export function prepareWorkoutExercises(exercises = [], prep = {}) {
       Math.max(MIN_EXERCISE_SECONDS, Math.round(Number(requested) || MIN_EXERCISE_SECONDS)),
     )
     const setCount = sets?.[i] ?? Math.max(1, Number(raw.sets) || 1)
-    const restSeconds = rests?.[i] ?? Math.max(0, Math.round(Number(raw.rest_seconds) || 0) || (mode === MODE_REPS ? 15 : 30))
+    const restSeconds = rests?.[i] ?? Math.max(0, Math.round(Number(raw.rest_seconds ?? (mode === MODE_REPS ? 15 : 30)) || 0))
 
     if (mode === MODE_REPS) {
       return {
