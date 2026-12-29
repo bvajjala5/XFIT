@@ -18,6 +18,13 @@ test('missing, unknown or duplicate sections cannot produce duplicate cards', ()
   assert.equal(layout.order[0], 'week')
 })
 
+test('the header quote can be hidden independently of the card order', () => {
+  const layout = homeLayout({ hidden: ['quote', 'quote', 'bad'] })
+  assert.deepEqual(layout.order, HOME_SECTIONS)
+  assert.deepEqual(layout.hidden, ['quote'])
+  assert.equal(moveSection(layout.order, 'quote', 1), layout.order)
+})
+
 test('saved layout is private to the active UID, including after reset and corrupt data', t => {
   const store = new Map([['xfit_home_widgets_v1', '["week"]']])
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')

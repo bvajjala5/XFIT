@@ -2,14 +2,19 @@ import { accountStorage } from './accountStorage.js'
 
 const KEY = 'home-layout-v1'
 export const HOME_SECTIONS = ['resume', 'today', 'week', 'focus', 'start', 'links']
+const HIDEABLE = [...HOME_SECTIONS, 'quote']
 
 // Keep one position per section, even while hidden. Ignore unknown IDs and
 // append new sections in their default order when reading an older layout.
+// The header quote is hideable too, but stays in the header instead of the
+// card order.
 export function homeLayout(value) {
-  const known = ids => Array.isArray(ids) ? ids.filter(id => HOME_SECTIONS.includes(id)) : []
+  const known = (ids, allowed = HOME_SECTIONS) => Array.isArray(ids)
+    ? ids.filter(id => allowed.includes(id))
+    : []
   return {
     order: [...new Set([...known(value?.order), ...HOME_SECTIONS])],
-    hidden: [...new Set(known(value?.hidden))],
+    hidden: [...new Set(known(value?.hidden, HIDEABLE))],
   }
 }
 

@@ -24,10 +24,11 @@ const sections = {
   focus: ['Today’s focus', 'Coaching, nutrition and habits'],
   start: ['Start a workout', 'Suggested and saved workouts'],
   links: ['Quick links', 'Plan, Ask AI and Run'],
+  quote: ['Daily quote', 'Short line under your name and goal'],
 }
 
 function WidgetPreview({ id }) {
-  const shell = 'flex h-full flex-col rounded-2xl border border-border/50 bg-card/90 p-3.5 shadow-sm'
+  const shell = 'flex h-full flex-col rounded-2xl border border-border/50 bg-card/90 p-3 shadow-sm'
 
   if (id === 'resume') {
     return (
@@ -149,6 +150,21 @@ function WidgetPreview({ id }) {
     )
   }
 
+  if (id === 'quote') {
+    return (
+      <div className={shell}>
+        <p className="text-[9px] text-muted-foreground">Good morning</p>
+        <p className="text-lg font-extrabold leading-tight">Alex</p>
+        <span className="mt-1 inline-flex w-fit max-w-full truncate rounded-full border border-border/60 bg-background/60 px-2 py-0.5 text-[8px] font-semibold text-muted-foreground">
+          Build muscle · Intermediate
+        </span>
+        <blockquote className="mt-2 break-words text-pretty text-[10px] italic leading-snug text-muted-foreground">
+          “Rest when you need it, then get back to the work.”
+        </blockquote>
+      </div>
+    )
+  }
+
   return (
     <div className={shell}>
       <p className="text-xs font-semibold">Quick links</p>
@@ -172,13 +188,18 @@ export default function HomeEditor({ layout, focusDismissed, onSave, onCancel })
   const [error, setError] = useState(false)
   const [restoreFocus, setRestoreFocus] = useState(false)
   const { order, hidden } = draft
-  const safeIndex = Math.min(index, order.length - 1)
-  const activeId = order[safeIndex]
+  const items = [...order, 'quote']
+  const safeIndex = Math.min(index, items.length - 1)
+  const activeId = items[safeIndex]
+  const quoteActive = activeId === 'quote'
   const [label, description] = sections[activeId]
   const temporarilyHidden = focusDismissed && !restoreFocus && !hidden.includes('focus')
   const isHidden = id => hidden.includes(id) || (id === 'focus' && temporarilyHidden)
-  const activeHidden = isHidden(activeId)
-  const empty = order.every(isHidden)
+  const quoteHidden = hidden.includes('quote')
+  const activeHidden = quoteActive ? quoteHidden : isHidden(activeId)
+  const visibleCards = order.filter(id => !isHidden(id))
+  const previewCards = order.filter(id => !isHidden(id) || id === activeId)
+  const empty = visibleCards.length === 0
 
   useEffect(() => {
     const node = dialog.current
@@ -192,20 +213,21 @@ export default function HomeEditor({ layout, focusDismissed, onSave, onCancel })
   }, [])
 
   function goTo(nextIndex) {
-    const target = Math.max(0, Math.min(order.length - 1, nextIndex))
+    const target = Math.max(0, Math.min(items.length - 1, nextIndex))
     if (target === safeIndex) return
     setIndex(target)
-    announce(`${sections[order[target]][0]} widget, ${target + 1} of ${order.length}`)
+    announce(`${sections[items[target]][0]} widget, ${target + 1} of ${items.length}`)
     haptic('tap')
   }
 
   function reorderActive(direction) {
+    if (quoteActive) return
     const next = moveSection(order, activeId, direction)
     if (next === order) return
     const nextIndex = next.indexOf(activeId)
     setDraft(prev => ({ ...prev, order: next }))
     setIndex(nextIndex)
-    announce(`${label}, position ${nextIndex + 1} of ${next.length}`)
+    announce(`${label}, moved to position ${nextIndex + 1} of ${next.length}`)
     haptic('tap')
   }
 
@@ -251,8 +273,8 @@ export default function HomeEditor({ layout, focusDismissed, onSave, onCancel })
             <Check size={15} aria-hidden="true" />Done
           </button>
         </div>
-        <p id="edit-home-help" className="mb-3 text-center text-[13px] text-muted-foreground">
-          Swipe the preview or use the arrows to move between widgets.
+        <p id="edit-home-help" className="mb-2 text-center text-xs text-muted-foreground">
+          Swipe or use the arrows. Moves update the Home preview below.
         </p>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-1">
@@ -261,20 +283,20 @@ export default function HomeEditor({ layout, focusDismissed, onSave, onCancel })
               className="grid size-11 place-items-center rounded-full border border-border/60 bg-secondary/40 text-foreground transition-colors hover:bg-secondary disabled:opacity-30">
               <ChevronLeft size={19} aria-hidden="true" />
             </button>
-            <p className="text-xs font-semibold tabular-nums text-muted-foreground">{safeIndex + 1} of {order.length}</p>
-            <button type="button" aria-label="Next widget" disabled={safeIndex === order.length - 1} onClick={() => goTo(safeIndex + 1)}
+            <p className="text-xs font-semibold tabular-nums text-muted-foreground">{safeIndex + 1} of {items.length}</p>
+            <button type="button" aria-label="Next widget" disabled={safeIndex === items.length - 1} onClick={() => goTo(safeIndex + 1)}
               className="grid size-11 place-items-center rounded-full border border-border/60 bg-secondary/40 text-foreground transition-colors hover:bg-secondary disabled:opacity-30">
               <ChevronRight size={19} aria-hidden="true" />
             </button>
           </div>
 
-          <div className="mt-3" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-            <article key={activeId} aria-roledescription="slide" aria-label={`${label}, widget ${safeIndex + 1} of ${order.length}`}
-              className={`rounded-3xl border p-3 transition-colors ${activeHidden ? 'border-dashed border-border bg-background/60' : 'border-border/60 bg-secondary/20'}`}>
-              <div className={`h-[174px] transition-opacity ${activeHidden ? 'opacity-50' : ''}`} aria-hidden="true">
+          <div className="mt-2" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+            <article key={activeId} aria-roledescription="slide" aria-label={`${label}, widget ${safeIndex + 1} of ${items.length}`}
+              className={`rounded-3xl border p-2.5 transition-colors ${activeHidden ? 'border-dashed border-border bg-background/60' : 'border-border/60 bg-secondary/20'}`}>
+              <div className={`h-[150px] overflow-hidden transition-opacity ${activeHidden ? 'opacity-50' : ''}`} aria-hidden="true">
                 <WidgetPreview id={activeId} />
               </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="mt-2 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{label}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{activeHidden ? 'Hidden from Home' : description}</p>
@@ -285,23 +307,59 @@ export default function HomeEditor({ layout, focusDismissed, onSave, onCancel })
                   {activeHidden ? 'Show' : 'Hide'}
                 </button>
               </div>
-              <div className="mt-2 flex border-t border-border/60">
-                <button type="button" onClick={() => reorderActive(-1)} disabled={safeIndex === 0}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 text-xs font-semibold text-accent-ink disabled:opacity-30">
-                  <ArrowUp size={15} aria-hidden="true" />Move up
-                </button>
-                <button type="button" onClick={() => reorderActive(1)} disabled={safeIndex === order.length - 1}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 text-xs font-semibold text-accent-ink disabled:opacity-30">
-                  <ArrowDown size={15} aria-hidden="true" />Move down
-                </button>
-              </div>
+              {quoteActive ? (
+                <p className="mt-1.5 border-t border-border/60 pt-2 text-center text-[11px] text-muted-foreground">
+                  The quote stays under your name and goal.
+                </p>
+              ) : (
+                <div className="mt-1.5 flex border-t border-border/60">
+                  <button type="button" onClick={() => reorderActive(-1)} disabled={safeIndex === 0}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 text-xs font-semibold text-accent-ink disabled:opacity-30">
+                    <ArrowUp size={15} aria-hidden="true" />Move up
+                  </button>
+                  <button type="button" onClick={() => reorderActive(1)} disabled={safeIndex === order.length - 1}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 text-xs font-semibold text-accent-ink disabled:opacity-30">
+                    <ArrowDown size={15} aria-hidden="true" />Move down
+                  </button>
+                </div>
+              )}
             </article>
           </div>
 
-          <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
-            {order.map((id, i) => (
-              <span key={id} className={`h-1.5 rounded-full transition-all ${i === safeIndex ? 'w-5 bg-primary' : 'w-1.5 bg-border'}`} />
-            ))}
+          <div className="mt-2 rounded-2xl border border-border/60 bg-card/70 p-2.5" aria-label="Your Home screen placement preview">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold">Your Home screen</p>
+              <p className="text-[10px] text-muted-foreground">Live placement</p>
+            </div>
+            <div className="mt-1.5 space-y-1">
+              <div className={`flex items-center gap-2 rounded-lg border px-2 py-1 transition-colors ${quoteActive
+                ? (quoteHidden ? 'border-dashed border-primary/60 bg-primary/5 text-accent-ink' : 'border-primary bg-primary/15 text-accent-ink')
+                : 'border-border/50 bg-secondary/30 text-muted-foreground'}`}>
+                <span className="text-[10px] font-semibold">Header</span>
+                <span className="ml-auto text-[9px]">{quoteHidden ? 'Quote hidden' : 'Quote shown'}</span>
+                {quoteActive && <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-accent-ink">Here</span>}
+              </div>
+              {previewCards.map((id, position) => {
+                const hiddenCard = isHidden(id)
+                return (
+                  <div key={id} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 transition-colors ${id === activeId
+                    ? (hiddenCard ? 'border-dashed border-primary/60 bg-primary/5 text-accent-ink' : 'border-primary bg-primary/15 text-accent-ink')
+                    : 'border-border/40 bg-secondary/20 text-muted-foreground'}`}>
+                    <span className="w-3 text-[9px] font-bold tabular-nums">{position + 1}</span>
+                    <span className="min-w-0 flex-1 truncate text-[10px] font-semibold">{sections[id][0]}</span>
+                    {id === activeId && (
+                      <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-accent-ink">
+                        {hiddenCard ? 'Hidden' : 'Here'}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+              {!previewCards.length && <p className="px-1 py-0.5 text-[10px] text-muted-foreground">No cards shown on Home.</p>}
+            </div>
+            {!quoteActive && activeHidden && (
+              <p className="mt-1.5 px-1 text-[10px] text-muted-foreground">Hidden now — this is where it will appear when shown.</p>
+            )}
           </div>
         </div>
 

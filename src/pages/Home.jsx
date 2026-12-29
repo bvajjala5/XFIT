@@ -617,9 +617,11 @@ export default function Home() {
               <span className="min-w-0 truncate">{personal}</span>
             </p>
           )}
-          <blockquote className="mt-1.5 text-pretty break-words text-[13px] italic leading-snug text-muted-foreground">
-            “{quote}”
-          </blockquote>
+          {!layout.hidden.includes('quote') && (
+            <blockquote className="mt-1.5 text-pretty break-words text-[13px] italic leading-snug text-muted-foreground">
+              “{quote}”
+            </blockquote>
+          )}
         </div>
         <div className="grid shrink-0 grid-cols-2 items-center gap-1.5">
           <GoalsTrackerButton logs={logs} logsReady={logsReady && !logsError} />
