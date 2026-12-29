@@ -28,6 +28,7 @@ const WorkoutPlayer = lazy(() => import('@/pages/WorkoutPlayer'))
 const Achievements = lazy(() => import('@/pages/Achievements'))
 const Insights = lazy(() => import('@/pages/Insights'))
 const CustomWorkoutBuilder = lazy(() => import('@/pages/CustomWorkoutBuilder'))
+const ManualWorkoutBuilder = lazy(() => import('@/pages/ManualWorkoutBuilder'))
 const Privacy = lazy(() => import('@/pages/Privacy'))
 const VitalDemo = lazy(() => import('@/pages/VitalDemo'))
 const Terms = lazy(() => import('@/pages/Terms'))
@@ -213,6 +214,7 @@ export default function App() {
         <Route path="insights" element={<Suspense fallback={<PageLoader />}><Insights /></Suspense>} />
         <Route path="health" element={<HealthRedirect />} />
         <Route path="builder" element={<Suspense fallback={<PageLoader />}><CustomWorkoutBuilder /></Suspense>} />
+        <Route path="builder/manual" element={<Suspense fallback={<PageLoader />}><ManualWorkoutBuilder /></Suspense>} />
         {/* Uttar AI is a pop-up. Old AI links open the coach; there is no upgrade screen. */}
         <Route path="ai" element={<Navigate to="/home" replace state={{ openAI: true }} />} />
         <Route path="ai-upgrade" element={<Navigate to="/home" replace state={{ openAI: true }} />} />

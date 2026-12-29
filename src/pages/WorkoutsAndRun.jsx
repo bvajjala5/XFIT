@@ -5,7 +5,7 @@ import { db } from '@/lib/firestore';
 import { deleteDoc, doc } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Search, Dumbbell, Footprints, ChevronRight, SlidersHorizontal, X, Sparkles, Clock, Target, AlertTriangle } from 'lucide-react';
+import { Search, Dumbbell, Footprints, ChevronRight, SlidersHorizontal, X, Sparkles, Clock, Target, AlertTriangle, Plus } from 'lucide-react';
 import WorkoutCard from '@/components/shared/WorkoutCard';
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache';
 import { Input } from '@/components/ui/input';
@@ -407,6 +407,25 @@ export default function WorkoutsAndRun() {
             </button>
             )}
           </div>
+
+          {/* Manual custom workout builder */}
+          {searchMode === 'workouts' && (
+            <Link
+              to="/builder/manual"
+              data-tour="custom-workout"
+              onClick={() => hapticImpactLight()}
+              className="flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary/10 px-3.5 py-3 transition-colors hover:bg-primary/15 active:scale-[0.99]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-foreground">Custom workout</span>
+                <span className="block text-[11px] text-muted-foreground">Build your own manually from the exercise library</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          )}
 
           {/* Active filters */}
           {searchMode === 'workouts' && isFiltered && (

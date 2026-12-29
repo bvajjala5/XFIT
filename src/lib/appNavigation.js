@@ -346,6 +346,7 @@ export function describeLocation(pathname, search = '') {
   if (pathname?.startsWith('/workouts/')) return `Workout details (${fullPath})`
   if (pathname?.startsWith('/player/')) return `Workout player (${fullPath})`
   if (pathname === '/run') return 'Run tracker (full screen)'
+  if (pathname === '/builder/manual') return 'Custom Workout (manual builder)'
   if (pathname === '/builder') return 'Build (custom workout builder)'
   if (pathname === '/login') return 'Sign-in screen'
   return fullPath

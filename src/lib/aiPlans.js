@@ -6,6 +6,7 @@ import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore
 import { restEntry, workoutEntry } from '@/lib/weeklyPlan'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { personalizePlanDays, personalizeWorkout } from '@/lib/workoutPersonalization'
+import { manualWorkoutDoc } from '@/lib/manualWorkout'
 
 export function workoutDocFromAI(workout, prompt = '') {
   const minutes = plannedWorkoutMinutes({ exercises: workout.exercises })
@@ -40,6 +41,24 @@ export async function saveAIWorkout(uid, workout, prompt = '', profile = {}) {
   queryClientInstance.invalidateQueries({ queryKey: ['goal-context', uid] })
   try { window.dispatchEvent(new Event('xfit-goals-changed')) } catch { /* no-op */ }
   return { id: ref.id, workout: safeWorkout }
+}
+
+/**
+ * Save a manually built workout to users/{uid}/customWorkouts.
+ * The person chose these exercises themselves, so names are canonicalized to
+ * the bundled demo pack but working exercises are not swapped or removed.
+ */
+export async function saveManualWorkout(uid, draft = {}) {
+  const payload = manualWorkoutDoc(draft)
+  if (!payload.name) throw new Error('Give your workout a name.')
+  if (!payload.exercises.length) throw new Error('Add at least one exercise from the library.')
+  const batch = writeBatch(db)
+  const ref = doc(collection(db, 'users', uid, 'customWorkouts'))
+  batch.set(ref, { ...payload, created_at: serverTimestamp() })
+  await batch.commit()
+  queryClientInstance.invalidateQueries({ queryKey: ['goal-context', uid] })
+  try { window.dispatchEvent(new Event('xfit-goals-changed')) } catch { /* no-op */ }
+  return { id: ref.id, workout: payload }
 }
 
 /**
