@@ -25,7 +25,7 @@ test('Rank preview is an allowlisted destination', () => {
   assert.deepEqual(actions.map((action) => action.path), ['/ranks'])
   assert.match(describeLocation('/ranks'), /Rank/i)
   const rank = APP_DESTINATIONS.find((destination) => destination.path === '/ranks')
-  assert.match(rank.description, /Profile/i)
+  assert.match(rank.description, /manual entries never earn XP/i)
 })
 
 test('manual builder is an allowlisted destination with safe aliases', () => {

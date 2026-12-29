@@ -70,7 +70,7 @@ export const APP_DESTINATIONS = [
     path: '/ranks',
     label: 'Open Rank',
     title: 'Rank',
-    description: 'Opt-in leaderboards with Friends, Groups and Global tabs, live weekly XP, friend groups (up to 20 people with a shared 8-character code) and consistency challenges. Turn it on in Profile to unlock Rank; manual entries never earn XP.',
+    description: 'Opt-in leaderboards with Friends, Groups and Global tabs, live weekly XP, friend groups (up to 20 people with a shared 8-character code) and consistency challenges. Manual entries never earn XP.',
     keywords: ['rank', 'ranks', 'leaderboard', 'friends leaderboard', 'global leaderboard', 'group', 'challenge', 'xp'],
   },
   {
@@ -168,7 +168,7 @@ export const APP_DESTINATIONS = [
 
 export const APP_GUIDE = [
   ...APP_DESTINATIONS.map(({ title, path, description }) => `- ${title} (${path}): ${description}`),
-  '- Guided show-around: long-press the Uttar AI icon on Home, Workouts, Insights, Profile, or Rank (open Rank from Profile) to start a short tour of that screen. When a screen has no tour, long-press opens Uttar AI with an explain-this-screen prompt.',
+  '- Guided show-around: long-press the Uttar AI icon on Home, Workouts, Insights, Rank, or Profile to start a short tour of that screen. When a screen has no tour, long-press opens Uttar AI with an explain-this-screen prompt.',
 ].join('\n')
 
 export const NAV_OUTPUT_RULES = `App navigation:

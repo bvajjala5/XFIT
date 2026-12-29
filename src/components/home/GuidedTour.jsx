@@ -138,7 +138,7 @@ export const PAGE_TOUR_STEPS = {
     {
       selector: '[data-tour="leaderboard-card"]',
       title: 'Leaderboard switch',
-      text: 'Off by default. Turn it on to unlock Rank here in Profile — then open Rank and pick a handle to join. You only become visible after that.',
+      text: 'Off by default. Turning it on adds the Rank tab — you only become visible after picking a handle in Rank.',
     },
     {
       selector: '[data-tour="focus-link"]',

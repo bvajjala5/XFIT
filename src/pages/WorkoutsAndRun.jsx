@@ -242,17 +242,16 @@ export default function WorkoutsAndRun() {
     <div className="max-w-2xl mx-auto px-4 pt-5 pb-2 space-y-4 md:pb-8">
 
       {/* ── Header ───────────────────────────────────────────── */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <Link to="/plan" onClick={() => hapticImpactLight()} className="soft-button min-h-[44px] justify-self-start text-xs">
-          Plan
-        </Link>
-        <div className="min-w-0 text-center">
-          <h1 className="text-xl font-black flex items-center justify-center gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-black flex items-center gap-2">
             <Dumbbell className="w-5 h-5 text-accent-ink"/> Workouts
           </h1>
           <p className="text-muted-foreground text-xs mt-0.5">{headerSubtitle}</p>
         </div>
-        <span aria-hidden="true" />
+        <Link to="/plan" onClick={() => hapticImpactLight()} className="soft-button min-h-[44px] shrink-0 text-xs">
+          Plan
+        </Link>
       </div>
 
       {/* ── Three clear sections ─────────────────────────────── */}
@@ -329,7 +328,10 @@ export default function WorkoutsAndRun() {
 
                 <Link
                   to={`/workouts/${recommended.id}`}
-                  onClick={() => track('workout_recommendation_opened', { workout_id: recommended.id, surface: 'workouts_tab' })}
+                  onClick={() => {
+                    hapticImpactLight();
+                    track('workout_recommendation_opened', { workout_id: recommended.id, surface: 'workouts_tab' });
+                  }}
                   className="block rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/12 via-card to-card p-4 shadow-sm transition-transform active:scale-[0.99]"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -382,7 +384,10 @@ export default function WorkoutsAndRun() {
                           <Link
                             key={w.id}
                             to={`/workouts/${w.id}`}
-                            onClick={() => track('workout_quick_pick_opened', { workout_id: w.id, surface: 'workouts_tab' })}
+                            onClick={() => {
+                              hapticImpactLight();
+                              track('workout_quick_pick_opened', { workout_id: w.id, surface: 'workouts_tab' });
+                            }}
                             className="rounded-2xl border border-border/60 bg-card/70 p-3 transition-colors hover:bg-secondary/30 active:scale-[0.99]"
                           >
                             <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-ink">{reason}</p>
@@ -425,6 +430,7 @@ export default function WorkoutsAndRun() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => {
+                      hapticImpactLight();
                       if (key === 'beginner') setDifficulty((d) => d === 'beginner' ? 'All' : 'beginner');
                       else setQuick((q) => q === key ? '' : key);
                     }}
@@ -444,7 +450,10 @@ export default function WorkoutsAndRun() {
                 key={key}
                 type="button"
                 aria-pressed={searchMode === key}
-                onClick={() => setSearchMode(key)}
+                onClick={() => {
+                  hapticImpactLight();
+                  setSearchMode(key);
+                }}
                 className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                   searchMode === key
                     ? 'bg-primary text-primary-foreground'
@@ -467,7 +476,10 @@ export default function WorkoutsAndRun() {
             {searchMode === 'workouts' && (
             <button
               type="button" data-tour="workout-filters"
-              onClick={() => setFiltersOpen(open => !open)}
+              onClick={() => {
+                hapticImpactLight();
+                setFiltersOpen(open => !open);
+              }}
               aria-expanded={filtersOpen}
               aria-controls="workout-filters"
               className={`soft-button h-10 shrink-0 text-xs ${
@@ -494,7 +506,10 @@ export default function WorkoutsAndRun() {
                 <button
                   key={f.key}
                   type="button"
-                  onClick={f.clear}
+                  onClick={() => {
+                    hapticImpactLight();
+                    f.clear();
+                  }}
                   aria-label={`Remove filter ${f.label}`}
                   className="pill-button border-primary/20 bg-primary/10 text-xs capitalize text-accent-ink hover:bg-primary/20"
                 >
@@ -504,7 +519,10 @@ export default function WorkoutsAndRun() {
               ))}
               <button
                 type="button"
-                onClick={resetFilters}
+                onClick={() => {
+                  hapticImpactLight();
+                  resetFilters();
+                }}
                 className="pill-button text-xs"
               >
                 Reset filters
@@ -519,7 +537,7 @@ export default function WorkoutsAndRun() {
                 <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Type</p>
                 <div className="flex flex-wrap gap-1.5">
                   {TYPES.map(t => (
-                    <button key={t} type="button" aria-pressed={type===t} onClick={() => setType(t)} className={chipClass(type===t)}>
+                    <button key={t} type="button" aria-pressed={type===t} onClick={() => { hapticImpactLight(); setType(t); }} className={chipClass(type===t)}>
                       {t}
                     </button>
                   ))}
@@ -529,7 +547,7 @@ export default function WorkoutsAndRun() {
                 <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Level</p>
                 <div className="flex flex-wrap gap-1.5">
                   {DIFFICULTIES.map(d => (
-                    <button key={d} type="button" aria-pressed={difficulty===d} onClick={() => setDifficulty(d)} className={chipClass(difficulty===d)}>
+                    <button key={d} type="button" aria-pressed={difficulty===d} onClick={() => { hapticImpactLight(); setDifficulty(d); }} className={chipClass(difficulty===d)}>
                       {d}
                     </button>
                   ))}
@@ -539,7 +557,7 @@ export default function WorkoutsAndRun() {
                 <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Muscle group</p>
                 <div className="flex flex-wrap gap-1.5">
                   {MUSCLE_GROUPS.map(mg => (
-                    <button key={mg} type="button" aria-pressed={muscleGroup===mg} onClick={() => setMuscleGroup(mg)} className={chipClass(muscleGroup===mg)}>
+                    <button key={mg} type="button" aria-pressed={muscleGroup===mg} onClick={() => { hapticImpactLight(); setMuscleGroup(mg); }} className={chipClass(muscleGroup===mg)}>
                       {mg}
                     </button>
                   ))}
@@ -577,7 +595,10 @@ export default function WorkoutsAndRun() {
                         <button
                           key={entry.slug}
                           type="button"
-                          onClick={() => setSelectedExercise(entry)}
+                          onClick={() => {
+                            hapticImpactLight();
+                            setSelectedExercise(entry);
+                          }}
                           className="glass overflow-hidden rounded-2xl text-left transition-transform active:scale-[0.99]"
                         >
                           <span className="relative block aspect-square w-full overflow-hidden bg-[#F7F7F8]">
@@ -629,7 +650,10 @@ export default function WorkoutsAndRun() {
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => setShowGearExercises((value) => !value)}
+                      onClick={() => {
+                        hapticImpactLight();
+                        setShowGearExercises((value) => !value);
+                      }}
                       aria-expanded={showGearExercises}
                       className="soft-button min-h-[36px] px-3 text-[11px] font-semibold"
                     >
@@ -695,7 +719,10 @@ export default function WorkoutsAndRun() {
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => setShowGearWorkouts((value) => !value)}
+                      onClick={() => {
+                        hapticImpactLight();
+                        setShowGearWorkouts((value) => !value);
+                      }}
                       aria-expanded={showGearWorkouts}
                       className="soft-button min-h-[36px] px-3 text-[11px] font-semibold"
                     >
