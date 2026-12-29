@@ -2,7 +2,7 @@
 // No top-level browser-API or firebase imports so `node --test` can load this
 // module directly; firestore is imported dynamically inside loadGoals/saveGoals.
 
-import { startOfLocalWeek } from './utils.js'
+import { startOfLocalWeek, streakStats } from './utils.js'
 import { logTimestamp } from './workoutLogs.js'
 
 export const STORAGE_KEY = 'xfit_goals_tracker_v1'
@@ -313,18 +313,7 @@ export function computeContext(logs = [], now = new Date(), extra = {}) {
   const todayLogs = list.filter((l) => time(l) > 0 && localDateStr(new Date(time(l))) === todayStr)
   const todayLogged = todayLogs.length > 0
 
-  // Deterministic streak (same walk-back logic as utils.calcStreak, but
-  // anchored at `now` instead of Date.now()).
-  const dates = [...new Set(list
-    .map((l) => time(l))
-    .filter((value) => value > 0)
-    .map((value) => localDateStr(new Date(value))))].sort().reverse()
-  let streak = 0
-  for (let i = 0; i < 90; i++) {
-    const check = localDateStr(new Date(now.getTime() - i * 86400000))
-    if (dates.includes(check)) streak++
-    else if (i > 0) break
-  }
+  const { current: streak } = streakStats(list, now)
 
   const activity = { run: 0, walk: 0, strength: 0, yoga: 0, cardio: 0, workout: 0 }
   weekLogs.forEach((log) => { activity[activityType(log)] += 1 })

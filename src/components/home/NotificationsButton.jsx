@@ -13,20 +13,13 @@ const FREE_DAILY_AI_LIMIT = 50;
 const UTTAR_PRO_DAILY_LIMIT = 500;
 const UTTAR_PRO_GIFT_DAYS = 30;
 
-function defaultNotifications() {
-  return [
-    { id: 'reminder-workout', type: 'reminder', title: 'Workout reminder', body: 'Plan your next workout and keep your streak going.', createdAt: new Date().toISOString() },
-    { id: 'reminder-meal', type: 'reminder', title: 'Meal reminder', body: 'Log your meals to keep nutrition insights accurate.', createdAt: new Date().toISOString() },
-  ];
-}
-
 function loadNotifications(key) {
   try {
     const raw = key ? localStorage.getItem(key) : null;
     const parsed = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(parsed)) return parsed.filter((n) => !n?.dismissed);
+    if (Array.isArray(parsed)) return parsed.filter((n) => !n?.dismissed && !['reminder-workout', 'reminder-meal'].includes(n?.id));
   } catch {}
-  return defaultNotifications();
+  return [];
 }
 
 export default function NotificationsButton() {

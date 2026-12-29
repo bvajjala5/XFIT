@@ -84,6 +84,7 @@ export function noteActivityCompleted(uid, source = 'activity', { storage } = {}
   if (!uid) return
   const store = resolveStorage(storage)
   if (!store) return
+  quietPrompts(uid, store)
   if (NOTIFICATION_SOURCES.has(source)) markPromptPending(uid, 'notifications', store)
   if (HEALTH_SOURCES.has(source)) markPromptPending(uid, 'health', store)
   if (!storage) emitPromptChanged(source)
@@ -138,4 +139,24 @@ export function resolveContextPrompt({
     }
   }
   return 'none'
+}
+
+export function quietPrompts(uid, storage, now = Date.now()) {
+  try { resolveStorage(storage)?.setItem('xfit_quiet:' + uid, String(now + 30 * 60_000)) } catch { /* private browsing */ }
+}
+
+export function promptsPaused(uid, storage, now = Date.now()) {
+  try { return Number(resolveStorage(storage)?.getItem('xfit_quiet:' + uid)) > now }
+  catch { return true }
+}
+
+export function notificationPaused(uid, storage, now = Date.now()) {
+  try {
+    const value = resolveStorage(storage)?.getItem(notifDismissedKey(uid))
+    return value === '1' || Number(value) > now
+  } catch { return true }
+}
+
+export function snoozeNotifications(uid, storage, now = Date.now()) {
+  try { resolveStorage(storage)?.setItem(notifDismissedKey(uid), String(now + 7 * 86400000)) } catch { /* private browsing */ }
 }

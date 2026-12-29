@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { shareContent } from '@/lib/shareContent';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -1245,6 +1246,16 @@ export default function Ranks() {
 
             {sheetMode === 'actions' ? (
               <div className="mt-4 space-y-2">
+                <button type="button" className="min-h-11 w-full rounded-xl bg-primary/10 px-4 py-3 text-left text-sm font-semibold text-accent-ink"
+                  onClick={async () => {
+                    const name = friendSheet.profile?.handle
+                    const result = await shareContent({ title: 'Uttar Fitness', text: `${name ? '@' + name + ', ' : ''}I’m cheering you on! Let’s keep showing up together.` })
+                    if (result === 'copied') toast.success('Cheer copied. Paste it in a message to your friend.')
+                    if (result === 'failed') toast.error('Couldn’t share. Check clipboard permissions and try again.')
+                  }}>
+                  Share a cheer
+                  <span className="block text-xs font-normal text-muted-foreground">Choose an app or copy a message to send yourself.</span>
+                </button>
                 <button
                   type="button"
                   onClick={async () => {

@@ -4,7 +4,7 @@ import {
   MODE_REPS, MODE_TIME, DEFAULT_REST_SECONDS, DEFAULT_TRANSITION_SECONDS, transitionSeconds,
   detectMode, targetFor, createSession, setExerciseMode, adjust,
   parseQuantity, recordSet, nextPosition, sessionProgress, flattenSets,
-  workoutSessionKey, persistSession, restoreSession,
+  resumeCard, previousSet, workoutSessionKey, persistSession, restoreSession,
   signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
 } from './workoutTracking.js'
 import { normalizeExercise } from './exerciseTiming.js'
@@ -227,4 +227,26 @@ test('an interrupted session belongs to one user and workout, even for identical
     if (previous === undefined) delete globalThis.localStorage
     else globalThis.localStorage = previous
   }
+})
+
+test('resume is account-specific and only shown for partial, recent sessions', () => {
+  const key = workoutSessionKey('alice','custom123',true)
+  const saved = recordSet(createSession([{name:'Squat', sets:2}]),0,0,{actual:8})
+  const pointer = {key,title:'Session',search:'?mode=reps'}
+  const storage = { getItem: k => JSON.stringify(k === key ? saved : pointer) }
+  saved.savedAt = Date.now()
+  assert.equal(resumeCard('bob', storage), null)
+  assert.equal(resumeCard('alice', storage).url,'/player/custom/custom123?mode=reps')
+  saved.savedAt -= 86400001
+  assert.equal(resumeCard('alice', storage),null)
+  saved.savedAt = Date.now()
+  saved.exercises[0].sets[1] = {actual:6}
+  assert.equal(resumeCard('alice', storage),null)
+})
+
+test('last set compares the same exercise, set and tracking mode', () => {
+  const logs = [{ sets: [{ exercise: 'Squat', mode: 'reps', set: 1, reps: 8, weight: '20 kg' }] }]
+  assert.equal(previousSet(logs, 'Squat','reps',1),'8 reps · 20 kg')
+  assert.equal(previousSet(logs, 'Squat','time',1),null)
+  assert.equal(previousSet(logs, 'Squat','reps',2),null)
 })

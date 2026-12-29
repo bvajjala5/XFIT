@@ -29,12 +29,12 @@ export function celebrateBadge(badge) {
   })
 }
 
-export function celebrateGoal(text) {
+export function celebrateGoal(text, progress) {
   return celebrate({
     kind: 'goal',
     title: 'Goal complete!',
     subtitle: String(text || 'Goal ticked off'),
-    description: 'One more win in the books.',
+    description: progress ? `${progress.done} of ${progress.total} goals complete` : 'Goal saved.',
     icon: 'Target',
   })
 }
@@ -51,6 +51,6 @@ export function celebratePR({ exercise, value, unit, notes } = {}) {
   })
 }
 
-export function celebrateMilestone({ title, subtitle, description, icon = 'Trophy', kind = 'milestone' } = {}) {
-  return celebrate({ kind, title, subtitle, description, icon })
+export function celebrateMilestone({ title, subtitle, description, icon = 'Trophy', kind = 'milestone', logId } = {}) {
+  return celebrate({ kind, title, subtitle, description, icon, logId })
 }

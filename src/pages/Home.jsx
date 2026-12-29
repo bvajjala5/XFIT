@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/AuthContext'
+import useDailyProgress from '@/hooks/useDailyProgress'
 import { useQuery } from '@tanstack/react-query'
 import { collection, getDocs } from 'firebase/firestore/lite'
 import { db } from '@/lib/firestore'
@@ -7,9 +8,10 @@ import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/l
 import { getHomeWeeklyTargets, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
-import { Sparkles, ChevronRight, Play, Circle, CheckCircle2, ClipboardCheck, Zap, Share2, CalendarDays, AlertTriangle } from 'lucide-react'
+import { Sparkles, ChevronRight, Play, Trophy, Check, Zap, Share2, CalendarDays, AlertTriangle } from 'lucide-react'
 import TermsModal from '@/components/shared/TermsModal'
-import WeeklyRecap from '@/components/shared/WeeklyRecap'
+import { resumeCard } from '@/lib/workoutTracking'
+import { nextBadge } from '@/lib/progress'
 import NotificationSetup from '@/components/shared/NotificationSetup'
 import { shareCustomWorkout } from '@/lib/workoutShareLink'
 import ProfileAvatarLink from '@/components/layout/ProfileAvatarLink'
@@ -25,7 +27,7 @@ import GoalsTrackerButton from '@/components/home/GoalsTrackerButton'
 import { HEALTH_PROMPT_DISMISSED_KEY, readHealthSources } from '@/lib/healthConnect'
 import { hasHealthConnection } from '@/lib/healthSync'
 import { isHealthSyncSupported } from '@/lib/nativeHealth'
-import { CONTEXT_PROMPT_EVENT, clearPendingPrompt, isTourDone, resolveContextPrompt } from '@/lib/firstRun'
+import { CONTEXT_PROMPT_EVENT, promptsPaused, quietPrompts, notificationPaused, clearPendingPrompt, isTourDone, resolveContextPrompt } from '@/lib/firstRun'
 import { getDailyQuote } from '@/components/home/DailyQuote'
 import { plannedWorkoutMinutes } from '@/lib/exerciseTiming'
 import { pickRecommendedWorkout, workoutTypeLabel } from '@/lib/workoutRecommendation'
@@ -54,7 +56,7 @@ function computeNextPopup(after, uid) {
     // The first-run show-around comes before the daily check-in prompt. It
     // asks the person to tap Check-in on their own, then continues after they
     // finish.
-    if (s === 'checkin' && !isTourDone()) continue;
+    if (s === 'checkin' && (!isTourDone() || promptsPaused(uid))) continue;
     // Daily check-in: once per day, on the first app open after midnight.
     // The seen date is set on save and skip; the shown date is set the
     // moment the dialog auto-opens, so even killing the app mid-dialog does
@@ -158,21 +160,24 @@ export default function Home() {
   // Activity completions (tour, check-in, workout, run, meal, goal) queue the
   // contextual notification/health prompts. Re-evaluate when one fires.
   useEffect(() => {
-    const bump = () => setPromptTick((t) => t + 1)
+    const bump = () => {
+      if (promptsPaused(user?.uid)) setContextPrompt(null)
+      setPromptTick((t) => t + 1)
+    }
     window.addEventListener(CONTEXT_PROMPT_EVENT, bump)
     window.addEventListener('storage', bump)
     return () => {
       window.removeEventListener(CONTEXT_PROMPT_EVENT, bump)
       window.removeEventListener('storage', bump)
     }
-  }, [])
+  }, [user?.uid])
 
   // First-run sequencing: the tour/check-in finish first, then notifications
   // and health-connect show one at a time after related activity, never as a
   // pile of popups over onboarding.
   useEffect(() => {
     const uid = user?.uid
-    if (!uid || showOnboarding || contextPrompt) return
+    if (!uid || showOnboarding || contextPrompt || promptsPaused(uid)) return
     const readFlag = (key) => { try { return localStorage.getItem(key) } catch { return null } }
     const next = resolveContextPrompt({
       uid,
@@ -183,7 +188,7 @@ export default function Home() {
       manualCheckin,
       showOnboarding,
       notificationPermission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
-      notificationDismissed: Boolean(readFlag('xfit_notif_dismissed_' + uid)),
+      notificationDismissed: notificationPaused(uid),
       healthPromptSeen: Boolean(userDoc?.health_prompt_seen),
       healthPromptDismissed: readFlag(HEALTH_PROMPT_DISMISSED_KEY) === '1',
       healthSources: readHealthSources(),
@@ -221,6 +226,7 @@ export default function Home() {
       try { localStorage.setItem('xfit_checkin_date:' + user?.uid, localDateStr()) } catch {}
       advancePopup('checkin');
     }
+    quietPrompts(user?.uid)
     setManualCheckin(false);
     window.dispatchEvent(new CustomEvent('xfit-checkin-done', { detail: { origin: 'home' } }))
   };
@@ -274,7 +280,7 @@ export default function Home() {
 
   // One shared log source for Home, History, Stats and Profile. It merges
   // queued offline sessions and excludes incomplete fragments everywhere.
-  const { logs, isError: logsError, isSuccess: logsReady } = useWorkoutLogs()
+  const { logs, isError: logsError, isSuccess: logsReady, refetch: retryLogs } = useWorkoutLogs()
 
   const { data: customWorkouts = [] } = useQuery({
     queryKey: ['custom-workouts', user?.uid],
@@ -317,6 +323,8 @@ export default function Home() {
     }
   }, [])
 
+  const todayStr = localDateStr()
+  const { data: daily, isError: dailyError, refetch: retryDaily } = useDailyProgress(user?.uid)
   if (showOnboarding) {
     return <Onboarding onComplete={async () => { setShowOnboarding(false); await refreshUserDoc() }} />
   }
@@ -326,8 +334,7 @@ export default function Home() {
 
   const weekStart = startOfLocalWeek(now)
   const weekLogs = logs.filter(l => {
-    const d = new Date(l.completedAt?.toDate?.() || l.completedAt || 0)
-    return d >= weekStart
+    return l.completedDate && l.completedDate >= weekStart && l.completedDate <= new Date()
   })
   const weekWorkouts = weekLogs.length
   const weekMinutes = Math.round(weekLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60)
@@ -342,11 +349,14 @@ export default function Home() {
   const plannedIds = new Set(Object.values(schedule)
     .map((e) => e && e.workout_id !== 'locked-in' ? e.workout_id : null)
     .filter(Boolean))
-  const todayStr = localDateStr()
-  const checkinDoneToday = checkinDate === todayStr
+  const checkinDoneToday = checkinDate === todayStr || !!daily?.checkinToday
+  const resume = resumeCard(user?.uid)
+  const badge = nextBadge(logs, user?.uid)
+  const focus = { build_muscle: 'Build muscle', lose_weight: 'Lose weight', improve_endurance: 'Get fitter', flexibility: 'Move better' }[userDoc?.fitness_goal]
+  const level = userDoc?.experience_level
+  const personal = [focus, level && level.charAt(0).toUpperCase() + level.slice(1)].filter(Boolean).join(' · ')
   const todayLogged = logs.some(l => {
-    const d = new Date(l.completedAt?.toDate?.() || l.completedAt || 0)
-    return localDateStr(d) === todayStr
+    return l.completedDate && localDateStr(l.completedDate) === todayStr
   })
 
   const startableCustom = (customWorkouts || [])
@@ -386,17 +396,25 @@ export default function Home() {
     ? (customWorkouts.find((w) => w.id === scheduled.workout_id) || workouts.find((w) => w.id === scheduled.workout_id) || null)
     : null
   const scheduledMinutes = scheduledWorkout ? durationOf(scheduledWorkout) : (Number(scheduled?.workout_duration) || null)
-  const todayText = todayLogged
+  const todayText = logsError ? 'Session history unavailable.' : !logsReady ? 'Loading today’s activity…' : todayLogged
     ? 'Workout done. Rest up and recover.'
     : scheduled ? `${scheduled.workout_title}${scheduledMinutes ? ` · ${scheduledMinutes} min` : ''}`
     : todaySchedule?.is_rest_day ? 'Rest day. Recovery counts.'
     : 'Your day is ready when you are.'
+  const rest = todaySchedule?.is_rest_day && !todayLogged
+  const tasks = [
+    ...(!rest ? [{ label: 'Workout', done: todayLogged, path: scheduled ? scheduledLink : '/workouts' }] : []),
+    { label: 'Check-in', done: checkinDoneToday },
+    { label: 'Meal', done: daily?.mealLogged, path: '/insights?tab=nutrition' },
+  ]
+  const completed = tasks.filter(t => t.done).length
+  const ready = logsReady && !logsError && daily && !dailyError
   const scheduledWarning = scheduledWorkout ? workoutEquipmentStatus(scheduledWorkout, userDoc) : null
 
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
-      <DailyCheckIn key={todayStr} userId={user?.uid} guided={!tourDone} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => { setCheckinDate(localDateStr()); window.dispatchEvent(new Event('xfit-checkin-completed')) }} />
+      <DailyCheckIn key={todayStr} userId={user?.uid} guided={!tourDone} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => setCheckinDate(localDateStr())} />
       {currentPopup === null && !showOnboarding && (
         <GuidedTour
           userId={user?.uid}
@@ -406,7 +424,6 @@ export default function Home() {
           }}
         />
       )}
-      <WeeklyRecap logs={logs} userData={userDoc} />
       <NotificationSetup userId={user?.uid} open={contextPrompt === 'notifications'} onDismiss={handleNotificationDismiss} />
 
       {/* Greeting + quote. The quote sits under the name so the right side of
@@ -418,11 +435,11 @@ export default function Home() {
           <p className="text-muted-foreground text-sm">{getGreeting()}</p>
           <h1 className="text-3xl font-extrabold tracking-tight truncate">{firstName}</h1>
           <figure className="mt-1.5 block w-fit max-w-full rounded-2xl bg-card px-2.5 py-1 ring-1 ring-border/60">
-            <blockquote className="text-[11px] italic leading-snug text-muted-foreground">“{quote}”</blockquote>
+            <blockquote className="text-[11px] italic leading-snug text-muted-foreground">{personal || `“${quote}”`}</blockquote>
           </figure>
         </div>
         <div className="flex shrink-0 items-start gap-2">
-          <GoalsTrackerButton logs={logs} logsReady={logsReady} />
+          <GoalsTrackerButton logs={logs} logsReady={logsReady && !logsError} />
           <div className="flex flex-col items-center gap-1.5">
             <ProfileAvatarLink />
             <NotificationsButton />
@@ -431,11 +448,24 @@ export default function Home() {
       </header>
 
       <div className="space-y-4">
+        {resume && <Link to={resume.url} className={`${cardCls} flex items-center gap-3 p-4`}>
+          <Play size={18} className="shrink-0 text-accent-ink"/>
+          <span className="min-w-0"><span className="block truncate font-semibold">Resume {resume.title}</span>
+            <span className="text-xs text-muted-foreground">{resume.done} of {resume.total} sets saved on this device</span>
+          </span>
+        </Link>}
         {/* Today */}
-        <section className={`${cardCls} px-5 py-4 flex items-center gap-3`}>
-          {todayLogged
-            ? <CheckCircle2 className="w-6 h-6 text-green-400 shrink-0" />
-            : <Circle className="w-6 h-6 text-muted-foreground shrink-0" />}
+        <section className={`${cardCls} p-4`}>
+          <div className="flex items-center gap-3">
+          <div aria-label={ready ? `${completed} of ${tasks.length} daily activities completed` : 'Daily progress unavailable'}
+            role="img" className="relative grid h-14 w-14 shrink-0 place-items-center text-sm font-bold tabular-nums">
+            <svg aria-hidden="true" viewBox="0 0 48 48" className="absolute inset-0 -rotate-90 fill-none stroke-[4]">
+              <circle cx="24" cy="24" r="21" className="stroke-secondary" />
+              <circle cx="24" cy="24" r="21" className="stroke-primary motion-safe:transition-all" pathLength="100"
+                strokeDasharray={`${ready ? 100*completed/tasks.length : 0} 100`} strokeLinecap={completed && ready ? 'round' : 'butt'} />
+            </svg>
+            {ready ? `${completed}/${tasks.length}` : '–'}
+          </div>
           <div className="flex-1 min-w-0">
             <p className="font-semibold">Today</p>
             <p className="text-sm text-muted-foreground leading-snug">{todayText}</p>
@@ -453,21 +483,30 @@ export default function Home() {
               <Play className="w-4 h-4 text-primary-foreground fill-current" />
             </Link>
           )}
-          <div className="relative shrink-0">
-            <button data-tour="checkin" onClick={() => setManualCheckin(true)}
-              className="flex items-center gap-2 rounded-full border border-transparent px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:border-primary/30 hover:bg-secondary/40 hover:text-accent-ink min-h-[44px]">
-              <ClipboardCheck className={`w-5 h-5 ${checkinDoneToday ? 'text-green-500' : ''}`} aria-hidden="true" /> <span className={checkinDoneToday ? 'text-green-500 font-semibold' : ''}>Check-in</span>
-            </button>
           </div>
+          <div className="mt-3 flex gap-1.5">
+            {tasks.map(t => {
+              const cls = `inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl text-xs font-semibold ${t.done ? 'bg-primary/10 text-accent-ink' : 'bg-secondary/60'}`
+              const label = <>{t.done && <Check aria-label="Completed" size={14}/>}{t.label}</>
+              return t.path ? <Link key={t.label} to={t.path} className={cls}>{label}</Link>
+                : <button key={t.label} data-tour="checkin" onClick={() => { setContextPrompt(null); setManualCheckin(true) }} className={cls}>{label}</button>
+            })}
+          </div>
+          {ready && (daily.steps > 0 || daily.water > 0) && (
+            <Link to="/insights" className="mt-3 block text-xs text-muted-foreground">
+              {[daily.steps > 0 && `${daily.steps.toLocaleString()} steps`, daily.water > 0 && `${daily.water} ${daily.water === 1 ? 'glass' : 'glasses'} of water`].filter(Boolean).join(' · ')}
+            </Link>
+          )}
+          {dailyError && <p role="alert" className="mt-2 text-xs">Daily progress couldn’t refresh. <button className="min-h-11 underline" onClick={() => retryDaily()}>Try again</button></p>}
         </section>
 
         {/* This week */}
         <section className={`${cardCls} p-5`}>
           <div className="flex items-baseline justify-between mb-5">
             <h2 className="font-semibold">This week</h2>
-            {streak > 0 && <span className="text-sm text-muted-foreground">{streak} day streak</span>}
+            {logsReady && !logsError && <span className="text-sm text-muted-foreground">{streak}-day streak</span>}
           </div>
-          {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts right now. Check your connection and try again later.</p>}
+          {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts right now. <button className="min-h-11 underline" onClick={() => retryLogs()}>Try again</button></p>}
           <div className="grid grid-cols-3 divide-x divide-border/50">
             {[
               ['Workouts', weekWorkouts, goalWorkouts],
@@ -477,10 +516,10 @@ export default function Home() {
               // wrong, so this tile stays a plain weekly stat.
               ['Cal burned', weekCalories, null],
             ].map(([label, val, goal], i) => (
-              <div key={label} className={i === 0 ? 'pr-4' : 'px-4'}>
-                <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{fmt(val)}</p>
+              <div key={label} className={i === 0 ? 'pr-2 sm:pr-4' : i === 1 ? 'px-2 sm:px-4' : 'pl-2 sm:pl-4'}>
+                <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{logsReady && !logsError ? fmt(val) : "–"}</p>
                 <p className="whitespace-nowrap text-[13px] sm:text-sm text-muted-foreground mt-2">{label}</p>
-                <div className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden">
+                <div className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden" style={{ visibility: goal ? 'visible' : 'hidden' }}>
                   {goal ? (
                     <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.min(100, (val / goal) * 100)}%` }} />
                   ) : null}
@@ -489,10 +528,21 @@ export default function Home() {
               </div>
             ))}
           </div>
+          <Link to="/achievements" className="mt-4 flex min-h-11 items-center gap-3 border-t border-border/60 pt-3">
+            <Trophy className="h-5 w-5 shrink-0 text-accent-ink"/>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">Achievements</p>
+              <p className="text-xs text-muted-foreground">{logsReady && !logsError && badge
+                ? badge.target ? `${badge.remaining} more ${badge.remaining === 1 ? badge.unit.slice(0,-1) : badge.unit} to unlock ${badge.label}` : badge.desc
+                : 'Weekly challenges, badges and records'}</p>
+            </div>
+            <ChevronRight size={16}/>
+          </Link>
         </section>
 
         <DailyCoachCard key={user?.uid + todayStr}
           checkedIn={checkinDoneToday}
+          glasses={daily?.water}
           logs={logs}
           userData={userDoc}
           recommended={recommended}
@@ -510,6 +560,7 @@ export default function Home() {
               <h2 className="font-semibold">Start a workout</h2>
               <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
             </div>
+            {recommended && personal && <p className="px-5 pb-1 text-xs text-muted-foreground">Recommended for your setup · {personal}</p>}
             <ul className="space-y-2 px-3 pb-3 pt-1">
               {recommended && (
                 <StartWorkoutRow

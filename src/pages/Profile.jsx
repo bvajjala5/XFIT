@@ -32,6 +32,7 @@ import BrandLoader from '@/components/brand/BrandLoader';
 import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Crown, Bell } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
+import { getBadgeDef } from '@/lib/badges';
 import { track } from '@/lib/usageAnalytics';
 
 const goalLabels = {lose_weight:'Lose Weight',build_muscle:'Build Muscle',improve_endurance:'Improve Endurance',flexibility:'Flexibility'};
@@ -569,7 +570,7 @@ export default function Profile() {
           <div className="min-w-0">
             <p className="text-sm font-medium">Push alerts</p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-              Friend follows, reminders and announcements. You can turn these on here any time.
+              Turn on workout reminders for this device.
             </p>
           </div>
           <Button
@@ -957,6 +958,7 @@ export default function Profile() {
             <div className="border-t border-border/30" />
             <Link to="/history" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Dumbbell className="w-4 h-4 text-accent-ink" /> Workout History</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
+            <Link to="/achievements" className="flex min-h-11 items-center justify-between text-sm"><span className="flex items-center gap-3"><Trophy className="h-4 w-4 text-accent-ink" /> Achievements{getBadgeDef(userData?.pinned_badge) && <span className="text-xs text-accent-ink">★ {getBadgeDef(userData.pinned_badge).label}</span>}</span><ChevronRight className="h-4 w-4" /></Link>
             <Link to="/records" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span className="flex items-center gap-3"><Trophy className="w-4 h-4 text-accent-ink" /> Personal Records</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
           </GlassCard>
           <GlassCard className="space-y-2">

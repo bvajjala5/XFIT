@@ -36,7 +36,7 @@ function WeightTracker({ userId }) {
   const [unit, setUnit] = useState(() => localStorage.getItem('xfit_weight_unit') || 'lbs');
   const qc = useQueryClient();
 
-  const { data: weightLogs = [], isLoading } = useQuery({
+  const { data: weightLogs = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['weight-logs', userId],
     queryFn: async () => {
       const snap = await getDocs(
@@ -119,7 +119,8 @@ function WeightTracker({ userId }) {
 
       {/* Chart */}
       {isLoading && <div className="h-36 animate-pulse bg-secondary/40 rounded-2xl" />}
-      {!isLoading && chartData.length === 0 && (
+      {isError && <p role="alert">Couldn’t load weight history. <button className="min-h-11 underline" onClick={() => refetch()}>Try again</button></p>}
+      {!isLoading && !isError && chartData.length === 0 && (
         <div className="h-28 flex items-center justify-center text-muted-foreground text-xs">
           Log your first weigh-in to see the trend
         </div>
@@ -444,7 +445,7 @@ export default function HealthHub({ embedded = false } = {}) {
           toast.success(storeName + ' connected and synced');
           queryClient.invalidateQueries({ queryKey: ['health-log-today', user.uid] });
         } else {
-          toast.success(storeName + ' connected — no health data yet');
+          toast(storeName + ' connected', { description: 'No readings synced yet. Check metric access in ' + storeName + ' and refresh Insights.' });
         }
       } else if (result.reason === 'denied') {
         toast('No access granted', {
@@ -534,6 +535,7 @@ export default function HealthHub({ embedded = false } = {}) {
     <>
       <ReadinessCard userId={user?.uid} onCheckin={() => setCheckinOpen(true)} />
       {isError && <p role="alert">Could not load health metrics. <button className="min-h-[44px] underline" onClick={() => refetch()}>Try again</button></p>}
+      {!isError && !isLoading && !Object.keys(todayLog).length && <p className="text-sm text-muted-foreground">No health readings today. Add a reading manually or sync from the mobile app.</p>}
       {!isError && <div data-tour="metrics" className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {isLoading
           ? Array(6).fill(0).map((_,i) => <Skeleton key={i} className="h-36 rounded-2xl"/>)
@@ -601,7 +603,6 @@ export default function HealthHub({ embedded = false } = {}) {
       onDismiss={() => setCheckinOpen(false)}
       onComplete={() => {
         queryClient.invalidateQueries({ queryKey: ['checkin-readiness', user?.uid] });
-        queryClient.invalidateQueries({ queryKey: ['goal-context', user?.uid] });
       }}
     />
   );

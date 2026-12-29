@@ -479,3 +479,8 @@ test('starter cache survives first load and does not resurrect a cleared list', 
     assert.equal(await saveGoals(null, first), true)
   } finally { globalThis.window = previous }
 })
+
+test('Goals agrees with Home on streaks beyond 90 days', () => {
+  const logs = Array.from({length: 92}, (_,i) => ({completedAt: new Date(2026, 11, 1-i, 12)}))
+  assert.equal(computeContext(logs, new Date(2026,11,1,15)).streak, 92)
+})

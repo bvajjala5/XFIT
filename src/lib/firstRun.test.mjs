@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  promptsPaused, quietPrompts, notificationPaused, snoozeNotifications,
   TOUR_DONE_KEY,
   clearPendingPrompt,
   hasPendingPrompt,
@@ -122,4 +123,19 @@ test('dismissed notifications are not queued again until the next activity', () 
   noteTourCompleted('u1', { storage })
   assert.equal(resolveContextPrompt(base), 'none')
   assert.equal(hasPendingPrompt('u1', 'notifications', storage), false)
+})
+
+test('post-action quiet time and notification snooze are scoped and expire independently', () => {
+  const storage = memoryStorage()
+  const now = Date.now()
+  quietPrompts('a', storage, now)
+  snoozeNotifications('a', storage, now)
+  assert.equal(promptsPaused('a', storage, now+1000), true)
+  assert.equal(promptsPaused('b', storage, now), false)
+  assert.equal(promptsPaused('a', storage, now+1800000), false)
+  assert.equal(notificationPaused('a', storage, now+1800000), true)
+  assert.equal(notificationPaused('b', storage, now), false)
+  assert.equal(notificationPaused('a', storage, now+7*86400000), false)
+  noteActivityCompleted('b', 'run', { storage })
+  assert.equal(promptsPaused('b', storage), true)
 })

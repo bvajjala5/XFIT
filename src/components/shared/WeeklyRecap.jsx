@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Flame, Clock, Dumbbell, Sparkles } from "lucide-react";
 import useFocusTrap from '@/hooks/useFocusTrap';
 import { coerceDate } from '@/lib/workoutLogs';
-import { localDateStr } from '@/lib/utils';
 import { getHomeWeeklyTargets } from '@/lib/profileGoals';
 
 function lastSunday(date = new Date()) {
@@ -16,18 +15,10 @@ function lastSunday(date = new Date()) {
 
 export default function WeeklyRecap({ logs = [], open, onDismiss, userData = null }) {
   const navigate = useNavigate();
-  const controlled = open !== undefined;
-  const [show, setShow] = useState(controlled ? open : false);
+  const show = open;
   const contentRef = useRef(null);
 
-  // Controlled mode: keep in sync with the open prop.
-  const [prevOpen, setPrevOpen] = useState(open);
-  if (controlled && open !== prevOpen) {
-    setPrevOpen(open);
-    setShow(open);
-  }
-
-  const dismiss = useCallback(() => { setShow(false); onDismiss?.(); }, [onDismiss]);
+  const dismiss = useCallback(() => onDismiss?.(), [onDismiss]);
 
   useEffect(() => {
     if (!show) return undefined;
@@ -38,23 +29,10 @@ export default function WeeklyRecap({ logs = [], open, onDismiss, userData = nul
     return () => window.removeEventListener('keydown', onKey);
   }, [show, dismiss]);
 
-  // Uncontrolled mode: Sundays only, once per week (keyed by last Sunday).
-  useEffect(() => {
-    if (controlled) return undefined;
-    const today = new Date();
-    if (today.getDay() !== 0) return undefined;
-    const weekKey = localDateStr(lastSunday(today));
-    try {
-      if (localStorage.getItem('xfit_recap_shown') === weekKey) return undefined;
-      localStorage.setItem('xfit_recap_shown', weekKey);
-    } catch { /* storage unavailable: still show once this mount */ }
-    const t = setTimeout(() => setShow(true), 2000);
-    return () => clearTimeout(t);
-  }, [controlled]);
-
   const [now] = useState(() => Date.now());
-  const todayStart = new Date(new Date(now).setHours(0, 0, 0, 0));
-  const weekStart = lastSunday(todayStart);
+  const todayStart = lastSunday(new Date(now));
+  const weekStart = new Date(todayStart);
+  weekStart.setDate(todayStart.getDate() - 7);
   const prevWeekStart = new Date(weekStart);
   prevWeekStart.setDate(prevWeekStart.getDate() - 7);
 
@@ -78,31 +56,29 @@ export default function WeeklyRecap({ logs = [], open, onDismiss, userData = nul
   const types = new Set(weekLogs.map((l) => String(l.workout_type || l.type || l.category || '').toLowerCase()));
   let suggestion;
   if (weekLogs.length === 0 && prevWeekLogs.length === 0) {
-    suggestion = 'A fresh week ahead — pick one short session to get rolling.';
+    suggestion = 'No sessions logged last week. Your next saved workout will count toward this week.';
   } else if (weekLogs.length < targets.workouts) {
-    suggestion = `You did ${weekLogs.length} of ${targets.workouts} planned sessions — one more short session next week gets you there.`;
+    suggestion = `You did ${weekLogs.length} of ${targets.workouts} planned sessions last week.`;
   } else if (totalMins < targets.minutes) {
-    suggestion = `Sessions hit your goal, minutes didn't (${totalMins}/${targets.minutes}) — lengthen one session next week.`;
+    suggestion = `You reached your session goal and logged ${totalMins} of ${targets.minutes} planned minutes.`;
   } else if (!types.has('strength')) {
-    suggestion = 'Goal hit, but no strength session this week — add one next week for balanced progress.';
+    suggestion = 'You met your goal last week. Try a strength session this week for variety.';
   } else if (!types.has('mobility') && !types.has('yoga')) {
-    suggestion = 'Everything was training load with no recovery work — slot in one mobility session next week.';
+    suggestion = 'You reached your goal. Consider a mobility session this week.';
   } else {
-    suggestion = 'Goal hit with a balanced mix — keep the same rhythm next week.';
+    suggestion = 'You reached your goal with a mix of activities.';
   }
 
   const deltaWorkouts = weekLogs.length - prevWeekLogs.length;
   const deltaMins = totalMins - prevMins;
-  const hasHistory = logs.length > 0;
+  useFocusTrap(contentRef, show, dismiss);
 
-  useFocusTrap(contentRef, show && hasHistory, dismiss);
-
-  if (!show || !hasHistory) return null;
+  if (!show) return null;
 
   const title = weekLogs.length === 0
     ? 'A quiet week'
     : weekLogs.length >= targets.workouts
-      ? 'Goal smashed'
+      ? 'Weekly goal reached'
       : 'Your week in review';
 
   return createPortal(
@@ -137,12 +113,12 @@ export default function WeeklyRecap({ logs = [], open, onDismiss, userData = nul
             </div>
             {(prevWeekLogs.length > 0 || prevMins > 0) && (
               <p className="text-[11px] text-muted-foreground">
-                vs last week: {deltaWorkouts > 0 ? '+' : ''}{deltaWorkouts} workouts · {deltaMins > 0 ? '+' : ''}{deltaMins} min
+                vs the week before · {deltaWorkouts > 0 ? '+' : ''}{deltaWorkouts} workouts · {deltaMins > 0 ? '+' : ''}{deltaMins} min
               </p>
             )}
             <div className="space-y-2 text-left">
               <p className="text-xs text-muted-foreground">
-                Next week: <span className="font-semibold text-foreground">{targets.workouts} workouts · {targets.minutes} min</span>
+                This week · <span className="font-semibold text-foreground">{targets.workouts} workouts · {targets.minutes} min</span>
               </p>
               <p className="flex items-start gap-2 rounded-xl bg-primary/5 p-3 text-xs leading-relaxed text-foreground/85">
                 <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" aria-hidden="true" />

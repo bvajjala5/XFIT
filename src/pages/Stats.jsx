@@ -1,6 +1,7 @@
 import AdvancedInsights from '@/components/stats/AdvancedInsights';
 import { useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
+import { Link } from 'react-router-dom';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { AreaChart, Area, BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { Trophy, Flame, Calendar, Clock, TrendingUp, Zap } from 'lucide-react';
@@ -54,7 +55,7 @@ export default function Stats({ embedded = false } = {}) {
   const [range, setRange] = useState('week');
   const [metric, setMetric] = useState('workouts');
 
-  const { logs, isError: logsError } = useWorkoutLogs();
+  const { logs, isError: logsError, isLoading, refetch } = useWorkoutLogs();
 
   const rangeLabel = STATS_RANGES.find(r => r.key === range)?.label || 'This week';
   const rangeLogs = filterWorkoutLogsByRange(logs, range);
@@ -73,20 +74,21 @@ export default function Stats({ embedded = false } = {}) {
   // calendar weeks regardless of the range selector above (which drives the
   // tiles and daily activity chart). Empty weeks render as zero bars.
   const weeklyData = buildRecentWeeks(logs, 8);
-  const hasWeeklyVolume = logs.length > 0;
+  const hasWeeklyVolume = weeklyData.some(w => w.workouts > 0);
   const totalMins = Math.round(rangeLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60);
   const totalCals = rangeLogs.reduce((s, l) => s + (l.calories_burned || 0), 0);
   const bestWeek = Math.max(...allWeeklyData.map(w => w.workouts), 0);
-  const previousWeekWorkouts = previousWeekWorkoutLogs(rangeLogs).length;
+  const previousWeekWorkouts = previousWeekWorkoutLogs(logs).length;
 
   const typeCounts = {};
   rangeLogs.forEach(l => { const t = l.workout_type || 'other'; typeCounts[t] = (typeCounts[t] || 0) + 1; });
   const typeEntries = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
   const maxTypeCount = Math.max(...typeEntries.map(e => e[1]), 1);
 
+  if (isLoading) return <p className="p-5 text-sm" role="status">Loading workout stats…</p>
   const content = (
     <>
-      {logsError && <p role="alert" className="mb-4 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive">Couldn&rsquo;t load workouts right now. Check your connection and try again later.</p>}
+      {logsError && <p role="alert" className="mb-4 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive">Couldn&rsquo;t load workouts right now. Check your connection. <button className="min-h-11 underline" onClick={() => refetch()}>Try again</button></p>}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Showing <span className="font-bold text-foreground">{rangeLabel}</span></p>
@@ -153,7 +155,10 @@ export default function Stats({ embedded = false } = {}) {
           </div>
         </div>
         {rangeLogs.length === 0 ? (
-          <div className="h-40 flex items-center justify-center text-muted-foreground text-sm">Complete a workout to see your activity here</div>
+          <div className="h-40 flex flex-col items-center justify-center text-muted-foreground text-sm">
+            {logsError ? 'Activity unavailable' : range === 'week' ? 'No sessions this week' : range === 'month' ? 'No sessions this month' : 'No sessions in this period'}
+            <Link className="pt-3 min-h-11 font-semibold text-accent-ink" to="/workouts">Browse workouts</Link>
+          </div>
         ) : (
           <ResponsiveContainer width="100%" height={170}>
             <AreaChart data={dailyData} margin={{ top:8, right:8, left:0, bottom:0 }}>
@@ -195,7 +200,7 @@ export default function Stats({ embedded = false } = {}) {
         </div>
         {!hasWeeklyVolume ? (
           <div className="flex h-36 flex-col items-center justify-center gap-1 text-center text-muted-foreground">
-            <p className="text-sm">No workouts yet</p>
+            <p className="text-sm">{logsError ? 'Trend unavailable' : 'No sessions in the last 8 weeks'}</p>
             <p className="text-[11px]">Finish a session and your weekly trend starts here.</p>
           </div>
         ) : (
@@ -272,7 +277,7 @@ export default function Stats({ embedded = false } = {}) {
       {/* Goals */}
       <GoalsCard />
 
-      {/* Badges */}
+      <Link to="/achievements" className="flex items-center justify-between rounded-2xl bg-primary/10 px-4 py-4 text-sm font-bold text-accent-ink">Achievements · Weekly challenges & records <span aria-hidden="true">→</span></Link>
       <Badges logs={logs} streak={streak} />
     </>
   );

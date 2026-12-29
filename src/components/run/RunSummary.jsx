@@ -9,6 +9,8 @@ import { makeRunId, saveRun as persistRun } from '@/lib/runSave'
 import { formatDistance, formatPace, normalizeDistanceUnit, unitConfig } from '@/lib/distanceUnits'
 import { toast } from 'sonner'
 import { track } from '@/lib/usageAnalytics'
+import useWorkoutLogs from '@/hooks/useWorkoutLogs'
+import { sessionReward } from '@/lib/progress'
 import { celebrateMilestone } from '@/lib/celebrations'
 import { noteActivityCompleted } from '@/lib/firstRun'
 
@@ -19,6 +21,7 @@ function formatTime(s) {
 }
 
 export default function RunSummary({ summary, userId, unit = 'miles', onClose, onSaved }) {
+  const { logs: historyLogs, isSuccess: historyReady, isError: historyError } = useWorkoutLogs()
   const [saving, setSaving] = useState(false)
   const runIdRef = useRef(summary?.id || makeRunId())
   const { distance = 0, elapsed = 0, steps = 0, calories = 0, pace = 0, splits = [], distanceUnit: savedUnit } = summary || {}
@@ -41,7 +44,7 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
     if (tooShort || saving || summary?.saved) return
     setSaving(true)
     try {
-      const { queued } = await persistRun(userId, {
+      const { queued, id: logId } = await persistRun(userId, {
         distance,
         elapsed,
         steps,
@@ -58,10 +61,11 @@ export default function RunSummary({ summary, userId, unit = 'miles', onClose, o
       if (!queued) track('run_completed', { source: 'gps' })
       noteActivityCompleted(userId, 'run')
       celebrateMilestone({
+        logId,
         kind: 'run',
         title: reached5K ? '5K milestone!' : 'Run complete!',
         subtitle: `${distText} ${config.short} · ${formatTime(elapsed)}`,
-        description: queued ? 'Saved on this device. Syncs when you’re online.' : 'Saved to your history.',
+        description: queued ? 'Saved on this device. Syncs when you’re online.' : historyReady && !historyError ? sessionReward(historyLogs, logId, userId) : 'Saved to history.',
         icon: 'Footprints',
       })
     } catch (err) {

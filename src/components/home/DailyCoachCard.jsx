@@ -39,16 +39,15 @@ function nutritionTarget(userData) {
   };
 }
 
-function waterState() {
+function waterState(hadWater) {
   const goal = readPositiveNumber('xfit_water_goal', 8);
-  const hadWater = readPositiveNumber(`xfit_water_${localDateStr()}`, 0);
   const remaining = Math.max(0, goal - hadWater);
   const bucket = hadWater <= 0 ? 'none' : remaining > 0 ? 'in_progress' : 'done';
   return { remaining, bucket };
 }
 
 /** One dismissible, data-grounded focus card on Home. No health data, no writes. */
-export default function DailyCoachCard({ logs = [], userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, userId, logsUnavailable = false }) {
+export default function DailyCoachCard({ logs = [], userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, userId, glasses = 0, logsUnavailable = false }) {
   const openAI = useUttarAI();
 
   const focus = useMemo(() => {
@@ -62,7 +61,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, recom
 
     const today = localDateStr();
 
-    const water = waterState();
+    const water = waterState(glasses);
     const nutrition = nutritionTarget(userData);
     const focusId = scheduled?.workout_id || recommended?.id || 'rest';
     const suggestedType = scheduled?.workout_type || recommended?.type || 'recovery';
@@ -114,7 +113,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, recom
       fuelText: `≈${nutrition.calories.toLocaleString()} cal · ${nutrition.protein}g protein`,
       habitText,
     };
-  }, [logs, userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, logsUnavailable]);
+  }, [logs, userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, glasses, logsUnavailable]);
 
   const signature = useMemo(() => hashInsight(JSON.stringify({
     date: focus.date,

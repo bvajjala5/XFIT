@@ -1,3 +1,4 @@
+import { useAuth } from '@/lib/AuthContext'
 import { createElement, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
@@ -15,6 +16,7 @@ const SHOW_MS = 3200
  * a time with confetti and haptics.
  */
 export default function CelebrationHost() {
+  const { user, refreshUserData } = useAuth()
   const [queue, setQueue] = useState([])
   const [active, setActive] = useState(null)
   const reduceMotion = useReducedMotion()
@@ -28,6 +30,20 @@ export default function CelebrationHost() {
     window.addEventListener(CELEBRATE_EVENT, onCelebrate)
     return () => window.removeEventListener(CELEBRATE_EVENT, onCelebrate)
   }, [])
+
+  // Only decorate the matching session. Delayed syncs should not replay old wins.
+  useEffect(() => {
+    const onXp = ({ detail }) => {
+      if (!detail?.uid || detail.uid !== user?.uid) return
+      void refreshUserData().catch(() => {})
+      if (!detail.logId) return
+      const merge = item => item?.logId === detail.logId ? { ...item, xp: detail.xp } : item
+      setActive(merge)
+      setQueue(prev => prev.map(merge))
+    }
+    window.addEventListener('xfit-xp-earned', onXp)
+    return () => window.removeEventListener('xfit-xp-earned', onXp)
+  }, [user?.uid, refreshUserData])
 
   // Wait for blocking overlays to close, then promote the next queued item.
   useEffect(() => {
@@ -46,12 +62,12 @@ export default function CelebrationHost() {
   }, [active, queue])
 
   useEffect(() => {
-    if (!active) return undefined
+    if (!active?.id) return undefined
     if (active.kind === 'goal') void hapticImpactMedium()
     else void hapticSuccess()
     const timer = window.setTimeout(() => setActive(null), SHOW_MS)
     return () => window.clearTimeout(timer)
-  }, [active])
+  }, [active?.id, active?.kind])
 
   const iconName = active?.icon
 
@@ -81,7 +97,7 @@ export default function CelebrationHost() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-extrabold leading-tight">{active.title}</span>
-              {active.subtitle && <span className="mt-0.5 line-clamp-2 break-words text-xs font-semibold text-accent-ink">{active.subtitle}</span>}
+              {active.subtitle && <span className="mt-0.5 line-clamp-2 break-words text-xs font-semibold text-accent-ink">{active.subtitle}{active.xp ? ` · +${active.xp} XP` : ''}</span>}
               {active.description && <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{active.description}</span>}
             </span>
           </button>

@@ -5,7 +5,9 @@ import { Bell, X } from 'lucide-react';
 import { registerPushNotifications } from '@/lib/notifications';
 import { feedbackBlocked } from '@/lib/overlayStacking';
 import { toast } from 'sonner';
-import { clearPendingPrompt } from '@/lib/firstRun';
+
+
+import { clearPendingPrompt, notificationPaused, promptsPaused, snoozeNotifications } from '@/lib/firstRun';
 
 export default function NotificationSetup({ userId, open, onDismiss }) {
   const controlled = open !== undefined;
@@ -23,6 +25,7 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
     let timer;
     let waiting = false;
     const tryShow = () => {
+      if (promptsPaused(userId) || notificationPaused(userId)) return;
       if (feedbackBlocked(document) || document.querySelector('[data-celebration]')) {
         waiting = true;
         timer = setTimeout(tryShow, 500);
@@ -30,19 +33,20 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
         waiting = false;
         timer = setTimeout(tryShow, 1400);
       } else {
+        snoozeNotifications(userId);
         setShow(true);
       }
     };
     timer = setTimeout(tryShow, 1400);
     return () => clearTimeout(timer);
-  }, [open, controlled]);
+  }, [open, controlled, userId]);
 
   // Uncontrolled mode: self-manage with 3 s delay
   useEffect(() => {
     if (controlled || !userId) return undefined;
     if (!('Notification' in window)) return undefined;
     if (Notification.permission !== 'default') return undefined;
-    const dismissed = localStorage.getItem('xfit_notif_dismissed_' + userId);
+    const dismissed = notificationPaused(userId) || promptsPaused(userId);
     if (dismissed) return undefined;
     const t = setTimeout(() => setShow(true), 3000);
     return () => clearTimeout(t);
@@ -63,7 +67,7 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
   }
 
   function handleDismiss() {
-    try { localStorage.setItem('xfit_notif_dismissed_' + userId, '1'); } catch { /* private mode */ }
+    snoozeNotifications(userId);
     clearPendingPrompt(userId, 'notifications');
     setShow(false);
     onDismiss?.();
@@ -91,7 +95,7 @@ export default function NotificationSetup({ userId, open, onDismiss }) {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold">Stay on track</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                Get reminders if you haven't worked out in 2 days, and alerts when friends follow you.
+                Get workout reminders. Choose “Not now” to pause this request for 7 days.
               </p>
               <div className="flex gap-2 mt-3">
                 <button

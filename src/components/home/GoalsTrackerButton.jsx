@@ -1,11 +1,9 @@
+import useDailyProgress from '@/hooks/useDailyProgress'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Target, CheckCircle2, Circle, Trash2, Plus, Zap, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore/lite'
-import { useQuery } from '@tanstack/react-query'
-import { db } from '@/lib/firestore'
 import { useAuth } from '@/lib/AuthContext'
 import useFocusTrap from '@/hooks/useFocusTrap'
 import { celebrateGoal } from '@/lib/celebrations'
@@ -101,56 +99,7 @@ export default function GoalsTrackerButton({ logs, logsReady = true }) {
   const contentRef = useRef(null)
   useFocusTrap(contentRef, open, () => setOpen(false))
 
-  const todayStr = localDateStr()
-  // Daily inputs live in other collections/keys. Aggregate them locally into
-  // buckets for the goal rules; none of these values are sent to Uttar AI.
-  const { data: daily = {}, isFetched: dailyFetched, refetch: refetchDaily } = useQuery({
-    queryKey: ['goal-context', uid, todayStr],
-    queryFn: async () => {
-      const [checkinSnap, healthSnap, mealSnap, scheduleSnap, aiWorkoutSnap, pastCheckins, mealDays] = await Promise.all([
-        getDoc(doc(db, 'users', uid, 'checkins', todayStr)),
-        getDoc(doc(db, 'users', uid, 'healthLogs', todayStr)),
-        getDocs(query(collection(db, 'users', uid, 'foodLogs', todayStr, 'entries'), limit(1))).catch(() => null),
-        getDocs(query(collection(db, 'users', uid, 'schedule'), limit(8))).catch(() => null),
-        getDocs(query(collection(db, 'users', uid, 'customWorkouts'), where('source', '==', 'uttar_ai'), limit(1))).catch(() => null),
-        getDocs(query(collection(db, 'users', uid, 'checkins'), limit(1))).catch(() => null),
-        getDocs(query(collection(db, 'users', uid, 'foodLogs'), limit(1))).catch(() => null),
-      ])
-      const checkin = checkinSnap.exists() ? checkinSnap.data() : {}
-      const health = healthSnap.exists() ? healthSnap.data() : {}
-      // Skip/dismiss also stamp xfit_checkin_date. Only saved documents count.
-      const checkinToday = checkinSnap.exists()
-      const hasCheckin = checkinToday || !!pastCheckins?.size
-      const read = (key, fallback) => {
-        try {
-          const value = Number(localStorage.getItem(key))
-          return Number.isFinite(value) && value > 0 ? value : fallback
-        } catch { return fallback }
-      }
-      const sleepHours = checkin.sleepHours != null ? Number(checkin.sleepHours) : Number(health.sleep_duration_hours)
-      const mealLogged = !!mealSnap?.size
-      const hasMeal = mealLogged || !!mealDays?.size
-      const hasSplit = !!(scheduleSnap && scheduleSnap.docs.some((d) => {
-        const data = d.data() || {}
-        return !data.is_rest_day && data.workout_id !== 'locked-in' && !!(data.workout_id || data.workout_title)
-      }))
-      const hasAIWorkout = !!(aiWorkoutSnap && !aiWorkoutSnap.empty)
-      return {
-        checkinToday,
-        hasCheckin,
-        steps: Number(health.steps) || 0,
-        water: read(`xfit_water_${todayStr}`, 0),
-        sleepHours: Number.isFinite(sleepHours) ? sleepHours : 0,
-        nutritionOnTrack: checkin.nutritionOnTrack === 'yes',
-        mealLogged,
-        hasMeal,
-        hasSplit,
-        hasAIWorkout,
-      }
-    },
-    enabled: !!uid,
-    staleTime: 60_000,
-  })
+  const { data: daily = {}, isSuccess: dailyFetched } = useDailyProgress(uid)
   const ctx = useMemo(() => computeContext(logs, new Date(), {
     checkinToday: daily.checkinToday,
     hasCheckin: daily.hasCheckin,
@@ -201,11 +150,6 @@ export default function GoalsTrackerButton({ logs, logsReady = true }) {
       window.removeEventListener('storage', onChange)
     }
   }, [reload])
-  useEffect(() => {
-    const onCheckin = () => { void refetchDaily() }
-    window.addEventListener('xfit-checkin-completed', onCheckin)
-    return () => window.removeEventListener('xfit-checkin-completed', onCheckin)
-  }, [refetchDaily])
 
   const persist = async (next, okMsg) => {
     reqIdRef.current += 1 // drop any in-flight load so it can't revert this save
@@ -257,16 +201,18 @@ export default function GoalsTrackerButton({ logs, logsReady = true }) {
     if (!prev) return
     const newly = items.filter((item) => current.get(item.id) && !prev.get(item.id))
     if (!newly.length) return
-    let celebrated = false
+    const completed = []
     for (const item of newly) {
       const key = `${uid}:${item.id}:${localDateStr()}`
       if (celebratedRef.current.has(key)) continue
       celebratedRef.current.add(key)
-      celebrateGoal(item.text)
-      celebrated = true
+      completed.push(item.text)
     }
-    if (celebrated) noteActivityCompleted(uid, 'goal')
-  }, [saving, uid, logsReady, goalsLoadedFor, dailyFetched, items, ctx])
+    if (completed.length) {
+      celebrateGoal(completed.length === 1 ? completed[0] : `${completed.length} goals reached`, progress)
+      noteActivityCompleted(uid, 'goal')
+    }
+  }, [saving, uid, logsReady, goalsLoadedFor, dailyFetched, items, ctx, progress])
 
   return (
     <>

@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { nextBadge } from '@/lib/progress';
+import { streakStats } from '@/lib/utils';
+import { toast } from 'sonner';
 import { Check, LockKeyhole } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import {
@@ -10,11 +13,12 @@ import {
 import { resolveBadgeIcon } from './badgeIcons';
 
 export default function Badges({ logs = [], streak = 0 }) {
-  const { user } = useAuth();
+  const { user, userData, updateUserData } = useAuth();
+  const [saving, setSaving] = useState(false);
   const uid = user?.uid;
 
   const earned = useMemo(
-    () => evaluateUnlockedBadges({ logs, streak }),
+    () => evaluateUnlockedBadges({ logs, streak: Math.max(streak, streakStats(logs).best) }),
     [logs, streak],
   );
 
@@ -27,9 +31,18 @@ export default function Badges({ logs = [], streak = 0 }) {
   // BadgeWatcher owns persistence. Writing here could consume a new unlock
   // before the watcher had a chance to celebrate it.
   const [selection, setSelection] = useState(null);
-  const next = BADGE_DEFS.find(b => !unlocked.has(b.id));
+  const next = nextBadge(logs, uid);
   const active = BADGE_DEFS.find(b => b.id === selection) || next || BADGE_DEFS[0];
   const earnedActive = unlocked.has(active.id);
+  const pinned = userData?.pinned_badge === active.id;
+  const togglePin = async () => {
+    setSaving(true);
+    try {
+      await updateUserData({ pinned_badge: pinned ? null : active.id });
+      toast.success(pinned ? 'Removed from Profile' : 'Pinned to Profile');
+    } catch { toast.error('Couldn’t update Profile. Try again.'); }
+    finally { setSaving(false); }
+  };
   const progress = badgeProgress(active.id, logs.length, streak);
 
   return (
@@ -75,6 +88,9 @@ export default function Badges({ logs = [], streak = 0 }) {
           </span>
         </div>
         <p className="mt-1.5 text-muted-foreground">{active.desc}</p>
+        {earnedActive && <button className="min-h-11 text-accent-ink font-bold" onClick={togglePin} disabled={saving}>
+          {pinned ? 'Unpin from Profile' : 'Pin to Profile'}
+        </button>}
       </div>
     </section>
   );

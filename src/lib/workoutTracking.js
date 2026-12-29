@@ -242,6 +242,33 @@ export function flattenSets(session) {
   )
 }
 
+export function previousSet(logs, exercise, mode, set) {
+  if (!exercise) return null
+  for (const log of logs) {
+    if (!Array.isArray(log.sets)) continue
+    const match = log.sets.find(row => row?.exercise === exercise && row.mode === mode && row.set === set)
+    if (!match) continue
+    const value = mode === MODE_REPS ? match.reps : match.seconds
+    if (value > 0) return `${value} ${mode === MODE_REPS ? 'reps' : 'sec'}${match.weight ? ' · ' + match.weight : ''}`
+  }
+  return null
+}
+
+export function resumeCard(uid, storage) {
+  if (!uid) return null
+  try {
+    const store = storage || localStorage
+    const { key, title, search } = JSON.parse(store.getItem('xfit_resume:' + uid))
+    const [owner, id, custom] = JSON.parse(key.slice(SESSION_KEY.length + 1))
+    if (owner !== uid || !id || key !== workoutSessionKey(uid,id,custom)) return null
+    const saved = JSON.parse(store.getItem(key))
+    if (!saved?.savedAt || Date.now() - saved.savedAt > 86400000) return null
+    const { done, total } = sessionProgress(saved)
+    if (!done || done >= total) return null
+    return { title, done, total, url: '/player/' + (custom ? 'custom/' : '') + encodeURIComponent(id) + search }
+  } catch { return null }
+}
+
 export function persistSession(session, key = SESSION_KEY) {
   try {
     if (session) localStorage.setItem(key, JSON.stringify(session))

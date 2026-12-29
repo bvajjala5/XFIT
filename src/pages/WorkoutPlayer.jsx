@@ -36,12 +36,14 @@ import { movementFromExercise } from '@/lib/poseCounter';
 import { shareContent, dataUrlToFile } from '@/lib/shareContent';
 import { track, flushAnalytics } from '@/lib/usageAnalytics';
 import { hapticSuccess } from '@/lib/nativeApp';
+import useWorkoutLogs from '@/hooks/useWorkoutLogs'
+import { sessionReward } from '@/lib/progress'
 import { celebrateMilestone } from '@/lib/celebrations';
 import { noteActivityCompleted } from '@/lib/firstRun';
 import ConfettiBurst from '@/components/shared/ConfettiBurst';
 import {
   MODE_REPS, MODE_TIME, createSession, restoreSession, persistSession, workoutSessionKey,
-  recordSet, nextPosition, setExerciseMode, adjust, sessionProgress, flattenSets,
+  previousSet, recordSet, nextPosition, setExerciseMode, adjust, sessionProgress, flattenSets,
   signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
   DEFAULT_TRANSITION_SECONDS, transitionSeconds,
 } from '@/lib/workoutTracking';
@@ -241,6 +243,7 @@ function generateShareCard({ workoutTitle, duration, calories, rating, difficult
 }
 
 export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
+  const { logs: historyLogs, isSuccess: historyReady, isError: historyError } = useWorkoutLogs()
   const { id } = useParams();
   // /player/custom/:id passes isCustom as a prop (the id has no 'custom/' prefix there).
   const isCustom = isCustomRoute || id?.startsWith('custom/');
@@ -481,6 +484,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     const resuming = Boolean(resume && !resume.done);
     const next = resuming ? saved : createSession(exercises);
     const start = resuming ? resume : { exIndex: 0, setIndex: 0 };
+    setTotalTime(resuming && Number.isFinite(saved.activeSeconds) ? saved.activeSeconds : 0);
     setSessionOrigin(resuming ? 'resumed' : 'started');
     setIsStarting(!resuming);
     setStartCountdown(resuming ? null : 3);
@@ -497,6 +501,27 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setWeight(next.exercises[start.exIndex]?.weight || '');
     setPoseEnabled(false);
   }
+
+  // Checkpoint completed sets and active time without counting time away.
+  const secondsRef = useRef(0);
+  useEffect(() => { secondsRef.current = totalTime; }, [totalTime]);
+  const saveForLater = useCallback(() => {
+    if (!session || !user?.uid || !sessionProgress(session).done) return false;
+    const snapshot = { ...session, activeSeconds: secondsRef.current, savedAt: Date.now() };
+    if (!persistSession(snapshot, storageKey)) return false;
+    try {
+      const title = workout?.title || workout?.name || 'Workout';
+      localStorage.setItem('xfit_resume:' + user.uid, JSON.stringify({ key: storageKey, title, search: location.search }));
+      return true;
+    } catch { return false; }
+  }, [session, user, storageKey, workout, location.search]);
+
+  useEffect(() => {
+    if (!session || isComplete) return;
+    saveForLater();
+    window.addEventListener('pagehide', saveForLater);
+    return () => window.removeEventListener('pagehide', saveForLater);
+  }, [session, isComplete, saveForLater]);
 
   // Ref-only resets for a freshly loaded workout (safe outside render).
   useEffect(() => {
@@ -720,7 +745,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   }, [goNext]);
 
   useEffect(() => {
-    if (isPaused || isStarting || isComplete || !session) return undefined;
+    if (isPaused || exitConfirming || isStarting || isComplete || !session) return undefined;
     clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       if (!mountedRef.current) return;
@@ -769,7 +794,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       }
     }, 1000);
     return () => clearInterval(timerRef.current);
-  }, [isPaused, isStarting, isComplete, session, tempoEnabled, voiceEnabled, finishSet, skipRest, skipBreak]);
+  }, [isPaused, exitConfirming, isStarting, isComplete, session, tempoEnabled, voiceEnabled, finishSet, skipRest, skipBreak]);
 
   // +/- controls nudge the underlying elapsed time or rep count. There is no
   // typed time box on the active screen: one fewer row keeps every control in
@@ -893,9 +918,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setLogging(true);
     try {
       if (!completionIdRef.current) completionIdRef.current = makeCompletionId();
-      const { queued } = await saveWorkoutLog(user.uid, {
+      const { queued, id: logId } = await saveWorkoutLog(user.uid, {
         id: completionIdRef.current,
         workout_id: workoutId,
+        is_custom: isCustom,
         workout_title: workout?.title||workout?.name||'',
         workout_type: workout?.type||'',
         workout_category: workout?.category||'',
@@ -921,8 +947,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       celebrateMilestone({
         kind: 'workout',
         title: 'Workout complete!',
+        logId,
         subtitle: workout?.title || workout?.name || 'Session logged',
-        description: queued ? 'Saved on this device. Syncs when you’re online.' : 'Saved to your workout history.',
+        description: queued ? 'Saved on this device. Syncs when you’re online.' : historyReady && !historyError ? sessionReward(historyLogs, logId, user.uid) : 'Saved to history.',
         icon: 'Trophy',
       });
       queryClient.invalidateQueries({ queryKey: ['workout-logs', user.uid] });
@@ -1002,9 +1029,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const visibleIndex = transitionIndex ?? exIndex;
   const visibleExercise = exercises[visibleIndex] || currentExercise;
   const exState = session?.exercises?.[exIndex];
+  const lastSet = previousSet(historyLogs, visibleExercise?.name, session?.exercises?.[visibleIndex]?.mode, transitionIndex === null ? setIndex + 1 : 1);
   const movement = movementFromExercise(exState?.name || currentExercise?.name || '');
   const voiceCounter = useVoiceCounter({
-    active: phase === 'work' && exState?.mode === MODE_REPS && !movement && !isPaused && !isStarting && !isComplete,
+    active: !exitConfirming && phase === 'work' && exState?.mode === MODE_REPS && !movement && !isPaused && !isStarting && !isComplete,
     exerciseKey: `${sessionKey || 'local'}:${exIndex}`,
     expectedRep: actual + 1,
     onCount: handleVoiceRep,
@@ -1064,7 +1092,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
   const tooFast = isWorkoutTooFast(totalTime, expectedSeconds);
   const minimumSeconds = Math.round(expectedSeconds * MIN_WORKOUT_DURATION_RATIO);
-  const overallProgress = sessionProgress(session).percent;
+  const { done: savedSets, percent: overallProgress } = sessionProgress(session);
   const formatTime = s => `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`;
   const calories = caloriesFor(totalTime);
 
@@ -1398,6 +1426,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
             <motion.div key={visibleIndex} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} className="mb-2 text-center">
               {transitionIndex !== null && <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-accent-ink">Up next</span>}
               <h2 className={`font-black leading-tight ${showMedia ? 'text-lg sm:text-2xl' : 'text-xl sm:text-3xl'}`}>{visibleExercise?.name}</h2>
+              {lastSet && <p className="text-xs text-accent-ink">Last time · {lastSet}</p>}
               {visibleExercise?.instructions && <p className="mx-auto mt-0.5 max-w-md text-[10px] leading-snug text-muted-foreground line-clamp-1">{visibleExercise.instructions}</p>}
             </motion.div>
           </AnimatePresence>
@@ -1453,12 +1482,16 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Leave this workout?</AlertDialogTitle>
             <AlertDialogDescription>
-              Your progress in this session will be reset. You can start again from the first set.
+              {savedSets > 0 ? 'Save completed sets on this device or discard this session. An unfinished set will restart.' : 'No completed sets yet. Leaving will reset this session.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-xl">No, keep going</AlertDialogCancel>
-            <AlertDialogAction className="rounded-xl" onClick={leaveWorkout}>Yes, leave and reset</AlertDialogAction>
+          <AlertDialogFooter className="sm:flex-wrap">
+            <AlertDialogCancel className="rounded-xl">Keep going</AlertDialogCancel>
+            {savedSets > 0 && <AlertDialogAction className="rounded-xl" onClick={() => {
+              if (saveForLater()) navigate('/home', { replace: true });
+              else toast.error('Couldn’t save on this device. Keep this tab open.');
+            }}>Save for later</AlertDialogAction>}
+            <AlertDialogAction className="rounded-xl" onClick={leaveWorkout}>Discard session</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

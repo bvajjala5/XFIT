@@ -5,9 +5,16 @@ import BrandMark from '@/components/brand/BrandMark';
 import IOSInstallSheet from '@/components/shared/IOSInstallSheet';
 import { isNativeApp } from '@/lib/platform';
 import { readIOSInstallContext } from '@/lib/iosInstall';
+import { useAuth } from '@/lib/AuthContext';
+import { useLocation } from 'react-router-dom';
+import { feedbackBlocked } from '@/lib/overlayStacking';
+import { promptsPaused, isTourDone, CONTEXT_PROMPT_EVENT } from '@/lib/firstRun';
 import { track } from '@/lib/usageAnalytics';
 
 export default function InstallBanner() {
+  const { user, userData } = useAuth();
+  const { pathname } = useLocation();
+  const [eligible, setEligible] = useState(false);
   const [iosContext] = useState(() => readIOSInstallContext());
   const [dismissed] = useState(() => localStorage.getItem('xfit_install_dismissed') === 'true');
   const iosInstallable = iosContext.isIOS && !iosContext.standalone && !isNativeApp();
@@ -34,12 +41,37 @@ export default function InstallBanner() {
     return () => window.removeEventListener('appinstalled', onInstalled);
   }, []);
 
+  // Offer install during a quiet Home visit, at most once a week.
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid || !show || pathname !== '/home' || !userData?.onboarding_complete) return;
+    const key = 'xfit_install_seen:' + uid;
+    const hide = () => setEligible(false);
+    const timer = setTimeout(() => {
+      if (!isTourDone() || promptsPaused(uid) || feedbackBlocked(document) ||
+        document.querySelector('[data-celebration], [data-notification-prompt]')) return;
+      try {
+        if (Date.now() - Number(localStorage.getItem(key)) < 7 * 86400000) return;
+        localStorage.setItem(key, String(Date.now()));
+        setEligible(true);
+      } catch { /* optional prompt */ }
+    }, 8000);
+    window.addEventListener(CONTEXT_PROMPT_EVENT, hide);
+    window.addEventListener('xfit-checkin-opened', hide);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(CONTEXT_PROMPT_EVENT, hide);
+      window.removeEventListener('xfit-checkin-opened', hide);
+      hide();
+    };
+  }, [uid, show, pathname, userData?.onboarding_complete]);
+
   // Keep the floating AI button clear of the install prompt on small screens.
   useEffect(() => {
-    if (show) document.body.dataset.installBanner = 'true';
+    if (show && eligible) document.body.dataset.installBanner = 'true';
     else delete document.body.dataset.installBanner;
     return () => { delete document.body.dataset.installBanner; };
-  }, [show]);
+  }, [show, eligible]);
 
   const handleInstall = async () => {
     if (!prompt) return;
@@ -51,6 +83,7 @@ export default function InstallBanner() {
       setShow(false);
     } else {
       track('pwa_install_dismissed');
+      setShow(false);
     }
   };
 
@@ -68,7 +101,7 @@ export default function InstallBanner() {
   return (
     <>
       <AnimatePresence>
-        {show && (
+        {show && eligible && (
           <motion.div
             initial={{ y: 100, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}

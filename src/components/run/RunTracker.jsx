@@ -122,6 +122,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           if (Number.isFinite(accuracy)) setGpsAccuracy(accuracy)
           // Skip very inaccurate fixes; they create fake distance jumps.
           if (Number.isFinite(accuracy) && accuracy > 60) {
+            segmentStart = true
             setGpsError(`Weak GPS signal (±${Math.round(accuracy)}m). Move to open sky for better tracking.`)
             return
           }
@@ -165,7 +166,8 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
             if (started) pauseRun()
             else setStatus('idle')
           } else {
-            setGpsError('Waiting for a GPS signal. Distance may be inaccurate.')
+            segmentStart = true
+            setGpsError('GPS signal lost. Move to open sky. Tracking will retry automatically.')
           }
         },
         { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
@@ -189,7 +191,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
 
   function startRun() {
     if (!navigator.geolocation) {
-      setGpsError('Location tracking is unavailable in this browser.')
+      setGpsError('Location tracking is unavailable. Open this site in a browser with location access.')
       return
     }
     track('run_started', { source: 'gps' })
@@ -321,7 +323,8 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           <div className="h-full w-full bg-secondary/30 flex items-center justify-center">
             <div className="text-center text-muted-foreground">
               <Navigation className="w-8 h-8 mx-auto mb-2 animate-pulse" />
-              <p className="text-sm">{status === 'paused' ? 'Run paused' : gpsError ? 'No location yet' : 'Acquiring GPS…'}</p>
+              <p className="text-sm">{status === 'paused' ? 'Run paused' : gpsError ? 'No location yet' : 'Finding your location…'}</p>
+              {status === 'running' && !gpsError && <p className="mt-1 px-4 text-xs" role="status">Allow location access. Distance starts at the first GPS fix.</p>}
             </div>
           </div>
         )}

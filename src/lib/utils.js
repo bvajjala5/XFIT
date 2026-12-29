@@ -11,17 +11,24 @@ export function startOfLocalWeek(date = new Date()) {
   start.setDate(start.getDate() - start.getDay());
   return start;
 }
+// Compare local calendar days, even across 23/25-hour daylight saving days.
+export function logDay(log) {
+  const raw = log.completedDate ?? log.completedAt ?? log.createdAt
+  const d = raw?.toDate?.() ?? new Date(raw ?? NaN)
+  return Number.isFinite(+d) ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000 : null
+}
+
+export function streakStats(logs = [], now = new Date()) {
+  const today = logDay({ completedAt: now })
+  const days = [...new Set((logs || []).map(logDay).filter(d => d != null && d <= today))].sort((a,b) => a-b)
+  let current = 0, best = 0
+  days.forEach((day, i) => {
+    current = day === days[i-1] + 1 ? current + 1 : 1
+    best = Math.max(best, current)
+  })
+  return { best, current: days.at(-1) >= today - 1 ? current : 0 }
+}
+
 export function calcStreak(logs) {
-  if (!logs?.length) return 0;
-  const dates = [...new Set(logs.map(l => {
-    const raw = l.completedAt?.toDate ? l.completedAt.toDate() : new Date(l.completedAt || l.createdAt || Date.now());
-    return localDateStr(raw);
-  }))].sort().reverse();
-  let streak = 0;
-  for (let i = 0; i < 90; i++) {
-    const check = localDateStr(new Date(Date.now() - i * 86400000));
-    if (dates.includes(check)) streak++;
-    else if (i > 0) break;
-  }
-  return streak;
+  return streakStats(logs).current
 }

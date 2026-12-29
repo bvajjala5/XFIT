@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -36,8 +37,6 @@ const STEPS = [
   { id: 'hydration', icon: Droplets, title: 'How much water today?', hint: 'Tap a glass to set your total.' },
 ]
 
-const waterKey = () => 'xfit_water_' + localDateStr()
-const readWater = () => { try { return Number(localStorage.getItem(waterKey())) || 0 } catch { return 0 } }
 const waterGoal = () => { try { return Number(localStorage.getItem('xfit_water_goal')) || 8 } catch { return 8 } }
 
 function Choice({ active, onClick, children, className = '' }) {
@@ -63,8 +62,10 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
   const [soreness, setSoreness] = useState(null)
   const [stress, setStress] = useState(null)
   const [jointPain, setJointPain] = useState(false)
-  const [water, setWater] = useState(readWater)
+  const [water, setWater] = useState(0)
+  const waterTouched = useRef(false)
   const [saving, setSaving] = useState(false)
+  const queryClient = useQueryClient()
   const [result, setResult] = useState(null)
   const contentRef = useRef(null)
   const goal = waterGoal()
@@ -75,6 +76,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
   useEffect(() => {
     if (!open || !userId) return undefined;
     sleepTouchedRef.current = false;
+    waterTouched.current = false;
     let cancelled = false;
     (async () => {
       try {
@@ -90,7 +92,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
         if (Number.isInteger(d.soreness)) setSoreness((prev) => prev ?? d.soreness);
         if (Number.isInteger(d.stress)) setStress((prev) => prev ?? d.stress);
         if (typeof d.jointPain === 'boolean') setJointPain((prev) => prev || d.jointPain)
-        if (typeof d.hydrationGlasses === 'number') setWater((prev) => prev || d.hydrationGlasses);
+        if (!waterTouched.current && typeof d.hydrationGlasses === 'number') setWater(d.hydrationGlasses);
       } catch { /* start blank */ }
     })();
     return () => { cancelled = true; };
@@ -103,7 +105,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
     setPrevOpen(open)
     if (open) {
       setStep(0)
-      setWater(readWater())
+      setWater(0)
       setSleepHours(7.5)
       setSleepTouched(false)
       setSleepFeel(null)
@@ -157,8 +159,8 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
 
   const setGlasses = (n) => {
     const next = Math.max(0, Math.min(12, n))
+    waterTouched.current = true
     setWater(next)
-    try { localStorage.setItem(waterKey(), String(next)) } catch {}   // same place the water tracker uses
   }
 
   const answered = sleepTouched || sleepFeel || energy || food || soreness || stress || jointPain || water > 0
@@ -200,6 +202,8 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
       localStorage.setItem('xfit_last_checkin', today)
       localStorage.setItem('xfit_checkin_done_date:' + userId, today)
     } catch {}
+    queryClient.invalidateQueries({ queryKey: ['quest-checkins', userId] })
+    queryClient.invalidateQueries({ queryKey: ['goal-context', userId] })
     track('checkin_saved')
     noteActivityCompleted(userId, 'checkin')
     hapticSuccess()
@@ -207,7 +211,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
       score, sleepHours: data.sleepHours, sleepFeel, energy, soreness, stress,
       jointPain, food, hydrationGlasses: water, waterGoal: goal,
     }
-    setResult({ ...checkinAdvice(checkinData), facts: checkinFacts(checkinData) })
+    setResult({ score, ...checkinAdvice(checkinData), facts: checkinFacts(checkinData) })
     setSaving(false)
     onComplete?.(data)
   }
@@ -254,6 +258,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
                 >
                   <CheckCircle2 className="h-9 w-9 text-green-400" />
                 </motion.div>
+                <p role="status" className="text-sm font-semibold text-accent-ink">Check-in complete · {result.score == null ? "Saved for today" : `Readiness ${result.score}/100`}</p>
                 <p id="daily-checkin-title" className="text-xl font-extrabold">{result.title}</p>
                 <p className="mx-auto max-w-xs text-sm text-muted-foreground">{result.body}</p>
                 {aiTip && aiTip !== insightFallback && (

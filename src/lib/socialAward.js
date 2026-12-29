@@ -93,9 +93,15 @@ export function flushPendingAwards() {
     if (!items.length) return { ok: true, pending: 0 };
     let last = { ok: true };
     for (const item of items) {
+      const uid = auth.currentUser?.uid;
       const result = await postSocial('award-after-write', item);
       if (result.ok) {
         drop(pendingId(item));
+        if (uid && auth.currentUser?.uid === uid && result.awarded > 0 && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('xfit-xp-earned', {
+            detail: { uid, logId: item.logId, xp: result.awarded },
+          }));
+        }
         last = result;
         continue;
       }
