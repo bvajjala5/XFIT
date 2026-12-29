@@ -364,8 +364,9 @@ export default function Home() {
     : rest ? 'Rest day. Recovery counts.'
     : `${completed} of ${tasks.length} done today.`
 
-  // One strong "today" action: the planned session first, then the suggestion,
-  // then the person's own workout. Everything else lives in Workouts.
+  // One strong "today" action: follow the user's plan for today when it exists.
+  // If the plan says rest, respect it. Only suggest when there is no plan entry.
+  const plannedToday = !!todaySchedule
   const todayPrimary = scheduled
     ? {
         id: scheduled.workout_id || scheduledWorkout?.id,
@@ -373,9 +374,9 @@ export default function Home() {
         minutes: scheduledMinutes,
         type: scheduled.workout_type || scheduledWorkout?.type,
         warning: scheduledWarning?.missingLabels || [],
-        kicker: 'Scheduled today',
+        kicker: 'From your plan',
       }
-    : recommended
+    : !plannedToday && recommended
       ? {
           id: recommended.id,
           title: recommended.title || recommended.name,
@@ -384,7 +385,7 @@ export default function Home() {
           warning: recommendedWarning?.missingLabels || [],
           kicker: 'Suggested for you',
         }
-      : primaryCustom
+      : !plannedToday && primaryCustom
         ? {
             id: primaryCustom.workout.id,
             title: primaryCustom.workout.title || primaryCustom.workout.name,
@@ -521,6 +522,20 @@ export default function Home() {
               <div className="mt-2 h-3 w-1/3 animate-pulse rounded-full bg-secondary" />
               <div className="mt-4 h-12 w-full animate-pulse rounded-xl bg-secondary" />
             </div>
+          </div>
+        ) : rest ? (
+          <div className="flex items-center gap-3 p-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/10 text-accent-ink">
+              <Check className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">From your plan</p>
+              <p className="font-semibold">Rest day</p>
+              <p className="text-xs leading-snug text-muted-foreground">Recovery is part of the plan. Want to move anyway?</p>
+            </div>
+            <Link to="/workouts" onClick={() => hapticImpactLight()} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-accent-ink transition-colors hover:bg-secondary/50">
+              Workouts <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
         ) : todayPrimary ? (
           <div className="p-4">

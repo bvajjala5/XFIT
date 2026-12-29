@@ -29,6 +29,19 @@ function getPaceColor(pace) {
   return '#60a5fa'                // fast - blue
 }
 
+function compassHeading(event) {
+  if (typeof event?.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
+    return ((event.webkitCompassHeading % 360) + 360) % 360
+  }
+  if (typeof event?.alpha === 'number' && !Number.isNaN(event.alpha)) {
+    // absolute orientation: alpha is degrees counter-clockwise from north.
+    if (event.absolute === true || event.type === 'deviceorientationabsolute') {
+      return ((360 - event.alpha) % 360 + 360) % 360
+    }
+  }
+  return null
+}
+
 export default function RunTracker({ onComplete, onStatusChange, fullScreen = false, unit = 'miles' }) {
   const distanceUnit = normalizeDistanceUnit(unit)
   const splitDist = splitMeters(distanceUnit)
@@ -44,6 +57,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   const [gpsError, setGpsError] = useState(null)
   const [gpsAccuracy, setGpsAccuracy] = useState(null)
   const [currentPace, setCurrentPace] = useState(0) // min/km
+  const [heading, setHeading] = useState(null) // degrees from north, clockwise
 
   const activeMsRef = useRef(0)
   const sinceRef = useRef(null)
@@ -60,6 +74,36 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   useEffect(() => {
     if (onStatusChange) onStatusChange(status)
   }, [status, onStatusChange])
+
+  // Real-time compass for the pre-run screen. Uses iOS webkitCompassHeading when
+  // available, otherwise absolute deviceorientation alpha.
+  useEffect(() => {
+    if (status !== 'idle') return undefined
+    const onOrientation = (event) => {
+      const next = compassHeading(event)
+      if (next == null) return
+      setHeading(next)
+    }
+    window.addEventListener('deviceorientationabsolute', onOrientation, true)
+    window.addEventListener('deviceorientation', onOrientation, true)
+    return () => {
+      window.removeEventListener('deviceorientationabsolute', onOrientation, true)
+      window.removeEventListener('deviceorientation', onOrientation, true)
+    }
+  }, [status])
+
+  const requestCompass = useCallback(async () => {
+    try {
+      const DOE = typeof DeviceOrientationEvent !== 'undefined' ? DeviceOrientationEvent : null
+      if (DOE && typeof DOE.requestPermission === 'function') {
+        const permission = await DOE.requestPermission()
+        if (permission !== 'granted') return false
+      }
+      return true
+    } catch {
+      return false
+    }
+  }, [])
 
   // Format elapsed time
   const formatTime = (s) => {
@@ -190,6 +234,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   }, [status])
 
   function startRun() {
+    void requestCompass()
     if (!navigator.geolocation) {
       setGpsError('Location tracking is unavailable. Open this site in a browser with location access.')
       return
@@ -257,19 +302,40 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   }, [])
 
   if (status === 'idle') {
+    const headingLabel = heading == null
+      ? 'Compass'
+      : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(heading / 45) % 8]
     return (
       <div className="h-full w-full flex flex-col items-center justify-center gap-4 overflow-y-auto overscroll-contain p-4 text-center sm:gap-8 sm:p-6">
-        <motion.div
+        <motion.button
+          type="button"
+          onClick={() => { void requestCompass() }}
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          className="h-16 w-16 shrink-0 rounded-full bg-primary/20 flex items-center justify-center shadow-xl shadow-primary/10 sm:h-24 sm:w-24"
+          className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-primary/20 shadow-xl shadow-primary/10 sm:h-24 sm:w-24"
+          aria-label={heading == null ? 'Enable compass' : `Compass heading ${Math.round(heading)} degrees`}
+          title={heading == null ? 'Tap to enable compass' : `${headingLabel} ${Math.round(heading)}°`}
         >
-          <Navigation className="w-12 h-12 text-accent-ink" />
-        </motion.div>
+          <div className="absolute inset-1 rounded-full border border-primary/20" />
+          <span className="absolute top-1.5 text-[9px] font-bold text-accent-ink/80">N</span>
+          <span className="absolute bottom-1.5 text-[8px] font-semibold text-muted-foreground/70">S</span>
+          <span className="absolute left-2 text-[8px] font-semibold text-muted-foreground/70">W</span>
+          <span className="absolute right-2 text-[8px] font-semibold text-muted-foreground/70">E</span>
+          <motion.div
+            animate={{ rotate: heading == null ? 0 : -heading }}
+            transition={{ type: 'spring', stiffness: 120, damping: 20 }}
+            className="flex items-center justify-center"
+          >
+            <Navigation className="h-10 w-10 text-accent-ink sm:h-12 sm:w-12" />
+          </motion.div>
+        </motion.button>
         <div className="space-y-2">
           <h2 className="text-3xl font-black tracking-tight">Start a Run</h2>
           <p className="text-muted-foreground text-sm max-w-[260px] mx-auto leading-relaxed">
             GPS tracking • live pace • auto {unitConfig(distanceUnit).short} splits
+          </p>
+          <p className="text-[11px] font-medium text-accent-ink/90">
+            {heading == null ? 'Tap compass to enable direction' : `${headingLabel} ${Math.round(heading)}°`}
           </p>
         </div>
         {gpsError && <p role="alert" className="max-w-xs text-sm text-destructive">{gpsError}</p>}
