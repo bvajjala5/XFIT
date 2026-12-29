@@ -227,11 +227,11 @@ export default function AppLayout() {
   return (
     <div className="min-h-dvh-screen">
       <Wallpaper />
-      {/* Solid strips behind the system bars so they read as one themed
-          bar (Google-app style) instead of transparent over the wallpaper.
-          Content already pads by --safe-top/--safe-bottom; sheets (z-80+)
-          paint over these. */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[70] bg-background" style={{ height: 'var(--safe-top)' }} />
+      {/* Keep system-bar areas aligned with the app theme. The top strip stays
+          transparent so wallpaper/theme gradients are not cut off by a solid bar
+          (which looked mismatched on iOS). Bottom strip remains solid only for
+          Android 3-button navigation. */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[70]" style={{ height: 'var(--safe-top)' }} />
       {threeButtonNav && <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-background" style={{ height: 'var(--safe-bottom)' }} />}
       <InstallBanner />
       <UttarAILauncher open={aiOpen} onOpenChange={onAIOpenChange} activeTab={activeTab} aiActive={aiOpen} prefill={aiPrefill} />
