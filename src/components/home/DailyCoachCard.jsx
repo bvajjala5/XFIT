@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { ArrowUpRight, Droplets, Dumbbell, Sparkles, Utensils, X } from 'lucide-react';
 import { useUttarAI } from '@/components/ai/UttarAIContext';
 import useGroundedInsight from '@/hooks/useGroundedInsight';
@@ -23,7 +23,7 @@ function waterState(hadWater, goal) {
 }
 
 /** One dismissible, data-grounded focus card on Home. No health data, no writes. */
-export default function DailyCoachCard({ logs = [], userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, userId, glasses = 0, logsUnavailable = false }) {
+export default function DailyCoachCard({ dismissedSignature, onSignature, onDismiss, logs = [], userData, recommended, recommendedMinutes, scheduled, todayLogged, checkedIn, glasses = 0, logsUnavailable = false }) {
   const openAI = useUttarAI();
 
   const focus = useMemo(() => {
@@ -95,14 +95,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, recom
     facts: focus.facts,
   })), [focus]);
 
-  const storageKey = useMemo(
-    () => `xfit_daily_coach_dismissed_${userId || 'anon'}`,
-    [userId],
-  );
-  const [dismissedSignature, setDismissedSignature] = useState(() => {
-    try { return localStorage.getItem(storageKey) } catch { return null }
-  });
-
+  useEffect(() => { onSignature(signature); }, [signature, onSignature]);
   const dismissed = dismissedSignature === signature;
 
   const { data } = useGroundedInsight({
@@ -113,11 +106,6 @@ export default function DailyCoachCard({ logs = [], userData, recommended, recom
   });
 
   if (dismissed) return null;
-
-  const dismiss = () => {
-    try { localStorage.setItem(storageKey, signature) } catch {}
-    setDismissedSignature(signature);
-  };
 
   const items = [
     { label: 'Train', icon: Dumbbell, value: focus.workoutText },
@@ -150,7 +138,7 @@ export default function DailyCoachCard({ logs = [], userData, recommended, recom
           </button>
           <button
             type="button"
-            onClick={dismiss}
+            onClick={() => onDismiss(signature)}
             aria-label="Dismiss today's focus"
             title="Hide this until something changes"
             className="icon-button h-9 w-9 rounded-full"

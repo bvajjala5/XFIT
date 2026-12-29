@@ -21,7 +21,7 @@ const CONFIDENCE_COLOR = {
  * or landmark data is uploaded. The stream, landmarker and animation frame are
  * torn down as soon as the panel closes or the component unmounts.
  */
-export default function PoseRepCounter({ active, movement = 'squat', onRep, onClose }) {
+export default function PoseRepCounter({ active, movement = 'squat', onRep, onClose, resetToken = 0 }) {
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
   const streamRef = useRef(null)
@@ -38,6 +38,13 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
   const [counter, setCounter] = useState(initialCounter)
 
   useEffect(() => { onRepRef.current = onRep }, [onRep])
+
+  // Restart the set without reacquiring the camera or reloading the model.
+  useEffect(() => {
+    counterRef.current = initialCounter()
+    lastRepRef.current = 0
+    queueMicrotask(() => setCounter(initialCounter()))
+  }, [resetToken])
 
   const stopAll = useCallback(() => {
     cancelAnimationFrame(frameRef.current)
@@ -67,9 +74,18 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
     }
 
     let cancelled = false
+    let videoTime = -1
+    const resetTracking = () => {
+      if (cancelled || !counterRef.current.reliable) return
+      const held = updateRepCounter(counterRef.current, null, movement)
+      counterRef.current = held
+      setCounter(held)
+      const canvas = canvasRef.current
+      canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
+    }
+    document.addEventListener('visibilitychange', resetTracking)
 
     const start = async () => {
-      let stream = null
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported')
 
@@ -102,7 +118,7 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
         }
         landmarkerRef.current = landmarker
 
-        stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
         })
@@ -114,15 +130,15 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
         const video = videoRef.current
         if (!video) throw new Error('no video element')
         video.srcObject = stream
-        await video.play().catch(() => {})
+        await video.play()
         if (cancelled) return
         setStatus('ready')
 
         const draw = (landmarks) => {
           const canvas = canvasRef.current
           if (!canvas || !video.videoWidth) return
-          const w = canvas.width = video.videoWidth
-          const h = canvas.height = video.videoHeight
+          const w = video.videoWidth, h = video.videoHeight
+          if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
           const ctx = canvas.getContext('2d')
           if (!ctx) return
           ctx.clearRect(0, 0, w, h)
@@ -132,7 +148,7 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
           for (const { start, end } of vision.PoseLandmarker.POSE_CONNECTIONS) {
             const a = landmarks[start]
             const b = landmarks[end]
-            if (!a || !b) continue
+            if (!a || !b || a.visibility < 0.45 || b.visibility < 0.45) continue
             ctx.beginPath()
             ctx.moveTo(a.x * w, a.y * h)
             ctx.lineTo(b.x * w, b.y * h)
@@ -144,8 +160,12 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
           if (cancelled) return
           frameRef.current = requestAnimationFrame(tick)
           if (now - lastFrameRef.current < FRAME_MS) return
+          if (video.readyState < 2 || !video.videoHeight || document.hidden || video.currentTime === videoTime) {
+            if (now - lastFrameRef.current > 300) resetTracking()
+            return
+          }
+          videoTime = video.currentTime
           lastFrameRef.current = now
-          if (video.readyState < 2 || document.visibilityState !== 'visible') return
 
           let landmarks = null
           try {
@@ -154,9 +174,8 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
           } catch {
             // A dropped frame is normal; the next one will recover.
           }
-          draw(landmarks)
-
-          const next = updateRepCounter(counterRef.current, landmarks, movement, { now: Date.now() })
+          const next = updateRepCounter(counterRef.current, landmarks, movement, { now, aspectRatio: video.videoWidth / video.videoHeight })
+          draw(next.reliable ? landmarks : null)
           counterRef.current = next
           if (next.count > lastRepRef.current) {
             const delta = next.count - lastRepRef.current
@@ -168,7 +187,7 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
         frameRef.current = requestAnimationFrame(tick)
       } catch (err) {
         if (cancelled) return
-        if (stream) stream.getTracks().forEach((track) => track.stop())
+        stopAll()
         const denied = ['NotAllowedError', 'SecurityError', 'PermissionDeniedError'].includes(err?.name)
         setError(denied
           ? 'Camera access is blocked. Allow it in your browser settings, then try again.'
@@ -190,6 +209,7 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
     })
     return () => {
       cancelled = true
+      document.removeEventListener('visibilitychange', resetTracking)
       stopAll()
     }
   }, [active, movement, stopAll])
@@ -215,8 +235,8 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
       ) : (
         <>
           <div className="relative mt-2 aspect-[4/3] w-full overflow-hidden rounded-xl bg-black/70">
-            <video ref={videoRef} playsInline muted className="h-full w-full object-cover" style={{ transform: 'scaleX(-1)' }} />
-            <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" style={{ transform: 'scaleX(-1)' }} />
+            <video ref={videoRef} playsInline muted className="h-full w-full object-contain" style={{ transform: 'scaleX(-1)' }} />
+            <canvas ref={canvasRef} className="absolute inset-0 h-full w-full object-contain" style={{ transform: 'scaleX(-1)' }} />
             {status !== 'ready' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/80">
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -226,31 +246,34 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
             {status === 'ready' && (
               <div className="absolute left-2 top-2 rounded-lg bg-black/60 px-2 py-1 text-center">
                 <div className="text-xl font-black tabular-nums text-white">{counter.count}</div>
-                <div className="text-[9px] font-semibold uppercase tracking-wide text-white/70">auto reps</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wide text-white/70">estimated reps</div>
               </div>
             )}
           </div>
 
-          <div className="mt-2 flex items-center gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Confidence</span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${CONFIDENCE_COLOR[label]}`}
-                style={{ width: `${Math.round(counter.confidence * 100)}%` }}
-              />
-            </div>
-            <span className={`w-10 text-right text-[10px] font-bold capitalize ${label === 'good' ? 'text-green-500' : label === 'fair' ? 'text-amber-500' : 'text-red-500'}`}>{label}</span>
-          </div>
-          <p className="mt-1 text-[11px] font-semibold leading-snug text-foreground">
-            {!counter.reliable
-              ? 'Step back so your full body is visible to the camera.'
-              : counter.phase === 'armed'
-                ? `${cfg.cueEnd} — rep started`
-                : cfg.cueStart}
-          </p>
-          <p className="mt-0.5 text-[9px] leading-snug text-muted-foreground">
-            {counter.phase === 'armed' ? 'Good range detected. Finish the rep to count it.' : cfg.hint}
-          </p>
+          {status === 'ready' && (
+            <>
+              <div className="mt-2 flex items-center gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Tracking</span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${CONFIDENCE_COLOR[label]}`}
+                    style={{ width: `${Math.round(counter.confidence * 100)}%` }}
+                  />
+                </div>
+                <span className={`w-10 text-right text-[10px] font-bold capitalize ${label === 'good' ? 'text-green-500' : label === 'fair' ? 'text-amber-500' : 'text-red-500'}`}>{label}</span>
+              </div>
+              <p className="mt-1 text-[11px] font-semibold leading-snug text-foreground">
+                {counter.reason === 'unstable' ? 'Movement interrupted tracking. Steady the phone.'
+                  : !counter.reliable ? cfg.hint
+                    : movement === 'pushup' && !counter.top ? 'Start at the top with arms extended.'
+                      : counter.phase === 'armed' ? cfg.cueEnd : cfg.cueStart}
+              </p>
+              <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+                Rep estimates can miss movements. Tracking reflects visibility, not form.
+              </p>
+            </>
+          )}
         </>
       )}
       <p className="mt-1.5 flex items-center gap-1 text-[9px] text-muted-foreground">

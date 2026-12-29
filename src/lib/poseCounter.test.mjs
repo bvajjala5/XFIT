@@ -54,69 +54,140 @@ test('movementFromExercise maps supported names', () => {
   assert.ok(Object.values(MOVEMENTS).every((m) => m.label && m.hint && m.points.length))
 })
 
-test('a squat counts only after the bottom position is seen', () => {
-  let state = initialCounter()
-  state = updateRepCounter(state, squatUp(), 'squat', { now: 1000 }) // already standing
-  assert.equal(state.count, 0)
-  assert.equal(state.phase, 'ready')
-  state = updateRepCounter(state, squatDown(), 'squat', { now: 1100 })
-  assert.equal(state.count, 0)
-  assert.equal(state.phase, 'armed')
-  state = updateRepCounter(state, squatUp(), 'squat', { now: 1200 })
-  assert.equal(state.count, 1)
-  assert.equal(state.phase, 'ready')
-  state = updateRepCounter(state, squatDown(), 'squat', { now: 1300 })
-  state = updateRepCounter(state, squatUp(), 'squat', { now: 1600 })
-  assert.equal(state.count, 2)
+// Use consecutive frames at camera cadence. A pair of isolated endpoint
+// snapshots must no longer count as movement.
+const hold = (frame, count = 4) => Array(count).fill(frame)
+function sequence(frames, movement = 'pushup', options = {}, state = initialCounter()) {
+  let now = state.time ?? 0
+  return frames.reduce((s, frame) => updateRepCounter(s, frame, movement,
+    { ...options, now: now += options.interval ?? 60 }), state)
+}
+
+function between(a, b, n = 9) {
+  return Array.from({ length: n }, (_, i) => a.map((p, j) => ({
+    ...p,
+    x: p.x + (b[j].x - p.x) * (i + 1) / n,
+    y: p.y + (b[j].y - p.y) * (i + 1) / n,
+  })))
+}
+
+const cycle = (a, b) => [...hold(a), ...between(a, b), ...hold(b)]
+const squat = cycle(squatDown(), squatUp())
+test('a squat requires a sustained bottom and extension through the middle', () => {
+  assert.equal(sequence(hold(squatUp()), 'squat').count, 0)
+  assert.equal(sequence(hold(squatDown()), 'squat').phase, 'armed')
+  assert.equal(sequence(squat, 'squat').count, 1)
+  assert.equal(sequence([...squat, ...between(squatUp(), squatDown()), ...squat], 'squat').count, 2)
+  assert.equal(sequence([squatDown(), squatUp()], 'squat').count, 0)
 })
 
-test('low confidence and unsupported movements never count', () => {
+test('low confidence, unsupported and invalid inputs do not count', () => {
   const low = makeLandmarks({}, 0.2)
-  let state = initialCounter()
-  state = updateRepCounter(state, low, 'squat', { now: 0 })
-  assert.equal(state.reliable, false)
-  state = updateRepCounter(state, squatUp(), 'squat', { now: 2000 })
-  assert.equal(state.count, 0) // a low-confidence frame cannot arm the rep
-  assert.equal(state.reliable, true)
-  assert.equal(updateRepCounter(state, squatUp(), 'bogus', { now: 2200 }).count, 0)
+  assert.equal(sequence([low], 'squat').reliable, false)
+  assert.equal(sequence([low, squatUp()], 'squat').count, 0)
+  assert.equal(sequence([squatUp()], 'bogus').count, 0)
+  assert.equal(sequence([makeLandmarks()], 'curl').reliable, false)
+  assert.equal(sequence([null]).reliable, false)
 })
 
-test('rapid frames are debounced so one rep cannot double-count', () => {
-  let state = initialCounter()
-  state = updateRepCounter(state, squatDown(), 'squat', { now: 1000 })
-  state = updateRepCounter(state, squatUp(), 'squat', { now: 1100 })
-  assert.equal(state.count, 1)
-  state = updateRepCounter(state, squatDown(), 'squat', { now: 1200 })
-  state = updateRepCounter(state, squatUp(), 'squat', { now: 1300 })
-  assert.equal(state.count, 1) // inside 350ms window
-  state = updateRepCounter(state, squatDown(), 'squat', { now: 1400 })
-  state = updateRepCounter(state, squatUp(), 'squat', { now: 2000 })
-  assert.equal(state.count, 2)
+test('debounce prevents double counts without dropping the next valid attempt', () => {
+  const round = [...between(squatUp(), squatDown()), ...squat]
+  const repeated = [...squat, ...round, ...round]
+  assert.equal(sequence(repeated, 'squat', { debounceMs: 2000 }).count, 2)
+  assert.equal(sequence(repeated, 'squat').count, 3)
 })
 
-test('missing elbow angles cannot finish an armed push-up', () => {
-  const down = makeLandmarks({
-    11: { x: 0, y: 0 }, 13: { x: 0, y: 1 }, 15: { x: 1, y: 1 },
-  })
-  const armed = updateRepCounter(initialCounter(), down, 'pushup', { now: 1000 })
+function pushPose(angle, { side = 11, aspect = 1, x = 0.48, height, width = 0 } = {}) {
+  const rad = angle * Math.PI / 180
+  const arm = {
+    [side]: { x: x + width / aspect, y: 0.76 - (height ?? 0.37 * Math.sin(rad / 2)) },
+    [side + 2]: { x: x + (width / 2 + 0.185 * Math.cos(rad / 2)) / aspect, y: 0.76 - 0.185 * Math.sin(rad / 2) },
+    [side + 4]: { x, y: 0.76 },
+  }
+  return makeLandmarks(arm).map((p, i) => ({ ...p, visibility: arm[i] ? 0.96 : 0.08 }))
+}
+
+const angles = [165,165,165,160,148,133,120,104,94,87,88,94,104,118,132,146,158,162,162]
+const push = angles.map(a => pushPose(a))
+const bottom = push.slice(0, 11)
+const finish = push.slice(11)
+const armed = sequence(bottom)
+
+test('side views work with either arm visible and the far side occluded', () => {
   assert.equal(armed.phase, 'armed')
-  const lost = updateRepCounter(armed, makeLandmarks(), 'pushup', { now: 1500 })
-  assert.equal(lost.count, 0)
-  assert.equal(lost.reliable, false)
+  for (const side of [11, 12]) {
+    for (const aspectRatio of [9 / 16, 1, 16 / 9]) {
+      const frames = angles.map(a => pushPose(a, { side, aspect: aspectRatio }))
+      assert.equal(sequence([...frames, ...frames], 'pushup', { aspectRatio }).count, 2)
+    }
+  }
 })
 
-test('bicep curls count in the opposite direction', () => {
-  const straight = makeLandmarks({
-    11: { x: 0.42, y: 0.35 }, 13: { x: 0.42, y: 0.55 }, 15: { x: 0.42, y: 0.75 },
-    12: { x: 0.58, y: 0.35 }, 14: { x: 0.58, y: 0.55 }, 16: { x: 0.58, y: 0.75 },
+test('front-oblique push-ups with limited projected extension count despite noisy far arm', () => {
+  const frames = angles.map((v, i) => {
+    const arm = pushPose(Math.min(141, v), { width: 0.035 })
+    const far = pushPose(i % 2 ? 32 : 155, { side: 12, x: 0.24 })
+    for (const j of [12, 14, 16]) arm[j] = { ...far[j], visibility: 0.62 }
+    return arm
   })
-  const bent = makeLandmarks({
-    11: { x: 0.42, y: 0.35 }, 13: { x: 0.42, y: 0.55 }, 15: { x: 0.20, y: 0.42 },
-    12: { x: 0.58, y: 0.35 }, 14: { x: 0.58, y: 0.55 }, 16: { x: 0.80, y: 0.42 },
+  assert.equal(sequence(frames).count, 1)
+})
+
+test('a gradual extension can finish beyond the first end-zone frame', () => {
+  const slow = [164,164,164,158,145,131,114,108,106,106,106,108,114,121,128,133,134,135,136,142,150,155,155]
+  assert.equal(sequence(slow.map(v => pushPose(v))).count, 1)
+})
+
+test('partial depth, elbow jitter without chest travel and starting low are insufficient', () => {
+  assert.equal(sequence(angles.map(v => pushPose(Math.max(114, Math.min(141, v))))).count, 0)
+  assert.equal(sequence(angles.map(v => pushPose(v, { height: 0.31 }))).count, 0)
+  assert.equal(sequence([...hold(pushPose(84)), ...finish]).count, 0)
+  assert.equal(sequence([...bottom, ...hold(pushPose(160))]).count, 0)
+  assert.equal(sequence([...bottom, ...finish.slice(0, -3)]).count, 0)
+})
+
+test('camera translation, scale jumps and joint spikes invalidate a pending rep', () => {
+  for (const change of [
+    p => ({ ...p, x: p.x + 0.19 }),
+    p => ({ ...p, x: 0.48 + 0.55 * (p.x - 0.48), y: 0.76 + 0.55 * (p.y - 0.76) }),
+    (p, i) => i === 13 ? { ...p, x: p.x - 0.28 } : p,
+  ]) {
+    const shaken = sequence([bottom.at(-1).map(change)], 'pushup', {}, armed)
+    assert.equal(shaken.reason, 'unstable')
+    assert.equal(sequence(finish, 'pushup', {}, shaken).count, 0)
+  }
+  const shaking = Array.from({ length: 25 }, (_, i) =>
+    pushPose(155 + (i % 3) * 3, { x: i % 2 ? 0.4 : 0.62 }))
+  assert.equal(sequence(shaking).count, 0)
+})
+
+test('loss, time gaps, switching sides and out-of-frame joints cannot complete a stale rep', () => {
+  for (const invalid of [null, [], makeLandmarks(), pushPose(90, { side: 12 }),
+    pushPose(90).map((p, i) => i === 13 ? { ...p, visibility: 0.1 } : p),
+    pushPose(90).map((p, i) => i === 15 ? { ...p, y: 1.2 } : p)]) {
+    const lost = sequence([invalid], 'pushup', {}, armed)
+    assert.equal(lost.reliable, false)
+    assert.equal(lost.phase, 'ready')
+    assert.equal(sequence(finish, 'pushup', {}, lost).count, 0)
+  }
+  const delayed = updateRepCounter(armed, pushPose(88), 'pushup', { now: armed.time + 480 })
+  assert.equal(sequence(finish, 'pushup', {}, delayed).count, 0)
+  assert.equal(sequence([...push, ...bottom, null, ...finish, ...push]).count, 2)
+})
+
+test('a full curl, press or jack counts while a sudden endpoint swap does not', () => {
+  const pose = (elbowY, wristX, wristY) => makeLandmarks({
+    11: { x: 0.4, y: 0.45 }, 12: { x: 0.6, y: 0.45 },
+    13: { x: 0.4, y: elbowY }, 14: { x: 0.6, y: elbowY },
+    15: { x: 0.4 - wristX, y: wristY }, 16: { x: 0.6 + wristX, y: wristY },
+    23: { x: 0.4, y: 0.7 }, 24: { x: 0.6, y: 0.7 },
   })
-  let state = initialCounter()
-  state = updateRepCounter(state, straight, 'curl', { now: 0 })
-  assert.equal(state.phase, 'armed')
-  state = updateRepCounter(state, bent, 'curl', { now: 400 })
-  assert.equal(state.count, 1)
+  const down = pose(0.63, 0, 0.82)
+  const up = pose(0.28, 0, 0.1)
+  const raised = pose(0.63, 0.13, 0.48)
+  const lowered = pose(0.36, 0.17, 0.45)
+  for (const [movement, a, b] of [['curl', down, raised], ['press', lowered, up], ['jacks', down, up]]) {
+    assert.equal(sequence(cycle(a, b), movement).count, 1, movement)
+    assert.equal(sequence([...hold(a), ...hold(b)], movement).count, 0, movement)
+  }
 })

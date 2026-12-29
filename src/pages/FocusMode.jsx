@@ -98,6 +98,7 @@ export default function FocusMode() {
   const [unlockWindowMinutes, setUnlockWindowMinutes] = useState(readFocusUnlockMinutes);
   const [active, setActive] = useState(false);
   const [repsDone, setRepsDone] = useState(0);
+  const [counterReset, setCounterReset] = useState(0);
   const repsRef = useRef(0);
   const [guardSupported] = useState(() => isFocusGuardSupported());
   const [usageGranted, setUsageGranted] = useState(false);
@@ -255,6 +256,7 @@ export default function FocusMode() {
   };
 
   const resetCount = () => {
+    setCounterReset(value => value + 1);
     repsRef.current = 0;
     setRepsDone(0);
   };
@@ -568,6 +570,7 @@ export default function FocusMode() {
             <PoseRepCounter
               active={active}
               movement={activity.poseMovement}
+              resetToken={counterReset}
               onRep={handleCameraRep}
               onClose={stop}
             />

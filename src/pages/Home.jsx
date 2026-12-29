@@ -1,5 +1,5 @@
 import { accountStorage } from '@/lib/accountStorage'
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { useAuth } from '@/lib/AuthContext'
 import useDailyProgress from '@/hooks/useDailyProgress'
 import { useQuery } from '@tanstack/react-query'
@@ -9,13 +9,16 @@ import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/l
 import { getHomeWeeklyTargets } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
-import { Sparkles, ChevronRight, Play, Trophy, Check, Zap, Share2, CalendarDays, AlertTriangle } from 'lucide-react'
+import { SlidersHorizontal, Sparkles, ChevronRight, Play, Trophy, Check, Zap, Share2, CalendarDays, AlertTriangle } from 'lucide-react'
 import TermsModal from '@/components/shared/TermsModal'
 import { resumeCard } from '@/lib/workoutTracking'
 import { nextBadge } from '@/lib/progress'
 import NotificationSetup from '@/components/shared/NotificationSetup'
 import { shareCustomWorkout } from '@/lib/workoutShareLink'
 import ProfileAvatarLink from '@/components/layout/ProfileAvatarLink'
+import HomeEditor from '@/components/home/HomeEditor'
+import { loadLayout, saveLayout, watchLayout } from '@/lib/homeLayout'
+import { haptic } from '@/lib/haptics'
 import NotificationsButton from '@/components/home/NotificationsButton'
 import { seedWorkouts } from '@/lib/seedWorkouts'
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
@@ -125,6 +128,37 @@ function StartWorkoutRow({ workout, suggested = false, meta, warning = '', onSha
 
 export default function Home() {
   const { user, userDoc, refreshUserDoc, updateUserData } = useAuth()
+  const uid = user?.uid
+  const [layout, setLayout] = useState(() => loadLayout(uid))
+  const [editing, setEditing] = useState(false)
+  const [dismissedFocus, setDismissedFocus] = useState(() => {
+    try { return localStorage.getItem(`xfit_daily_coach_dismissed_${uid}`) } catch { return null }
+  })
+  const [focusSignature, setFocusSignature] = useState(null)
+  const focusDismissed = Boolean(dismissedFocus && dismissedFocus === focusSignature)
+  const dismissFocus = signature => {
+    const key = `xfit_daily_coach_dismissed_${uid}`
+    try {
+      if (signature) localStorage.setItem(key, signature)
+      else localStorage.removeItem(key)
+    } catch { /* Keep the session usable in private mode. */ }
+    setDismissedFocus(signature)
+  }
+  useEffect(() => watchLayout(uid, setLayout), [uid])
+  const editHome = () => {
+    haptic('tap')
+    setEditing(true)
+  }
+  const saveHome = (next, restoreFocus) => {
+    if (!saveLayout(uid, next)) return false
+    if (restoreFocus && !next.hidden.includes('focus')) {
+      dismissFocus(null)
+    }
+    setLayout(next)
+    setEditing(false)
+    haptic('success')
+    return true
+  }
   const openAI = useUttarAI()
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [sharingId, setSharingId] = useState(null)
@@ -178,7 +212,7 @@ export default function Home() {
   // pile of popups over onboarding.
   useEffect(() => {
     const uid = user?.uid
-    if (!uid || showOnboarding || contextPrompt || promptsPaused(uid)) return
+    if (!uid || editing || showOnboarding || contextPrompt || promptsPaused(uid)) return
     const readFlag = (key) => { try { return localStorage.getItem(key) } catch { return null } }
     const next = resolveContextPrompt({
       uid,
@@ -210,7 +244,7 @@ export default function Home() {
         duration: 9000,
       })
     }
-  }, [user?.uid, userDoc, tourDone, currentPopup, manualCheckin, showOnboarding, contextPrompt, promptTick, updateUserData, navigate])
+  }, [user?.uid, userDoc, tourDone, currentPopup, manualCheckin, editing, showOnboarding, contextPrompt, promptTick, updateUserData, navigate])
 
   const handleNotificationDismiss = () => {
     if (user?.uid) clearPendingPrompt(user.uid, 'notifications')
@@ -402,11 +436,170 @@ export default function Home() {
   const ready = logsReady && !logsError && daily && !dailyError
   const scheduledWarning = scheduledWorkout ? workoutEquipmentStatus(scheduledWorkout, userDoc) : null
 
+  const sections = {
+    resume: (
+      resume && <Link to={resume.url} className={`${cardCls} flex items-center gap-3 p-4`}>
+        <Play size={18} className="shrink-0 text-accent-ink"/>
+        <span className="min-w-0"><span className="block truncate font-semibold">Resume {resume.title}</span>
+          <span className="text-xs text-muted-foreground">{resume.done} of {resume.total} sets saved on this device</span>
+        </span>
+      </Link>
+    ),
+    today: (
+      <section className={`${cardCls} p-4`}>
+        <div className="flex items-center gap-3">
+        <div aria-label={ready ? `${completed} of ${tasks.length} daily activities completed` : 'Daily progress unavailable'}
+          role="img" className="relative grid h-14 w-14 shrink-0 place-items-center text-sm font-bold tabular-nums">
+          <svg aria-hidden="true" viewBox="0 0 48 48" className="absolute inset-0 -rotate-90 fill-none stroke-[4]">
+            <circle cx="24" cy="24" r="21" className="stroke-secondary" />
+            <circle cx="24" cy="24" r="21" className="stroke-primary motion-safe:transition-all" pathLength="100"
+              strokeDasharray={`${ready ? 100*completed/tasks.length : 0} 100`} strokeLinecap={completed && ready ? 'round' : 'butt'} />
+          </svg>
+          {ready ? `${completed}/${tasks.length}` : '–'}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-semibold">Today</p>
+          <p className="text-sm text-muted-foreground leading-snug">{todayText}</p>
+          {!todayLogged && scheduledWarning?.missingLabels?.length > 0 && (
+            <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{equipmentCardNote(scheduledWarning.missingLabels)}</span>
+            </p>
+          )}
+          {!hasAnyPlan && !todayLogged && <Link to="/plan" onClick={() => hapticImpactLight()} className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
+        </div>
+        {scheduled && !todayLogged && (
+          <Link to={scheduledLink} aria-label={`Start ${scheduled.workout_title}`}
+            className="w-11 h-11 rounded-full primary-gradient flex items-center justify-center shrink-0 active:scale-95 transition-transform">
+            <Play className="w-4 h-4 text-primary-foreground fill-current" />
+          </Link>
+        )}
+        </div>
+        <div className="mt-3 flex gap-1.5">
+          {tasks.map(t => {
+            const cls = `inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl text-xs font-semibold ${t.done ? 'bg-primary/10 text-accent-ink' : 'bg-secondary/60'}`
+            const label = <>{t.done && <Check aria-label="Completed" size={14}/>}{t.label}</>
+            return t.path ? <Link key={t.label} to={t.path} className={cls}>{label}</Link>
+              : <button key={t.label} data-tour="checkin" onClick={() => { setContextPrompt(null); setManualCheckin(true) }} className={cls}>{label}</button>
+          })}
+        </div>
+        {ready && (daily.steps > 0 || daily.water > 0) && (
+          <Link to="/insights" className="mt-3 block text-xs text-muted-foreground">
+            {[daily.steps > 0 && `${daily.steps.toLocaleString()} steps`, daily.water > 0 && `${daily.water} ${daily.water === 1 ? 'glass' : 'glasses'} of water`].filter(Boolean).join(' · ')}
+          </Link>
+        )}
+        {dailyError && <p role="alert" className="mt-2 text-xs">Daily progress couldn’t refresh. <button className="min-h-11 underline" onClick={() => retryDaily()}>Try again</button></p>}
+      </section>
+    ),
+    week: (
+      <section className={`${cardCls} p-5`}>
+        <div className="flex items-baseline justify-between mb-5">
+          <h2 className="font-semibold">This week</h2>
+          {logsReady && !logsError && <span className="text-sm text-muted-foreground">{streak}-day streak</span>}
+        </div>
+        {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts right now. <button className="min-h-11 underline" onClick={() => retryLogs()}>Try again</button></p>}
+        <div className="grid grid-cols-3 divide-x divide-border/50">
+          {[
+            ['Workouts', weekWorkouts, goalWorkouts],
+            ['Minutes', weekMinutes, goalMinutes],
+            ['Cal burned', weekCalories, weeklyTargets.calories],
+          ].map(([label, val, goal], i) => (
+            <div key={label} className={i === 0 ? 'pr-2 sm:pr-4' : i === 1 ? 'px-2 sm:px-4' : 'pl-2 sm:pl-4'}>
+              <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{logsReady && !logsError ? fmt(val) : "–"}</p>
+              <p className="whitespace-nowrap text-[13px] sm:text-sm text-muted-foreground mt-2">{label}</p>
+              <div
+                className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden"
+                role="progressbar"
+                aria-label={`Weekly ${label.toLowerCase()}`}
+                aria-valuenow={logsReady && !logsError ? Math.min(val, goal) : undefined}
+                aria-valuemax={goal}
+                aria-valuetext={logsReady && !logsError ? `${fmt(val)} of ${fmt(goal)}` : undefined}
+              >
+                <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${logsReady && !logsError ? Math.min(100, (val / goal) * 100) : 0}%` }} />
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">{`of ${fmt(goal)}`}</p>
+            </div>
+          ))}
+        </div>
+        <Link to="/achievements" className="mt-4 flex min-h-11 items-center gap-3 border-t border-border/60 pt-3">
+          <Trophy className="h-5 w-5 shrink-0 text-accent-ink"/>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Achievements</p>
+            <p className="text-xs text-muted-foreground">{logsReady && !logsError && badge
+              ? badge.target ? `${badge.remaining} more ${badge.remaining === 1 ? badge.unit.slice(0,-1) : badge.unit} to unlock ${badge.label}` : badge.desc
+              : 'Weekly challenges, badges and records'}</p>
+          </div>
+          <ChevronRight size={16}/>
+        </Link>
+      </section>
+    ),
+    focus: (
+      <DailyCoachCard key={user?.uid + todayStr}
+        dismissedSignature={dismissedFocus}
+        onSignature={setFocusSignature}
+        onDismiss={dismissFocus}
+        checkedIn={checkinDoneToday}
+        glasses={daily?.water}
+        logs={logs}
+        userData={userDoc}
+        recommended={recommended}
+        recommendedMinutes={recommended ? durationOf(recommended) : null}
+        scheduled={scheduled}
+        todayLogged={todayLogged}
+        logsUnavailable={logsError}
+      />
+    ),
+    start: (
+      (startCustom.length > 0 || recommended) && (
+        <section data-tour="start" className={`${cardCls} overflow-hidden`}>
+          <div className="flex items-center justify-between px-5 pt-4 pb-1">
+            <h2 className="font-semibold">Start a workout</h2>
+            <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
+          </div>
+          {recommended && personal && <p className="px-5 pb-1 text-xs text-muted-foreground">Recommended for your setup · {personal}</p>}
+          <ul className="space-y-2 px-3 pb-3 pt-1">
+            {recommended && (
+              <StartWorkoutRow
+                workout={recommended}
+                suggested
+                meta={`Suggested · ${workoutTypeLabel(recommended)} · ${durationOf(recommended)} min`}
+                warning={equipmentCardNote(recommendedWarning?.missingLabels || [])}
+              />
+            )}
+            {startCustom.map(({ workout: w, status }) => (
+              <StartWorkoutRow
+                key={w.id}
+                workout={w}
+                meta={`Mine · ${durationOf(w)} min · ${w.exercises?.length || 0} exercises`}
+                warning={equipmentCardNote(status.missingLabels)}
+                onShare={handleShare}
+                sharing={sharingId === w.id}
+              />
+            ))}
+          </ul>
+        </section>
+      )
+    ),
+    links: (
+      <div className="grid grid-cols-3 gap-3">
+        <Link to="/plan" onClick={() => hapticImpactLight()} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
+          <CalendarDays className="w-4 h-4" /><span className="text-sm font-medium">Plan</span>
+        </Link>
+        <button type="button" onClick={openAI} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
+          <Sparkles className="w-4 h-4" /><span className="text-sm font-medium">Ask AI</span>
+        </button>
+        <Link to="/run" className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
+          <Zap className="w-4 h-4" /><span className="text-sm font-medium">Run</span>
+        </Link>
+      </div>
+    ),
+  }
+
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
       <DailyCheckIn key={todayStr} userId={user?.uid} guided={!tourDone} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => setCheckinDate(localDateStr())} />
-      {currentPopup === null && !showOnboarding && (
+      {currentPopup === null && !showOnboarding && !editing && (
         <GuidedTour
           userId={user?.uid}
           onClose={() => {
@@ -429,165 +622,27 @@ export default function Home() {
             <blockquote className="text-[11px] italic leading-snug text-muted-foreground">{personal || `“${quote}”`}</blockquote>
           </figure>
         </div>
-        <div className="flex shrink-0 items-start gap-2">
+        <div className="grid shrink-0 grid-cols-2 items-center gap-1.5">
           <GoalsTrackerButton logs={logs} logsReady={logsReady && !logsError} />
-          <div className="flex flex-col items-center gap-1.5">
-            <ProfileAvatarLink />
-            <NotificationsButton />
-          </div>
+          <ProfileAvatarLink />
+          <button type="button" aria-label="Edit Home" title="Edit Home" aria-haspopup="dialog"
+            data-haptic="off" onClick={editHome}
+            className="grid size-11 place-items-center rounded-full border border-border/60 bg-secondary/40 text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground">
+            <SlidersHorizontal size={19} />
+          </button>
+          <NotificationsButton />
         </div>
       </header>
 
+      {editing && <HomeEditor layout={layout} focusDismissed={focusDismissed} onSave={saveHome} onCancel={() => setEditing(false)} />}
       <div className="space-y-4">
-        {resume && <Link to={resume.url} className={`${cardCls} flex items-center gap-3 p-4`}>
-          <Play size={18} className="shrink-0 text-accent-ink"/>
-          <span className="min-w-0"><span className="block truncate font-semibold">Resume {resume.title}</span>
-            <span className="text-xs text-muted-foreground">{resume.done} of {resume.total} sets saved on this device</span>
-          </span>
-        </Link>}
-        {/* Today */}
-        <section className={`${cardCls} p-4`}>
-          <div className="flex items-center gap-3">
-          <div aria-label={ready ? `${completed} of ${tasks.length} daily activities completed` : 'Daily progress unavailable'}
-            role="img" className="relative grid h-14 w-14 shrink-0 place-items-center text-sm font-bold tabular-nums">
-            <svg aria-hidden="true" viewBox="0 0 48 48" className="absolute inset-0 -rotate-90 fill-none stroke-[4]">
-              <circle cx="24" cy="24" r="21" className="stroke-secondary" />
-              <circle cx="24" cy="24" r="21" className="stroke-primary motion-safe:transition-all" pathLength="100"
-                strokeDasharray={`${ready ? 100*completed/tasks.length : 0} 100`} strokeLinecap={completed && ready ? 'round' : 'butt'} />
-            </svg>
-            {ready ? `${completed}/${tasks.length}` : '–'}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold">Today</p>
-            <p className="text-sm text-muted-foreground leading-snug">{todayText}</p>
-            {!todayLogged && scheduledWarning?.missingLabels?.length > 0 && (
-              <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{equipmentCardNote(scheduledWarning.missingLabels)}</span>
-              </p>
-            )}
-            {!hasAnyPlan && !todayLogged && <Link to="/plan" onClick={() => hapticImpactLight()} className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
-          </div>
-          {scheduled && !todayLogged && (
-            <Link to={scheduledLink} aria-label={`Start ${scheduled.workout_title}`}
-              className="w-11 h-11 rounded-full primary-gradient flex items-center justify-center shrink-0 active:scale-95 transition-transform">
-              <Play className="w-4 h-4 text-primary-foreground fill-current" />
-            </Link>
-          )}
-          </div>
-          <div className="mt-3 flex gap-1.5">
-            {tasks.map(t => {
-              const cls = `inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl text-xs font-semibold ${t.done ? 'bg-primary/10 text-accent-ink' : 'bg-secondary/60'}`
-              const label = <>{t.done && <Check aria-label="Completed" size={14}/>}{t.label}</>
-              return t.path ? <Link key={t.label} to={t.path} className={cls}>{label}</Link>
-                : <button key={t.label} data-tour="checkin" onClick={() => { setContextPrompt(null); setManualCheckin(true) }} className={cls}>{label}</button>
-            })}
-          </div>
-          {ready && (daily.steps > 0 || daily.water > 0) && (
-            <Link to="/insights" className="mt-3 block text-xs text-muted-foreground">
-              {[daily.steps > 0 && `${daily.steps.toLocaleString()} steps`, daily.water > 0 && `${daily.water} ${daily.water === 1 ? 'glass' : 'glasses'} of water`].filter(Boolean).join(' · ')}
-            </Link>
-          )}
-          {dailyError && <p role="alert" className="mt-2 text-xs">Daily progress couldn’t refresh. <button className="min-h-11 underline" onClick={() => retryDaily()}>Try again</button></p>}
-        </section>
-
-        {/* This week */}
-        <section className={`${cardCls} p-5`}>
-          <div className="flex items-baseline justify-between mb-5">
-            <h2 className="font-semibold">This week</h2>
-            {logsReady && !logsError && <span className="text-sm text-muted-foreground">{streak}-day streak</span>}
-          </div>
-          {logsError && <p role="alert" className="mb-3 text-xs text-destructive">Couldn&rsquo;t load workouts right now. <button className="min-h-11 underline" onClick={() => retryLogs()}>Try again</button></p>}
-          <div className="grid grid-cols-3 divide-x divide-border/50">
-            {[
-              ['Workouts', weekWorkouts, goalWorkouts],
-              ['Minutes', weekMinutes, goalMinutes],
-              ['Cal burned', weekCalories, weeklyTargets.calories],
-            ].map(([label, val, goal], i) => (
-              <div key={label} className={i === 0 ? 'pr-2 sm:pr-4' : i === 1 ? 'px-2 sm:px-4' : 'pl-2 sm:pl-4'}>
-                <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{logsReady && !logsError ? fmt(val) : "–"}</p>
-                <p className="whitespace-nowrap text-[13px] sm:text-sm text-muted-foreground mt-2">{label}</p>
-                <div
-                  className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden"
-                  role="progressbar"
-                  aria-label={`Weekly ${label.toLowerCase()}`}
-                  aria-valuenow={logsReady && !logsError ? Math.min(val, goal) : undefined}
-                  aria-valuemax={goal}
-                  aria-valuetext={logsReady && !logsError ? `${fmt(val)} of ${fmt(goal)}` : undefined}
-                >
-                  <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${logsReady && !logsError ? Math.min(100, (val / goal) * 100) : 0}%` }} />
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">{`of ${fmt(goal)}`}</p>
-              </div>
-            ))}
-          </div>
-          <Link to="/achievements" className="mt-4 flex min-h-11 items-center gap-3 border-t border-border/60 pt-3">
-            <Trophy className="h-5 w-5 shrink-0 text-accent-ink"/>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">Achievements</p>
-              <p className="text-xs text-muted-foreground">{logsReady && !logsError && badge
-                ? badge.target ? `${badge.remaining} more ${badge.remaining === 1 ? badge.unit.slice(0,-1) : badge.unit} to unlock ${badge.label}` : badge.desc
-                : 'Weekly challenges, badges and records'}</p>
-            </div>
-            <ChevronRight size={16}/>
-          </Link>
-        </section>
-
-        <DailyCoachCard key={user?.uid + todayStr}
-          checkedIn={checkinDoneToday}
-          glasses={daily?.water}
-          logs={logs}
-          userData={userDoc}
-          recommended={recommended}
-          recommendedMinutes={recommended ? durationOf(recommended) : null}
-          scheduled={scheduled}
-          todayLogged={todayLogged}
-          userId={user?.uid}
-          logsUnavailable={logsError}
-        />
-
-        {/* Start */}
-        {(startCustom.length > 0 || recommended) && (
-          <section data-tour="start" className={`${cardCls} overflow-hidden`}>
-            <div className="flex items-center justify-between px-5 pt-4 pb-1">
-              <h2 className="font-semibold">Start a workout</h2>
-              <Link to="/workouts" onClick={() => hapticImpactLight()} className="text-accent-ink inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-secondary/50">All <ChevronRight className="w-4 h-4" /></Link>
-            </div>
-            {recommended && personal && <p className="px-5 pb-1 text-xs text-muted-foreground">Recommended for your setup · {personal}</p>}
-            <ul className="space-y-2 px-3 pb-3 pt-1">
-              {recommended && (
-                <StartWorkoutRow
-                  workout={recommended}
-                  suggested
-                  meta={`Suggested · ${workoutTypeLabel(recommended)} · ${durationOf(recommended)} min`}
-                  warning={equipmentCardNote(recommendedWarning?.missingLabels || [])}
-                />
-              )}
-              {startCustom.map(({ workout: w, status }) => (
-                <StartWorkoutRow
-                  key={w.id}
-                  workout={w}
-                  meta={`Mine · ${durationOf(w)} min · ${w.exercises?.length || 0} exercises`}
-                  warning={equipmentCardNote(status.missingLabels)}
-                  onShare={handleShare}
-                  sharing={sharingId === w.id}
-                />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {/* Quick links */}
-        <div className="grid grid-cols-3 gap-3">
-          <Link to="/plan" onClick={() => hapticImpactLight()} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
-            <CalendarDays className="w-4 h-4" /><span className="text-sm font-medium">Plan</span>
-          </Link>
-          <button type="button" onClick={openAI} className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-foreground/20 hover:bg-secondary/40 active:scale-[0.98]`}>
-            <Sparkles className="w-4 h-4" /><span className="text-sm font-medium">Ask AI</span>
-          </button>
-          <Link to="/run" className={`text-accent-ink ${cardCls} px-3 min-h-[56px] flex items-center justify-center gap-2 transition-all duration-200 hover:border-primary/30 hover:bg-secondary/40 active:scale-[0.98]`}>
-            <Zap className="w-4 h-4" /><span className="text-sm font-medium">Run</span>
-          </Link>
+        {layout.order.map(id => layout.hidden.includes(id) ? null : (
+          <Fragment key={id}>{sections[id]}</Fragment>
+        ))}
+        {/* Conditional cards such as Resume can all be absent today. */}
+        <div className="hidden only:block rounded-3xl border border-dashed border-border p-6 text-center">
+          <p className="text-sm text-muted-foreground">No cards to show right now.</p>
+          <button type="button" data-haptic="off" onClick={editHome} className="min-h-11 text-sm font-semibold text-accent-ink">Edit Home</button>
         </div>
       </div>
     </div>

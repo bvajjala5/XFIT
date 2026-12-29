@@ -225,7 +225,7 @@ export default function HybridTracker({
         )}
       </div>
 
-      {poseEnabled && cameraLabel && (
+      {isWork && poseEnabled && cameraLabel && (
         <PoseRepCounter
           active={poseEnabled && !paused}
           movement={movement}
