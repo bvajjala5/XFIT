@@ -7,8 +7,6 @@ import BrandMark from '@/components/brand/BrandMark';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import EmailAuthForm from '@/components/auth/EmailAuthForm';
 import AppShowreel from '@/components/auth/AppShowreel';
-import { applyResolvedTheme } from '@/lib/theme';
-import usePublicWallpaper from '@/hooks/usePublicWallpaper';
 import { isNativeApp } from '@/lib/platform';
 import { readIOSInstallContext } from '@/lib/iosInstall';
 
@@ -18,14 +16,6 @@ export default function Login() {
   const native = isNativeApp();
   const iosContext = readIOSInstallContext();
   const showIOSBrowserTip = !native && iosContext.isIOS && !iosContext.isSafari;
-
-  // Login is public: always alabaster. usePublicWallpaper restores the saved
-  // wallpaper when this page unmounts, so the app still honours the preference.
-  const activeTheme = usePublicWallpaper();
-
-  React.useEffect(() => {
-    applyResolvedTheme(activeTheme);
-  }, [activeTheme]);
 
   const openEmailSignIn = () => {
     clearAuthError();

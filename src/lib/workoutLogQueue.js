@@ -93,7 +93,7 @@ function writeEntry(entry) {
   return Promise.all(writes).then(() => {
     // Server XP accrual is a separate idempotent endpoint call; the
     // Worker re-reads this log doc before awarding anything.
-    void awardAfterWrite({ kind: 'workout', logId: entry.id });
+    void awardAfterWrite({ kind: 'workout', logId: entry.id }, entry.uid);
   })
 }
 

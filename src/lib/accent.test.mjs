@@ -1,3 +1,4 @@
+import { accountStorage, weightUnit } from './accountStorage.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -18,14 +19,14 @@ import {
 
 function withStorage(saved, run) {
   const original = globalThis.localStorage
-  const values = new Map(saved === null ? [] : [[ACCENT_KEY, saved]])
+  const values = new Map(saved === null ? [] : [[accountStorage('alice').key(ACCENT_KEY), saved]])
   globalThis.localStorage = {
     getItem: (key) => (values.has(key) ? values.get(key) : null),
     setItem: (key, value) => values.set(key, String(value)),
     removeItem: (key) => values.delete(key),
   }
   try {
-    return { ...run(values), saved: values.get(ACCENT_KEY) ?? null }
+    return { ...run(values), saved: values.get(accountStorage('alice').key(ACCENT_KEY)) ?? null }
   } finally {
     if (original === undefined) delete globalThis.localStorage
     else globalThis.localStorage = original
@@ -43,25 +44,50 @@ test('only neutral ink and custom colours are accepted', () => {
   assert.equal(migrateAccent(null), DEFAULT_ACCENT)
 })
 
-test('invalid saved accents migrate to neutral once', () => {
-  withStorage('rainbow', () => {
-    assert.equal(getAccent(), DEFAULT_ACCENT)
+test('logout, switching and returning never adopt an unowned preference', () => {
+  withStorage(null, values => {
+    values.set(ACCENT_KEY, 'custom:#ee1111')
+    values.set('xfit_weight_unit', 'kg')
+    const alice = accountStorage('alice')
+    assert.equal(getAccent('alice'), DEFAULT_ACCENT)
+    setCustomColor('#00ff00', 'alice')
+    alice.setItem('xfit_weight_unit', 'kg')
+    alice.setItem('xfit_progress_ai_opt_in', '1')
+    assert.equal(getAccent(null), 'neutral')
+    assert.equal(accountStorage(null).setItem(ACCENT_KEY, 'neutral'), false)
+    assert.equal(getAccent('bob'), DEFAULT_ACCENT)
+    assert.equal(weightUnit('bob'), 'lbs')
+    assert.equal(weightUnit('bob', 'kg'), 'kg')
+    assert.equal(accountStorage('bob').getItem('xfit_progress_ai_opt_in'), null)
+    setAccent('neutral', 'bob')
+    assert.equal(getAccent('alice'), 'custom:#00ff00')
+    assert.equal(weightUnit('alice'), 'kg')
+    assert.equal(getAccent('bob'), 'neutral')
+    assert.equal(values.get(ACCENT_KEY), 'custom:#ee1111')
+    assert.notEqual(accountStorage('a:b').key('c'), accountStorage('a').key('b:c'))
+    return {}
   })
-  const stored = withStorage('rainbow', () => ({ result: getAccent() }))
+})
+
+test('invalid saved accents migrate to the default once', () => {
+  withStorage('rainbow', () => {
+    assert.equal(getAccent('alice'), DEFAULT_ACCENT)
+  })
+  const stored = withStorage('rainbow', () => ({ result: getAccent('alice') }))
   assert.equal(stored.saved, DEFAULT_ACCENT)
 })
 
 test('selecting an accent persists it', () => {
-  const selected = withStorage(null, () => ({ result: setAccent('custom:#ff0066') }))
+  const selected = withStorage(null, () => ({ result: setAccent('custom:#ff0066', 'alice') }))
   assert.equal(selected.result, 'custom:#ff0066')
   assert.equal(selected.saved, 'custom:#ff0066')
 })
 
 test('the custom colour picker validates hex input', () => {
   const selected = withStorage(null, () => ({
-    applied: setCustomColor('#abc'),
-    rejected: setCustomColor('not-a-colour'),
-    savedAccent: getAccent(),
+    applied: setCustomColor('#abc', 'alice'),
+    rejected: setCustomColor('not-a-colour', 'alice'),
+    savedAccent: getAccent('alice'),
   }))
   assert.equal(selected.applied, 'custom:#aabbcc')
   assert.equal(selected.rejected, null)

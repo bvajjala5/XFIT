@@ -125,28 +125,19 @@ function parseIds(raw, validIds = null) {
 }
 
 export function readUnlockedBadges(uid, storage) {
+  if (!uid) return new Set()
   const store = resolveStorage(storage)
   const key = badgesStorageKey(uid)
   const validIds = new Set(BADGE_DEFS.map((badge) => badge.id))
   let raw = null
   try { raw = store?.getItem(key) ?? null } catch { raw = null }
 
-  // Older builds stored a single device-global list. Move it into this account
-  // once, then remove it so another account on the same device is isolated.
-  if (raw == null && uid) {
-    try {
-      const legacy = store?.getItem(LEGACY_BADGES_KEY)
-      if (legacy != null) {
-        raw = legacy
-        store.setItem(key, legacy)
-        if (typeof store.removeItem === 'function') store.removeItem(LEGACY_BADGES_KEY)
-      }
-    } catch { /* fall through to an empty baseline */ }
-  }
+  // A device-global list has no reliable owner. Rebuild from this account’s logs.
   return parseIds(raw, validIds)
 }
 
 export function writeUnlockedBadges(uid, ids, storage) {
+  if (!uid) return false
   const store = resolveStorage(storage)
   if (!store) return false
   try {

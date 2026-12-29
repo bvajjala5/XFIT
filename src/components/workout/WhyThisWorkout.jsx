@@ -17,10 +17,7 @@ export default function WhyThisWorkout({ workout, durationMinutes }) {
     const weekLogs = thisWeekWorkoutLogs(logs);
     const workouts = weekLogs.length;
     const minutes = workoutMinutes(weekLogs);
-    const targets = getHomeWeeklyTargets(
-      userData?.goals,
-      typeof window !== 'undefined' ? window.localStorage : null,
-    );
+    const targets = getHomeWeeklyTargets(userData?.goals);
     const goalWorkouts = targets.workouts;
     const goalMinutes = targets.minutes;
     const type = String(workout?.type || workout?.category || 'workout').replace(/_/g, ' ').slice(0, 32);

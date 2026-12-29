@@ -142,7 +142,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
   const [photoError, setPhotoError] = useState('')
   const [custom, setCustom] = useState({ name: '', serving: '100', calories: '', protein: '', carbs: '', fat: '' })
   const [scanOpen, setScanOpen] = useState(false)
-  const [corrections, setCorrections] = useState(() => loadFoodCorrections())
+  const [corrections, setCorrections] = useState(() => loadFoodCorrections(userId))
   const [editingCorrection, setEditingCorrection] = useState(false)
   const [correctionDraft, setCorrectionDraft] = useState(null)
   const qc = useQueryClient()
@@ -168,7 +168,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
     setPrevOpenMeal(openMealKey)
     if (open) {
       setMealType(defaultMeal || defaultMealForNow())
-      setCorrections(loadFoodCorrections())
+      setCorrections(loadFoodCorrections(userId))
     }
     else {
       setView('search'); setText(''); setSelected(null); setSelectedBase(null); setDraft(null)
@@ -287,7 +287,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
 
   const saveCorrection = () => {
     const base = selectedBase || selected
-    const next = saveFoodCorrection(base, correctionDraft)
+    const next = saveFoodCorrection(base, correctionDraft, userId)
     setCorrections(next)
     setSelected(applyFoodCorrection(base, next))
     setEditingCorrection(false)
@@ -297,7 +297,7 @@ export default function FoodPicker({ open, onClose, onAdd, userId, defaultMeal }
 
   const resetCorrection = () => {
     const base = selectedBase || selected
-    const next = removeFoodCorrection(base)
+    const next = removeFoodCorrection(base, userId)
     setCorrections(next)
     setSelected(applyFoodCorrection(base, next))
     setEditingCorrection(false)

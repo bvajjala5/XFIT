@@ -10,7 +10,6 @@ import {
 import {
   goalsToPersist,
   hydrateProfileGoals,
-  syncProfileGoalsToLocalStorage,
   withDerivedWeeklyMinutes,
 } from '@/lib/profileGoals';
 import { toast } from 'sonner';
@@ -177,13 +176,6 @@ export default function Onboarding({ onComplete }) {
         goals,
         onboarding_complete: true,
       });
-      if (typeof window !== 'undefined') {
-        syncProfileGoalsToLocalStorage(
-          goals,
-          window.localStorage,
-          () => window.dispatchEvent(new Event('storage')),
-        );
-      }
       onComplete();
     } catch {
       toast.error('Could not save your setup. Please try again.');

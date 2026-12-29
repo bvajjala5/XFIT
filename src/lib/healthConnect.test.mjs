@@ -1,6 +1,21 @@
+import { accountStorage } from './accountStorage.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HEALTH_SOURCES, HEALTH_CONNECT_PROMPT, getHealthSource, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources, HEALTH_SOURCES_KEY } from './healthConnect.js'
+
+test('health sources stay with the account that selected them', () => {
+  const previous = globalThis.localStorage
+  globalThis.localStorage = memoryStorage({ [HEALTH_SOURCES_KEY]: '["apple"]' })
+  try {
+    writeHealthSources(['google'], accountStorage('alice'))
+    assert.deepEqual(readHealthSources(accountStorage('bob')), [])
+    assert.deepEqual(readHealthSources(accountStorage('alice')), ['google'])
+    assert.deepEqual(readHealthSources(), [])
+  } finally {
+    if (previous === undefined) delete globalThis.localStorage
+    else globalThis.localStorage = previous
+  }
+})
 
 function memoryStorage(seed = {}) {
   const map = new Map(Object.entries(seed));

@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import useAutoTheme from '@/hooks/useAutoTheme'
+import { Fragment, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
 import AppLayout from '@/components/layout/AppLayout'
@@ -153,8 +154,12 @@ export default function App() {
   // Avatar links pass the current location so Profile can open as a sheet
   // while the previous tab stays mounted underneath.
   const backgroundLocation = location.state?.backgroundLocation
+  const path = location.pathname.replace(/\/+$/, '') || '/'
+  const preview = path === '/' || path === '/demo'
+  const personal = !preview && path !== '/login' && path !== '/verify-email' && user && !needsEmailVerification(user)
+  useAutoTheme(personal ? user.uid : null, preview)
   return (
-    <>
+    <Fragment key={user?.uid}>
       <NativeBackHandler />
       <ScrollToTop />
       <HealthAutoSync />
@@ -233,7 +238,7 @@ export default function App() {
       )}
       <BadgeWatcher />
       <TourHost />
-      <CelebrationHost key={user?.uid} />
-    </>
+      <CelebrationHost />
+    </Fragment>
   )
 }

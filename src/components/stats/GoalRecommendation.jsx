@@ -14,7 +14,7 @@ function buildSuggestion(logs, goals) {
   if (!sessions) return null;
 
   const minutes = workoutMinutes(weekLogs);
-  const targets = getHomeWeeklyTargets(goals, typeof window !== 'undefined' ? window.localStorage : null);
+  const targets = getHomeWeeklyTargets(goals);
   const currentWorkouts = targets.workouts;
   const currentMinutes = targets.minutes;
   const proposedWorkouts = clampGoalValue('workouts_per_week', sessions + (sessions < currentWorkouts ? 1 : 0));

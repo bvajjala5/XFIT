@@ -1,3 +1,5 @@
+import { accountStorage } from './accountStorage.js'
+
 // Accent preference: neutral ink or a custom colour chosen by the user.
 // The chosen hex is stored on this device only and expanded into the same HSL
 // tokens the rest of the app already uses for active states and CTAs.
@@ -88,29 +90,12 @@ export function migrateAccent(saved) {
   return DEFAULT_ACCENT
 }
 
-function readStorage() {
-  try {
-    if (typeof localStorage === 'undefined') return null
-    return localStorage.getItem(ACCENT_KEY)
-  } catch {
-    /* localStorage can be unavailable in private modes. */
-  }
-  return null
-}
-
-function writeStorage(value) {
-  try {
-    if (typeof localStorage === 'undefined') return
-    localStorage.setItem(ACCENT_KEY, value)
-  } catch {
-    /* The current session can still use the selected accent. */
-  }
-}
-
-export function getAccent() {
-  const saved = readStorage()
+export function getAccent(uid) {
+  if (!uid) return 'neutral'
+  const store = accountStorage(uid)
+  const saved = store.getItem(ACCENT_KEY)
   const accent = migrateAccent(saved)
-  if (saved !== accent) writeStorage(accent)
+  if (saved != null && saved !== accent) store.setItem(ACCENT_KEY, accent)
   return accent
 }
 
@@ -131,15 +116,15 @@ export function applyAccent(accent = getAccent()) {
 }
 
 /** Persist a preset choice and apply it immediately. */
-export function setAccent(accent) {
+export function setAccent(accent, uid) {
   const normalized = migrateAccent(accent)
-  writeStorage(normalized)
+  accountStorage(uid).setItem(ACCENT_KEY, normalized)
   return applyAccent(normalized)
 }
 
 /** Persist an arbitrary colour (or null when the input is not a valid hex). */
-export function setCustomColor(hex) {
+export function setCustomColor(hex, uid) {
   const color = normalizeHex(hex)
   if (!color) return null
-  return setAccent(`${CUSTOM_PREFIX}${color}`)
+  return setAccent(`${CUSTOM_PREFIX}${color}`, uid)
 }

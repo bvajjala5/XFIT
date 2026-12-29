@@ -20,10 +20,7 @@ export default function StatsInsight({
   const insight = useMemo(() => {
     const rangeWorkouts = logs.length;
     const rangeMinutes = workoutMinutes(logs);
-    const targets = getHomeWeeklyTargets(
-      userData?.goals,
-      typeof window !== 'undefined' ? window.localStorage : null,
-    );
+    const targets = getHomeWeeklyTargets(userData?.goals);
     const goalWorkouts = targets.workouts;
     const goalMinutes = targets.minutes;
     let fallback;

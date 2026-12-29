@@ -1,3 +1,5 @@
+import { useAuth } from '@/lib/AuthContext'
+import { accountStorage } from '@/lib/accountStorage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Shield, CheckCircle2, AlertTriangle, PhoneCall, Camera, RotateCcw, CameraOff, Search } from 'lucide-react';
@@ -50,9 +52,9 @@ function readLockedApps() {
   }
 }
 
-function readState() {
+function readState(uid) {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    const saved = JSON.parse(accountStorage(uid).getItem(KEY) || '{}');
     const storedActivity = saved.activityKey ?? saved.activity;
     const byLabel = FOCUS_ACTIVITIES.find(
       (activity) => activity.label.toLowerCase() === String(storedActivity || '').toLowerCase(),
@@ -86,12 +88,13 @@ function formatCountdown(ms) {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-function writeState(next) {
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
+function writeState(next, uid) {
+  try { accountStorage(uid).setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
 }
 
 export default function FocusMode() {
-  const [state, setState] = useState(readState);
+  const uid = useAuth().user?.uid;
+  const [state, setState] = useState(() => readState(uid));
   const [unlockWindowMinutes, setUnlockWindowMinutes] = useState(readFocusUnlockMinutes);
   const [active, setActive] = useState(false);
   const [repsDone, setRepsDone] = useState(0);
@@ -113,7 +116,7 @@ export default function FocusMode() {
   const lockArmedRef = useRef(false);
   const nativeLockingRef = useRef(false);
 
-  useEffect(() => { writeState(state); }, [state]);
+  useEffect(() => { writeState(state, uid); }, [state, uid]);
 
   // Live countdown for the post-check-in unlock window, so the user can see
   // exactly how long is left before the chosen apps lock again.

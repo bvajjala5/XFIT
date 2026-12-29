@@ -1,3 +1,4 @@
+import { accountStorage, weightUnit } from '@/lib/accountStorage'
 import { useMemo, useRef, useState } from 'react';
 import { collection, deleteDoc, deleteField, doc, getDocs, limit, orderBy, query, setDoc } from 'firebase/firestore/lite';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,12 +19,6 @@ import { toast } from 'sonner';
 const MAX_PHOTO_CHARS = 700_000; // comfortably below Firestore's 1 MiB document limit
 const AI_OPT_IN_KEY = 'xfit_progress_ai_opt_in';
 
-function readAiOptIn() {
-  try { return localStorage.getItem(AI_OPT_IN_KEY) === '1'; } catch { return false; }
-}
-function writeAiOptIn(value) {
-  try { localStorage.setItem(AI_OPT_IN_KEY, value ? '1' : '0'); } catch {}
-}
 function dataUrlToImagePart(dataUrl) {
   const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
   if (!m) return null;
@@ -173,21 +168,18 @@ export default function ProgressCheckIns({ userId }) {
   const [removePhoto, setRemovePhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  const [aiOptIn, setAiOptIn] = useState(readAiOptIn);
+  const [aiOptIn, setAiOptIn] = useState(() => accountStorage(userId).getItem(AI_OPT_IN_KEY) === '1');
   const [feedbackById, setFeedbackById] = useState({});
   const plan = useProPlan();
   const isPro = plan?.plan === 'pro';
   const photoFeedbackLimit = isPro ? 25 : 4;
   const photoMonthKey = `xfit_photo_feedback_${new Date().toISOString().slice(0, 7)}`;
   const [photoFeedbackUsed, setPhotoFeedbackUsed] = useState(() => {
-    try { return Number(localStorage.getItem(photoMonthKey)) || 0; } catch { return 0; }
+    try { return Number(accountStorage(userId).getItem(photoMonthKey)) || 0; } catch { return 0; }
   });
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [feedbackLoadingId, setFeedbackLoadingId] = useState(null);
-  const unit = userData?.weight_unit === 'kg'
-    || (typeof localStorage !== 'undefined' && localStorage.getItem('xfit_weight_unit') === 'kg')
-    ? 'kg'
-    : 'lbs';
+  const unit = weightUnit(userId, userData?.weight_unit);
 
   const queryKey = ['progress-checkins', userId];
   const { data: entries = [], isLoading } = useQuery({
@@ -232,7 +224,7 @@ export default function ProgressCheckIns({ userId }) {
       if (!ok) return;
     }
     setAiOptIn(next);
-    writeAiOptIn(next);
+    accountStorage(userId).setItem(AI_OPT_IN_KEY, next ? '1' : '0');
     if (!next) toast('AI photo feedback turned off');
     else toast.success('AI photo feedback enabled');
   };
@@ -281,7 +273,7 @@ export default function ProgressCheckIns({ userId }) {
       setFeedbackById((prev) => ({ ...prev, [entry.id]: String(text || '').trim() }));
       setPhotoFeedbackUsed((prev) => {
         const next = prev + 1;
-        try { localStorage.setItem(photoMonthKey, String(next)); } catch { /* ignore */ }
+        try { accountStorage(userId).setItem(photoMonthKey, String(next)); } catch { /* ignore */ }
         return next;
       });
     } catch (error) {

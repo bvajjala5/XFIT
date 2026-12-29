@@ -189,10 +189,7 @@ function buildContext(userData, checkin = null, planInfo = null) {
   } else {
     parts.push('Equipment available: not specified (ask before building a workout if it matters)')
   }
-  const targets = getHomeWeeklyTargets(
-    userData.goals,
-    typeof window !== 'undefined' ? window.localStorage : null,
-  )
+  const targets = getHomeWeeklyTargets(userData.goals)
   parts.push(`Workout goal: ${targets.workouts} sessions per week`)
   parts.push(`Weekly time goal: ${targets.minutes} minutes`)
   parts.push(`Weekly active calorie goal: ${targets.calories} calories`)

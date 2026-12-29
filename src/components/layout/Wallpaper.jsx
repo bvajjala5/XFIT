@@ -24,14 +24,8 @@ export default function Wallpaper() {
       attributes: true,
       attributeFilter: ['class', 'data-theme'],
     });
-    const onStorage = (event) => {
-      if (!event.key || event.key === 'xfit-theme') sync();
-    };
-    window.addEventListener('storage', onStorage);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('storage', onStorage);
-    };
+    sync();
+    return () => observer.disconnect();
   }, []);
 
   return (

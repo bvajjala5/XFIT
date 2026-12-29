@@ -1,3 +1,4 @@
+import { accountStorage } from './accountStorage.js'
 // Firestore + native wiring for the Health Connect sync (release 1.2.0).
 //
 // The decision logic lives in `healthSync.js` and is unit-tested; this module
@@ -51,17 +52,17 @@ const DISCONNECT_WINDOW_DAYS = 30;
 export const HEALTH_LAST_SYNC_KEY = 'xfit_hc_last_sync_ms';
 const AUTO_SYNC_MIN_INTERVAL_MS = 30 * 60 * 1000;
 
-export function readHealthLastSyncMs() {
+export function readHealthLastSyncMs(uid) {
   try {
-    const value = Number(localStorage.getItem(HEALTH_LAST_SYNC_KEY));
+    const value = Number(accountStorage(uid).getItem(HEALTH_LAST_SYNC_KEY));
     return Number.isFinite(value) && value > 0 ? value : null;
   } catch {
     return null;
   }
 }
 
-function markHealthSyncNow() {
-  try { localStorage.setItem(HEALTH_LAST_SYNC_KEY, String(Date.now())); } catch {}
+function markHealthSyncNow(uid) {
+  try { accountStorage(uid).setItem(HEALTH_LAST_SYNC_KEY, String(Date.now())); } catch {}
 }
 
 export async function loadHealthLog(uid, date) {
@@ -153,13 +154,13 @@ export async function syncHealthForUser({
     state === 'granted' || state === 'no_data' || state === 'manual_kept');
   if (result.status === 'written' || readSucceeded) {
     markHealthDeviceConnected(uid);
-    markHealthSyncNow();
+    markHealthSyncNow(uid);
   }
 
   if (result.status === 'written') {
     // Server re-reads the health log and awards only the delta since the
     // last sync (idempotent by tracker doc). Fire-and-forget.
-    void awardAfterWrite({ kind: 'health', date: result.date });
+    void awardAfterWrite({ kind: 'health', date: result.date }, uid);
   }
   return result;
 }
@@ -172,7 +173,7 @@ export async function syncHealthForUser({
 export async function maybeAutoSyncHealth(uid, { updateUser } = {}) {
   if (!uid || !isHealthSyncSupported()) return { status: 'skipped', reason: 'unsupported' };
   if (!isHealthDeviceConnected(uid)) return { status: 'skipped', reason: 'not_connected' };
-  const lastSyncMs = readHealthLastSyncMs();
+  const lastSyncMs = readHealthLastSyncMs(uid);
   if (lastSyncMs && Date.now() - lastSyncMs < AUTO_SYNC_MIN_INTERVAL_MS) {
     return { status: 'skipped', reason: 'fresh' };
   }

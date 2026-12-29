@@ -10,7 +10,7 @@ import {
   hydrateProfileGoals,
   isValidGoalValue,
   normalizeGoalValue,
-  syncProfileGoalsToLocalStorage,
+  nutritionTargets,
   withDerivedWeeklyMinutes,
 } from './profileGoals.js';
 
@@ -156,37 +156,15 @@ test('Home derives weekly minutes when an older account has no saved total', () 
   assert.equal(getHomeWeeklyTargets({ ...goals, weekly_minutes: { current: 120 } }, fakeStorage()).minutes, 120);
 });
 
-test('syncing goals updates device-local tracker keys', () => {
-  const storage = fakeStorage({
-    xfit_nutrition_goals: JSON.stringify({ calories: 2000, protein: 150, carbs: 250, fat: 65 }),
-  });
-  let dispatched = 0;
-  const goals = hydrateProfileGoals({
-    daily_water: { current: 7 },
-    daily_steps: { current: 12000 },
-    workouts_per_week: { current: 7 },
-    active_calories: { current: 500 },
-    weekly_minutes: { current: 210 },
-    mins_per_session: { current: 30 },
-    sleep_hours: { current: 8 },
-    daily_calories: { current: 2100 },
-    daily_protein: { current: 150 },
-  });
-
-  syncProfileGoalsToLocalStorage(goals, storage, () => { dispatched += 1; });
-
-  assert.equal(storage.getItem('xfit_water_goal'), '7');
-  assert.equal(storage.getItem('xfit_steps_goal'), '12000');
-  assert.equal(storage.getItem('xfit_goals_workouts_per_week'), '7');
-  assert.equal(storage.getItem('xfit_goals_weekly_calories'), '3500');
-  assert.equal(storage.getItem('xfit_calories_goal'), '500');
-  assert.equal(storage.getItem('xfit_goals_weekly_minutes'), '210');
-  assert.equal(storage.getItem('xfit_goals_mins_per_session'), '30');
-  assert.equal(storage.getItem('xfit_sleep_goal'), '8');
-  assert.deepEqual(JSON.parse(storage.getItem('xfit_nutrition_goals')), {
-    calories: 2100, protein: 150, carbs: 250, fat: 65,
-  });
-  assert.equal(dispatched, 1);
+test('switching profiles ignores previous weekly, water and nutrition targets', () => {
+  const legacy = fakeStorage({ xfit_goals_weekly_minutes: '300', xfit_goals_workouts_per_week: '6', xfit_goals_mins_per_session: '50' });
+  const alice = { daily_water: 10, daily_calories: 2300, daily_protein: { current: 120 }, workouts_per_week: 4, mins_per_session: 40 };
+  assert.equal(getHomeWeeklyTargets(alice, legacy).minutes, 160);
+  assert.equal(getHomeWeeklyTargets({}, legacy).minutes, 150);
+  assert.equal(hydrateProfileGoals(alice).daily_water.current, 10);
+  assert.equal(hydrateProfileGoals(null).daily_water.current, 8);
+  assert.deepEqual(nutritionTargets(alice), { calories: 2300, protein: 120, carbs: 250, fat: 65 });
+  assert.deepEqual(nutritionTargets(null), { calories: 2200, protein: 150, carbs: 250, fat: 65 });
 });
 
 test('setup only persists goals it changed or the account already had', () => {

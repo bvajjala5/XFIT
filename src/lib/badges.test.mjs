@@ -36,18 +36,12 @@ test('badge unlocks are stored per account', () => {
   assert.deepEqual([...readUnlockedBadges('alice', storage)], ['first_workout'])
 })
 
-test('legacy device-global badge list migrates once to the current account', () => {
+test('a legacy device-global badge list cannot be claimed by the next account', () => {
   const storage = memoryStorage({ [LEGACY_BADGES_KEY]: '["first_workout","streak_7"]' })
-  const migrated = readUnlockedBadges('alice', storage)
-  assert.deepEqual([...migrated].sort(), ['first_workout', 'streak_7'])
-  assert.equal(storage.getItem(LEGACY_BADGES_KEY), null)
-  assert.deepEqual(
-    JSON.parse(storage.getItem(badgesStorageKey('alice'))).sort(),
-    ['first_workout', 'streak_7'],
-  )
-  // Migrated badges are not awarded again, and another account gets none.
-  assert.deepEqual(findNewBadges({ uid: 'alice', logs: [{ id: 'w1' }], streak: 7, storage }), [])
+  assert.equal(readUnlockedBadges('alice', storage).size, 0)
   assert.equal(readUnlockedBadges('bob', storage).size, 0)
+  assert.equal(storage.getItem(badgesStorageKey('alice')), null)
+  assert.ok(storage.getItem(LEGACY_BADGES_KEY))
 })
 
 test('evaluation covers workout counts, streaks, runs, custom and time-of-day badges', () => {

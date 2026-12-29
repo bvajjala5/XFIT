@@ -1,3 +1,4 @@
+import { accountStorage } from '@/lib/accountStorage'
 import { useState } from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
 import { db } from '@/lib/firestore';
@@ -74,6 +75,7 @@ export default function WorkoutDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, userData } = useAuth();
+  const prefs = accountStorage(user?.uid);
   const durationKey = `xfit_durations_${id}`;
   const repsKey = `xfit_reps_${id}`;
   const setsKey = `xfit_sets_${id}`;
@@ -129,10 +131,10 @@ export default function WorkoutDetail() {
     setLoadedFor(workout.id);
     const readMap = (key) => {
       try {
-        const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+        const parsed = JSON.parse(prefs.getItem(key) || 'null');
         return parsed && typeof parsed === 'object' ? parsed : {};
       } catch {
-        localStorage.removeItem(key);
+        prefs.removeItem(key);
         return {};
       }
     };
@@ -141,7 +143,7 @@ export default function WorkoutDetail() {
     setCustomSets(readMap(setsKey));
     setCustomRests(readMap(restsKey));
     try {
-      setPrepMode(normalizePrepMode(localStorage.getItem(modeKey)) || MODE_TIME);
+      setPrepMode(normalizePrepMode(prefs.getItem(modeKey)) || MODE_TIME);
     } catch {
       setPrepMode(MODE_TIME);
     }
@@ -173,11 +175,11 @@ export default function WorkoutDetail() {
 
   const handleSave = () => {
     try {
-      localStorage.setItem(durationKey, JSON.stringify(customDurations));
-      localStorage.setItem(repsKey, JSON.stringify(customReps));
-      localStorage.setItem(setsKey, JSON.stringify(customSets));
-      localStorage.setItem(restsKey, JSON.stringify(customRests));
-      localStorage.setItem(modeKey, prepMode);
+      prefs.setItem(durationKey, JSON.stringify(customDurations));
+      prefs.setItem(repsKey, JSON.stringify(customReps));
+      prefs.setItem(setsKey, JSON.stringify(customSets));
+      prefs.setItem(restsKey, JSON.stringify(customRests));
+      prefs.setItem(modeKey, prepMode);
     } catch {
       // Private mode: the current session still uses these values.
     }
@@ -189,7 +191,7 @@ export default function WorkoutDetail() {
         : (sets * getDuration(ex, i) + Math.max(0, sets - 1) * rest));
     }, 0) || 0;
     try {
-      localStorage.setItem(totalKey, String(Math.max(1, Math.round(totalSecs / 60))));
+      prefs.setItem(totalKey, String(Math.max(1, Math.round(totalSecs / 60))));
     } catch { /* storage may be disabled */ }
     setJustSaved(true);
     setTimeout(() => setJustSaved(false), 2000);
@@ -211,18 +213,18 @@ export default function WorkoutDetail() {
     setCustomRests({});
     setPrepMode(MODE_TIME);
     try {
-      localStorage.removeItem(durationKey);
-      localStorage.removeItem(repsKey);
-      localStorage.removeItem(setsKey);
-      localStorage.removeItem(restsKey);
-      localStorage.removeItem(modeKey);
-      localStorage.removeItem(totalKey);
+      prefs.removeItem(durationKey);
+      prefs.removeItem(repsKey);
+      prefs.removeItem(setsKey);
+      prefs.removeItem(restsKey);
+      prefs.removeItem(modeKey);
+      prefs.removeItem(totalKey);
     } catch { /* storage may be disabled */ }
   };
 
   const customDurationList = workout?.exercises?.map((_, i) => customDurations[i]) ?? null;
   let savedTotalOverride = null;
-  try { savedTotalOverride = localStorage.getItem(totalKey); } catch {}
+  try { savedTotalOverride = prefs.getItem(totalKey); } catch {}
   const repsPlannedSeconds = isRepsMode && workout?.exercises?.length
     ? workout.exercises.reduce((sum, ex, i) => {
         const sets = getSets(ex, i);

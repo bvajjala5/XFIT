@@ -1,3 +1,4 @@
+import { accountStorage } from '@/lib/accountStorage'
 import { useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { db } from '@/lib/firestore';
@@ -70,7 +71,7 @@ export default function WorkoutsAndRun() {
 
   const allWorkouts = [...workouts, ...customWorkouts];
   const isLoading = workoutsLoading || customLoading;
-  const savedTotal = (w) => { try { return localStorage.getItem('xfit_total_duration_' + w.id) } catch { return null } }
+  const savedTotal = (w) => { try { return accountStorage(user?.uid).getItem('xfit_total_duration_' + w.id) } catch { return null } }
   const minutesOf = (w) => Math.max(1, plannedWorkoutMinutes(w, { totalOverride: savedTotal(w) })) || 20;
 
   const MUSCLE_MAP = {

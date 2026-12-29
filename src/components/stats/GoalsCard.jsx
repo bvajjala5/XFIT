@@ -10,7 +10,6 @@ import {
   clampGoalValue,
   hydrateProfileGoals,
   normalizeGoalValue,
-  syncProfileGoalsToLocalStorage,
   withDerivedWeeklyMinutes,
 } from '@/lib/profileGoals';
 
@@ -86,12 +85,6 @@ export default function GoalsCard() {
       return;
     }
 
-    // Sync to localStorage so WaterTracker, MealTracker, HealthHub pick up changes.
-    syncProfileGoalsToLocalStorage(
-      updated,
-      typeof window !== 'undefined' ? window.localStorage : null,
-      typeof window !== 'undefined' ? () => window.dispatchEvent(new Event('storage')) : null,
-    );
   };
 
   const saveGoal = (id, newVal) => applyUpdates({ [id]: newVal });

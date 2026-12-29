@@ -46,20 +46,21 @@ test('sanitizeCorrection keeps useful values and drops unsafe ones', () => {
 test('corrections round-trip through storage and apply to matching food', () => {
   stubStorage();
   const food = { source: 'USDA', id: 'chicken', name: 'Chicken', per100: { calories: 999, protein: 1, carbs: 0, fat: 2 } };
-  saveFoodCorrection(food, { name: 'Chicken breast', calories: 165 });
-  const loaded = loadFoodCorrections();
+  saveFoodCorrection(food, { name: 'Chicken breast', calories: 165 }, 'alice');
+  const loaded = loadFoodCorrections('alice');
   const corrected = applyFoodCorrection(food, loaded);
   assert.equal(corrected.name, 'Chicken breast');
   assert.equal(corrected.per100.calories, 165);
   assert.equal(corrected.corrected, true);
 
-  removeFoodCorrection(food);
+  assert.deepEqual(loadFoodCorrections('bob'), {});
+  removeFoodCorrection(food, 'alice');
   assert.deepEqual(applyFoodCorrection(food), food);
 });
 
 test('corrupt saved corrections fall back to an empty object', () => {
   stubStorage({ xfit_food_corrections_v1: '{broken' });
-  assert.deepEqual(loadFoodCorrections(), {});
+  assert.deepEqual(loadFoodCorrections('alice'), {});
 });
 
 test('a different food is left untouched', () => {

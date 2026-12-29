@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { applyResolvedTheme, getThemeMode, msUntilNextThemeChange, resolveTheme } from '@/lib/theme'
+import { applyResolvedTheme, msUntilNextThemeChange } from '@/lib/theme'
 import { getPublicWallpaper, setPublicWallpaper, subscribePublicWallpaper } from '@/lib/publicWallpaper'
 
 /**
  * Landing and the no-account demo share one preview wallpaper, so picking a
- * theme from the demo's Profile screen recolours both pages. The real saved
- * wallpaper is restored on unmount, keeping the signed-in app and Login
- * unaffected by a demo preview. Auto follows the same clock as the app.
+ * theme from the demo's Profile screen recolours both pages. App handles
+ * the transition back to sign-in or the account's own wallpaper.
  */
 export default function usePreviewWallpaper() {
   const [mode, setMode] = useState(getPublicWallpaper)
@@ -36,9 +35,6 @@ export default function usePreviewWallpaper() {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [mode])
-
-  // A public page leaving puts the saved app wallpaper back in charge.
-  useEffect(() => () => applyResolvedTheme(resolveTheme(getThemeMode())), [])
 
   const select = useCallback((next) => setPublicWallpaper(next), [])
 

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { accountStorage } from './accountStorage.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -32,25 +35,25 @@ function withStorage(run) {
 
 test('legacy theme values migrate but auto is kept as a real mode', () => {
   withStorage((store) => {
-    store.set(THEME_KEY, 'midnight')
-    assert.equal(getThemeMode(), 'cosmic')
-    assert.equal(store.get(THEME_KEY), 'cosmic')
+    store.set(accountStorage('alice').key(THEME_KEY), 'midnight')
+    assert.equal(getThemeMode('alice'), 'cosmic')
+    assert.equal(store.get(accountStorage('alice').key(THEME_KEY)), 'cosmic')
 
-    store.set(THEME_KEY, 'sunrise')
-    assert.equal(getThemeMode(), 'alabaster')
-    assert.equal(store.get(THEME_KEY), 'alabaster')
+    store.set(accountStorage('alice').key(THEME_KEY), 'sunrise')
+    assert.equal(getThemeMode('alice'), 'alabaster')
+    assert.equal(store.get(accountStorage('alice').key(THEME_KEY)), 'alabaster')
 
-    store.set(THEME_KEY, 'auto')
-    assert.equal(getThemeMode(), 'auto')
-    assert.equal(store.get(THEME_KEY), 'auto')
+    store.set(accountStorage('alice').key(THEME_KEY), 'auto')
+    assert.equal(getThemeMode('alice'), 'auto')
+    assert.equal(store.get(accountStorage('alice').key(THEME_KEY)), 'auto')
 
-    store.set(THEME_KEY, 'gradient')
-    assert.equal(getThemeMode(), 'cosmic')
-    assert.equal(store.get(THEME_KEY), 'cosmic')
+    store.set(accountStorage('alice').key(THEME_KEY), 'gradient')
+    assert.equal(getThemeMode('alice'), 'cosmic')
+    assert.equal(store.get(accountStorage('alice').key(THEME_KEY)), 'cosmic')
 
-    store.set(THEME_KEY, 'unknown')
-    assert.equal(getThemeMode(), DEFAULT_WALLPAPER)
-    assert.equal(store.get(THEME_KEY), DEFAULT_WALLPAPER)
+    store.set(accountStorage('alice').key(THEME_KEY), 'unknown')
+    assert.equal(getThemeMode('alice'), DEFAULT_WALLPAPER)
+    assert.equal(store.get(accountStorage('alice').key(THEME_KEY)), DEFAULT_WALLPAPER)
   })
 
   assert.equal(migrateThemeMode('midnight'), 'cosmic')
@@ -93,14 +96,36 @@ test('resolveTheme is an identity for static wallpapers', () => {
   assert.equal(resolveTheme(undefined, new Date(2026, 0, 1, 22, 0)), 'cosmic')
 })
 
+test('the boot shell cannot read saved account preferences before authentication', () => {
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+  const script = read('../../index.html').match(/<script>([\s\S]*?)<\/script>/)[1]
+  assert.doesNotMatch(script, /localStorage|xfit-theme|xfit-accent/)
+  assert.match(script, /'data-accent', 'neutral'/)
+  const hash = createHash('sha256').update(script).digest('base64')
+  assert.ok(read('../../public/_headers').includes(`'sha256-${hash}'`))
+})
+
+test('wallpaper and automatic mode are independent across accounts', () => {
+  withStorage(store => {
+    store.set(THEME_KEY, 'cosmic')
+    assert.equal(getThemeMode('alice'), 'auto')
+    setThemeMode('cosmic', 'alice')
+    assert.equal(getThemeMode('bob'), 'auto')
+    setThemeMode('alabaster', 'bob')
+    assert.equal(getThemeMode('alice'), 'cosmic')
+    assert.equal(getThemeMode('bob'), 'alabaster')
+    assert.equal(getThemeMode(null), 'auto')
+  })
+})
+
 test('setThemeMode persists the chosen mode, including auto', () => {
   withStorage((store) => {
-    assert.equal(setThemeMode('alabaster'), 'alabaster')
-    assert.equal(store.get(THEME_KEY), 'alabaster')
-    assert.equal(setThemeMode('midnight'), 'cosmic')
-    assert.equal(store.get(THEME_KEY), 'cosmic')
-    assert.equal(setThemeMode('auto', new Date(2026, 0, 1, 22, 0)), 'cosmic')
-    assert.equal(store.get(THEME_KEY), 'auto')
+    assert.equal(setThemeMode('alabaster', 'alice'), 'alabaster')
+    assert.equal(store.get(accountStorage('alice').key(THEME_KEY)), 'alabaster')
+    assert.equal(setThemeMode('midnight', 'alice'), 'cosmic')
+    assert.equal(store.get(accountStorage('alice').key(THEME_KEY)), 'cosmic')
+    assert.equal(setThemeMode('auto', 'alice', new Date(2026, 0, 1, 22, 0)), 'cosmic')
+    assert.equal(store.get(accountStorage('alice').key(THEME_KEY)), 'auto')
     assert.equal(store.has('xfit-gradient-colors'), false)
   })
 })

@@ -1,3 +1,4 @@
+import { accountStorage } from '@/lib/accountStorage'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { db } from '@/lib/firestore';
@@ -252,6 +253,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
+  const prefs = useMemo(() => accountStorage(user?.uid), [user?.uid]);
   const storageKey = workoutSessionKey(user?.uid, workoutId, isCustom);
   const queryClient = useQueryClient();
   const customDurationsParam = searchParams.get('durations');
@@ -265,11 +267,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     // Detail saves slider values locally. Home/plan starts now open the detail
     // page first, but older links still honor those saved values.
     try {
-      return normalizeDurationOverrides(JSON.parse(localStorage.getItem(`xfit_durations_${workoutId}`) || 'null'))
+      return normalizeDurationOverrides(JSON.parse(prefs.getItem(`xfit_durations_${workoutId}`) || 'null'))
     } catch {
       return null
     }
-  }, [customDurationsParam, workoutId]);
+  }, [customDurationsParam, workoutId, prefs]);
 
   // Reps/time prep comes from the pre-workout page. A URL value wins; otherwise
   // use the last saved choice so old deep links still behave consistently.
@@ -278,26 +280,26 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const prepMode = useMemo(() => {
     const fromUrl = normalizePrepMode(prepModeParam);
     if (fromUrl) return fromUrl;
-    try { return normalizePrepMode(localStorage.getItem(`xfit_prep_mode_${workoutId}`)); }
+    try { return normalizePrepMode(prefs.getItem(`xfit_prep_mode_${workoutId}`)); }
     catch { return null; }
-  }, [prepModeParam, workoutId]);
+  }, [prepModeParam, workoutId, prefs]);
   const customReps = useMemo(() => {
     if (prepRepsParam) return parsePrepJson(decodeURIComponent(prepRepsParam));
-    try { return parsePrepJson(localStorage.getItem(`xfit_reps_${workoutId}`)); }
+    try { return parsePrepJson(prefs.getItem(`xfit_reps_${workoutId}`)); }
     catch { return null; }
-  }, [prepRepsParam, workoutId]);
+  }, [prepRepsParam, workoutId, prefs]);
   const customSets = useMemo(() => {
     const param = searchParams.get('sets');
     if (param) return parsePrepJson(decodeURIComponent(param));
-    try { return parsePrepJson(localStorage.getItem(`xfit_sets_${workoutId}`)); }
+    try { return parsePrepJson(prefs.getItem(`xfit_sets_${workoutId}`)); }
     catch { return null; }
-  }, [searchParams, workoutId]);
+  }, [searchParams, workoutId, prefs]);
   const customRests = useMemo(() => {
     const param = searchParams.get('rests');
     if (param) return parsePrepJson(decodeURIComponent(param));
-    try { return parsePrepJson(localStorage.getItem(`xfit_rests_${workoutId}`)); }
+    try { return parsePrepJson(prefs.getItem(`xfit_rests_${workoutId}`)); }
     catch { return null; }
-  }, [searchParams, workoutId]);
+  }, [searchParams, workoutId, prefs]);
 
   // Hybrid tracking state. `session` holds one record per completed set; the
   // remaining values describe the set currently on screen.
@@ -323,11 +325,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   // The animated exercise demo is opt-out: hiding it gives a quieter screen
   // and skips loading the demo clip entirely. Remember the choice.
   const [showMedia, setShowMedia] = useState(() => {
-    try { return localStorage.getItem('xfit_show_exercise_media') !== 'false'; }
+    try { return prefs.getItem('xfit_show_exercise_media') !== 'false'; }
     catch { return true; }
   });
   const toggleMedia = () => setShowMedia((visible) => {
-    try { localStorage.setItem('xfit_show_exercise_media', String(!visible)); }
+    try { prefs.setItem('xfit_show_exercise_media', String(!visible)); }
     catch { /* private mode: the choice just won't persist */ }
     return !visible;
   });
@@ -338,7 +340,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const formWasPausedRef = useRef(false);
   const [totalTime, setTotalTime] = useState(0);
   const [motivation, setMotivation] = useState('');
-  const [voiceEnabled, setVoiceEnabled] = useState(() => localStorage.getItem('xfit_voice_enabled') !== 'false');
+  const [voiceEnabled, setVoiceEnabled] = useState(() => prefs.getItem('xfit_voice_enabled') !== 'false');
   const announcedRef = useRef({ exIndex:-1, countdown:false });
 
   const [showLogModal, setShowLogModal] = useState(false);
@@ -399,11 +401,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const toggleVoice = () => {
     const next = !voiceEnabled;
     setVoiceEnabled(next);
-    localStorage.setItem('xfit_voice_enabled', String(next));
+    prefs.setItem('xfit_voice_enabled', String(next));
   };
 
   const { data: workout, isLoading, error } = useQuery({
-    queryKey: ['workout-player', workoutId, isCustom],
+    queryKey: ['workout-player', workoutId, isCustom, user?.uid],
     queryFn: async () => {
       try {
         if (isCustom && user) {

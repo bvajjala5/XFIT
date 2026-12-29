@@ -1,6 +1,5 @@
 import { createContext, useState, useContext, useEffect, useRef, useCallback } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { clearAppCaches } from './cache';
 import { queryClientInstance } from './query-client';
 import {
   clearPendingVerification,
@@ -81,6 +80,14 @@ function isSignInCancellation(err) {
     || /cancel(?:l)?ed/i.test(err?.message || '');
 }
 
+function cachedProfile(uid) {
+  try {
+    const cached = JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`));
+    if (!cached || (cached.id && cached.id !== uid)) return null;
+    return { ...cached, id: uid };
+  } catch { return null; }
+}
+
 // Offline fallback for a remembered session. Carry the pending-verification
 // flag so an unverified email account stays on the verification screen even
 // when Firebase cannot answer within the safety timeout.
@@ -129,18 +136,14 @@ export const AuthProvider = ({ children }) => {
           data.full_name = firebaseUser.displayName;
         }
         if (authApiReady?.auth.currentUser?.uid !== uid) return;
-        setUserData({ id: uid, ...data });
-        try { localStorage.setItem(`xfit_ud_cache_${uid}`, JSON.stringify({ id: uid, ...data })); } catch {}
+        setUserData({ ...data, id: uid });
       }
       return snap.data();
     } catch (err) {
       console.error('fetchUserData error:', err);
-      // Offline fallback: use last cached profile so the app can open.
-      try {
-        const cached = JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`) || 'null');
-        if (cached && !cached.id) cached.id = uid;
-        if (cached && authApiReady?.auth.currentUser?.uid === uid) setUserData((prev) => prev || cached);
-      } catch {}
+      if (authApiReady?.auth.currentUser?.uid === uid) {
+        setUserData(prev => prev?.id === uid ? prev : cachedProfile(uid));
+      }
     }
   }, []);
 
@@ -185,21 +188,22 @@ export const AuthProvider = ({ children }) => {
     if (startedRef.current) return;
     startedRef.current = true;
     setLoading(true);
-    // Never trap the user on a loading screen (offline / flaky network).
-    const safety = setTimeout(() => {
+    // A browser session hint alone cannot identify the person at the keyboard.
+    // Firebase restores its persisted user offline too. Only use a web profile
+    // once the SDK has supplied an owner, even on timeout or initialization error.
+    const finishRestore = () => {
       if (cancelledRef.current) return;
-      // If we know this device had a signed-in session, open the app with a
-      // minimal offline user; Firebase may still resolve later.
-      const uid = getSessionUid();
+      const current = authApiReady?.auth.currentUser;
+      const uid = current?.uid || (isNativeApp() ? getSessionUid() : null);
       if (uid) {
-        setUser((prev) => prev || offlineSessionUser(uid));
-        setUserData((prev) => {
-          if (prev) return prev;
-          try { return JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`) || 'null'); } catch { return prev; }
-        });
+        setUser(prev => prev || current || offlineSessionUser(uid));
+        if (!hasPendingVerification() && !needsEmailVerification(current)) {
+          setUserData(prev => prev || cachedProfile(uid));
+        }
       }
       setLoading(false);
-    }, 8000);
+    };
+    const safety = setTimeout(finishRestore, 8000);
     getAuthApi()
       .then(({ auth, onAuthStateChanged }) => {
         if (cancelledRef.current || unsubRef.current) return;
@@ -242,15 +246,7 @@ export const AuthProvider = ({ children }) => {
       .catch((err) => {
         console.error('auth init error:', err);
         clearTimeout(safety);
-        const uid = getSessionUid();
-        if (uid && !cancelledRef.current) {
-          setUser((prev) => prev || offlineSessionUser(uid));
-          setUserData((prev) => {
-            if (prev) return prev;
-            try { return JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`) || 'null'); } catch { return prev; }
-          });
-        }
-        setLoading(false);
+        finishRestore();
       });
   }, [ensureUserDocument, fetchUserData]);
 
@@ -420,10 +416,9 @@ export const AuthProvider = ({ children }) => {
       }
     }
     const { auth, signOut } = await getAuthApi();
-    await clearAppCaches();
     queryClientInstance.clear();
     await signOut(auth);
-    clearSessionHint();
+    if (!auth.currentUser) clearSessionHint();
   };
 
   const updateUserData = async (updates) => {
@@ -431,7 +426,9 @@ export const AuthProvider = ({ children }) => {
     const { db, doc, setDoc } = await getFirestoreApi();
     const ref = doc(db, 'users', user.uid);
     await setDoc(ref, updates, { merge: true });
-    if (authApiReady?.auth.currentUser?.uid === user.uid) setUserData(prev => ({ ...prev, ...updates }));
+    if (authApiReady?.auth.currentUser?.uid === user.uid) {
+      setUserData(prev => ({ ...(prev?.id === user.uid ? prev : {}), ...updates, id: user.uid }));
+    }
   };
 
   const refreshUserData = async () => {
@@ -439,10 +436,17 @@ export const AuthProvider = ({ children }) => {
     await fetchUserData(user.uid);
   };
 
+  // A cached profile or a delayed response must never cross an auth boundary.
+  const profile = user?.uid && userData?.id === user.uid ? userData : null;
+  useEffect(() => {
+    if (!profile) return;
+    try { localStorage.setItem(`xfit_ud_cache_${profile.id}`, JSON.stringify(profile)); } catch {}
+  }, [profile]);
+
   return (
-    <AuthContext.Provider value={{ user, userData, loading, authError, clearAuthError, ensureAuth, signInWithGoogle, signInWithEmail, signUpWithEmail, sendVerificationEmail, refreshEmailVerification, sendPasswordReset, logout, updateUserData, refreshUserData,
+    <AuthContext.Provider value={{ user, userData: profile, loading, authError, clearAuthError, ensureAuth, signInWithGoogle, signInWithEmail, signUpWithEmail, sendVerificationEmail, refreshEmailVerification, sendPasswordReset, logout, updateUserData, refreshUserData,
       // Aliases used by pages
-      userDoc: userData, updateUserDoc: updateUserData, refreshUserDoc: refreshUserData,
+      userDoc: profile, updateUserDoc: updateUserData, refreshUserDoc: refreshUserData,
     }}>
       {children}
     </AuthContext.Provider>

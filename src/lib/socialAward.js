@@ -1,3 +1,4 @@
+import { accountStorage } from './accountStorage.js'
 import { auth } from './firebase';
 
 // Client for the Worker social endpoints (Option B runtime, see
@@ -39,64 +40,53 @@ export async function postSocial(path, data = {}) {
   }
 }
 
-function storage() {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
-  } catch {
-    return null;
-  }
-}
-
 function pendingId(payload) {
   return payload?.kind === 'health' ? `health:${payload.date}` : `workout:${payload.logId}`;
 }
 
-function readPending() {
-  const store = storage();
-  if (!store) return [];
+function readPending(uid) {
   try {
-    const parsed = JSON.parse(store.getItem(PENDING_KEY) || '[]');
+    const parsed = JSON.parse(accountStorage(uid).getItem(PENDING_KEY) || '[]');
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-function writePending(items) {
-  const store = storage();
-  if (!store) return;
-  try {
-    if (items.length) store.setItem(PENDING_KEY, JSON.stringify(items));
-    else store.removeItem(PENDING_KEY);
-  } catch { /* quota/private mode: best effort */ }
+function writePending(uid, items) {
+  const store = accountStorage(uid);
+  if (items.length) store.setItem(PENDING_KEY, JSON.stringify(items));
+  else store.removeItem(PENDING_KEY);
 }
 
-function enqueue(payload) {
+function enqueue(uid, payload) {
   const id = pendingId(payload);
   if (!id || id.endsWith('undefined') || id.endsWith('null')) return;
-  const items = readPending().filter((item) => pendingId(item) !== id);
+  const items = readPending(uid).filter((item) => pendingId(item) !== id);
   items.push(payload);
-  writePending(items.slice(-MAX_PENDING));
+  writePending(uid, items.slice(-MAX_PENDING));
 }
 
-function drop(id) {
-  writePending(readPending().filter((item) => pendingId(item) !== id));
+function drop(uid, id) {
+  writePending(uid, readPending(uid).filter((item) => pendingId(item) !== id));
 }
 
-let flushing = null;
+const flushing = new Map();
 
 /** Retry queued awards. Safe to call often; concurrent calls share one drain. */
 export function flushPendingAwards() {
-  if (flushing) return flushing;
-  flushing = (async () => {
-    const items = readPending();
+  const uid = auth.currentUser?.uid;
+  if (!uid) return Promise.resolve({ ok: false, reason: 'signed-out' });
+  if (flushing.has(uid)) return flushing.get(uid);
+  const task = (async () => {
+    const items = readPending(uid);
     if (!items.length) return { ok: true, pending: 0 };
     let last = { ok: true };
     for (const item of items) {
-      const uid = auth.currentUser?.uid;
+      if (auth.currentUser?.uid !== uid) break;
       const result = await postSocial('award-after-write', item);
       if (result.ok) {
-        drop(pendingId(item));
+        drop(uid, pendingId(item));
         if (uid && auth.currentUser?.uid === uid && result.awarded > 0 && typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('xfit-xp-earned', {
             detail: { uid, logId: item.logId, xp: result.awarded },
@@ -110,19 +100,21 @@ export function flushPendingAwards() {
         last = result;
         break;
       }
-      drop(pendingId(item));
+      drop(uid, pendingId(item));
       last = result;
     }
-    return { ...last, pending: readPending().length };
+    return { ...last, pending: readPending(uid).length };
   })().finally(() => {
-    flushing = null;
+    flushing.delete(uid);
   });
-  return flushing;
+  flushing.set(uid, task);
+  return task;
 }
 
-export function awardAfterWrite(payload) {
+export function awardAfterWrite(payload, uid) {
   // Never throws and never blocks the caller (write paths).
-  enqueue(payload);
+  enqueue(uid, payload);
+  if (!uid || auth.currentUser?.uid !== uid) return Promise.resolve({ ok: false, reason: 'account-changed' });
   return flushPendingAwards().catch(() => ({ ok: false, reason: 'network' }));
 }
 

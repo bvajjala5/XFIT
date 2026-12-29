@@ -1,3 +1,5 @@
+import { useAuth } from '@/lib/AuthContext'
+import { accountStorage } from '@/lib/accountStorage'
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Clock, Flame, MoreVertical, Share2, Trash2 } from 'lucide-react';
@@ -9,9 +11,10 @@ import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 const label = (t = '') => t.replace(/_/g, ' ');
 
 export default function WorkoutCard({ workout, isCustom = false, note = '', onDelete, onShare, sharing = false }) {
+  const { user } = useAuth();
   const [showMenu, setShowMenu] = useState(false);
   let savedTotal = null;
-  try { savedTotal = localStorage.getItem('xfit_total_duration_' + workout.id); } catch {}
+  try { savedTotal = accountStorage(user?.uid).getItem('xfit_total_duration_' + workout.id); } catch {}
   const plannedSeconds = plannedWorkoutSeconds(workout, { totalOverride: savedTotal });
   const minutes = Math.max(1, Math.round(plannedSeconds / 60)) || '—';
   const calories = estimateWorkoutCalories(workout, plannedSeconds) || '—';

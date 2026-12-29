@@ -1,3 +1,4 @@
+import { accountStorage } from '@/lib/accountStorage'
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/AuthContext'
 import useDailyProgress from '@/hooks/useDailyProgress'
@@ -5,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { collection, getDocs } from 'firebase/firestore/lite'
 import { db } from '@/lib/firestore'
 import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/lib/utils'
-import { getHomeWeeklyTargets, hydrateProfileGoals, syncProfileGoalsToLocalStorage } from '@/lib/profileGoals'
+import { getHomeWeeklyTargets } from '@/lib/profileGoals'
 import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
 import { Sparkles, ChevronRight, Play, Trophy, Check, Zap, Share2, CalendarDays, AlertTriangle } from 'lucide-react'
@@ -190,8 +191,8 @@ export default function Home() {
       notificationPermission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
       notificationDismissed: notificationPaused(uid),
       healthPromptSeen: Boolean(userDoc?.health_prompt_seen),
-      healthPromptDismissed: readFlag(HEALTH_PROMPT_DISMISSED_KEY) === '1',
-      healthSources: readHealthSources(),
+      healthPromptDismissed: accountStorage(uid).getItem(HEALTH_PROMPT_DISMISSED_KEY) === '1',
+      healthSources: userDoc?.health_sources ?? readHealthSources(accountStorage(uid)),
       healthConnected: hasHealthConnection(userDoc),
     })
     if (next === 'notifications') {
@@ -201,7 +202,7 @@ export default function Home() {
     if (next === 'health') {
       clearPendingPrompt(uid, 'health')
       if (!isHealthSyncSupported()) return
-      try { localStorage.setItem(HEALTH_PROMPT_DISMISSED_KEY, '1') } catch { /* private mode */ }
+      accountStorage(uid).setItem(HEALTH_PROMPT_DISMISSED_KEY, '1')
       updateUserData({ health_prompt_seen: true }).catch(() => {})
       toast('Connect your health app', {
         description: 'Connect Apple Health or Health Connect in the mobile app to earn step-based XP.',
@@ -265,13 +266,6 @@ export default function Home() {
   useEffect(() => {
     seedWorkouts(user?.uid)
   }, [user?.uid])
-
-  // Repair stale device-local goal keys (older builds could write huge calorie
-  // goals) from the user's saved goals, without firing a storage event.
-  useEffect(() => {
-    if (!userDoc?.goals || typeof window === 'undefined') return
-    syncProfileGoalsToLocalStorage(hydrateProfileGoals(userDoc.goals), window.localStorage)
-  }, [userDoc?.goals])
 
   const { data: workouts = [] } = useQuery({
     queryKey: ['workouts'],
@@ -379,15 +373,12 @@ export default function Home() {
   const quote = getDailyQuote()
   // Workouts and minutes are saved as weekly goals; only daily active calories
   // are multiplied by 7. All three follow whatever the user saved in My Goals.
-  const weeklyTargets = getHomeWeeklyTargets(
-    userDoc?.goals,
-    typeof window !== 'undefined' ? window.localStorage : null,
-  )
+  const weeklyTargets = getHomeWeeklyTargets(userDoc?.goals)
   const goalWorkouts = weeklyTargets.workouts
   const goalMinutes = weeklyTargets.minutes
   const cardCls = 'glass rounded-3xl'
   const fmt = (n) => n.toLocaleString()
-  const savedTotal = (w) => { try { return localStorage.getItem('xfit_total_duration_' + w.id) } catch { return null } }
+  const savedTotal = (w) => { try { return accountStorage(user?.uid).getItem('xfit_total_duration_' + w.id) } catch { return null } }
   const durationOf = (w) => Math.max(1, plannedWorkoutMinutes(w, { totalOverride: savedTotal(w) })) || '—'
 
   const scheduled = todaySchedule && !todaySchedule.is_rest_day ? todaySchedule : null
@@ -511,20 +502,22 @@ export default function Home() {
             {[
               ['Workouts', weekWorkouts, goalWorkouts],
               ['Minutes', weekMinutes, goalMinutes],
-              // Calories burned is a running total, not a target. Showing it
-              // "of 3,500" read like the food calorie goal and kept looking
-              // wrong, so this tile stays a plain weekly stat.
-              ['Cal burned', weekCalories, null],
+              ['Cal burned', weekCalories, weeklyTargets.calories],
             ].map(([label, val, goal], i) => (
               <div key={label} className={i === 0 ? 'pr-2 sm:pr-4' : i === 1 ? 'px-2 sm:px-4' : 'pl-2 sm:pl-4'}>
                 <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{logsReady && !logsError ? fmt(val) : "–"}</p>
                 <p className="whitespace-nowrap text-[13px] sm:text-sm text-muted-foreground mt-2">{label}</p>
-                <div className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden" style={{ visibility: goal ? 'visible' : 'hidden' }}>
-                  {goal ? (
-                    <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.min(100, (val / goal) * 100)}%` }} />
-                  ) : null}
+                <div
+                  className="h-1.5 rounded-full bg-secondary mt-3 overflow-hidden"
+                  role="progressbar"
+                  aria-label={`Weekly ${label.toLowerCase()}`}
+                  aria-valuenow={logsReady && !logsError ? Math.min(val, goal) : undefined}
+                  aria-valuemax={goal}
+                  aria-valuetext={logsReady && !logsError ? `${fmt(val)} of ${fmt(goal)}` : undefined}
+                >
+                  <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${logsReady && !logsError ? Math.min(100, (val / goal) * 100) : 0}%` }} />
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">{goal ? `of ${fmt(goal)}` : 'this week'}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{`of ${fmt(goal)}`}</p>
               </div>
             ))}
           </div>

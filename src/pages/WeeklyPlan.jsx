@@ -1,3 +1,4 @@
+import { accountStorage } from '@/lib/accountStorage'
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -21,9 +22,9 @@ import useFocusTrap from '@/hooks/useFocusTrap'
 const card = 'glass rounded-3xl'
 const EMPTY_PROFILE = {}
 const presetWeek = (p) => p.week.map((k) => (k ? TEMPLATES[k].label : 'Rest')).join(' · ')
-const workoutMinutes = (w = {}) => {
+const workoutMinutes = (w, uid) => {
   let saved = null
-  try { saved = localStorage.getItem(`xfit_total_duration_${w.id}`) } catch {}
+  try { saved = accountStorage(uid).getItem(`xfit_total_duration_${w.id}`) } catch {}
   return Math.max(1, plannedWorkoutMinutes(w, { totalOverride: saved })) || '—'
 }
 
@@ -40,6 +41,7 @@ function PickerHead({ children }) {
 }
 
 function PickerSheet({ day, custom, library, templates, profile, onPick, onClose }) {
+  const uid = useAuth().user?.uid
   const contentRef = useRef(null);
   useEffect(() => {
     const onKey = event => {
@@ -78,9 +80,9 @@ function PickerSheet({ day, custom, library, templates, profile, onPick, onClose
           <Item key={key} title={t.title} sub={`${t.description} · ${t.equipment}`} onClick={() => onPick({ type: 'template', key })} />
         ))}
         {mine.length > 0 && <Head>My workouts</Head>}
-        {mine.map((w) => <Item key={w.id} title={w.name || w.title} sub={`${workoutMinutes(w)} min${gearNote(w)}`} onClick={() => onPick({ type: 'custom', w })} />)}
+        {mine.map((w) => <Item key={w.id} title={w.name || w.title} sub={`${workoutMinutes(w, uid)} min${gearNote(w)}`} onClick={() => onPick({ type: 'custom', w })} />)}
         {orderedLibrary.length > 0 && <Head>Library</Head>}
-        {orderedLibrary.map((w) => <Item key={w.id} title={w.title} sub={`${workoutMinutes(w)} min · ${w.type}${gearNote(w)}`} onClick={() => onPick({ type: 'library', w })} />)}
+        {orderedLibrary.map((w) => <Item key={w.id} title={w.title} sub={`${workoutMinutes(w, uid)} min · ${w.type}${gearNote(w)}`} onClick={() => onPick({ type: 'library', w })} />)}
       </motion.div>
     </motion.div>,
     document.body
@@ -173,10 +175,10 @@ export default function WeeklyPlan() {
       }
       if (choice.type === 'custom') {
         const w = choice.w
-        return saveDay(uid, workoutEntry(dayKey, w.name || w.title, { id: w.id, title: w.name || w.title, minutes: workoutMinutes(w), difficulty: w.difficulty, custom: true }))
+        return saveDay(uid, workoutEntry(dayKey, w.name || w.title, { id: w.id, title: w.name || w.title, minutes: workoutMinutes(w, uid), difficulty: w.difficulty, custom: true }))
       }
       const w = choice.w
-      return saveDay(uid, workoutEntry(dayKey, w.title, { id: w.id, title: w.title, minutes: workoutMinutes(w), difficulty: w.difficulty, custom: false }))
+      return saveDay(uid, workoutEntry(dayKey, w.title, { id: w.id, title: w.title, minutes: workoutMinutes(w, uid), difficulty: w.difficulty, custom: false }))
     }, 'Day updated')
   }
 

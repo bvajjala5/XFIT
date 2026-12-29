@@ -59,7 +59,6 @@ const GOAL_LIMITS = {
   weekly_distance: [0.1, 1000],
   active_calories: [50, 2000],
 };
-const WEEKLY_CALORIE_LIMIT = 14000;
 
 export function clampGoalValue(id, value) {
   const number = Number(typeof value === 'string' ? value.trim() : value);
@@ -146,72 +145,6 @@ export function normalizeGoalValue(id, value) {
   return clampGoalValue(id, value);
 }
 
-// Mirror the editable goals into the device-local keys used by Home, water,
-// steps, nutrition and sleep trackers. Firestore remains the source of truth.
-export function syncProfileGoalsToLocalStorage(goals, storage, dispatchEvent) {
-  if (!storage || typeof storage.setItem !== 'function') return;
-  const set = (key, value) => {
-    try { storage.setItem(key, String(value)); } catch { /* private mode */ }
-  };
-  const current = (id) => {
-    const entry = goals?.[id];
-    const raw = entry && typeof entry === 'object' ? entry.current : entry;
-    const number = Number(typeof raw === 'string' ? raw.trim() : raw);
-    return Number.isFinite(number) ? clampGoalValue(id, number) : null;
-  };
-
-  const water = current('daily_water');
-  if (water !== null) set('xfit_water_goal', water);
-  const steps = current('daily_steps');
-  if (steps !== null) set('xfit_steps_goal', steps);
-  const workouts = current('workouts_per_week');
-  if (workouts !== null) set('xfit_goals_workouts_per_week', workouts);
-  const activeCalories = current('active_calories');
-  if (activeCalories !== null) {
-    set('xfit_goals_weekly_calories', Math.min(WEEKLY_CALORIE_LIMIT, activeCalories * 7));
-    set('xfit_calories_goal', activeCalories);
-  }
-  const weeklyMinutes = current('weekly_minutes');
-  if (weeklyMinutes !== null) set('xfit_goals_weekly_minutes', weeklyMinutes);
-  const minutesPerSession = current('mins_per_session');
-  if (minutesPerSession !== null) set('xfit_goals_mins_per_session', minutesPerSession);
-  const sleepHours = current('sleep_hours');
-  if (sleepHours !== null) set('xfit_sleep_goal', sleepHours);
-
-  const nutritionMap = { daily_calories: 'calories', daily_protein: 'protein' };
-  const nutritionGoals = { calories: 2000, protein: 150, carbs: 250, fat: 65 };
-  let hasNutritionChange = false;
-  Object.entries(nutritionMap).forEach(([id, key]) => {
-    const value = current(id);
-    if (value !== null) {
-      nutritionGoals[key] = value;
-      hasNutritionChange = true;
-    }
-  });
-  if (hasNutritionChange) {
-    try {
-      const stored = storage.getItem('xfit_nutrition_goals');
-      const parsed = stored ? JSON.parse(stored) : {};
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        Object.assign(nutritionGoals, parsed, Object.fromEntries(
-          Object.entries(nutritionMap)
-            .map(([id, key]) => [key, current(id)])
-            .filter(([, value]) => value !== null),
-        ));
-      }
-    } catch {
-      // A corrupt stored value should not block the new goals.
-    }
-    set('xfit_nutrition_goals', JSON.stringify(nutritionGoals));
-  }
-
-  if (typeof dispatchEvent === 'function') dispatchEvent(new Event('storage'));
-}
-
-/**
- * Goals for the Home summary. Firestore goals win; device-local values are a
- * fallback for signed-out/older accounts and are always clamped before use.
- */
 /** Keep total weekly minutes consistent with workouts per week and session length. */
 export function withDerivedWeeklyMinutes(goals) {
   const workouts = Number(goalCurrent(goals, 'workouts_per_week', NaN));
@@ -223,48 +156,37 @@ export function withDerivedWeeklyMinutes(goals) {
   };
 }
 
-export function getHomeGoals(savedGoals, storage) {
+// Use the active profile (including its UID-keyed offline cache) as the
+// single source of truth. The old device-wide goal mirror has no owner.
+export function getHomeGoals(savedGoals) {
   const goals = hydrateProfileGoals(savedGoals);
-  const read = (id, key, fallback) => {
-    const fromGoals = Number(goalCurrent(goals, id, NaN));
-    if (Number.isFinite(fromGoals)) return clampGoalValue(id, fromGoals);
-    const stored = storage?.getItem?.(key);
-    const fromStorage = Number(stored);
-    return Number.isFinite(fromStorage) ? clampGoalValue(id, fromStorage) : fallback;
+  return {
+    workouts: goals.workouts_per_week.current,
+    minutes: goals.weekly_minutes.current,
+    activeCalories: goals.active_calories.current,
   };
-
-  const workouts = read('workouts_per_week', 'xfit_goals_workouts_per_week', 3);
-  const minutes = read('weekly_minutes', 'xfit_goals_weekly_minutes', 150);
-  const activeCalories = read('active_calories', 'xfit_calories_goal', 500);
-  return { workouts, minutes, activeCalories };
 }
 
-/**
- * Targets for Home's "This week" card. Workouts and minutes are already saved
- * as weekly goals; only active calories is a daily goal, so it gets ×7.
- */
-export function getHomeWeeklyTargets(savedGoals, storage) {
-  const { workouts, minutes, activeCalories } = getHomeGoals(savedGoals, storage);
-  let weeklyMinutes = minutes;
+export function getHomeWeeklyTargets(savedGoals) {
+  const { workouts, minutes, activeCalories } = getHomeGoals(savedGoals);
+  // Older profiles may only contain the session count and length.
+  const savedMinutes = Number(goalCurrent(savedGoals, 'weekly_minutes', NaN));
+  const session = Number(goalCurrent(savedGoals, 'mins_per_session', NaN));
+  const count = Number(goalCurrent(savedGoals, 'workouts_per_week', NaN));
+  const derive = !Number.isFinite(savedMinutes) && Number.isFinite(count * session) && count > 0 && session > 0;
+  return {
+    workouts,
+    minutes: derive ? clampGoalValue('weekly_minutes', count * session) : minutes,
+    calories: activeCalories * 7,
+  };
+}
 
-  // Older accounts may have workouts/session length but no saved weekly total.
-  // Derive it from those goals instead of showing the untouched default.
-  const savedNumber = (value) => (
-    value === null || value === undefined || value === '' ? NaN : Number(value)
-  );
-  const hasSavedMinutes = Number.isFinite(savedNumber(goalCurrent(savedGoals, 'weekly_minutes', null)))
-    || Number.isFinite(savedNumber(storage?.getItem?.('xfit_goals_weekly_minutes')));
-  if (!hasSavedMinutes) {
-    const sessions = savedNumber(goalCurrent(savedGoals, 'workouts_per_week', null));
-    const perSession = savedNumber(goalCurrent(savedGoals, 'mins_per_session', null));
-    const storedSessions = savedNumber(storage?.getItem?.('xfit_goals_workouts_per_week'));
-    const storedPerSession = savedNumber(storage?.getItem?.('xfit_goals_mins_per_session'));
-    const sourceSessions = Number.isFinite(sessions) ? sessions : storedSessions;
-    const sourcePerSession = Number.isFinite(perSession) ? perSession : storedPerSession;
-    if (sourceSessions > 0 && sourcePerSession > 0) {
-      weeklyMinutes = clampGoalValue('weekly_minutes', sourceSessions * sourcePerSession);
-    }
-  }
-
-  return { workouts, minutes: weeklyMinutes, calories: activeCalories * 7 };
+export function nutritionTargets(savedGoals) {
+  const goals = hydrateProfileGoals(savedGoals);
+  return {
+    calories: goals.daily_calories.current,
+    protein: goals.daily_protein.current,
+    carbs: 250,
+    fat: 65,
+  };
 }

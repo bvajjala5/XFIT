@@ -1,3 +1,4 @@
+import { accountStorage } from '@/lib/accountStorage'
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { auth, googleProvider } from '@/lib/firebase';
@@ -8,8 +9,8 @@ import { useAuth } from '@/lib/AuthContext';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { clearAppCaches, clearUserLocalData } from '@/lib/cache';
 import { queryClientInstance } from '@/lib/query-client';
-import { getThemeMode, setThemeMode } from '@/lib/theme';
-import { customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
+import { getThemeMode, setThemeMode, THEME_KEY } from '@/lib/theme';
+import { ACCENT_KEY, customColor, getAccent, isCustomAccent, setAccent, setCustomColor } from '@/lib/accent';
 import { localDateStr } from '@/lib/utils';
 import { buildUserDataExport, downloadJson, serializeDocument } from '@/lib/dataExport';
 import { UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan';
@@ -143,42 +144,57 @@ export default function Profile() {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [customizationOpen, setCustomizationOpen] = useState(() => location.hash === '#app-theme');
   const [prevHash, setPrevHash] = useState(location.hash);
-  const [theme, setTheme] = useState(() => getThemeMode());
-  const [accent, setAccentPreset] = useState(() => getAccent());
-  const [hexDraft, setHexDraft] = useState(() => customColor(getAccent()));
-  // Device choice wins; otherwise fall back to the profile copy so a new
-  // device still remembers what the user picked.
-  const [healthSources, setHealthSources] = useState(() => readHealthSources());
-  const profileHealthSources = normalizeHealthSources(userData?.health_sources);
-  const activeHealthSources = healthSources.length > 0 ? healthSources : profileHealthSources;
+  const [theme, setTheme] = useState(() => getThemeMode(user?.uid));
+  const [accent, setAccentPreset] = useState(() => getAccent(user?.uid));
+  const [hexDraft, setHexDraft] = useState(() => customColor(getAccent(user?.uid)));
+  useEffect(() => {
+    const uid = user?.uid;
+    const store = accountStorage(uid);
+    const onStorage = ({ key }) => {
+      if (!key || key === store.key(THEME_KEY)) setTheme(getThemeMode(uid));
+      if (!key || key === store.key(ACCENT_KEY)) {
+        const saved = getAccent(uid);
+        setAccentPreset(saved);
+        setHexDraft(customColor(saved));
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [user?.uid]);
+
+  const [healthSources, setHealthSources] = useState(null);
+  const activeHealthSources = healthSources ?? (Array.isArray(userData?.health_sources)
+    ? normalizeHealthSources(userData.health_sources)
+    : readHealthSources(accountStorage(user?.uid)));
   const toggleHealthSource = async (key) => {
     const next = activeHealthSources.includes(key) ? activeHealthSources.filter((k) => k !== key) : [...activeHealthSources, key];
     setHealthSources(next);
-    writeHealthSources(next);
     try {
       await updateUserData({ health_sources: next });
+      writeHealthSources(next, accountStorage(user.uid));
     } catch {
+      setHealthSources(null);
       toast.error('Could not save that health source. Please try again.');
     }
   };
   const hasHealthSource = activeHealthSources.length > 0;
 
   const handleTheme = (key) => {
-    setThemeMode(key);
+    setThemeMode(key, user.uid);
     setTheme(key);
   };
 
   const handleAccent = (key) => {
     // Preference stays on this device; no account write and no analytics event.
     const next = key === 'custom' ? `custom:${customColor(accent)}` : key;
-    setAccent(next);
+    setAccent(next, user.uid);
     setAccentPreset(next);
     setHexDraft(customColor(next));
   };
 
   const handleCustomColor = (value) => {
     setHexDraft(value);
-    const applied = setCustomColor(value);
+    const applied = setCustomColor(value, user.uid);
     if (applied) setAccentPreset(applied);
   };
 
@@ -334,7 +350,7 @@ export default function Profile() {
       for (const d of shared.docs) await deleteDoc(d.ref);
       await deleteDoc(doc(db,'users',user.uid));
       await clearAppCaches();
-      clearUserLocalData();
+      clearUserLocalData(user.uid);
       queryClientInstance.clear();
       await deleteUser(account);
       toast.success('Your account was deleted.');
@@ -342,7 +358,7 @@ export default function Profile() {
     } catch(e) {
       console.error('Account deletion failed:', e);
       setDeletingAccount(false);
-      clearUserLocalData();
+      clearUserLocalData(user.uid);
       queryClientInstance.clear();
       await clearAppCaches();
       if (e?.code === 'auth/requires-recent-login') {
@@ -432,7 +448,7 @@ export default function Profile() {
     window.addEventListener('xfit:tour-step', onStep);
     return () => { window.removeEventListener('xfit:tour-step', onStep); setDemoCrown(false); };
   }, []);
-  const [remindersOn, setRemindersOn] = useState(() => remindersEnabled());
+  const [remindersOn, setRemindersOn] = useState(() => isNativeApp() && remindersEnabled());
   const [pushRegistered, setPushRegistered] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushPermission, setPushPermission] = useState(() => {
@@ -728,7 +744,7 @@ export default function Profile() {
         <GlassCard className="space-y-2">
           <p className="text-xs font-semibold flex items-center gap-2"><Check className="w-4 h-4 text-accent-ink" /> Health sources chosen</p>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            {healthSources.map((key) => getHealthSourceLabel(key)).join(', ')} are selected. Step-based XP uses them in the Android app after you connect and sync there — manual entries never earn XP.
+            {activeHealthSources.map((key) => getHealthSourceLabel(key)).join(', ')} are selected. Step-based XP uses them in the Android app after you connect and sync there — manual entries never earn XP.
           </p>
         </GlassCard>
       )}
@@ -746,7 +762,7 @@ export default function Profile() {
             <span className="min-w-0">
               <span className="block text-sm font-semibold">Customization</span>
               <span className="block text-[10px] leading-relaxed text-muted-foreground">
-                Theme and accent stay on this device. Colour is reserved for what you can tap and what is active.
+                Your theme and accent are saved for this account on this device.
               </span>
             </span>
           </span>
@@ -867,7 +883,7 @@ export default function Profile() {
               </p>
               <div className="space-y-2 pt-1">
                 {HEALTH_SOURCES.map(({ key, label, service, platform, description }) => {
-                  const selected = healthSources.includes(key);
+                  const selected = activeHealthSources.includes(key);
                   return (
                     <button
                       key={key}

@@ -1,3 +1,4 @@
+import { hydrateProfileGoals } from '@/lib/profileGoals'
 import useDailyProgress from '@/hooks/useDailyProgress'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
@@ -27,13 +28,6 @@ import {
   removeItem,
   toggleDone,
 } from '@/lib/goalsTracker'
-
-function readGoalNumber(key, fallback) {
-  try {
-    const value = Number(window.localStorage.getItem(key))
-    return Number.isFinite(value) && value > 0 ? value : fallback
-  } catch { return fallback }
-}
 
 function goalHint(item, rule) {
   if (!rule) return 'On/off milestone — tap to check it off when done'
@@ -88,7 +82,7 @@ function GoalRow({ item, ctx, onToggle, onDelete }) {
 }
 
 export default function GoalsTrackerButton({ logs, logsReady = true }) {
-  const { user } = useAuth()
+  const { user, userData } = useAuth()
   const uid = user?.uid
   const [items, setItems] = useState([])
   const [goalsLoadedFor, setGoalsLoadedFor] = useState(null)
@@ -100,21 +94,24 @@ export default function GoalsTrackerButton({ logs, logsReady = true }) {
   useFocusTrap(contentRef, open, () => setOpen(false))
 
   const { data: daily = {}, isSuccess: dailyFetched } = useDailyProgress(uid)
-  const ctx = useMemo(() => computeContext(logs, new Date(), {
-    checkinToday: daily.checkinToday,
-    hasCheckin: daily.hasCheckin,
-    steps: daily.steps,
-    stepGoal: readGoalNumber('xfit_steps_goal', 10000),
-    water: daily.water,
-    waterGoal: readGoalNumber('xfit_water_goal', 8),
-    sleepHours: daily.sleepHours,
-    sleepGoal: readGoalNumber('xfit_sleep_goal', 8),
-    nutritionOnTrack: daily.nutritionOnTrack,
-    mealLogged: daily.mealLogged,
-    hasMeal: daily.hasMeal,
-    hasSplit: daily.hasSplit,
-    hasAIWorkout: daily.hasAIWorkout,
-  }), [logs, daily])
+  const ctx = useMemo(() => {
+    const goals = hydrateProfileGoals(userData?.goals)
+    return computeContext(logs, new Date(), {
+      checkinToday: daily.checkinToday,
+      hasCheckin: daily.hasCheckin,
+      steps: daily.steps,
+      stepGoal: goals.daily_steps.current,
+      water: daily.water,
+      waterGoal: goals.daily_water.current,
+      sleepHours: daily.sleepHours,
+      sleepGoal: goals.sleep_hours.current,
+      nutritionOnTrack: daily.nutritionOnTrack,
+      mealLogged: daily.mealLogged,
+      hasMeal: daily.hasMeal,
+      hasSplit: daily.hasSplit,
+      hasAIWorkout: daily.hasAIWorkout,
+    })
+  }, [logs, daily, userData?.goals])
   // Latest items for async handlers so rapid mutations can't act on a stale
   // snapshot and overwrite each other (lost-update between persist calls).
   const itemsRef = useRef(items)

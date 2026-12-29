@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowUpRight, Droplets, Dumbbell, Sparkles, Utensils, X } from 'lucide-react';
 import { useUttarAI } from '@/components/ai/UttarAIContext';
 import useGroundedInsight from '@/hooks/useGroundedInsight';
-import { clampGoalValue, getHomeWeeklyTargets } from '@/lib/profileGoals';
+import { nutritionTargets, hydrateProfileGoals, getHomeWeeklyTargets } from '@/lib/profileGoals';
 import { localDateStr } from '@/lib/utils';
 import { thisWeekWorkoutLogs, workoutMinutes } from '@/lib/workoutInsightFacts';
 
@@ -16,31 +16,7 @@ function hashInsight(value) {
   return (hash >>> 0).toString(36);
 }
 
-function readPositiveNumber(key, fallback) {
-  try {
-    const value = Number(localStorage.getItem(key));
-    return Number.isFinite(value) && value > 0 ? value : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function nutritionTarget(userData) {
-  const goals = userData?.goals || {};
-  const stored = (() => {
-    try { return JSON.parse(localStorage.getItem('xfit_nutrition_goals') || '{}'); }
-    catch { return {}; }
-  })();
-  const savedCalories = goals.daily_calories?.current ?? goals.daily_calories ?? stored?.calories;
-  const savedProtein = goals.daily_protein?.current ?? goals.daily_protein ?? stored?.protein;
-  return {
-    calories: clampGoalValue('daily_calories', savedCalories ?? 2000),
-    protein: clampGoalValue('daily_protein', savedProtein ?? 150),
-  };
-}
-
-function waterState(hadWater) {
-  const goal = readPositiveNumber('xfit_water_goal', 8);
+function waterState(hadWater, goal) {
   const remaining = Math.max(0, goal - hadWater);
   const bucket = hadWater <= 0 ? 'none' : remaining > 0 ? 'in_progress' : 'done';
   return { remaining, bucket };
@@ -54,15 +30,12 @@ export default function DailyCoachCard({ logs = [], userData, recommended, recom
     const weekLogs = thisWeekWorkoutLogs(logs);
     const workouts = weekLogs.length;
     const minutes = workoutMinutes(weekLogs);
-    const goalWorkouts = getHomeWeeklyTargets(
-      userData?.goals,
-      typeof window !== 'undefined' ? window.localStorage : null,
-    ).workouts;
+    const goalWorkouts = getHomeWeeklyTargets(userData?.goals).workouts;
 
     const today = localDateStr();
 
-    const water = waterState(glasses);
-    const nutrition = nutritionTarget(userData);
+    const water = waterState(glasses, hydrateProfileGoals(userData?.goals).daily_water.current);
+    const nutrition = nutritionTargets(userData?.goals);
     const focusId = scheduled?.workout_id || recommended?.id || 'rest';
     const suggestedType = scheduled?.workout_type || recommended?.type || 'recovery';
     const typeLabel = String(suggestedType).replace(/_/g, ' ');

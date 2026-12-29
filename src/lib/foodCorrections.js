@@ -1,13 +1,9 @@
+import { accountStorage } from './accountStorage.js'
 // On-device corrections for third-party food entries. Nothing here syncs to an
 // account or writes to Firestore; it simply makes a bad label usable on this phone.
 const STORAGE_KEY = 'xfit_food_corrections_v1';
 const NUMERIC_FIELDS = ['serving', 'calories', 'protein', 'carbs', 'fat'];
 const TEXT_FIELDS = ['name', 'brand', 'servingLabel'];
-
-function getStorage() {
-  try { return globalThis.localStorage || null; }
-  catch { return null; }
-}
 
 export function foodKey(food = {}) {
   const source = String(food.source || food.provider || 'unknown').toLowerCase();
@@ -30,9 +26,8 @@ export function sanitizeCorrection(patch = {}) {
   return clean;
 }
 
-export function loadFoodCorrections() {
-  const storage = getStorage();
-  if (!storage) return {};
+export function loadFoodCorrections(uid) {
+  const storage = accountStorage(uid);
   try {
     const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || '{}');
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
@@ -44,27 +39,24 @@ export function loadFoodCorrections() {
   } catch { return {}; }
 }
 
-function writeCorrections(corrections) {
-  const storage = getStorage();
-  if (!storage) return false;
-  try { storage.setItem(STORAGE_KEY, JSON.stringify(corrections)); return true; }
-  catch { return false; }
+function writeCorrections(corrections, uid) {
+  accountStorage(uid).setItem(STORAGE_KEY, JSON.stringify(corrections));
 }
 
-export function saveFoodCorrection(food, patch) {
+export function saveFoodCorrection(food, patch, uid) {
   const key = foodKey(food);
   const clean = sanitizeCorrection(patch);
-  if (!key || !Object.keys(clean).length) return loadFoodCorrections();
-  const corrections = loadFoodCorrections();
+  if (!key || !Object.keys(clean).length) return loadFoodCorrections(uid);
+  const corrections = loadFoodCorrections(uid);
   corrections[key] = { ...(corrections[key] || {}), ...clean };
-  writeCorrections(corrections);
+  writeCorrections(corrections, uid);
   return corrections;
 }
 
-export function removeFoodCorrection(food) {
-  const corrections = loadFoodCorrections();
+export function removeFoodCorrection(food, uid) {
+  const corrections = loadFoodCorrections(uid);
   delete corrections[foodKey(food)];
-  writeCorrections(corrections);
+  writeCorrections(corrections, uid);
   return corrections;
 }
 
@@ -81,7 +73,7 @@ export function foodSourceLabel(food = {}) {
   return SOURCE_LABELS[food.source] || 'Uttar Fitness';
 }
 
-export function applyFoodCorrection(food, corrections = loadFoodCorrections()) {
+export function applyFoodCorrection(food, corrections = {}) {
   const key = foodKey(food);
   const patch = corrections[key];
   if (!patch || !food) return food;

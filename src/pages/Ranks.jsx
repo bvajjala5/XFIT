@@ -1,3 +1,4 @@
+import { accountStorage } from '@/lib/accountStorage'
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { shareContent } from '@/lib/shareContent';
 import { createPortal } from 'react-dom';
@@ -157,8 +158,9 @@ export default function Ranks() {
   const [challengeBusy, setChallengeBusy] = useState('');
 
   const joined = userData?.leaderboard_opt_in === true;
-  const profileHealthSources = Array.isArray(userData?.health_sources) ? userData.health_sources : [];
-  const hasHealthSource = readHealthSources().length > 0 || profileHealthSources.length > 0;
+  const profileHealthSources = Array.isArray(userData?.health_sources)
+    ? userData.health_sources : readHealthSources(accountStorage(uid));
+  const hasHealthSource = profileHealthSources.length > 0;
   const profile = joined && profileState?.uid === uid ? profileState.data : null;
   const pairs = useMemo(
     () => (joined && socialEnabled && pairsState.uid === uid ? pairsState.rows : EMPTY_ROWS),

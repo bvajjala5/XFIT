@@ -1,3 +1,5 @@
+import { useAuth } from '@/lib/AuthContext'
+import { hydrateProfileGoals } from '@/lib/profileGoals'
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore/lite';
 import { Gauge } from 'lucide-react';
@@ -30,6 +32,7 @@ const weekday = (date) => {
  * raw answers.
  */
 export default function ReadinessCard({ userId, onCheckin }) {
+  const { userData } = useAuth()
   const today = localDateStr();
   const { data: recent = [], isLoading } = useQuery({
     queryKey: ['checkin-readiness', userId],
@@ -53,7 +56,7 @@ export default function ReadinessCard({ userId, onCheckin }) {
         ...current,
         score,
         food: current.nutritionOnTrack,
-        waterGoal: Number(localStorage.getItem('xfit_water_goal')) || 8,
+        waterGoal: hydrateProfileGoals(userData?.goals).daily_water.current,
       })
     : null;
 

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import { nutritionTargets } from '@/lib/profileGoals'
+import React, { useState } from 'react'
 import { useAuth } from '@/lib/AuthContext'
 import { db } from '@/lib/firestore'
 import { collection, writeBatch, getDocs, query, orderBy, deleteDoc, doc } from 'firebase/firestore/lite'
@@ -27,14 +28,6 @@ function foodSourceBucket(food) {
   return 'builtin'
 }
 
-function getGoals() {
-  try {
-    const stored = localStorage.getItem('xfit_nutrition_goals');
-    if (stored) return JSON.parse(stored);
-  } catch {}
-  return { calories: 2000, protein: 150, carbs: 250, fat: 65 };
-}
-
 function MacroBar({ label, value, goal, color }) {
   const pct = Math.min((value / goal) * 100, 100)
   return (
@@ -51,13 +44,6 @@ function MacroBar({ label, value, goal, color }) {
 }
 
 export default function MealTracker({ userId }) {
-  const [GOALS, setGOALS] = useState(getGoals)
-
-  useEffect(() => {
-    const handler = () => setGOALS(getGoals())
-    window.addEventListener('storage', handler)
-    return () => window.removeEventListener('storage', handler)
-  }, [])
   const [modalOpen, setModalOpen] = useState(false)
   const [pickerMeal, setPickerMeal] = useState(null)
   const [expandedMeal, setExpandedMeal] = useState(null)
@@ -78,6 +64,7 @@ export default function MealTracker({ userId }) {
   const [quick, setQuick] = useState(null)
   const [busy, setBusy] = useState(false)
   const { userData, updateUserData } = useAuth()
+  const GOALS = nutritionTargets(userData?.goals)
   const favorites = Array.isArray(userData?.favorite_foods) ? userData.favorite_foods : []
   const keyFor = food => JSON.stringify([food.name, food.brand, food.grams, food.mealType, food.calories])
   const yesterday = new Date()

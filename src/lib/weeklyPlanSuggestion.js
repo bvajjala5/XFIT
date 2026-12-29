@@ -28,10 +28,7 @@ export function buildWeeklyAdjustSuggestion({ schedule = {}, logs = [], goals = 
   const weekLogs = thisWeekWorkoutLogs(logs, nowMs);
   const weekdayKeyFor = (log) => WEEK_ORDER[new Date(logTimestamp(log)).getDay()]?.[0];
 
-  const weeklyGoal = getHomeGoals(
-    goals,
-    typeof localStorage === 'undefined' ? null : localStorage,
-  ).workouts;
+  const weeklyGoal = getHomeGoals(goals).workouts;
 
   const laterDays = WEEK_ORDER.slice(todayIndex + 1)
     .filter(([key]) => !schedule[key] || schedule[key].is_rest_day);

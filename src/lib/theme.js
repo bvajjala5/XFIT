@@ -1,3 +1,5 @@
+import { accountStorage } from './accountStorage.js'
+
 // Wallpaper helpers shared by the boot shell, the app layout, the public pages,
 // and the Profile picker. Stored values are "cosmic" (Dark mode), "alabaster"
 // (Light mode), or "auto" (resolve either static wallpaper from the local clock).
@@ -52,30 +54,11 @@ export function msUntilNextThemeChange(date = new Date()) {
   return Math.max(60_000, next.getTime() - now.getTime())
 }
 
-function readStorage(key) {
-  try {
-    if (typeof localStorage === 'undefined') return null
-    return localStorage.getItem(key)
-  } catch {
-    /* localStorage can be unavailable in private modes. */
-  }
-  return null
-}
-
-function writeStorage(key, value) {
-  try {
-    if (typeof localStorage === 'undefined') return
-    localStorage.setItem(key, value)
-  } catch {
-    /* Ignore storage failures; the current session can still switch. */
-  }
-}
-
-export function getThemeMode() {
-  const saved = readStorage(THEME_KEY)
+export function getThemeMode(uid) {
+  const store = accountStorage(uid)
+  const saved = store.getItem(THEME_KEY)
   const mode = migrateThemeMode(saved)
-  // Persist the migrated value so legacy builds and the boot script agree.
-  if (saved !== mode) writeStorage(THEME_KEY, mode)
+  if (saved != null && saved !== mode) store.setItem(THEME_KEY, mode)
   return mode
 }
 
@@ -94,7 +77,7 @@ function requestTransition(root) {
   transitionTimer = window.setTimeout(() => root.classList.remove('theme-transition'), TRANSITION_MS + 80)
 }
 
-export function applyResolvedTheme(resolved, date = new Date()) {
+export function applyResolvedTheme(resolved, date = new Date(), animate = true) {
   const wallpaper = resolveTheme(resolved, date)
   if (typeof document === 'undefined') return wallpaper
 
@@ -104,19 +87,22 @@ export function applyResolvedTheme(resolved, date = new Date()) {
   root.classList.remove('theme-cosmic', 'theme-alabaster', 'theme-gradient', 'theme-midnight', 'theme-sunrise')
   root.classList.add(`theme-${wallpaper}`)
   root.dataset.theme = wallpaper
-  root.dataset.themeMode = getThemeMode()
+  root.dataset.themeMode = migrateThemeMode(resolved)
 
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) {
     meta.setAttribute('content', wallpaper === 'alabaster' ? '#ffffff' : '#141414')
   }
-  if (changed) requestTransition(root)
+  if (!animate) root.classList.remove('theme-transition')
+  else if (changed) requestTransition(root)
   return wallpaper
 }
 
 /** Persist the chosen mode (including auto) and apply it immediately. */
-export function setThemeMode(mode, date = new Date()) {
+export function setThemeMode(mode, uid, date = new Date()) {
   const normalized = migrateThemeMode(mode)
-  writeStorage(THEME_KEY, normalized)
-  return applyResolvedTheme(normalized, date)
+  accountStorage(uid).setItem(THEME_KEY, normalized)
+  const wallpaper = applyResolvedTheme(normalized, date)
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('xfit:theme-change'))
+  return wallpaper
 }

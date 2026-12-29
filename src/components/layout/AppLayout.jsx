@@ -10,9 +10,6 @@ import InstallBanner from '@/components/shared/InstallBanner';
 import UttarAILauncher, { preloadUttarAI } from '@/components/ai/UttarAILauncher';
 import { UttarAIProvider, normalizeAIPrefill } from '@/components/ai/UttarAIContext';
 import BrandMark, { BrandEmblem } from '@/components/brand/BrandMark';
-import { applyResolvedTheme, getThemeMode, resolveTheme, THEME_KEY } from '@/lib/theme';
-import { applyAccent, getAccent, ACCENT_KEY } from '@/lib/accent';
-import useAutoTheme from '@/hooks/useAutoTheme';
 import { useSocialEnabled } from '@/lib/socialConfig';
 import { tourStepsForPathname } from '@/components/home/GuidedTour';
 import { describeLocation } from '@/lib/appNavigation';
@@ -140,7 +137,6 @@ export default function AppLayout() {
   const activeTab = navItems.find((item) => isPathActive(item.path))?.label ?? 'Home';
 
   // Auto mode only schedules work when it is the saved preference.
-  useAutoTheme();
 
   // Warm the Uttar AI chunk during idle time after mount. Hover/focus
   // preload cannot help a touch tap, and parsing the lazy chunk on the
@@ -185,22 +181,6 @@ export default function AppLayout() {
       window.clearInterval(timer);
     };
   }, [user?.uid, queryClient]);
-
-  useEffect(() => {
-    // Apply the saved mode on mount and when another tab changes it. Auto is
-    // resolved to one of the two static wallpapers; useAutoTheme owns the timer
-    // that re-resolves it at the next 7am/7pm boundary.
-    const sync = () => {
-      applyResolvedTheme(resolveTheme(getThemeMode()));
-      applyAccent(getAccent());
-    };
-    sync();
-    const onStorage = (event) => {
-      if (!event.key || event.key === THEME_KEY || event.key === ACCENT_KEY) sync();
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
 
   // Support the old /ai deep link by opening the pop-up on Home instead of
   // sending people to a now-removed tab. A new navigation gets a new location

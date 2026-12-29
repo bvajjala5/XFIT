@@ -8,8 +8,8 @@ import { queryClientInstance as queryClient } from '@/lib/query-client'
 import { AuthProvider, useAuth } from '@/lib/AuthContext'
 import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from 'sonner'
-import { applyResolvedTheme, getThemeMode, resolveTheme } from '@/lib/theme'
-import { applyAccent, getAccent } from '@/lib/accent'
+import { applyResolvedTheme } from '@/lib/theme'
+import { applyAccent } from '@/lib/accent'
 import { getPublicWallpaper } from '@/lib/publicWallpaper'
 import { applyNativePlatformClass } from '@/lib/platform'
 import { registerSW } from 'virtual:pwa-register'
@@ -20,19 +20,11 @@ import { needsEmailVerification } from '@/lib/emailAuth'
 // status bar. Do this before React paints so the first frame is already spaced.
 applyNativePlatformClass()
 
-// Match the inline boot script: Login always paints Alabaster, the landing and
-// demo pages follow the shared preview mode (which may be Auto), and the
-// signed-in app uses the saved mode. Keeping both in sync avoids a flash
-// between the static shell and the first React paint.
+// Never paint the last visitor's settings while authentication is pending.
 const publicPath = window.location.pathname.replace(/\/+$/, '') || '/'
 const isDemoPage = publicPath === '/' || publicPath === '/demo'
-const initialTheme = publicPath === '/login'
-  ? 'alabaster'
-  : isDemoPage ? getPublicWallpaper() : resolveTheme(getThemeMode())
-applyResolvedTheme(initialTheme)
-// Public pages keep the neutral preview accent; the signed-in app uses the
-// saved preset. This matches the inline boot script before React mounts.
-applyAccent(isDemoPage || publicPath === '/login' ? 'neutral' : getAccent())
+applyResolvedTheme(isDemoPage ? getPublicWallpaper() : 'alabaster', new Date(), false)
+applyAccent('neutral')
 
 // Configure native status bar / platform affordances (no-op on web).
 void initNativeApp()

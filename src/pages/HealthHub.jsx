@@ -1,3 +1,5 @@
+import { hydrateProfileGoals } from '@/lib/profileGoals'
+import { accountStorage, weightUnit } from '@/lib/accountStorage'
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
@@ -33,7 +35,9 @@ const today = () => localDateStr();
 // ── WEIGHT TRACKER ────────────────────────────────────────────────────────
 function WeightTracker({ userId }) {
   const [input, setInput] = useState('');
-  const [unit, setUnit] = useState(() => localStorage.getItem('xfit_weight_unit') || 'lbs');
+  const { userData } = useAuth();
+  const [selectedUnit, setUnit] = useState(null);
+  const unit = selectedUnit ?? weightUnit(userId, userData?.weight_unit);
   const qc = useQueryClient();
 
   const { data: weightLogs = [], isLoading, isError, refetch } = useQuery({
@@ -106,7 +110,7 @@ function WeightTracker({ userId }) {
             className="rounded-xl bg-secondary/40 border-border/40 h-10 text-sm"
             onKeyDown={e => e.key === 'Enter' && logWeight()}
           />
-          <button onClick={() => { const next = unit === 'lbs' ? 'kg' : 'lbs'; setUnit(next); localStorage.setItem('xfit_weight_unit', next); }}
+          <button onClick={() => { const next = unit === 'lbs' ? 'kg' : 'lbs'; setUnit(next); accountStorage(userId).setItem('xfit_weight_unit', next); }}
             className="soft-button h-11 min-w-[44px] px-3 text-xs text-muted-foreground hover:text-foreground shrink-0">
             {unit}
           </button>
@@ -356,6 +360,7 @@ const HEALTH_TABS = ['overview', 'weight', 'nutrition', 'progress'];
 
 export default function HealthHub({ embedded = false } = {}) {
   const { user, userData, updateUserData } = useAuth();
+  const goals = hydrateProfileGoals(userData?.goals);
   const [searchParams, setSearchParams] = useSearchParams();
   const [logTab, setLogTab] = useState(null);
   const [checkinOpen, setCheckinOpen] = useState(false);
@@ -480,17 +485,17 @@ export default function HealthHub({ embedded = false } = {}) {
 
   const distanceUnit = userData?.distance_unit || 'miles';
   const metrics = [
-    { key:'steps',   label:'Steps',        icon:Footprints, color:'hsl(211,100%,52%)', colorClass:'text-blue-400',   value:todayLog.steps||0,                                       target:Number(localStorage.getItem('xfit_steps_goal')||10000), format:v=>v?.toLocaleString()||'0', source:sourceFor('steps') },
+    { key:'steps',   label:'Steps',        icon:Footprints, color:'hsl(211,100%,52%)', colorClass:'text-blue-400',   value:todayLog.steps||0,                                       target:goals.daily_steps.current, format:v=>v?.toLocaleString()||'0', source:sourceFor('steps') },
     { key:'heart',   label:'Heart Rate',   icon:Heart,      color:'hsl(0,84%,60%)',    colorClass:'text-red-400',    value:todayLog.heart_rate_current||todayLog.heart_rate_resting||0, format:v=>v?`${v} bpm`:'—', subtitle:todayLog.heart_rate_resting?`Resting: ${todayLog.heart_rate_resting} bpm`:null, source:sourceFor(todayLog.heart_rate_current ? 'heart_rate_current' : 'heart_rate_resting') },
-    { key:'sleep',   label:'Sleep',        icon:Moon,       color:'hsl(270,65%,60%)',  colorClass:'text-purple-400', value:todayLog.sleep_duration_hours||0,                         target:Number(localStorage.getItem('xfit_sleep_goal')||8),     format:v=>v?`${v}h`:'—', subtitle:todayLog.sleep_quality?`Quality: ${todayLog.sleep_quality}/5 ★\uFE0E`:null, source:sourceFor('sleep_duration_hours') },
+    { key:'sleep',   label:'Sleep',        icon:Moon,       color:'hsl(270,65%,60%)',  colorClass:'text-purple-400', value:todayLog.sleep_duration_hours||0,                         target:goals.sleep_hours.current,     format:v=>v?`${v}h`:'—', subtitle:todayLog.sleep_quality?`Quality: ${todayLog.sleep_quality}/5 ★\uFE0E`:null, source:sourceFor('sleep_duration_hours') },
     { key:'distance',label:'Distance',     icon:Route,      color:'hsl(150,60%,45%)',  colorClass:'text-emerald-400', value:distanceKm,                                              format:v=>v?`${formatDistance(v * 1000, distanceUnit)} ${unitConfig(distanceUnit).short.toLowerCase()}`:'—', source:sourceFor('distance_km') },
-    { key:'calories',label:'Cal Burned',   icon:Flame,      color:'hsl(35,100%,55%)',  colorClass:'text-orange-400', value:todayLog.calories_burned||0,                              target:Number(localStorage.getItem('xfit_calories_goal')||500), format:v=>v?.toLocaleString()||'0', source:sourceFor('calories_burned') },
+    { key:'calories',label:'Cal Burned',   icon:Flame,      color:'hsl(35,100%,55%)',  colorClass:'text-orange-400', value:todayLog.calories_burned||0,                              target:goals.active_calories.current, format:v=>v?.toLocaleString()||'0', source:sourceFor('calories_burned') },
     { key:'spo2',    label:'Blood Oxygen', icon:Wind,       color:'hsl(175,70%,45%)',  colorClass:'text-teal-400',   value:todayLog.spo2||0,                                         format:v=>v?`${v}%`:'—', source:sourceFor('spo2') },
   ];
 
   const xpPreview = computeXpPreview({
     log: todayLog,
-    sleepGoalHours: Number(localStorage.getItem('xfit_sleep_goal') || 8),
+    sleepGoalHours: goals.sleep_hours.current,
   });
 
   // Match the Profile card exactly: this device must be connectable *and*
@@ -499,7 +504,7 @@ export default function HealthHub({ embedded = false } = {}) {
   // Hub showing "Sync" for an account that is no longer connected.
   const accountHealthConnected = hasHealthConnection(userData);
   const healthConnected = Boolean(deviceConnected && accountHealthConnected);
-  const lastSyncMs = readHealthLastSyncMs();
+  const lastSyncMs = readHealthLastSyncMs(user?.uid);
   const lastSyncLabel = lastSyncMs
     ? `Last synced ${new Date(lastSyncMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
     : 'Auto-syncs when you open the app';

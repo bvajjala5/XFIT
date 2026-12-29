@@ -1,3 +1,4 @@
+import { hydrateProfileGoals } from '@/lib/profileGoals'
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -37,7 +38,6 @@ const STEPS = [
   { id: 'hydration', icon: Droplets, title: 'How much water today?', hint: 'Tap a glass to set your total.' },
 ]
 
-const waterGoal = () => { try { return Number(localStorage.getItem('xfit_water_goal')) || 8 } catch { return 8 } }
 
 function Choice({ active, onClick, children, className = '' }) {
   return (
@@ -68,7 +68,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
   const queryClient = useQueryClient()
   const [result, setResult] = useState(null)
   const contentRef = useRef(null)
-  const goal = waterGoal()
+  const goal = hydrateProfileGoals(userData?.goals).daily_water.current
   const alreadyAnsweredToday = (() => { try { return localStorage.getItem('xfit_checkin_done_date:' + userId) === localDateStr() } catch { return false } })()
 
   // Prefill today's earlier answers when reopening to update, instead of
@@ -199,7 +199,6 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
     }
     try {
       localStorage.setItem('xfit_checkin_date:' + userId, today)
-      localStorage.setItem('xfit_last_checkin', today)
       localStorage.setItem('xfit_checkin_done_date:' + userId, today)
     } catch {}
     queryClient.invalidateQueries({ queryKey: ['quest-checkins', userId] })

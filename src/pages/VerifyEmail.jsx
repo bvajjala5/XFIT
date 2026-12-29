@@ -4,8 +4,6 @@ import { Loader2, LogOut, MailCheck } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import Wallpaper from '@/components/layout/Wallpaper';
 import BrandMark from '@/components/brand/BrandMark';
-import usePublicWallpaper from '@/hooks/usePublicWallpaper';
-import { applyResolvedTheme } from '@/lib/theme';
 import {
   emailAuthErrorMessage,
   needsEmailVerification,
@@ -37,7 +35,6 @@ function writeLastSent(uid, timestamp) {
 
 export default function VerifyEmail() {
   const { user, sendVerificationEmail, refreshEmailVerification, logout } = useAuth();
-  const activeTheme = usePublicWallpaper();
   const email = user?.email || '';
   const uid = user?.uid || '';
   const [sending, setSending] = useState(false);
@@ -50,10 +47,6 @@ export default function VerifyEmail() {
   const [now, setNow] = useState(() => Date.now());
   const sendingRef = useRef(false);
   const checkingRef = useRef(false);
-
-  useEffect(() => {
-    applyResolvedTheme(activeTheme);
-  }, [activeTheme]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);

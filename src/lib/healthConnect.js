@@ -33,7 +33,7 @@ export function normalizeHealthSources(value) {
   return [...new Set(list.map((item) => String(item || '').trim().toLowerCase()).filter((key) => allowed.has(key)))];
 }
 
-export function readHealthSources(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+export function readHealthSources(storage) {
   if (!storage) return [];
   try {
     return normalizeHealthSources(JSON.parse(storage.getItem(HEALTH_SOURCES_KEY) || '[]'));
@@ -42,7 +42,7 @@ export function readHealthSources(storage = typeof localStorage !== 'undefined' 
   }
 }
 
-export function writeHealthSources(sources, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+export function writeHealthSources(sources, storage) {
   const normalized = normalizeHealthSources(sources);
   if (storage) {
     try { storage.setItem(HEALTH_SOURCES_KEY, JSON.stringify(normalized)); } catch { /* ignore */ }
