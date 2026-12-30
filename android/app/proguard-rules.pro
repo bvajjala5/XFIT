@@ -20,9 +20,24 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# Capacitor bridge: keep the runtime and all subclasses.
--keep class com.getcapacitor.** { *; }
--keep class * extends com.getcapacitor.** { *; }
+# Capacitor resolves plugin classes by name from capacitor.plugins.json.
+# Covers Firebase Auth, App, Haptics, Local Notifications, Status Bar,
+# Health Fitness, Capgo Health, InAppReview and our two native plugins.
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keep @interface com.getcapacitor.annotation.** { *; }
+-keep @interface com.getcapacitor.PluginMethod { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * extends com.getcapacitor.Plugin { *; }
+-keepclassmembers class * extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+}
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class com.getcapacitor.Bridge { *; }
+-keep class com.getcapacitor.BridgeActivity { *; }
+-keep class com.uttar.fitness.MainActivity { *; }
 
 # Optional provider SDKs referenced by @capacitor-firebase/authentication but not used.
 -dontwarn com.facebook.CallbackManager$Factory

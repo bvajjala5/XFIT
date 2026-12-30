@@ -66,6 +66,7 @@ export default function useVoiceCounter({ active, suspended, exerciseKey, resetK
       let mic;
       const live = () => session.current === current && current.mic === mic;
       const accepted = new Map();
+      let pendingGuess = null;
       const began = Date.now();
       try {
         setStatus('starting');
@@ -83,6 +84,9 @@ export default function useVoiceCounter({ active, suspended, exerciseKey, resetK
           if (!live()) return;
           clearTimeout(current.timeout);
           clearTimeout(current.pending);
+          const priorGuess = pendingGuess;
+          pendingGuess = null;
+          if (document.hidden || window.speechSynthesis?.speaking) return;
           setStatus('listening');
           const results = event.results;
           for (let i = event.resultIndex ?? 0; i < results.length; i++) {
@@ -92,6 +96,8 @@ export default function useVoiceCounter({ active, suspended, exerciseKey, resetK
             if (confidence > 0 && confidence < 0.35) continue;
             const rep = expected.current;
             if (!spokenCandidate(transcript, rep, accepted.get(i))) continue;
+            // Repeated interim updates should not keep restarting the debounce.
+            const since = priorGuess?.index === i && priorGuess.rep === rep ? priorGuess.since : Date.now();
             const commit = () => {
               if (!live() || document.hidden || window.speechSynthesis?.speaking ||
                   expected.current !== rep || Date.now() - lastAt.current < 260) return;
@@ -106,7 +112,10 @@ export default function useVoiceCounter({ active, suspended, exerciseKey, resetK
             // Wait briefly for unstable interim guesses to settle. A final
             // result supersedes the timer instead of adding a second rep.
             if (result.isFinal) commit();
-            else current.pending = setTimeout(commit, 180);
+            else {
+              pendingGuess = { index: i, rep, since };
+              current.pending = setTimeout(commit, Math.max(0, since + 220 - Date.now(), lastAt.current + 260 - Date.now()));
+            }
             break;
           }
         };

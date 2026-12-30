@@ -94,7 +94,6 @@ export default function HybridTracker({
         <TimerSurface paused={paused} onPauseToggle={onPauseToggle} tone="rest">
           <span className="block text-[length:var(--player-label)] font-black uppercase tracking-[0.2em] text-green-500">Rest</span>
           <span className="mt-1 block text-[length:var(--player-metric-lg)] font-black leading-none tabular-nums text-green-500">{formatClock(restLeft)}</span>
-          <span className="mt-1 block text-[length:var(--player-label)] text-muted-foreground">Next: {exercise?.name}</span>
         </TimerSurface>
       ) : (
         <TimerSurface paused={paused} onPauseToggle={onPauseToggle}>

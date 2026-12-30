@@ -63,3 +63,13 @@ test('voice failures distinguish support, permission, microphone and network pro
   assert.equal(voiceError('audio-capture'), 'microphone');
   assert.equal(voiceError('network'), 'network');
 });
+
+test('spoken hundreds, first-rep echoes and numeric background noise', () => {
+  assert.equal(parseSpokenRep('one hundred and twenty-three'), 123);
+  assert.equal(parseSpokenRep('nine hundred ninety nine'), 999);
+  assert.equal(parseSpokenRep('one hundred and'), null);
+  assert.ok(spokenCandidate('rep one, one', 1));
+  for (const text of ['1.2', '1:2', '1/2', '-2', '$2', '2%', '2 minutes', 'ten hundred']) {
+    assert.equal(spokenCandidate(text, 2), false, text);
+  }
+});

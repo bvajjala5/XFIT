@@ -1,3 +1,4 @@
+import BackButton from '@/components/shared/BackButton'
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Mail } from 'lucide-react';
@@ -27,12 +28,9 @@ export default function Login() {
       <Wallpaper />
 
       {!native && (
-        <Link
-          to="/"
-          className="absolute left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,var(--safe-top))] z-20 inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-neutral-500 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-        >
+        <BackButton fallback="/" className="absolute left-[max(1rem,env(safe-area-inset-left))] top-[max(1rem,var(--safe-top))] z-20 inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-neutral-500 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
           <ArrowLeft className="h-4 w-4" /> Back
-        </Link>
+        </BackButton>
       )}
 
       {/* Compact version of the original landing screen previews, swapped for

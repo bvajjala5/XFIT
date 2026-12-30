@@ -64,7 +64,7 @@ function StoreButtons({ className = '', iosContext, onShowInstall }) {
             className="inline-flex h-12 items-center gap-2.5 rounded-xl bg-[hsl(var(--accent-solid))] px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:brightness-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
           >
             <Smartphone className="h-4 w-4" aria-hidden="true" />
-            Start free on iPhone
+            Start on iPhone
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
           <button
@@ -77,7 +77,7 @@ function StoreButtons({ className = '', iosContext, onShowInstall }) {
           </button>
         </div>
         <p className="max-w-sm text-center text-[11px] leading-relaxed text-muted-foreground">
-          Free in Safari today — no App Store download needed. Apple Health sync will need the native iPhone app, coming later.
+          Open in Safari — no App Store download needed. Apple Health sync will need the native iPhone app, coming later.
         </p>
         {iosContext.inAppBrowser && (
           <p className="max-w-sm text-center text-[11px] font-medium leading-relaxed text-[hsl(var(--warn-text))]">
@@ -185,7 +185,7 @@ const STEPS = [
 ]
 
 const TRUST = [
-  { icon: CreditCard, title: 'No card needed', copy: 'Free to start' },
+  { icon: CreditCard, title: 'Flexible plans', copy: 'Optional Uttar Pro' },
   { icon: WifiOff, title: 'Works offline', copy: 'Logs sync later' },
   { icon: ShieldCheck, title: 'Your data stays yours', copy: 'No ads, no selling' },
   { icon: Smartphone, title: 'Any device', copy: 'Phone, tablet, desktop' },
@@ -228,8 +228,8 @@ const WEEK_STYLES = {
 
 const FAQS = [
   {
-    q: 'Is Uttar Fitness free?',
-    a: 'Yes. The live demo, account creation, Uttar AI, and every fitness tool is free with no credit card required.',
+    q: 'What does Uttar Pro include?',
+    a: 'The optional Uttar Pro subscription adds advanced insights and a higher daily AI allowance. You can explore the demo without an account.',
   },
   {
     q: 'Do I need a gym or equipment?',
@@ -318,7 +318,7 @@ function MobileCta() {
           to="/login"
           className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[hsl(var(--accent-solid))] text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 active:scale-[0.99]"
         >
-          Start free <ArrowRight className="h-3.5 w-3.5" />
+          Get started <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
     </nav>
@@ -333,7 +333,7 @@ export default function Landing() {
   usePreviewWallpaper()
   usePageMeta({
     title: 'Uttar Fitness | The All In One Fitness App',
-    description: 'The all-in-one fitness app for workouts, weekly plans, nutrition, sleep, health metrics, AI coaching, friend groups, consistency challenges, and private progress check-ins. Try the interactive demo free — no account needed.',
+    description: 'The all-in-one fitness app for workouts, weekly plans, nutrition, sleep, health metrics, AI coaching, friend groups, consistency challenges, and private progress check-ins. Try the interactive demo — no account needed.',
     path: '/',
   })
 
@@ -380,7 +380,7 @@ export default function Landing() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
               Built for real life
               <span className="h-3 w-px bg-border" aria-hidden="true" />
-              <span className="text-accent-ink">Free to start</span>
+              <span className="text-accent-ink">Optional Uttar Pro</span>
             </span>
 
             <h1 className="mt-6 text-balance text-[clamp(2rem,11vw,2.75rem)] font-black leading-[0.96] tracking-[-0.045em] sm:text-6xl lg:text-[4.3rem]">
@@ -407,7 +407,7 @@ export default function Landing() {
             />
 
             <p className="mx-auto mt-4 text-xs text-muted-foreground">
-              No account needed for the demo · Free to start · No credit card
+              Try the demo without an account
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-medium text-muted-foreground">
@@ -676,7 +676,7 @@ export default function Landing() {
                       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                     </Link>
                     <Link to="/login" className={SECONDARY_BUTTON}>
-                      Create a free account
+                      Create an account
                     </Link>
                   </div>
                   <p className="mt-4 text-xs text-muted-foreground">
@@ -723,7 +723,7 @@ export default function Landing() {
                 onShowInstall={() => setIosInstallOpen(true)}
               />
               <p className="mt-4 text-xs text-muted-foreground">
-                Free to start · No credit card · Works offline
+                Optional Uttar Pro subscription · Works offline
               </p>
             </div>
           </Reveal>

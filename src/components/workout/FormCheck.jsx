@@ -1,7 +1,8 @@
+import useScreenAwake from '@/hooks/useScreenAwake'
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Camera, CameraOff, Check, Loader2, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { Camera, CameraOff, Loader2, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { analyzeForm } from '@/lib/formCheck'
 import { track } from '@/lib/usageAnalytics'
 
@@ -22,6 +23,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
   const sessionRef = useRef(0)
 
   const [phase, setPhase] = useState('starting') // starting | ready | error
+  useScreenAwake(open && phase === 'ready')
   const [feedback, setFeedback] = useState('')
   const [checks, setChecks] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -59,7 +61,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
-            facingMode: { ideal: 'environment' },
+            facingMode: { ideal: 'user' },
             width: { ideal: 1280 },
             height: { ideal: 960 },
           },
@@ -72,11 +74,12 @@ export default function FormCheck({ open, onClose, exerciseName }) {
         const video = videoRef.current
         if (video) {
           video.srcObject = stream
-          await video.play().catch(() => {})
+          await video.play()
         }
         if (!cancelled) setPhase('ready')
       } catch (err) {
         if (cancelled) return
+        stopCamera()
         const denied = ['NotAllowedError', 'SecurityError', 'PermissionDeniedError'].includes(err?.name)
         setError(denied
           ? 'Camera access is blocked. Allow camera access for this site in your browser settings, then try again.'
@@ -116,7 +119,10 @@ export default function FormCheck({ open, onClose, exerciseName }) {
     if (busyRef.current || phase !== 'ready' || document.visibilityState !== 'visible') return
 
     const now = Date.now()
-    if (now - lastCheckRef.current < MIN_GAP_MS) return
+    if (now - lastCheckRef.current < MIN_GAP_MS) {
+      setCueError('Wait a moment before capturing another frame.')
+      return
+    }
 
     const dataUrl = grabFrame()
     if (!dataUrl) {
@@ -170,7 +176,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
       >
         <video
           ref={videoRef}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${phase === 'error' ? 'opacity-20' : 'opacity-100'}`}
+          className={`absolute inset-0 h-full w-full object-contain -scale-x-100 transition-opacity duration-300 ${phase === 'error' ? 'opacity-20' : 'opacity-100'}`}
           playsInline
           muted
           autoPlay
@@ -181,11 +187,6 @@ export default function FormCheck({ open, onClose, exerciseName }) {
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">Form check</p>
             <h2 id="form-check-title" className="truncate font-bold">{exerciseName || 'Your exercise'}</h2>
-            {checks > 0 && (
-              <p className="mt-0.5 text-[10px] font-semibold text-white/60">
-                {checks} {checks === 1 ? 'review' : 'reviews'} this session
-              </p>
-            )}
           </div>
           <button
             type="button"
@@ -219,79 +220,22 @@ export default function FormCheck({ open, onClose, exerciseName }) {
             </div>
           )}
 
-          {showFrame && (
-            <div className="flex w-full max-w-sm flex-col items-center gap-3.5">
-              <div className="pointer-events-none relative h-[min(34dvh,320px)] min-h-[160px] w-full rounded-[2rem] border border-white/25">
-                <span className="absolute left-4 top-4 h-8 w-8 rounded-tl-2xl border-l-4 border-t-4 border-primary" />
-                <span className="absolute right-4 top-4 h-8 w-8 rounded-tr-2xl border-r-4 border-t-4 border-primary" />
-                <span className="absolute bottom-4 left-4 h-8 w-8 rounded-bl-2xl border-b-4 border-l-4 border-primary" />
-                <span className="absolute bottom-4 right-4 h-8 w-8 rounded-br-2xl border-b-4 border-r-4 border-primary" />
-                {busy && (
-                  <span className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/65 px-3 py-1 text-[10px] font-semibold text-white/85 backdrop-blur-md">
-                    <Loader2 className="h-3 w-3 animate-spin" /> Reviewing this still…
-                  </span>
-                )}
-              </div>
-
-              {feedback && (
-                <motion.div
-                  key={checks}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  aria-live="polite"
-                  className="w-full rounded-2xl border border-white/15 bg-black/75 p-4 backdrop-blur-xl"
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20">
-                        <Sparkles className="h-3.5 w-3.5 text-accent-ink" />
-                      </span>
-                      <p className="text-xs font-bold">Form tips</p>
-                    </div>
-                    {checks > 0 && (
-                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/70">
-                        #{checks}
-                      </span>
-                    )}
-                  </div>
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-white/90">{feedback}</p>
-                </motion.div>
-              )}
-
-              {cueError && (
-                <p role="status" className="rounded-xl bg-amber-400/15 px-3 py-2 text-center text-[11px] leading-relaxed text-amber-100">
-                  {cueError}
-                </p>
-              )}
-            </div>
-          )}
         </div>
 
-        <div className="relative z-10 space-y-3 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-          {phase === 'ready' && (
-            <>
-              <p className="text-center text-xs text-white/70">
-                Prop your phone up so your whole body stays in frame. Uttar AI reviews one still only when you tap Capture. Nothing is checked automatically.
+        {showFrame && (
+          <div className="relative z-10 mx-auto w-full max-w-md space-y-3 rounded-t-3xl bg-black/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur-md">
+            <div className="max-h-[28dvh] space-y-2 overflow-y-auto" role="status">
+              <p className="flex items-center gap-2 text-sm font-bold"><Sparkles size={16} /> Uttar AI form review</p>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-white/90">
+                {feedback || 'Set your phone down in good light with your whole body in view.'}
               </p>
-
-              <div className="mx-auto flex w-full max-w-sm flex-wrap justify-center gap-1.5">
-                {['Good light', 'Whole body in frame', 'Phone propped steady'].map((tip) => (
-                  <span key={tip} className="flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white/80">
-                    <Check className="h-3 w-3 text-accent-ink" aria-hidden="true" /> {tip}
-                  </span>
-                ))}
-              </div>
-
-              <div className="mx-auto w-full max-w-sm rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-left">
-                <p className="text-[11px] font-semibold text-white/85">What Uttar AI can and can&rsquo;t do</p>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-white/65">
-                  <span className="font-semibold text-white/80">It can flag</span> what the still shows: body position, joint alignment, range of motion, stance, and obvious safety risks.
-                </p>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-white/65">
-                  <span className="font-semibold text-white/80">It can&rsquo;t</span> feel how heavy the weight is, judge tempo or effort, see through loose clothing or poor light, or diagnose pain or injury. A camera angle can hide things, so treat these tips as a second pair of eyes — not a verdict. Not medical advice.
-                </p>
-              </div>
-
+              {feedback && <p className="text-xs text-white/70">Guidance from one still. Motion and effort can’t be assessed.</p>}
+              {cueError && <p className="text-xs text-amber-200">{cueError}</p>}
+            </div>
+            <p className="flex items-start gap-2 text-xs text-white/70">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              Capture sends one image to Gemini for review. Uttar Fitness doesn’t store it.
+            </p>
               <div className="mx-auto flex w-full max-w-sm gap-2">
                 <button
                   type="button"
@@ -310,16 +254,8 @@ export default function FormCheck({ open, onClose, exerciseName }) {
                   Done
                 </button>
               </div>
-            </>
-          )}
-
-          {showFrame && (
-            <p className="flex items-center justify-center gap-1.5 text-[10px] leading-relaxed text-white/45">
-              <ShieldCheck className="h-3 w-3 shrink-0" />
-              Frames are sent only when you tap Capture, reviewed once, and never stored by Uttar Fitness. They are processed by Gemini for this check.
-            </p>
-          )}
-        </div>
+          </div>
+        )}
       </motion.div>
     </AnimatePresence>,
     document.body

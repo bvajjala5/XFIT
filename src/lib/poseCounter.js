@@ -1,6 +1,27 @@
 // On-device rep detection: landmark geometry + a small hysteresis state machine.
 // Pure functions only — MediaPipe is loaded lazily by the camera component.
 
+// For exercises with a planted shoulder or hip, track one visible chain
+// throughout the rep. The moving wrist/ankle must never be the shake anchor.
+function jointMovement({ joints = [11, 13, 15], start, end, valid = () => true, ...config }) {
+  const decreasing = start > end
+  return {
+    ...config, singleSide: true, decreasing,
+    points: joints.flatMap(i => [i, i + 1]),
+    read(lm, side) {
+      const chain = visibleChain(lm, side, joints, config.preferLength)
+      if (!chain) return null
+      const [a, b, c] = chain.points.map(i => lm[i])
+      if (!valid(a, b, c, chain.length)) return null
+      return {
+        ...chain, anchor: a, height: null,
+        startAt: v => decreasing ? v >= start : v <= start,
+        endAt: v => decreasing ? v <= end : v >= end,
+      }
+    },
+  }
+}
+
 export const MOVEMENTS = {
   squat: {
     matches: /^(?:(?:barbell|dumbbell|kettlebell|smith machine|band|weighted) )?(?:bodyweight |body weight |back |front |goblet |sumo |full |supported deep |bench |air |clean grip front |overhead )?squats?$/,
@@ -46,7 +67,7 @@ export const MOVEMENTS = {
     },
   },
   curl: {
-    matches: /^(?:(?:barbell|dumbbell|plate|smith machine|cable|ez bar) )?(?:standing |seated |incline )?(?:rope |close grip |hammer |biceps? |reverse )?curls?$/,
+    matches: /^(?:(?:barbell|dumbbell|plate|smith machine|cable|ez bar) )?(?:standing |seated |incline )?(?:rope |close grip |hammer |biceps? |reverse |preacher |reverse preacher |drag |waiter )?curls?$/,
     minTravel: 78,
     label: 'Bicep curls',
     decreasing: true,
@@ -66,7 +87,7 @@ export const MOVEMENTS = {
     },
   },
   press: {
-    matches: /^(?:(?:barbell|dumbbell|smith machine|smith|kettlebell) )?(?:seated |standing )?(?:overhead|shoulder|military) press(?:es)?$/,
+    matches: /^(?:(?:barbell|dumbbell|smith machine|smith|kettlebell) )?(?:seated |standing )?(?:overhead|shoulder|military|neutral grip) press(?:es)?$/,
     minTravel: 48,
     label: 'Overhead press',
     hint: 'Keep both shoulders, elbows and wrists in view overhead.',
@@ -108,7 +129,7 @@ export const MOVEMENTS = {
     },
   },
   dip: {
-    matches: /^(?:weighted )?(?:bench |triceps? |chest |parallel bar |straight bar chest )?dips?(?: on floor)?$/,
+    matches: /^(?:weighted |assisted kneeling )?(?:bench |triceps? |chest |parallel bar |straight bar chest )?dips?(?: on floor)?$/,
     label: 'Dips',
     requireDescent: true,
     hint: 'Use a side view with your shoulder, elbow and planted hand visible.',
@@ -128,7 +149,7 @@ export const MOVEMENTS = {
     },
   },
   pullup: {
-    matches: /^(?:weighted |assisted )?(?:standing |wide grip |close grip |neutral grip )?(?:pull|chin) ?ups?$/,
+    matches: /^(?:lever )?(?:weighted |assisted )?(?:standing |wide grip |close grip |neutral grip |close grip neutral )?(?:pull|chin) ?ups?$/,
     label: 'Pull-ups and chin-ups',
     hint: 'Keep your hands, elbows and shoulders in view from the front or slightly to one side.',
     points: [11, 12, 13, 14, 15, 16],
@@ -187,6 +208,68 @@ export const MOVEMENTS = {
       }
     },
   },
+  row: jointMovement({
+    matches: /^(?:(?:dumbbell|barbell|smith|cable|kettlebell) )?(?:(?:one arm|single arm|rope) )?(?:bent over|seated|incline|lying rear delt) (?:one arm )?rows?$/,
+    label: 'Rows', anchorTravel: 0.30, start: 145, end: 95, minTravel: 54,
+    hint: 'Show your working side. Keep your shoulder, elbow and wrist visible and your torso still.',
+    cueStart: 'Reach out', cueEnd: 'Draw your elbow back',
+  }),
+  pulldown: jointMovement({
+    matches: /^(?:cable |lever |machine )?(?:(?:wide|close|neutral) grip )?(?:lat |rear )pull ?downs?$/,
+    label: 'Pulldowns', start: 146, end: 98, minTravel: 54,
+    valid: (a, b, c) => c.y < b.y,
+    hint: 'Face the camera. Keep the bar, elbows and shoulders in frame.',
+    cueStart: 'Reach up', cueEnd: 'Pull the elbows down',
+  }),
+  extension: jointMovement({
+    matches: /^(?:(?:barbell|dumbbell|cable|ez bar) )?(?:(?:seated|standing|rope|overhead|one arm|two arm|triceps?) )*(?:triceps? extensions?|push ?downs?|skull crushers?)$/,
+    label: 'Triceps extensions', start: 116, end: 149, minTravel: 48,
+    hint: 'Turn sideways with your working arm closest to the camera. Keep your upper arm still.',
+    cueStart: 'Bend your elbow', cueEnd: 'Extend your arm',
+  }),
+  bench: jointMovement({
+    matches: /^(?:(?:barbell|dumbbell|smith|smith machine) )?(?:(?:close grip|wide grip|flat) )?bench press(?:es)?$/,
+    label: 'Bench presses', preferLength: true, start: 108, end: 146, minTravel: 49,
+    hint: 'Place the camera beside you at bench height. Show the full path of your near arm.',
+    cueStart: 'Lower with control', cueEnd: 'Press away',
+  }),
+  legExtension: jointMovement({
+    matches: /^(?:lever |machine |seated )?(?:seated )?leg extensions?$/,
+    label: 'Leg extensions', joints: [23, 25, 27], start: 114, end: 151, minTravel: 44,
+    hint: 'Place the phone to your side. Keep your hip, knee and ankle visible.',
+    cueStart: 'Bend the knee', cueEnd: 'Straighten the leg',
+  }),
+  legRaise: jointMovement({
+    matches: /^(?:weighted )?hanging (?:straight )?leg raises?$/,
+    label: 'Straight leg raises', joints: [11, 23, 25], start: 150, end: 104, minTravel: 52,
+    hint: 'Turn sideways and show your shoulder, hip and knee. Keep your torso still.',
+    cueStart: 'Lower your legs', cueEnd: 'Raise your legs',
+  }),
+  lunge: {
+    matches: /^(?:(?:dumbbell|smith machine|bodyweight) )?(?:forward |rear |reverse |stationary )?lunges?(?: v 2)?$/,
+    label: 'Lunges', points: [23, 24, 25, 26, 27, 28], minTravel: 44,
+    hint: 'Stand sideways at a slight angle. Keep both hips, knees and feet in view.',
+    cueStart: 'Lower into a lunge', cueEnd: 'Return to standing',
+    read(lm) {
+      const angles = [23, 24].map(i => angleAt(lm[i], lm[i + 2], lm[i + 4]))
+      const value = Math.max(...angles)
+      const spread = Math.abs(lm[27].x - lm[28].x)
+      return { value, startAt: v => v <= 126 && Math.min(...angles) <= 109 && spread > 0.09,
+        endAt: v => v >= 152 && Math.min(...angles) > 143 }
+    },
+  },
+  uprightRow: {
+    matches: /^(?:dumbbell |cable )?(?:wide grip )?upright rows?(?: v \d)?$/,
+    label: 'Upright rows', points: [11, 12, 13, 14, 15, 16], minTravel: 72, decreasing: true,
+    hint: 'Face the camera. Keep both elbows, shoulders and hands visible.',
+    cueStart: 'Lower your hands', cueEnd: 'Lift your elbows',
+    read(lm) {
+      const angles = [11, 12].map(i => angleAt(lm[i], lm[i + 2], lm[i + 4]))
+      const lifted = [11, 12].every(i => lm[i + 2].y <= lm[i].y + 0.05)
+      return { value: Math.max(...angles), startAt: v => v >= 146 && Math.min(...angles) > 138,
+        endAt: v => v <= 79 && lifted }
+    },
+  },
 }
 
 export const SUPPORTED_MOVEMENTS = Object.keys(MOVEMENTS)
@@ -235,7 +318,7 @@ function visibleArm(lm, side) {
   return visibleChain(lm, side, [11, 13, 15])
 }
 
-function visibleChain(lm, side, indices) {
+function visibleChain(lm, side, indices, preferLength = false) {
   let best = null
   for (const i of [11, 12]) {
     const points = indices.map(index => index + i - 11)
@@ -247,7 +330,7 @@ function visibleChain(lm, side, indices) {
     const confidence = Math.min(...joints.map(joint => joint.visibility))
     const length = distance(a, b) + distance(b, c)
     if (!Number.isFinite(confidence) || length < 0.06 || Math.min(distance(a, b), distance(b, c)) < 0.012) continue
-    const score = confidence >= 0.55 ? confidence * Math.sqrt(length) : 0
+    const score = confidence >= 0.55 ? (preferLength ? length : confidence * Math.sqrt(length)) : 0
     const chain = { points, side: i, confidence, score, value, length, height: c.y - a.y }
     if (side === i && confidence >= 0.55) return chain
     if (!best || score > best.score) best = chain
@@ -287,7 +370,7 @@ function frameGeometry(lm, movement, signal) {
   const points = (signal.points || MOVEMENTS[movement].points).map(i => lm[i])
   const center = averagePoint(points[0], points[1])
   if (signal.points) {
-    return { points, anchor: points.at(-1), scale: signal.length }
+    return { points, anchor: signal.anchor ?? points.at(-1), scale: signal.length }
   }
   if (movement === 'jacks' || movement === 'raise') {
     return { points, anchor: center, scale: distance(center, averagePoint(points[4], points[5])) }
@@ -379,7 +462,7 @@ export function updateRepCounter(state = initialCounter(), landmarks, movement, 
     return next
   }
 
-  if (cfg.singleSide && distance(next.origin, frame.anchor) > next.scale * 0.22) {
+  if (cfg.singleSide && distance(next.origin, frame.anchor) > next.scale * (cfg.anchorTravel ?? 0.22)) {
     return interrupted(state, 'unstable')
   }
   if (start) {

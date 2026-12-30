@@ -1,3 +1,4 @@
+import { bestRecord, formatRecord, recordMetric } from '@/lib/recordComparison';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore/lite';
@@ -122,7 +123,6 @@ export default function AdvancedInsights({ logs = [] }) {
     let minutes30 = 0;
     let reps30 = 0;
     let workouts30 = 0;
-    const prByExercise = new Map();
     for (const log of logs || []) {
       const when = coerceDate(log?.completedDate || log?.completedAt || log?.createdAt);
       if (!when || when.getTime() < cutoff30) continue;
@@ -130,38 +130,30 @@ export default function AdvancedInsights({ logs = [] }) {
       minutes30 += (Number(log?.duration_seconds) || 0) / 60;
       for (const set of Array.isArray(log?.sets) ? log.sets : []) {
         const reps = leadingInt(set?.reps);
-        const weight = Number(set?.weight) || 0;
         reps30 += reps;
-        const name = String(set?.exercise || '').trim();
-        if (name) {
-          const cur = prByExercise.get(name) || { name, maxWeight: 0, maxReps: 0 };
-          if (weight > cur.maxWeight) cur.maxWeight = weight;
-          if (set?.mode === 'reps' && reps > cur.maxReps) cur.maxReps = reps;
-          prByExercise.set(name, cur);
-        }
       }
     }
-    const topPrs = [...prByExercise.values()]
-      .filter((pr) => pr.maxWeight > 0 || pr.maxReps > 0)
-      .sort((a, b) => (b.maxWeight - a.maxWeight) || (b.maxReps - a.maxReps))
-      .slice(0, 5);
     // PRs should consider all history, not only the last 30 days: rescan all logs.
     const allPrs = new Map();
+    const unitsRank = unit => unit === 'sec' ? 0 : unit === 'reps' ? 1 : 2;
     for (const log of logs || []) {
       for (const set of Array.isArray(log?.sets) ? log.sets : []) {
         const name = String(set?.exercise || '').trim();
         if (!name) continue;
-        const reps = leadingInt(set?.reps);
-        const weight = Number(set?.weight) || 0;
-        const cur = allPrs.get(name) || { name, maxWeight: 0, maxReps: 0 };
-        if (weight > cur.maxWeight) cur.maxWeight = weight;
-        if (set?.mode === 'reps' && reps > cur.maxReps) cur.maxReps = reps;
-        allPrs.set(name, cur);
+        const metric = recordMetric(name);
+        const weight = Number(set.weight) || 0;
+        const record = metric.units.includes('kg') && weight > 0
+          ? { value: weight, unit: userData?.weight_unit === 'kg' ? 'kg' : 'lbs' }
+          : set.mode === 'reps' ? { value: leadingInt(set.reps), unit: 'reps' }
+            : { value: Number(set.seconds), unit: 'sec' };
+        const prior = allPrs.get(name);
+        if (prior && prior.unit !== record.unit && unitsRank(prior.unit) > unitsRank(record.unit)) continue;
+        const best = bestRecord(name, [record, prior]);
+        if (best) allPrs.set(name, best);
       }
     }
-    const topPrsAllTime = [...allPrs.values()]
-      .filter((pr) => pr.maxWeight > 0 || pr.maxReps > 0)
-      .sort((a, b) => (b.maxWeight - a.maxWeight) || (b.maxReps - a.maxReps))
+    const topPrs = [...allPrs].map(([name, record]) => ({ name, ...record }))
+      .sort((a, b) => unitsRank(b.unit) - unitsRank(a.unit) || b.value - a.value)
       .slice(0, 5);
 
     const avgReadiness = readiness.length
@@ -179,9 +171,9 @@ export default function AdvancedInsights({ logs = [] }) {
       workouts30,
       minutes30: Math.round(minutes30),
       reps30,
-      topPrs: topPrsAllTime.length ? topPrsAllTime : topPrs,
+      topPrs,
     };
-  }, [checkins, logs, nowMs]);
+  }, [checkins, logs, nowMs, userData?.weight_unit]);
 
   const fmtDay = (key) => {
     const d = new Date(`${key}T12:00:00`);
@@ -328,9 +320,7 @@ export default function AdvancedInsights({ logs = [] }) {
             <div key={pr.name} className="flex items-baseline justify-between gap-3 text-xs">
               <span className="min-w-0 truncate">{pr.name}</span>
               <span className="shrink-0 font-semibold tabular-nums">
-                {pr.maxWeight > 0 ? `${pr.maxWeight} ${userData?.weight_unit === 'kg' ? 'kg' : 'lb'}` : ''}
-                {pr.maxWeight > 0 && pr.maxReps > 0 ? ' × ' : ''}
-                {pr.maxReps > 0 ? `${pr.maxReps} reps` : ''}
+                {formatRecord(pr.name, pr)}
               </span>
             </div>
           ))}

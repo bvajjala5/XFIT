@@ -1,6 +1,6 @@
+import BackButton from '@/components/shared/BackButton'
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, ChevronLeft, Dumbbell, Pause, Play, Search } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Dumbbell, Search } from 'lucide-react';
 import { VITAL_DEMOS } from '@/lib/vitalDemos';
 import { useAuth } from '@/lib/AuthContext';
 import {
@@ -14,7 +14,6 @@ function pretty(s) {
 }
 
 function ExerciseCard({ ex, index, missingLabels = [] }) {
-  const [playing, setPlaying] = useState(true);
   const [showInstructions, setShowInstructions] = useState(false);
 
   return (
@@ -30,23 +29,9 @@ function ExerciseCard({ ex, index, missingLabels = [] }) {
               loop
               playsInline
               preload="metadata"
-              ref={(el) => {
-                if (!el) return;
-                if (playing) el.play().catch(() => {});
-                else el.pause();
-              }}
             />
           </div>
-          <button
-            type="button"
-            onClick={() => setPlaying((p) => !p)}
-            className="absolute bottom-3 right-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-black/60 px-3 text-[11px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/75"
-            aria-pressed={playing}
-            aria-label={playing ? 'Pause animation' : 'Play animation'}
-          >
-            {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            {playing ? 'Pause' : 'Play'}
-          </button>
+
         </div>
 
         <div className="flex min-w-0 flex-col p-4 md:p-5">
@@ -143,9 +128,9 @@ export default function VitalDemo() {
       <div className="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-8">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <Link to="/home" className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
+            <BackButton fallback="/home" className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
               <ChevronLeft className="h-4 w-4" /> Back
-            </Link>
+            </BackButton>
             <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Exercise library</p>
             <h1 className="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">Exercise demos</h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">

@@ -14,7 +14,7 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react'
-import { homeLayout, moveSection } from '@/lib/homeLayout'
+import { editableLayout, homeLayout, moveSection } from '@/lib/homeLayout'
 import { haptic } from '@/lib/haptics'
 
 const sections = {
@@ -174,7 +174,7 @@ function WidgetPreview({ id }) {
 export default function HomeEditor({ layout, focusDismissed, onSave, onCancel }) {
   const dialog = useRef(null)
   const touchStart = useRef(null)
-  const [draft, setDraft] = useState(layout)
+  const [draft, setDraft] = useState(() => editableLayout(layout))
   const [index, setIndex] = useState(0)
   const [announcement, announce] = useState('')
   const [error, setError] = useState(false)
@@ -224,6 +224,7 @@ export default function HomeEditor({ layout, focusDismissed, onSave, onCancel })
   }
 
   function toggle(id) {
+    if (id === 'today') return
     if (id === 'focus' && temporarilyHidden) {
       setRestoreFocus(true)
       announce('Today’s focus restored')
@@ -293,11 +294,13 @@ export default function HomeEditor({ layout, focusDismissed, onSave, onCancel })
                   <p className="text-sm font-semibold">{label}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{activeHidden ? 'Hidden from Home' : description}</p>
                 </div>
-                <button type="button" onClick={() => toggle(activeId)} aria-pressed={!activeHidden}
+                {activeId === 'today' ? (
+                  <span className="shrink-0 text-xs font-semibold text-muted-foreground">Always shown</span>
+                ) : <button type="button" onClick={() => toggle(activeId)} aria-pressed={!activeHidden}
                   className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-card px-3 text-xs font-semibold text-accent-ink transition-colors hover:bg-secondary">
                   {activeHidden ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
                   {activeHidden ? 'Show' : 'Hide'}
-                </button>
+                </button>}
               </div>
               {quoteActive ? (
                 <p className="mt-1.5 border-t border-border/60 pt-2 text-center text-[11px] text-muted-foreground">

@@ -1,3 +1,4 @@
+import { filterWorkoutLogsByRange } from './workoutInsightFacts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aggregateMuscles, BODY_GROUPS } from './muscleAggregation.js';
@@ -41,4 +42,15 @@ test('empty logs and missing data stay empty', () => {
     { label: 'Other', count: 1 },
   ]);
   assert.equal(BODY_GROUPS.includes('Other'), true);
+});
+
+test('only dated exercise sets in the selected stats range affect the map', () => {
+  const now = new Date(2026, 9, 22, 12).getTime();
+  const logs = [
+    { completedAt: new Date(2026, 9, 22, 9), sets: [{ exercise: 'Bench Press' }] },
+    { completedAt: new Date(2026, 9, 1, 12), sets: [{ exercise: 'Bodyweight Squat' }] },
+  ];
+  const muscles = range => aggregateMuscles(filterWorkoutLogsByRange(logs, range, now), DATA).primaryDb;
+  assert.deepEqual(muscles('week'), ['chest']);
+  assert.deepEqual(muscles('month'), ['chest', 'quadriceps']);
 });

@@ -1,7 +1,8 @@
+import useScreenAwake from '@/hooks/useScreenAwake'
+import BackButton from '@/components/shared/BackButton'
 import { useAuth } from '@/lib/AuthContext'
 import { accountStorage } from '@/lib/accountStorage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ArrowLeft, Shield, CheckCircle2, AlertTriangle, PhoneCall, Camera, RotateCcw, CameraOff, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -97,6 +98,7 @@ export default function FocusMode() {
   const [state, setState] = useState(() => readState(uid));
   const [unlockWindowMinutes, setUnlockWindowMinutes] = useState(readFocusUnlockMinutes);
   const [active, setActive] = useState(false);
+  useScreenAwake(active);
   const [repsDone, setRepsDone] = useState(0);
   const [counterReset, setCounterReset] = useState(0);
   const repsRef = useRef(0);
@@ -314,9 +316,9 @@ export default function FocusMode() {
   return (
     <div className="mx-auto w-full max-w-xl space-y-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-6">
       <header className="relative flex items-center justify-center">
-        <Link to="/profile" aria-label="Back to Profile" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+        <BackButton fallback="/profile" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
           <ArrowLeft className="h-4 w-4" />
-        </Link>
+        </BackButton>
         <div className="min-w-0 px-12 text-center">
           <h1 className="text-xl font-black leading-tight md:text-2xl">Focus Mode</h1>
           <p className="truncate text-xs text-muted-foreground">

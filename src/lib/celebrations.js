@@ -1,3 +1,5 @@
+import { formatRecord } from './recordComparison.js'
+
 // Tiny event bus for celebratory achievements (badges, PRs, goal ticks,
 // milestones). A single host mounted at the app root renders the queue.
 
@@ -41,7 +43,7 @@ export function celebrateGoal(text, progress) {
 
 export function celebratePR({ exercise, value, unit, notes } = {}) {
   if (!exercise) return null
-  const amount = value == null ? '' : ` · ${value}${unit ? ` ${unit}` : ''}`
+  const amount = value == null ? '' : ` · ${unit ? formatRecord(exercise, { value, unit }) : value}`
   return celebrate({
     kind: 'pr',
     title: 'New Personal Record!',

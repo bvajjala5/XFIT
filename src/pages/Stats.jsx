@@ -1,5 +1,6 @@
 import AdvancedInsights from '@/components/stats/AdvancedInsights';
-import { useState } from 'react';
+import MuscleBodyMap from '@/components/stats/MuscleBodyMap';
+import { useMemo, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { Link } from 'react-router-dom';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
@@ -58,7 +59,7 @@ export default function Stats({ embedded = false } = {}) {
   const { logs, isError: logsError, isLoading, refetch } = useWorkoutLogs();
 
   const rangeLabel = STATS_RANGES.find(r => r.key === range)?.label || 'This week';
-  const rangeLogs = filterWorkoutLogsByRange(logs, range);
+  const rangeLogs = useMemo(() => filterWorkoutLogsByRange(logs, range), [logs, range]);
   // Current streak is always live, not a range statistic.
   const streak = calcStreak(logs);
   const now = new Date();
@@ -143,6 +144,8 @@ export default function Stats({ embedded = false } = {}) {
       <p className="text-[10px] leading-relaxed text-muted-foreground">
         Streak is always live. Workouts, Best Week, minutes and calories follow the selected range.
       </p>
+
+      {!isLoading && !logsError && <MuscleBodyMap logs={rangeLogs} rangeLabel={rangeLabel} />}
 
       {/* Activity chart */}
       <div data-tour="stats-activity" className="glass rounded-3xl p-5 space-y-4">

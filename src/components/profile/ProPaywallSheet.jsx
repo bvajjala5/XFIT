@@ -11,8 +11,8 @@ import { track } from '@/lib/usageAnalytics';
 const CONTACT_EMAIL = 'bhanu.charan.vajjala@gmail.com';
 
 const BENEFITS = [
-  `${UTTAR_PRO_DAILY_LIMIT} AI credits a day (free plan: ${FREE_DAILY_AI_LIMIT})`,
-  'Priority access when AI is busy — Pro goes through even when free is full',
+  `${UTTAR_PRO_DAILY_LIMIT} AI credits a day (Standard plan: ${FREE_DAILY_AI_LIMIT})`,
+  'Priority access when AI is busy — Pro goes through when Standard capacity is full',
   'Priority camera form-check and rep counting',
   'AI meal-photo logging — snap a plate, we fill in the macros',
   'Advanced insights — 90-day trends, correlations and report export',
@@ -25,7 +25,7 @@ export const PRO_TOUR_STEPS = [
     path: '/profile',
     selector: '[data-tour="pro-subscription"]',
     title: 'Your plan lives here',
-    text: 'Free is 50 AI credits a day. Pro is 500 a day \u2014 and when AI gets busy, Pro goes through first. Your end date and days left show right here.',
+    text: 'Standard includes 50 AI credits a day. Pro is 500 a day \u2014 and when AI gets busy, Pro goes through first. Your end date and days left show right here.',
   },
   {
     path: '/profile',
@@ -38,7 +38,7 @@ export const PRO_TOUR_STEPS = [
     selector: '[data-tour="advanced-insights"]',
     activate: '[data-tour-tab="insights-stats"]',
     title: 'Advanced Insights (Pro)',
-    text: '90-day readiness trends, pattern correlations, strain balance, recovery window, consistency, top PRs and a CSV report export. Free accounts see a locked preview here.',
+    text: '90-day readiness trends, pattern correlations, strain balance, recovery window, consistency, top PRs and a CSV report export. Standard accounts see a locked preview here.',
   },
   {
     path: '/insights',
@@ -77,9 +77,9 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
 
   if (!open) return null;
 
-  const subject = encodeURIComponent('Uttar Pro — free 30 days');
+  const subject = encodeURIComponent('Uttar Pro — 30-day gift');
   const body = encodeURIComponent(
-    `Hi Bhanu,\n\nI'd like the free 30-day Uttar Pro gift for my account${email ? ` (${email})` : ''}.\n\nThanks!`,
+    `Hi Bhanu,\n\nI'd like the 30-day Uttar Pro gift for my account${email ? ` (${email})` : ''}.\n\nThanks!`,
   );
   const mailto = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
 
@@ -161,7 +161,7 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Plan details</p>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Current plan</span>
-              <span className="font-semibold">{isPro ? 'Uttar Pro (active)' : 'Free'}</span>
+              <span className="font-semibold">{isPro ? 'Uttar Pro (active)' : 'Standard'}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Daily AI uses</span>
@@ -193,7 +193,7 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
             )}
             <a href={mailto} onClick={() => track('pro_paywall_email_clicked', { isPro })}
               className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
-              {isPro ? 'Contact support' : 'Get 30 days free — email us'}
+              {isPro ? 'Contact support' : 'Request a 30-day gift by email'}
             </a>
             <Button type="button" variant="secondary" className="min-h-[48px] w-full rounded-xl" onClick={handleShowFeatures}>
             <Sparkles className="h-4 w-4" /> Show me the Pro features

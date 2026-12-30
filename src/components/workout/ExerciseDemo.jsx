@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
 import { vitalDemoForExercise } from '@/lib/vitalDemos';
 
 function usePrefersReducedMotion() {
@@ -22,14 +21,7 @@ function usePrefersReducedMotion() {
  */
 export default function ExerciseDemo({ exerciseName = '', compact = false, paused }) {
   const reduced = usePrefersReducedMotion();
-  const [playing, setPlaying] = useState(true);
-  const [prevName, setPrevName] = useState(exerciseName);
-  const playingEffective = typeof paused === 'boolean' ? !paused : playing;
-
-  if (prevName !== exerciseName) {
-    setPrevName(exerciseName);
-    setPlaying(true);
-  }
+  const playingEffective = !paused;
 
   if (!exerciseName) return null;
 
@@ -65,21 +57,6 @@ export default function ExerciseDemo({ exerciseName = '', compact = false, pause
           </div>
         )}
       </div>
-
-      {src && typeof paused !== 'boolean' && !reduced && (
-        <div className="flex items-center justify-center">
-          <button
-            type="button"
-            onClick={() => setPlaying((p) => !p)}
-            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border/60 bg-secondary/60 px-2.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            aria-pressed={playing}
-            aria-label={playing ? 'Pause demo' : 'Play demo'}
-          >
-            {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-            {playing ? 'Pause' : 'Play'}
-          </button>
-        </div>
-      )}
 
       {!compact && (
         <p className="text-[10px] text-center text-muted-foreground">

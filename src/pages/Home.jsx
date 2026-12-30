@@ -1,3 +1,4 @@
+import FitName from '@/components/shared/FitName'
 import { accountStorage } from '@/lib/accountStorage'
 import { Fragment, useState, useEffect } from 'react';
 import { useAuth } from '@/lib/AuthContext'
@@ -614,7 +615,7 @@ export default function Home() {
       <header className="flex items-start justify-between gap-4 pb-5 pt-3 md:pt-8">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-sm">{getGreeting()}</p>
-          <h1 className="text-3xl font-extrabold tracking-tight truncate">{firstName}</h1>
+          <FitName className="text-3xl font-extrabold tracking-tight">{firstName}</FitName>
           {personal && (
             <p className="mt-1.5 inline-flex max-w-full items-center rounded-full border border-border/60 bg-card px-2.5 py-1 text-[11px] font-semibold leading-tight text-muted-foreground">
               <span className="min-w-0 truncate">{personal}</span>

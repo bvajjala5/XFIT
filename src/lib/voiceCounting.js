@@ -30,6 +30,8 @@ const NUMBER_WORDS = {
 const FILLER = /\b(rep|reps|count|number|okay|ok|please)\b/g;
 
 function cleanTokens(transcript) {
+  // Ignore clocks, decimals, prices and negative numbers.
+  if (/\d[.:/]\d|[-$]\s*\d|[0-9]%/.test(transcript)) return [];
   return String(transcript)
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -42,6 +44,15 @@ function cleanTokens(transcript) {
 
 export function parseSpokenRep(transcript = '') {
   const tokens = cleanTokens(transcript);
+  if (tokens[1] === 'hundred') {
+    const hundreds = NUMBER_WORDS[tokens[0]];
+    if (!(hundreds >= 1 && hundreds <= 9)) return null;
+    if (tokens.length === 2) return hundreds * 100;
+    const rest = tokens.slice(tokens[2] === 'and' ? 3 : 2);
+    if (!rest.length || rest.length > 2 || rest.includes('hundred')) return null;
+    const tail = parseSpokenRep(rest.join(' '));
+    return tail && tail < 100 ? hundreds * 100 + tail : null;
+  }
   if (tokens.length === 2) {
     const tens = NUMBER_WORDS[tokens[0]], units = NUMBER_WORDS[tokens[1]];
     return tens >= 20 && units > 0 && units < 10 ? tens + units : null;
@@ -68,6 +79,7 @@ export function parseSpokenRepNear(transcript = '', expected, lastCounted = 0) {
 
   const literal = parseSpokenRep(transcript);
   if (literal === expected) return expected;
+  if (tokens.length > 1 && tokens.every(word => parseSpokenRep(word) === expected)) return expected;
   if (lastCounted !== expected - 1 || lastCounted < 1) return literal;
 
   // Browsers can extend one interim result for the entire set. Only accept

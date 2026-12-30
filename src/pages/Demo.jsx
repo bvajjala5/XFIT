@@ -466,7 +466,7 @@ export default function Demo() {
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   {user
                     ? 'You’re signed in, so your real dashboard is waiting.'
-                    : 'Create a free account and the demo is replaced by your own week.'}
+                    : 'Create an account and the demo is replaced by your own week.'}
                 </p>
                 {user ? (
                   <Link to="/home" className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--accent-solid))] px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:brightness-95">

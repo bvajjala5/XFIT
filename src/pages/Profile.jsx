@@ -1,3 +1,4 @@
+import FitName from '@/components/shared/FitName'
 import { accountStorage } from '@/lib/accountStorage'
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -488,9 +489,9 @@ export default function Profile() {
             </span>
           )}
         </div>
-        <div>
-          <h1 className="text-2xl font-bold">{userData?.full_name||'Athlete'}</h1>
-          <p className="text-sm text-muted-foreground">{userData?.email}</p>
+        <div className="w-full min-w-0">
+          <FitName className="text-2xl font-bold">{userData?.full_name||'Athlete'}</FitName>
+          <p className="break-all text-sm text-muted-foreground">{userData?.email}</p>
         </div>
         <div className="flex items-center justify-center gap-2 flex-wrap">
           {userData?.fitness_goal && <span className="text-accent-ink text-xs bg-primary/10 px-3 py-1 rounded-full capitalize">{goalLabels[userData.fitness_goal]||userData.fitness_goal}</span>}
@@ -532,7 +533,7 @@ export default function Profile() {
           <div className="space-y-1.5 text-sm">
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Plan</span>
-              <span className="font-semibold">Free</span>
+              <span className="font-semibold">Standard</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">AI uses</span>

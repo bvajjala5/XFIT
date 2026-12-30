@@ -1,6 +1,7 @@
+import { navigateBack } from '@/lib/navigateBack'
 import { useCallback, useEffect, useState } from 'react';
 import { Footprints, X, ChevronLeft } from 'lucide-react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { useAuth } from '@/lib/AuthContext'
 import RunTracker from '@/components/run/RunTracker'
@@ -11,7 +12,6 @@ import { motion, AnimatePresence } from 'framer-motion'
 export default function Run() {
   const { user, userData } = useAuth()
   const [searchParams] = useSearchParams()
-  const location = useLocation()
   const navigate = useNavigate()
   const [summary, setSummary] = useState(null)
   const [importOpen, setImportOpen] = useState(() => searchParams.get('import') === '1')
@@ -36,8 +36,7 @@ export default function Run() {
     setExitConfirming(false)
     // A real navigation from Home, Workouts or Profile returns to that screen.
     // A direct/open-in-new-tab visit has no history entry to go back to.
-    if (location.key && location.key !== 'default') navigate(-1)
-    else navigate('/home', { replace: true })
+    navigateBack(navigate, '/home')
   }
 
   function requestExit() {

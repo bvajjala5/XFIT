@@ -1,5 +1,6 @@
+import BackButton from '@/components/shared/BackButton'
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import GlassCard from '@/components/shared/GlassCard'
@@ -193,9 +194,9 @@ ${personalization.join('\n')}`
             <ChevronLeft className="w-5 h-5" />
           </button>
         ) : (
-          <Link to="/workouts" aria-label="Back to Workouts" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground">
+          <BackButton fallback="/workouts" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground">
             <ChevronLeft className="w-5 h-5" />
-          </Link>
+          </BackButton>
         )}
         <div className="px-10 text-center">
           <h1 className="text-2xl font-bold flex items-center justify-center gap-2">

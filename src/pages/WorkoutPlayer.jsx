@@ -1,3 +1,7 @@
+import RecordInput from '@/components/workout/RecordInput'
+import { formatRecord, recordUnit, recordValue } from '@/lib/recordComparison'
+import useScreenAwake from '@/hooks/useScreenAwake'
+import { navigateBack } from '@/lib/navigateBack'
 import { accountStorage } from '@/lib/accountStorage'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
@@ -144,7 +148,6 @@ function unlockSpeech() {
 const PRAISE = ['Nice work.', 'Strong.', 'Good job.', 'That’s it.', 'Keep it up.', 'Well done.'];
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-const motivations = ["You're crushing it.","Push through the burn.","Almost there, don't give up.","You're stronger than yesterday.","Feel the power.","Every rep counts.","Let's go."];
 
 // Read the live accent token so exported cards match the user's chosen colour.
 function shareCardAccent() {
@@ -253,7 +256,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
   const prefs = useMemo(() => accountStorage(user?.uid), [user?.uid]);
   const storageKey = workoutSessionKey(user?.uid, workoutId, isCustom);
   const queryClient = useQueryClient();
@@ -355,7 +358,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const [exitConfirming, setExitConfirming] = useState(false);
   const formWasPausedRef = useRef(false);
   const [totalTime, setTotalTime] = useState(0);
-  const [motivation, setMotivation] = useState('');
+  const [feedbackEnabled, setFeedbackEnabled] = useState(() => prefs.getItem('xfit_player_feedback') !== 'false');
+  const toggleFeedback = () => {
+    setFeedbackEnabled(!feedbackEnabled);
+    prefs.setItem('xfit_player_feedback', !feedbackEnabled);
+  };
   const [voiceEnabled, setVoiceEnabled] = useState(() => prefs.getItem('xfit_voice_enabled') !== 'false');
   const announcedRef = useRef({ exIndex:-1, countdown:false });
 
@@ -700,8 +707,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     }
     if (pos.exIndex !== fromEx) {
       triggerFlash();
-      setMotivation(motivations[Math.floor(Math.random() * motivations.length)]);
-      setTimeout(() => setMotivation(''), 3000);
       const seconds = transitionSeconds(DEFAULT_TRANSITION_SECONDS);
       const nextName = nextSession.exercises[pos.exIndex]?.name;
       pendingNextRef.current = pos;
@@ -897,7 +902,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setIsStarting(true);
     setStartCountdown(3);
     setIsComplete(false);
-    setMotivation('');
     // Keep counting preferences within the same workout session.
     setPoseEnabled(cameraPreferredRef.current);
     cameraRepsRef.current = 0;
@@ -911,7 +915,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     toast.success('Workout restarted from the first set.');
   }, [exercises, storageKey, setSession, setExIndex, setSetIndex, setPhase, setElapsed,
     setRestLeft, setTransitionLeft, setPendingNext, setActual, setWeight, setTotalTime,
-    setIsPaused, setIsStarting, setStartCountdown, setIsComplete, setMotivation, setPoseEnabled,
+    setIsPaused, setIsStarting, setStartCountdown, setIsComplete, setPoseEnabled,
     setRecentPR]);
 
   const handleLogWorkout = async () => {
@@ -973,11 +977,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   };
 
   const handleSavePR = async () => {
-    if (!prExercise || !(Number(prValue) > 0)) { toast.error('Enter a positive number.'); return; }
+    const savedValue = recordValue(prValue, prUnit);
+    if (!prExercise || !savedValue) { toast.error(prUnit === 'min' ? 'Enter minutes or a time like 24:30.' : 'Enter a positive value. Use whole numbers for reps.'); return; }
     setSavingPR(true);
     try {
       const savedExercise = prExercise;
-      const savedValue = prValue;
       const savedUnit = prUnit;
       const savedNotes = prNotes.trim();
       const improved = await savePR(user.uid, savedExercise, savedValue, savedUnit, savedNotes);
@@ -1043,6 +1047,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const movement = movementFromExercise(exState?.name || currentExercise?.name || '');
   const countingActive = phase === 'work' && exState?.mode === MODE_REPS && !isStarting && !isComplete;
   const suspended = isPaused || exitConfirming || formOpen || pageHidden;
+  useScreenAwake(Boolean(session && !suspended && !isComplete));
   const cameraSupported = typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof WebAssembly !== 'undefined';
   const cameraView = countingActive && !!movement && cameraSupported && poseEnabled;
   const setKey = `${sessionKey || 'local'}:${exIndex}:${setIndex}`;
@@ -1127,8 +1132,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setExitConfirming(false);
     if (sessionRef.current) trackDropOff('back');
     persistSession(null, storageKey);
-    if (location.key && location.key !== 'default') navigate(-1);
-    else navigate('/home', { replace: true });
+    navigateBack(navigate, '/home')
   };
 
   const tooFast = isWorkoutTooFast(totalTime, expectedSeconds);
@@ -1165,7 +1169,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-extrabold">New personal record!</span>
                   <span className="mt-0.5 block text-xs font-semibold text-yellow-600 dark:text-yellow-400">
-                    {recentPR.exercise} · {recentPR.value} {recentPR.unit}
+                    {recentPR.exercise} · {formatRecord(recentPR.exercise, recentPR)}
                   </span>
                   {recentPR.notes && <span className="mt-0.5 block text-[11px] text-muted-foreground">{recentPR.notes}</span>}
                 </span>
@@ -1309,7 +1313,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
                   <div className="space-y-3 max-h-64 overflow-y-auto pr-2 scrollbar-none">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest text-center mb-2">Select Exercise</p>
                     {exercises.map((ex, i) => (
-                      <button key={i} onClick={() => setPrExercise(ex.name)}
+                      <button key={i} onClick={() => {
+                        setPrExercise(ex.name);
+                        setPrUnit(recordUnit(ex.name, null, userData?.weight_unit));
+                        setPrValue('');
+                      }}
                         className="w-full p-3 text-left bg-secondary/40 hover:bg-primary/20 rounded-xl transition-colors flex items-center justify-between group">
                         <span className="text-sm font-medium">{ex.name}</span>
                         <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-accent-ink" />
@@ -1321,15 +1329,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
                     <div className="text-center">
                       <p className="text-sm font-bold text-accent-ink">{prExercise}</p>
                     </div>
-                    <div className="flex gap-2">
-                      <input type="number" placeholder="Value" value={prValue}
-                        onChange={e => setPrValue(e.target.value)}
-                        className="flex-1 bg-background border border-border/40 rounded-xl px-3 py-2 text-sm outline-none focus:border-primary/50" />
-                      <select value={prUnit} onChange={e => setPrUnit(e.target.value)}
-                        className="bg-background border border-border/40 rounded-xl px-3 py-2 text-sm outline-none">
-                        <option>lbs</option><option>kg</option><option>reps</option><option>sec</option><option>min</option>
-                      </select>
-                    </div>
+                    <RecordInput name={prExercise} value={prValue} unit={prUnit}
+                      onValue={setPrValue} onUnit={unit => { setPrUnit(unit); setPrValue(''); }} />
                     <input placeholder="Notes (optional)" value={prNotes}
                       onChange={e => setPrNotes(e.target.value)}
                       className="w-full bg-background border border-border/40 rounded-xl px-3 py-2 text-sm outline-none focus:border-primary/50" />
@@ -1425,6 +1426,8 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
           onFormCheck={openFormCheck}
           showMedia={showMedia && !cameraView}
           onToggleMedia={toggleMedia}
+          feedbackEnabled={feedbackEnabled}
+          onToggleFeedback={toggleFeedback}
           voiceEnabled={voiceEnabled}
           onToggleVoice={toggleVoice}
           tempoEnabled={tempoEnabled}
@@ -1441,16 +1444,9 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         <Progress value={overallProgress} className="h-1.5 rounded-full" />
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-2">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-1">
         <div className="mx-auto flex min-h-full w-full max-w-md flex-col">
-          <div className="space-y-1 text-center">
-            <AnimatePresence>
-              {motivation && (
-                <motion.div initial={{opacity:0,scale:0.9}} animate={{opacity:1,scale:1}} exit={{opacity:0}} className="text-xs font-semibold text-accent-ink">
-                  {motivation}
-                </motion.div>
-              )}
-            </AnimatePresence>
+          {feedbackEnabled && !isStarting && phase !== 'transition' && (
             <AdaptiveCoachCue
               session={session}
               exState={exState}
@@ -1462,13 +1458,13 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               actual={actual}
               restLeft={restLeft}
             />
-          </div>
+          )}
           <AnimatePresence mode="wait">
-            <motion.div key={visibleIndex} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} className="mb-2 text-center">
+            <motion.div key={visibleIndex} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} className="mb-1 text-center">
               {transitionIndex !== null && <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-accent-ink">Up next</span>}
               <h2 className={`font-black leading-tight ${showMedia ? 'text-lg sm:text-2xl' : 'text-xl sm:text-3xl'}`}>{visibleExercise?.name}</h2>
               {lastSet && <p className="text-xs text-accent-ink">Last time · {lastSet}</p>}
-              {visibleExercise?.instructions && <p className="mx-auto mt-0.5 max-w-md text-[10px] leading-snug text-muted-foreground line-clamp-1">{visibleExercise.instructions}</p>}
+              {phase === 'work' && visibleExercise?.instructions && String(visibleExercise.instructions).trim() !== visibleExercise.name && <p className="mx-auto mt-0.5 max-w-md text-[10px] leading-snug text-muted-foreground line-clamp-1">{visibleExercise.instructions}</p>}
             </motion.div>
           </AnimatePresence>
 
@@ -1518,13 +1514,13 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               {suspended ? (
                 <p className="text-center text-sm text-muted-foreground">Camera paused</p>
               ) : (
-                <PoseRepCounter key={setKey} active movement={movement} total={actual} resetToken={manualRevision}
+                <PoseRepCounter key={setKey} active movement={movement} showCount={false} resetToken={manualRevision}
                   onRep={() => handleDetectedRep(true)} />
               )}
             </div>
           ) : showMedia && !formOpen && (
             <div className={`flex shrink-0 items-start justify-center py-[var(--player-gap)] ${transitionIndex !== null ? '[--player-demo:clamp(140px,32dvh,300px)]' : ''}`}>
-              <WorkoutDemo compact paused={isPaused} exerciseName={visibleExercise?.name} />
+              <WorkoutDemo compact paused={isPaused || exitConfirming || isStarting || pageHidden} exerciseName={visibleExercise?.name} />
             </div>
           )}
         </div>
@@ -1546,7 +1542,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
               if (saveForLater()) navigate('/home', { replace: true });
               else toast.error('Couldn’t save on this device. Keep this tab open.');
             }}>Save for later</AlertDialogAction>}
-            <AlertDialogAction className="rounded-xl" onClick={leaveWorkout}>Discard session</AlertDialogAction>
+            <AlertDialogAction className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={leaveWorkout}>Discard session</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

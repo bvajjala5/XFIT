@@ -1,5 +1,6 @@
+import BackButton from '@/components/shared/BackButton'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -190,13 +191,9 @@ export default function ManualWorkoutBuilder() {
     <div className="mx-auto max-w-2xl space-y-5 px-4 pt-5 pb-2 md:pb-8">
       {/* Header */}
       <div className="relative flex items-center justify-center">
-        <Link
-          to="/workouts"
-          aria-label="Back to Workouts"
-          className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground"
-        >
+        <BackButton fallback="/workouts" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground">
           <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-        </Link>
+        </BackButton>
         <div className="px-12 text-center">
           <h1 className="flex items-center justify-center gap-2 text-2xl font-bold">
             <Dumbbell className="h-6 w-6 text-accent-ink" aria-hidden="true" />

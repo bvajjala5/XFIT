@@ -7,7 +7,7 @@ export const APP_DESTINATIONS = [
     path: '/home',
     label: 'Go to Home',
     title: 'Home',
-    description: 'Daily dashboard with one clear Today’s workout, Daily habits (including the check-in that produces a 0–100 readiness score), and weekly progress. Extra widgets such as Today’s focus and Quick links stay one tap away in Edit Home.',
+    description: 'Daily dashboard with one clear Today’s workout, Daily habits (including the check-in that produces a 0–100 readiness score), and weekly progress. Quick links are included by default. Edit Home lets you move Daily habits and show or hide optional widgets.',
     keywords: ['home', 'dashboard', 'today', 'today workout', 'today’s workout', 'daily habits', 'edit home', 'check-in', 'check in', 'daily check-in', 'daily check in', 'readiness', 'readiness score'],
   },
   {
@@ -119,7 +119,7 @@ export const APP_DESTINATIONS = [
     path: '/profile#subscription',
     label: 'View my plan',
     title: 'Profile · Subscription',
-    description: 'Your current plan (Free or Uttar Pro), daily AI allowance, and on Pro the date it ends and days left. Uttar Pro is $5/month when billing launches; today it is granted by gift (30 days per accepted gift, gifts stack).',
+    description: 'Your current plan (Standard or Uttar Pro), daily AI allowance, and on Pro the date it ends and days left. Uttar Pro is $5/month when billing launches; today it is granted by gift (30 days per accepted gift, gifts stack).',
     keywords: ['plan', 'subscription', 'pro', 'uttar pro', 'premium', 'credits', 'ai uses', 'allowance', 'upgrade', 'how many ai uses'],
   },
   {

@@ -1,3 +1,4 @@
+import { navigateBack } from '@/lib/navigateBack'
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import usePageMeta from '@/hooks/usePageMeta';
@@ -18,7 +19,7 @@ const RELEASES = [
       'Workouts is easier to scan: a recommended “Start here” card appears first, with a collapsed Browse all workouts section when you want the full library.',
       'Deleting an account now shows a clear deleting screen and handles re-auth more safely; local app data is cleared after deletion.',
       'Android app feel improvements: themed status bar, hardware back handling, light haptics for key actions, and smoother touch behavior.',
-      'AI limit messages now tell you when the free limit resets.',
+      'AI limit messages now tell you when the daily limit resets.',
     ],
   },
   {
@@ -174,7 +175,7 @@ export default function Changelog() {
   return (
     <div className="min-h-dvh-screen bg-background">
       <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/40 bg-background/80 pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(0.75rem+var(--safe-top))] backdrop-blur">
-        <button onClick={() => navigate(-1)} aria-label="Go back" className="rounded-xl p-2 hover:bg-secondary/50 transition-colors"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
+        <button onClick={() => navigateBack(navigate, '/')} aria-label="Go back" className="rounded-xl p-2 hover:bg-secondary/50 transition-colors"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
         <h1 className="text-lg font-bold">Changelog</h1>
       </div>
       <main className="mx-auto max-w-2xl space-y-6 px-6 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-sm leading-relaxed text-muted-foreground">

@@ -1,3 +1,4 @@
+import { navigateBack } from '@/lib/navigateBack'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -10,7 +11,7 @@ import { useSocialEnabled } from '@/lib/socialConfig'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import { streakStats, localDateStr } from '@/lib/utils'
 import { weekProgress } from '@/lib/progress'
-import { bestRecord } from '@/lib/recordComparison'
+import { bestRecord, formatRecord } from '@/lib/recordComparison'
 import { shareContent } from '@/lib/shareContent'
 import { formatDistance, unitConfig } from '@/lib/distanceUnits'
 import Badges from '@/components/shared/Badges'
@@ -135,10 +136,7 @@ function Month({ logs, now }) {
 
 export default function Achievements() {
   const navigate = useNavigate()
-  const goBack = () => {
-    if (window.history.state?.idx > 0) navigate(-1)
-    else navigate('/home', { replace: true })
-  }
+  const goBack = () => navigateBack(navigate, '/home')
   const { user, userData } = useAuth()
   const social = useSocialEnabled(user.uid) && userData?.leaderboard_opt_in === true
   const { logs, isLoading, isError, refetch } = useWorkoutLogs()
@@ -161,7 +159,7 @@ export default function Achievements() {
     .map(([name, rows]) => ({ name, best: bestRecord(name, rows) })).filter(r => r.best)
     .sort((a,b) => new Date(b.best.date) - new Date(a.best.date))
   const stats = streakStats(logs, now)
-  const wins = bests.map(({name,best}) => ({ date: new Date(best.date), title: `${name} · ${best.value} ${best.unit}` }))
+  const wins = bests.map(({name,best}) => ({ date: new Date(best.date), title: `${name} · ${formatRecord(name, best)}` }))
   const chronological = [...logs].reverse()
   for (const count of [1, 5, 10, 25, 50, 100, 250, 500, 1000]) {
     const log = chronological[count-1]
@@ -204,7 +202,7 @@ export default function Achievements() {
       </div>
       {records.isLoading ? <p role="status">Loading records…</p> : records.isError ? <Retry onClick={records.refetch}>Couldn’t load records.</Retry>
         : !bests.length ? <p className="text-sm text-muted-foreground">Add your first result to start tracking personal bests.</p>
-        : bests.slice(0,4).map(({name,best}) => <p key={name} className="flex justify-between gap-3 text-sm"><span className="break-words min-w-0">{name}</span><strong className="shrink-0">{best.value} {best.unit}</strong></p>)}
+        : bests.slice(0,4).map(({name,best}) => <p key={name} className="flex justify-between gap-3 text-sm"><span className="break-words min-w-0">{name}</span><strong className="shrink-0">{formatRecord(name, best)}</strong></p>)}
     </section>
     {!isLoading && !isError && <>
       <section className={card}>

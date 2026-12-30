@@ -1,16 +1,18 @@
+import RecordInput from '@/components/workout/RecordInput'
+import { formatRecord, recordUnit, recordValue } from '@/lib/recordComparison'
+import BackButton from '@/components/shared/BackButton'
 import { useState } from "react";
 import { db } from "@/lib/firestore";
 import { doc, getDoc } from "firebase/firestore/lite";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/AuthContext";
 import { Trophy, Plus, ChevronDown, ChevronUp, ArrowLeft } from "lucide-react";
-import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import GlassCard from "@/components/shared/GlassCard";
 import { toast } from "sonner";
 import { celebratePR } from "@/lib/celebrations";
 import { savePR } from "@/lib/personalRecords";
-import { bestRecord } from "@/lib/recordComparison";
+import { bestRecord, recordMetric } from "@/lib/recordComparison";
 import { track } from "@/lib/usageAnalytics";
 
 const EXERCISE_CATEGORIES = {
@@ -21,7 +23,7 @@ const EXERCISE_CATEGORIES = {
 };
 
 export default function PersonalRecords() {
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
   const [expanded, setExpanded] = useState("Strength");
   const [adding, setAdding] = useState(null);
   const [form, setForm] = useState({ value: "", unit: "lbs", notes: "" });
@@ -38,14 +40,15 @@ export default function PersonalRecords() {
 
   const handleSave = async (exercise) => {
     if (saving || !user) return;
-    if (!(Number(form.value) > 0) || !Number.isFinite(Number(form.value))) {
-      toast.error("Enter a positive number.");
+    const value = recordValue(form.value, form.unit);
+    if (!value) {
+      toast.error(form.unit === 'min' ? 'Enter minutes or a time like 24:30.' : 'Enter a positive value. Use whole numbers for reps.');
       return;
     }
     setSaving(true);
     try {
-      const improved = await savePR(user.uid, exercise, form.value, form.unit, form.notes);
-      if (improved) celebratePR({ exercise, value: form.value, unit: form.unit });
+      const improved = await savePR(user.uid, exercise, value, form.unit, form.notes);
+      if (improved) celebratePR({ exercise, value, unit: form.unit });
       else toast.success("Result saved. Your best is unchanged.");
       track('pr_saved', { source: 'manual' });
       setAdding(null);
@@ -64,9 +67,9 @@ export default function PersonalRecords() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 pb-10 pt-6">
-      <div className="relative flex items-center justify-center mb-2">
-        <Link to="/profile" aria-label="Back to Profile" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full"><ArrowLeft className="w-4 h-4" /></Link>
-        <div className="w-10 h-10 rounded-2xl bg-yellow-500/20 flex items-center justify-center"><Trophy className="w-5 h-5 text-yellow-500" /></div>
+      <div className="relative flex items-center justify-center gap-2 px-12 text-center mb-2">
+        <BackButton fallback="/profile" className="icon-button absolute left-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-full"><ArrowLeft className="w-4 h-4" /></BackButton>
+        <div className="hidden sm:flex w-10 h-10 rounded-2xl bg-yellow-500/20 items-center justify-center"><Trophy className="w-5 h-5 text-yellow-500" /></div>
         <div><h1 className="text-xl font-black">Personal Records</h1><p className="text-xs text-muted-foreground">Track your best performances</p></div>
       </div>
 
@@ -92,13 +95,13 @@ export default function PersonalRecords() {
                           <div>
                             <p className="text-sm font-medium">{ex}</p>
                             {best ? (
-                              <p className="text-xs text-yellow-500 font-bold flex items-center gap-1"><Trophy className="w-3 h-3" /> Best: {best.value} {best.unit}</p>
+                              <p className="text-xs text-yellow-500 font-bold flex items-center gap-1"><Trophy className="w-3 h-3" /> {recordMetric(ex).fastest ? 'Fastest' : 'Best'} · {formatRecord(ex, best, true)}</p>
                             ) : (
                               <p className="text-xs text-muted-foreground">No record yet</p>
                             )}
                           </div>
                           <button disabled={saving} onClick={() => {
-                            setForm({ value: "", unit: records[ex]?.[0]?.unit || (cat === "Cardio" ? (ex === "1 Min Burpees" ? "reps" : "sec") : "lbs"), notes: "" });
+                            setForm({ value: "", unit: recordUnit(ex, records[ex]?.[0]?.unit, userData?.weight_unit), notes: "" });
                             setAdding(isAdding ? null : ex);
                           }}
                             aria-label={isAdding ? `Close record form for ${ex}` : `Add a record for ${ex}`}
@@ -110,15 +113,9 @@ export default function PersonalRecords() {
                           {isAdding && (
                             <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }}
                               className="space-y-2 pt-2 border-t border-border/30">
-                              <div className="flex gap-2">
-                                <input aria-label="Record value" type="number" placeholder="Value" value={form.value}
-                                  onChange={e => setForm(f => ({ ...f, value: e.target.value }))}
-                                  className="flex-1 bg-background border border-border/40 rounded-xl px-3 py-2 text-sm outline-none focus:border-primary/50" />
-                                <select aria-label="Record unit" value={form.unit} onChange={e => setForm(f => ({ ...f, unit: e.target.value }))}
-                                  className="bg-background border border-border/40 rounded-xl px-3 py-2 text-sm outline-none">
-                                  <option>lbs</option><option>kg</option><option>reps</option><option>sec</option><option>min</option>
-                                </select>
-                              </div>
+                              <RecordInput name={ex} value={form.value} unit={form.unit}
+                                onValue={value => setForm(f => ({ ...f, value }))}
+                                onUnit={unit => setForm(f => ({ ...f, unit, value: '' }))} />
                               <input aria-label="Record notes" placeholder="Notes (optional)" value={form.notes}
                                 onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
                                 className="w-full bg-background border border-border/40 rounded-xl px-3 py-2 text-sm outline-none focus:border-primary/50" />
@@ -129,7 +126,7 @@ export default function PersonalRecords() {
                               {(records[ex] || []).slice(0, 3).map((r, i) => (
                                 <div key={i} className="flex justify-between text-xs text-muted-foreground">
                                   <span>{new Date(r.date).toLocaleDateString()}</span>
-                                  <span className="font-medium">{r.value} {r.unit}</span>
+                                  <span className="font-medium">{formatRecord(ex, r)}</span>
                                 </div>
                               ))}
                             </motion.div>

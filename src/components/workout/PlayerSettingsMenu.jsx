@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronRight, Eye, EyeOff, RotateCcw, ScanFace, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronRight, Eye, EyeOff, RotateCcw, ScanFace, Sparkles, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
 import HapticSetting from '@/components/shared/HapticSetting';
 import useFocusTrap from '@/hooks/useFocusTrap';
 
@@ -40,6 +40,8 @@ export default function PlayerSettingsMenu({
   onFormCheck,
   showMedia,
   onToggleMedia,
+  feedbackEnabled,
+  onToggleFeedback,
   voiceEnabled,
   onToggleVoice,
   tempoEnabled,
@@ -73,7 +75,7 @@ export default function PlayerSettingsMenu({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: 0.16 }}
-            className="glass-strong absolute right-[max(1rem,env(safe-area-inset-right))] top-[calc(100%+6px)] z-50 max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl p-2 shadow-2xl focus:outline-none"
+            className="glass-strong absolute right-[max(1rem,env(safe-area-inset-right))] top-[calc(100%+6px)] z-50 max-h-[calc(100dvh-5rem-var(--safe-top)-env(safe-area-inset-bottom))] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl p-2 shadow-2xl focus:outline-none"
           >
             <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1">
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Workout settings</p>
@@ -101,6 +103,14 @@ export default function PlayerSettingsMenu({
               onClick={onToggleMedia}
               pressed={showMedia}
               trailing={<StatePill active={showMedia} />}
+            />
+            <SettingRow
+              icon={Sparkles}
+              title="AI feedback"
+              detail="Coaching tips above the exercise"
+              onClick={onToggleFeedback}
+              pressed={feedbackEnabled}
+              trailing={<StatePill active={feedbackEnabled} />}
             />
             <SettingRow
               icon={voiceEnabled ? Volume2 : VolumeX}

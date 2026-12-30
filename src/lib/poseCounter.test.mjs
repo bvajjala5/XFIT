@@ -50,7 +50,7 @@ test('movementFromExercise maps supported names', () => {
   assert.equal(movementFromExercise('Overhead Press'), 'press')
   assert.equal(movementFromExercise('Jumping Jacks'), 'jacks')
   assert.equal(movementFromExercise('Plank'), null)
-  assert.deepEqual(SUPPORTED_MOVEMENTS, ['squat', 'pushup', 'curl', 'press', 'jacks', 'dip', 'pullup', 'hinge', 'raise'])
+  assert.deepEqual(SUPPORTED_MOVEMENTS, ['squat', 'pushup', 'curl', 'press', 'jacks', 'dip', 'pullup', 'hinge', 'raise', 'row', 'pulldown', 'extension', 'bench', 'legExtension', 'legRaise', 'lunge', 'uprightRow'])
   assert.ok(Object.values(MOVEMENTS).every((m) => m.label && m.hint && m.points.length))
 })
 
@@ -200,7 +200,8 @@ test('catalog names and slugs match only supported movement variants', () => {
     ['Dumbbell Biceps Curl', 'curl'], ['Smith Machine Overhead Press', 'press'],
   ]) assert.equal(movementFromExercise(name), movement, name)
   for (const name of ['Squat hold', 'Lever Lying Leg Curl', 'Wrist Curls', 'Plank Jack',
-    'Dumbbell One-Arm Lateral Raise', 'Dumbbell Lunge With Biceps Curl', 'Overhead Triceps Extension',
+    'Barbell Lunge', 'Barbell Upright Row', 'Cable Pulldown',
+    'Dumbbell One-Arm Lateral Raise', 'Dumbbell Lunge With Biceps Curl', 'Alternating Triceps Extension',
     'Dumbbell Alternating Biceps Curl', 'Squat to Press', 'Single Leg Deadlift', 'Dead Hang', 'Barbell Deadlift', 'Dumbbell Front Raise']) {
     assert.equal(movementFromExercise(name), null, name)
   }
@@ -251,4 +252,58 @@ test('one swinging arm does not count as a two-arm lateral raise', () => {
   const frames = cycle(raisePose(10), raisePose(105))
   frames.forEach(lm => { lm[14] = raisePose(10)[14] })
   assert.equal(sequence(frames, 'raise').count, 0)
+})
+
+// Project a stable shoulder/hip and rotate only the distal joint.
+function jointFrames(movement, start, end) {
+  const [a, , b, , c] = MOVEMENTS[movement].points
+  return Array.from({ length: 17 }, (_, i) => {
+    const rad = (start + (end - start) * Math.max(0, Math.min(1, (i - 3) / 10))) * Math.PI / 180
+    const direction = movement === 'pulldown' ? -1 : 1
+    return makeLandmarks({
+      [a]: { x: 0.34, y: 0.45 }, [b]: { x: 0.52, y: 0.45 },
+      [c]: { x: 0.52 - 0.18 * Math.cos(rad), y: 0.45 + direction * 0.18 * Math.sin(rad) },
+      [a + 1]: { visibility: 0 },
+    })
+  })
+}
+
+for (const [name, movement, start, end] of [
+  ['Dumbbell Bent Over Row', 'row', 170, 75], ['Cable Rear Pulldown', 'pulldown', 170, 72],
+  ['Cable Rope Pushdown', 'extension', 85, 166], ['Barbell Bench Press', 'bench', 85, 165],
+  ['Lever Leg Extension', 'legExtension', 95, 163], ['Hanging Straight Leg Raise', 'legRaise', 170, 88],
+]) {
+  test(name + ' requires stable motion across the full range', () => {
+    assert.equal(movementFromExercise(name), movement)
+    const frames = jointFrames(movement, start, end)
+    assert.equal(sequence([...frames, ...hold(frames.at(-1))], movement).count, 1)
+    assert.equal(sequence([...frames, ...frames.slice().reverse(), ...frames], movement).count, 2)
+    assert.equal(sequence(jointFrames(movement, start, start + 4), movement).count, 0)
+    for (const gap of [null, frames[8].map(p => ({ ...p, x: p.x + 0.25 }))]) {
+      assert.equal(sequence([...frames.slice(0, 8), gap, ...frames.slice(9)], movement).count, 0)
+    }
+  })
+}
+
+test('lunges and upright rows require both sides, no counts from sudden jumps', () => {
+  const low = squatDown()
+  low[27].x = 0.32
+  low[28].x = 0.68
+  const raised = makeLandmarks({
+    11: { x: 0.4, y: 0.38 }, 12: { x: 0.6, y: 0.38 },
+    13: { x: 0.22, y: 0.35 }, 14: { x: 0.78, y: 0.35 },
+    15: { x: 0.38, y: 0.44 }, 16: { x: 0.62, y: 0.44 },
+  })
+  const lowered = makeLandmarks({
+    11: { x: 0.4, y: 0.38 }, 12: { x: 0.6, y: 0.38 },
+    13: { x: 0.4, y: 0.56 }, 14: { x: 0.6, y: 0.56 },
+    15: { x: 0.4, y: 0.74 }, 16: { x: 0.6, y: 0.74 },
+  })
+  for (const [name, start, end] of [['Forward Lunge', low, squatUp()], ['Dumbbell Upright Row', lowered, raised]]) {
+    const movement = movementFromExercise(name)
+    assert.equal(sequence(cycle(start, end), movement).count, 1, name)
+    assert.equal(sequence([...hold(start), ...hold(end)], movement).count, 0)
+    const occluded = cycle(start, end).map(lm => lm.map((p, i) => i % 2 ? p : { ...p, visibility: 0 }))
+    assert.equal(sequence(occluded, movement).count, 0)
+  }
 })

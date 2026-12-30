@@ -3,8 +3,8 @@ import useGroundedInsight from '@/hooks/useGroundedInsight';
 import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking';
 
 // Coarse buckets only: the AI query key must not change every timer tick.
-function paceBucketFor(elapsed, target, secondsTarget, setCount) {
-  const expected = Math.max(1, Number(secondsTarget || target || 30) / Math.max(1, setCount || 1));
+function paceBucketFor(elapsed, target, secondsTarget) {
+  const expected = Math.max(1, Number(secondsTarget || target || 30));
   const ratio = Math.max(0, Number(elapsed) || 0) / expected;
   if (ratio < 0.5) return 'under_half';
   if (ratio < 1.15) return 'near_target';
@@ -50,7 +50,7 @@ export default function AdaptiveCoachCue({ session, exState, phase, isPaused, is
   const setCount = Math.max(1, Number(exState?.setCount) || 1);
   const setPosition = Math.max(1, (Number(setIndex) || 0) + 1);
   const mode = exState?.mode === MODE_REPS ? MODE_REPS : MODE_TIME;
-  const paceBucket = paceBucketFor(elapsed, exState?.target, exState?.secondsTarget, setCount);
+  const paceBucket = paceBucketFor(elapsed, exState?.target, exState?.secondsTarget);
   const repBucket = repBucketFor(mode, actual, exState?.target);
   const restBucket = restBucketFor(phase, restLeft, exState?.restSeconds);
   const safePhase = phase === 'rest' || phase === 'transition' ? phase : 'work';

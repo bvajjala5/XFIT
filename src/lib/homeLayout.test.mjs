@@ -5,7 +5,7 @@ import { HOME_DEFAULT_HIDDEN, HOME_SECTIONS, homeLayout, moveSection, loadLayout
 test('default layout is calm and puts today’s workout first', () => {
   assert.deepEqual(homeLayout(), {
     order: ['resume', 'start', 'today', 'week', 'focus', 'links'],
-    hidden: ['focus', 'links'],
+    hidden: ['focus'],
   })
   assert.deepEqual(homeLayout({ order: 'bad', hidden: null }), homeLayout())
   // A saved layout that deliberately shows everything stays that way.
@@ -42,8 +42,12 @@ test('saved layout is private to the active UID, including after reset and corru
     setItem: (key, value) => store.set(key, value),
   } })
   const draft = { order: moveSection(HOME_SECTIONS, 'today', -1), hidden: ['start'] }
-  assert.deepEqual(HOME_DEFAULT_HIDDEN, ['focus', 'links'])
+  assert.deepEqual(HOME_DEFAULT_HIDDEN, ['focus'])
   assert.deepEqual(loadLayout('a'), homeLayout())
+  store.set('xfit:user:a:home-layout-v1', JSON.stringify({ ...draft, hidden: ['today', 'links'] }))
+  assert.deepEqual(loadLayout('a').hidden, ['today', 'links'])
+  assert.equal(saveLayout('a', loadLayout('a')), true)
+  assert.deepEqual(loadLayout('a'), { ...draft, hidden: ['links'] })
   assert.equal(saveLayout('a', draft), true)
   assert.equal(saveLayout(null, draft), false)
   assert.deepEqual(loadLayout('b'), homeLayout())

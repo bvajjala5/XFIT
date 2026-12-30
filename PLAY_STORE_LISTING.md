@@ -14,14 +14,14 @@ Console account, store screenshots, and a reviewer test account. The 1024×500 f
 | Category | Health & Fitness |
 | Tags | fitness, workout, nutrition, running, tracker |
 | Content rating | Everyone (complete the questionnaire honestly in Play Console) |
-| Price | Free |
+| Plans | Standard and optional Uttar Pro subscription |
 | Ads | None |
 | Privacy policy | `https://xfit-bpe.pages.dev/privacy` |
 | App deletion instructions | Profile → Delete Account, or email `bhanu.charan.vajjala@gmail.com` (see the privacy policy) |
 
 ## Short description (80 character limit)
 
-> Free AI-guided workouts, food logs, runs and progress in one calm fitness app.
+> Plan workouts, count reps, track runs and log meals with Uttar Fitness.
 
 ## Full description
 
@@ -35,9 +35,9 @@ Console account, store screenshots, and a reviewer test account. The 1024×500 f
 > - Offline workout logging and a one-tap JSON data export
 > - Dark, light, and automatic themes
 >
-> Uttar Fitness is free to use, with no ads, subscriptions, or in-app payments. Uttar AI is included free. Sign in with Google to keep your data across devices.
+> The optional Uttar Pro subscription adds advanced insights and a higher daily AI allowance. Sign in with Google to keep your data across devices.
 >
-> This version does not include Health Connect, Apple Health, or automatic Strava sync. You can import run files instead. Location is used only while a run is being recorded. Form-check camera frames are sent securely to the AI provider for analysis and are not stored by Uttar Fitness.
+> Health Connect sync is optional. You can also import run files. Location is used only while a run is being recorded. Form-check camera frames are sent securely to the AI provider for analysis and are not stored by Uttar Fitness.
 >
 > Uttar Fitness is a general fitness and wellness tool, not a medical device. It does not diagnose, treat, cure, or prevent any disease or medical condition.
 >
@@ -56,7 +56,7 @@ Use these as the starting point, then check each answer against the shipped buil
 - **Purpose:** app functionality and personalization. Not used for advertising, not sold.
 - **Processing:** data is transmitted over HTTPS and stored in Firebase. Run files are parsed on the device before any confirmed rows are saved.
 - **Camera:** frames are sent over HTTPS to the AI provider for form feedback and are not retained by Uttar Fitness.
-- **Purchases:** none. Uttar Fitness has no in-app payments, subscriptions, or paid tiers; Uttar AI is included free.
+- **Purchases:** check the optional Uttar Pro subscription and billing data against the release configuration.
 - **Deletion:** in-app account deletion plus the privacy policy URL.
 
 ## Assets still to produce

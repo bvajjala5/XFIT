@@ -1,3 +1,4 @@
+import useScreenAwake from '@/hooks/useScreenAwake'
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion'
 import { MapContainer, TileLayer, Polyline, Circle, useMap } from 'react-leaflet'
@@ -223,15 +224,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     }
   }, [status, distanceUnit, splitDist])
 
-  // Wake Lock
-  useEffect(() => {
-    let lock = null
-    let released = false
-    if (status === 'running' && 'wakeLock' in navigator) {
-      navigator.wakeLock.request('screen').then((l) => { if (released) return l.release(); lock = l }).catch(() => {})
-    }
-    return () => { released = true; if (lock) lock.release().catch(() => {}) }
-  }, [status])
+  useScreenAwake(status === 'running')
 
   function startRun() {
     void requestCompass()

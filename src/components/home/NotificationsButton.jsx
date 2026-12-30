@@ -240,7 +240,7 @@ export default function NotificationsButton() {
                 </h2>
                 <p className="mt-2 text-center text-sm leading-relaxed text-muted-foreground">
                   {popupGift.tier === 'pro'
-                    ? `Accept to start ${popupDays} days of Uttar Pro — ${popupDailyLimit} AI uses a day instead of ${FREE_DAILY_AI_LIMIT} on the free plan.`
+                    ? `Accept to start ${popupDays} days of Uttar Pro — ${popupDailyLimit} AI uses a day instead of ${FREE_DAILY_AI_LIMIT} on the Standard plan.`
                     : (popupGift.body || 'You have been gifted extra Uttar AI uses.')}
                 </p>
                 {popupGift.note && (

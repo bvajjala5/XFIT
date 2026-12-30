@@ -4,7 +4,7 @@ const KEY = 'home-layout-v1'
 // Calm default: today's workout first, then daily habits and weekly progress.
 // Extra widgets stay one tap away from Edit Home instead of competing at once.
 export const HOME_SECTIONS = ['resume', 'start', 'today', 'week', 'focus', 'links']
-export const HOME_DEFAULT_HIDDEN = ['focus', 'links']
+export const HOME_DEFAULT_HIDDEN = ['focus']
 const HIDEABLE = [...HOME_SECTIONS, 'quote']
 
 // Keep one position per section, even while hidden. Ignore unknown IDs and
@@ -28,8 +28,14 @@ export function loadLayout(uid) {
   catch { return homeLayout() }
 }
 
+// Legacy layouts remain unchanged until the owner saves an edit.
+export function editableLayout(layout) {
+  const { hidden, order } = homeLayout(layout)
+  return { order, hidden: hidden.filter(id => id !== 'today') }
+}
+
 export function saveLayout(uid, draft) {
-  return accountStorage(uid).setItem(KEY, JSON.stringify(homeLayout(draft)))
+  return accountStorage(uid).setItem(KEY, JSON.stringify(editableLayout(draft)))
 }
 
 export function watchLayout(uid, update) {

@@ -21,7 +21,7 @@ const CONFIDENCE_COLOR = {
  * or landmark data is uploaded. The stream, landmarker and animation frame are
  * torn down as soon as the panel closes or the component unmounts.
  */
-export default function PoseRepCounter({ active, movement = 'squat', onRep, onClose, resetToken = 0, total }) {
+export default function PoseRepCounter({ active, movement = 'squat', onRep, onClose, resetToken = 0, showCount = true }) {
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
   const streamRef = useRef(null)
@@ -284,10 +284,10 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
                 <span className="text-[11px]">Loading pose model…</span>
               </div>
             )}
-            {status === 'ready' && (
+            {showCount && status === 'ready' && (
               <div className="absolute left-2 top-2 rounded-lg bg-black/60 px-2 py-1 text-center">
-                <div className="text-xl font-black tabular-nums text-white">{total ?? counter.count}</div>
-                <div className="text-[9px] font-semibold uppercase tracking-wide text-white/70">{total == null ? 'estimated reps' : 'set reps'}</div>
+                <div className="text-xl font-black tabular-nums text-white">{counter.count}</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wide text-white/70">estimated reps</div>
               </div>
             )}
           </div>
@@ -305,6 +305,7 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
                 <span className={`w-10 text-right text-[10px] font-bold capitalize ${label === 'good' ? 'text-green-500' : label === 'fair' ? 'text-amber-500' : 'text-red-500'}`}>{label}</span>
               </div>
               <p className="mt-1 text-[11px] font-semibold leading-snug text-foreground">
+                {counter.reliable && <span className="block text-muted-foreground">{cfg.hint}</span>}
                 {counter.reason === 'unstable' ? 'Movement interrupted tracking. Steady the phone.'
                   : !counter.reliable ? cfg.hint
                     : cfg.requireDescent && !counter.top ? 'Start at the top with arms extended.'

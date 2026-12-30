@@ -564,6 +564,13 @@ html.native-android {
   --player-demo: clamp(210px, 32dvh, 300px);
 }
 
+/* Leave room for the controls and safe areas before sizing the demo. */
+.player-surface:not(.player--no-media) {
+  --player-demo: clamp(134px, min(32dvh, 100dvh - var(--safe-top) - var(--safe-bottom) - 465px), 300px);
+  --player-gap: clamp(4px, 0.8dvh, 10px);
+  --player-pad: clamp(8px, 1.4dvh, 20px);
+}
+
 /* With the demo hidden, the timer becomes the focus: give it the vertical space
    the photo used to occupy instead of leaving a large empty band on phones. */
 .player-surface.player--no-media {
