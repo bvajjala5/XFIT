@@ -8,6 +8,7 @@
 import { verifyFirebaseToken } from './auth.js';
 import { createFirestoreRestClient } from './social/firestoreRest.js';
 import { createSocialHandlers } from './social/handlers.js';
+import { verifyPlaySubscription } from './billing.js';
 import {
   AI_GLOBAL_DAILY_LIMIT,
   consumeAiQuota,
@@ -308,6 +309,32 @@ export default {
       } catch (error) {
         console.error('Social error', error?.message || 'unknown');
         return json({ error: 'Social service error', code: 'unavailable' }, 500, cors);
+      }
+    }
+
+    if (url.pathname === '/api/billing/play/verify') {
+      const raw = await request.text();
+      if (raw.length > MAX_BODY_CHARS) return json({ error: 'Request too large' }, 413, cors);
+      let body = {};
+      if (raw) {
+        try { body = JSON.parse(raw); } catch { return json({ error: 'Invalid JSON' }, 400, cors); }
+      }
+      try {
+        const client = createFirestoreRestClient({ env });
+        const result = await verifyPlaySubscription({
+          uid,
+          purchaseToken: String(body.purchaseToken || ''),
+          productId: String(body.productId || ''),
+          packageName: String(body.packageName || 'com.uttar.fitness'),
+          env,
+          firestore: client,
+        });
+        return json(result, 200, cors);
+      } catch (error) {
+        const msg = String(error?.message || '');
+        const status = Number(error?.status) || (msg.includes('not configured') ? 503 : 400);
+        console.error('Play billing verify error', msg || 'unknown');
+        return json({ error: status >= 500 ? 'Billing verification unavailable' : (msg || 'Billing verification failed') }, status >= 500 ? 502 : 400, cors);
       }
     }
 

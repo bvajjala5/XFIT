@@ -8,7 +8,7 @@ nothing is purchasable until every step below is done and tested.
 ## Product
 
 - Product ID: `uttar_pro_monthly` (constant `PRO_PRODUCT_ID`, worker + client)
-- Price: $5 USD/month, auto-renewing (decided 2026-12-17; paywall copy already says this)
+- Price: $4.99 USD/month, auto-renewing (Play price point; paywall copy matches)
 - Entitlement: 500 AI credits/day while active (same pool gifts grant)
 
 ## Console setup (owner, Play Console — the long pole)
@@ -66,7 +66,7 @@ nothing is purchasable until every step below is done and tested.
 - Done 2026-12-31: Gemini billing enabled (AI Studio project
   `gen-lang-client-0675927259`), `AI_GLOBAL_DAILY_LIMIT` raised to 300/day
   (Pro +25%) in `worker/wrangler.toml` to fit the $5 starter budget, and website origins allowlisted. Still
-  manual: verify the Google Cloud budget alert is set for the $5/month budget.
+  manual: verify the Google Cloud budget alert is set for the $5/month budget (or updated to match the $4.99 plan).
 
 ## Testing checklist (closed track, license testers)
 

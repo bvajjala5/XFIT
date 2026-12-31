@@ -119,7 +119,7 @@ export const APP_DESTINATIONS = [
     path: '/profile#subscription',
     label: 'View my plan',
     title: 'Profile · Subscription',
-    description: 'Your current plan (Standard or Uttar Pro), daily AI allowance, and on Pro the date it ends and days left. Uttar Pro is $5/month when billing launches; today it is granted by gift (30 days per accepted gift, gifts stack).',
+    description: 'Your current plan (Standard or Uttar Pro), daily AI allowance, and on Pro the date it ends and days left. Uttar Pro is $4.99/month when billing launches; today it is granted by gift (30 days per accepted gift, gifts stack).',
     keywords: ['plan', 'subscription', 'pro', 'uttar pro', 'premium', 'credits', 'ai uses', 'allowance', 'upgrade', 'how many ai uses'],
   },
   {

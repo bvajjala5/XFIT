@@ -5,6 +5,7 @@ import android.os.Bundle;
 import androidx.core.view.WindowCompat;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
+import com.uttar.fitness.billing.UttarBillingPlugin;
 import com.uttar.fitness.focus.UttarFocusGuardPlugin;
 import com.uttar.fitness.workout.WorkoutLiveActivityPlugin;
 
@@ -22,6 +23,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UttarFocusGuardPlugin.class);
         registerPlugin(NavModePlugin.class);
         registerPlugin(WorkoutLiveActivityPlugin.class);
+        registerPlugin(UttarBillingPlugin.class);
         super.onCreate(savedInstanceState);
         WindowCompat.enableEdgeToEdge(getWindow());
         getWindow().getDecorView().requestApplyInsets();

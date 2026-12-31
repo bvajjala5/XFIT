@@ -544,7 +544,7 @@ export default function Profile() {
               <span className="font-semibold">{plan.dailyLimit} credits/day</span>
             </div>
             <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
-              Uttar Pro ($5/month, coming soon) raises this to {UTTAR_PRO_DAILY_LIMIT} credits/day.
+              Uttar Pro ($4.99/month) raises this to {UTTAR_PRO_DAILY_LIMIT} credits/day.
             </p>
             <Button type="button" variant="secondary" className="mt-1 w-full rounded-xl" onClick={() => setPaywallOpen(true)}>
               <Crown className="h-4 w-4" /> Preview Pro

@@ -10,5 +10,5 @@ Character count: ~440 (within Play's 500-char limit).
 
 Notes for the release (not for the store field):
 - All changes since 1.6.2/vc14 are web/worker code already live in production (website + AI worker + Firestore rules); this build packages current `main` into Android. No native/permission changes.
-- Uttar Pro is not purchasable in this build: the paywall is a clearly-labelled coming-soon screen ($5/month planned, auto-renews until cancelled once billing launches) whose only action is emailing for a free 30-day gift. Do not add billing links or prices beyond the disclosed planned price.
+- Uttar Pro is not purchasable in this build: the paywall is a clearly-labelled coming-soon screen ($4.99/month planned, auto-renews until cancelled once billing launches) whose only action is emailing for a free 30-day gift. Do not add billing links or prices beyond the disclosed planned price.
 - AI global budget is currently calibrated to the free-tier Gemini quota (400/day free, 500/day Pro ceiling). Raise `AI_GLOBAL_DAILY_LIMIT` in `worker/wrangler.toml` and redeploy the worker if/when Gemini billing is enabled.
