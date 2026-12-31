@@ -2,26 +2,30 @@
 
 > Uttar Fitness is an AI-powered fitness tracker for workouts, weekly training plans, nutrition, health metrics, and progress.
 
-Uttar Fitness is a web app for planning and tracking strength, cardio, mobility, and nutrition. The app is built with React and Firebase and is available at [xfit-bpe.pages.dev](https://xfit-bpe.pages.dev/).
+Uttar Fitness is a web app for planning and tracking strength, cardio, mobility, and nutrition. The app is built with React and Firebase and is available at [uttarfitness.pages.dev](https://uttarfitness.pages.dev/).
 
 ## Main pages
 
-- [Uttar Fitness home](https://xfit-bpe.pages.dev/)
-- [Try the live demo](https://xfit-bpe.pages.dev/demo)
-- [Workouts and run tracking](https://xfit-bpe.pages.dev/workouts)
-- [Weekly training plan](https://xfit-bpe.pages.dev/plan)
-- [Health, weight, and nutrition](https://xfit-bpe.pages.dev/health)
-- [Community workouts](https://xfit-bpe.pages.dev/community)
+- [Uttar Fitness home](https://uttarfitness.pages.dev/)
+- [Try the live demo](https://uttarfitness.pages.dev/demo)
+- [Workouts and run tracking](https://uttarfitness.pages.dev/workouts)
+- [Weekly training plan](https://uttarfitness.pages.dev/plan)
+- [Health, weight, and nutrition](https://uttarfitness.pages.dev/health)
+- [Community workouts](https://uttarfitness.pages.dev/community)
 
 ## Policies
 
-- [Privacy policy](https://xfit-bpe.pages.dev/privacy)
-- [Terms of service](https://xfit-bpe.pages.dev/terms)
+- [Privacy policy](https://uttarfitness.pages.dev/privacy)
+- [Terms of service](https://uttarfitness.pages.dev/terms)
+
+## Support
+
+- Email: [uttarfitness.support@gmail.com](mailto:uttarfitness.support@gmail.com)
 
 ## Source and agent resources
 
 - [Source code and README](https://github.com/bvajjala5/XFIT)
-- [Agentic resource manifest](https://xfit-bpe.pages.dev/.well-known/ard.json)
+- [Agentic resource manifest](https://uttarfitness.pages.dev/.well-known/ard.json)
 
 ## Notes for agents
 

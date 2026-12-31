@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell, X, Gift } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { collection, doc, getDocs, updateDoc } from 'firebase/firestore/lite';
 import { db } from '@/lib/firestore';
 import { useAuth } from '@/lib/AuthContext';
+import {
+  hasNewGiftActivity,
+  mergeNotifications,
+  saveGiftResponse,
+  refreshProPlan,
+} from '@/lib/proPlanRefresh';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
@@ -30,46 +37,53 @@ export default function NotificationsButton() {
   const [notifications, setNotifications] = useState(() => loadNotifications(notifKey));
   const [notifKeySeen, setNotifKeySeen] = useState(notifKey);
 
+  const [saving, setSaving] = useState(false);
   if (notifKey !== notifKeySeen) {
+    setSaving(false);
     setNotifKeySeen(notifKey);
     setNotifications(loadNotifications(notifKey));
   }
 
+  const request = useRef(0);
+  const activeUid = useRef(null);
   const saveNotifications = (next) => {
+    request.current++;
+    notificationsRef.current = next;
     setNotifications(next);
     try { if (notifKey) localStorage.setItem(notifKey, JSON.stringify(next)); } catch {}
   };
+
+  const uid = user?.uid || null;
+  // Latest list for async handlers and the server-merge comparison, so a
+  // foreground reload can tell whether a gift arrived or changed elsewhere.
+  const notificationsRef = useRef(notifications);
+  useEffect(() => { notificationsRef.current = notifications; }, [notifications]);
 
   // Load on mount (sign-in lands on Home, so a gift sent since the last
   // visit pops up here) and re-check whenever the app comes back to the
   // foreground, so a gift sent while the app is open appears without a
   // full reload.
   useEffect(() => {
-    if (!user?.uid) return undefined;
+    if (!uid) return undefined;
+    activeUid.current = uid;
     let cancelled = false;
     const load = async () => {
+      const sequence = ++request.current;
       try {
-        const snap = await getDocs(collection(db, 'users', user.uid, 'notifications'));
-        if (cancelled) return;
+        const snap = await getDocs(collection(db, 'users', uid, 'notifications'));
+        if (cancelled || sequence !== request.current) return;
         const server = snap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
         if (server.length === 0) return;
-        setNotifications((prev) => {
-          const byId = new Map(prev.map((n) => [n.id, n]));
-          for (const n of server) {
-            const existing = byId.get(n.id) || {};
-            byId.set(n.id, {
-              ...n,
-              ...existing,
-              ...n,
-              responded: existing.responded || n.responded || null,
-              dismissed: existing.dismissed || n.dismissed || false,
-              popupDismissed: existing.popupDismissed || n.popupDismissed || false,
-            });
-          }
-          const merged = Array.from(byId.values()).filter((n) => !n.dismissed);
-          try { if (notifKey) localStorage.setItem(notifKey, JSON.stringify(merged)); } catch {}
-          return merged;
-        });
+        const previous = notificationsRef.current;
+        const merged = mergeNotifications(previous, server);
+        notificationsRef.current = merged;
+        setNotifications(merged);
+        try { if (notifKey) localStorage.setItem(notifKey, JSON.stringify(merged)); } catch {}
+        // A gift that is new to this device, or was answered elsewhere, can
+        // change the plan (accepted gift -> Pro). Refetch it from the server.
+        if (hasNewGiftActivity(previous, server)) {
+          await refreshProPlan(queryClient, uid);
+        }
       } catch {
         // ignore (offline/rules)
       }
@@ -78,20 +92,28 @@ export default function NotificationsButton() {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };
+    const poll = window.setInterval(onVisible, 30000);
+    window.addEventListener('xfit-native-resume', load);
     window.addEventListener('focus', load);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
+      activeUid.current = null;
+      window.clearInterval(poll);
+      window.removeEventListener('xfit-native-resume', load);
       window.removeEventListener('focus', load);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [user, notifKey]);
+  }, [uid, notifKey, queryClient]);
 
   const patchServerNotification = async (id, patch) => {
-    if (!user?.uid || !id) return;
+    if (!uid || !id) return false;
     try {
-      await updateDoc(doc(db, 'users', user.uid, 'notifications', id), patch);
-    } catch {}
+      await updateDoc(doc(db, 'users', uid, 'notifications', id), patch);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const dismissNotification = (id) => {
@@ -109,27 +131,21 @@ export default function NotificationsButton() {
     });
   };
 
-  const respondToGift = (id, response) => {
-    const target = notifications.find((n) => n.id === id);
-    const days = Number(target?.days) || UTTAR_PRO_GIFT_DAYS;
-    const dailyLimit = Number(target?.dailyLimit) || UTTAR_PRO_DAILY_LIMIT;
-    const nowIso = new Date().toISOString();
-    const next = notifications.map((n) => n.id === id ? {
-      ...n,
-      responded: response,
-      status: response,
-      body: response === 'accepted'
-        ? `You accepted this Uttar Pro gift — ${days} days of Pro (${dailyLimit} AI uses a day) are now active.`
-        : 'You declined this gift.',
-      respondedAt: nowIso,
-    } : n);
-    saveNotifications(next);
-    void patchServerNotification(id, { responded: response, status: response, respondedAt: nowIso });
-    // Refresh plan badges (avatar crown, Profile Subscription card) now
-    // that the entitlement this acceptance creates is about to apply.
-    if (response === 'accepted') {
-      void queryClient.invalidateQueries({ queryKey: ['pro-plan'] });
+  const respondToGift = async (id, response) => {
+    if (!uid || saving) return;
+    setSaving(true);
+    const patch = { responded: response, status: response, respondedAt: new Date().toISOString() };
+    const saved = await saveGiftResponse(queryClient, uid, () => patchServerNotification(id, patch));
+    if (activeUid.current !== uid) return;
+    setSaving(false);
+    if (!saved) {
+      toast.error('Couldn’t save your response. Check your connection and try again.');
+      return;
     }
+    saveNotifications(notificationsRef.current.map((n) => n.id === id ? {
+      ...n, ...patch,
+      body: response === 'accepted' ? 'You accepted this gift.' : 'You declined this gift.',
+    } : n));
   };
 
   const unreadCount = notifications.filter((n) => !n.dismissed && !n.responded).length;
@@ -200,8 +216,8 @@ export default function NotificationsButton() {
                 </div>
                 {n.type === 'gift' && !n.responded && !n.dismissed && (
                   <div className="mt-3 flex gap-2">
-                    <Button type="button" size="sm" className="rounded-lg" onClick={() => respondToGift(n.id, 'accepted')}>Accept</Button>
-                    <Button type="button" size="sm" variant="secondary" className="rounded-lg" onClick={() => respondToGift(n.id, 'declined')}>Decline</Button>
+                    <Button disabled={saving} type="button" size="sm" className="rounded-lg" onClick={() => respondToGift(n.id, 'accepted')}>Accept</Button>
+                    <Button disabled={saving} type="button" size="sm" variant="secondary" className="rounded-lg" onClick={() => respondToGift(n.id, 'declined')}>Decline</Button>
                   </div>
                 )}
                 {n.type === 'gift' && (n.responded || n.dismissed) && (
@@ -213,7 +229,7 @@ export default function NotificationsButton() {
             ))}
           </div>
           <AlertDialogFooter>
-            {notifications.length > 0 && <Button type="button" variant="secondary" className="rounded-xl" onClick={clearNotifications}>Clear all</Button>}
+            {notifications.length > 0 && <Button disabled={saving} type="button" variant="secondary" className="rounded-xl" onClick={clearNotifications}>Clear all</Button>}
             <AlertDialogCancel className="rounded-xl">Close</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -247,8 +263,8 @@ export default function NotificationsButton() {
                   <p className="mt-2 text-center text-xs italic text-muted-foreground">&ldquo;{popupGift.note}&rdquo;</p>
                 )}
                 <div className="mt-5 flex gap-2">
-                  <Button type="button" className="flex-1 rounded-xl" onClick={() => respondToGift(popupGift.id, 'accepted')}>Accept</Button>
-                  <Button type="button" variant="secondary" className="flex-1 rounded-xl" onClick={() => setDeclineConfirming(true)}>Decline</Button>
+                  <Button disabled={saving} type="button" className="flex-1 rounded-xl" onClick={() => respondToGift(popupGift.id, 'accepted')}>Accept</Button>
+                  <Button disabled={saving} type="button" variant="secondary" className="flex-1 rounded-xl" onClick={() => setDeclineConfirming(true)}>Decline</Button>
                 </div>
               </>
             ) : (
@@ -258,8 +274,8 @@ export default function NotificationsButton() {
                   Are you sure you want to decline?{popupGift.tier === 'pro' ? ` The ${popupDays} days of Uttar Pro won't be added to your account.` : ''} This message will stay in your notifications marked as declined.
                 </p>
                 <div className="mt-5 flex gap-2">
-                  <Button type="button" variant="secondary" className="flex-1 rounded-xl" onClick={() => setDeclineConfirming(false)}>Keep gift</Button>
-                  <Button type="button" className="flex-1 rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => respondToGift(popupGift.id, 'declined')}>Yes, decline</Button>
+                  <Button disabled={saving} type="button" variant="secondary" className="flex-1 rounded-xl" onClick={() => setDeclineConfirming(false)}>Keep gift</Button>
+                  <Button disabled={saving} type="button" className="flex-1 rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => respondToGift(popupGift.id, 'declined')}>Yes, decline</Button>
                 </div>
               </>
             )}

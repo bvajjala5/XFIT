@@ -1,3 +1,4 @@
+import { checkProgressAwards } from '@/lib/socialAward'
 import { hydrateProfileGoals } from '@/lib/profileGoals'
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query'
@@ -192,6 +193,7 @@ export default function DailyCheckIn({ userId, open, onDismiss, onComplete, guid
     data.readiness = score
     try {
       await setDoc(doc(db, 'users', userId, 'checkins', today), data)
+      checkProgressAwards(userId, today, 'checkin', userData)
     } catch {
       setSaving(false)
       toast.error('Check-in could not be saved. Check your connection and try again.')

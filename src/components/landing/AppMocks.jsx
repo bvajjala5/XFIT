@@ -166,7 +166,7 @@ export function DemoFrame({ children, className = '', active = 'home', onNavigat
             <span className="h-2 w-2 rounded-full bg-red-400/70" />
             <span className="h-2 w-2 rounded-full bg-amber-400/70" />
             <span className="h-2 w-2 rounded-full bg-emerald-400/70" />
-            <span className="mx-auto rounded-md bg-secondary/70 px-3 py-0.5 text-[9px] text-muted-foreground">xfit-bpe.pages.dev</span>
+            <span className="mx-auto rounded-md bg-secondary/70 px-3 py-0.5 text-[9px] text-muted-foreground">uttarfitness.pages.dev</span>
           </div>
           <div className="mx-auto h-[min(560px,70dvh)] min-h-[420px] w-full max-w-[400px]">
             <AppScreen active={active} onNavigate={onNavigate}>{children}</AppScreen>

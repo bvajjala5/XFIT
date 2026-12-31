@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Crown } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
-import { avatarImageUrl } from '@/lib/avatarUrl';
+import { profileInitial, profilePhotoUrl } from '@/lib/avatarUrl';
 import useProPlan from '@/hooks/useProPlan';
 
 /** Avatar that opens Profile as a full-screen sheet over the current tab. */
@@ -10,8 +10,8 @@ export default function ProfileAvatarLink({ className = '' }) {
   const location = useLocation();
   const plan = useProPlan();
   const isPro = plan?.plan === 'pro';
-  const picture = avatarImageUrl(userDoc?.profile_picture || user?.photoURL || '');
-  const initial = ((userDoc?.full_name || user?.displayName || 'U').trim().charAt(0) || 'U').toUpperCase();
+  const picture = profilePhotoUrl(userDoc, user);
+  const initial = profileInitial(userDoc, user);
 
   return (
     <span className="relative inline-flex shrink-0">

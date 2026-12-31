@@ -70,19 +70,21 @@ export function normalizeDurationOverrides(value) {
  * field. Explicit per-exercise slider values win; a saved total is next; then
  * the exercise sum; the catalog value is only a last resort.
  */
-export function plannedWorkoutSeconds(workout = {}, { prep = {}, durationOverrides = prep.durations, totalOverride = null } = {}) {
+export function plannedWorkoutTiming(workout = {}, { prep = {}, durationOverrides = prep.durations, totalOverride = null } = {}) {
   const exercises = Array.isArray(workout.exercises) ? workout.exercises : []
   const hasOverrides = Array.isArray(durationOverrides) && durationOverrides.some((value) => positiveNumber(value))
 
   const savedTotal = positiveNumber(totalOverride)
-  if (savedTotal && !hasOverrides) return savedTotal * 60
+  if (savedTotal && !hasOverrides) return { seconds: savedTotal * 60 }
 
   // Match the setup screen. Duration is the timer for one set.
   if (exercises.length) {
     const repsMode = prep.mode === MODE_REPS
-    return exercises.reduce((sum, ex, i) => {
+    let restSeconds = 0
+    const seconds = exercises.reduce((sum, ex, i) => {
       const sets = Math.min(20, Math.max(1, Math.round(Number(prep.sets?.[i] ?? ex.sets) || 1)))
       const rest = Math.min(300, Math.max(0, Math.round(Number(prep.rests?.[i] ?? ex.rest_seconds ?? (repsMode ? 15 : 30)) || 0)))
+      restSeconds += (sets - 1) * rest
       if (repsMode) {
         const reps = Math.min(999, Math.max(1, Math.round(firstNumber(prep.reps?.[i] ?? ex.reps) || 10)))
         return sum + estimatedRepsSeconds({ sets }, reps, rest)
@@ -91,9 +93,14 @@ export function plannedWorkoutSeconds(workout = {}, { prep = {}, durationOverrid
       const duration = Math.min(MAX_EXERCISE_SECONDS, Math.max(MIN_EXERCISE_SECONDS, Math.round(raw)))
       return sum + sets * duration + (sets - 1) * rest
     }, 0)
+    return { seconds, restSeconds }
   }
 
-  return positiveNumber(workout.duration ?? workout.estimated_duration) || 0
+  return { seconds: positiveNumber(workout.duration ?? workout.estimated_duration) || 0 }
+}
+
+export function plannedWorkoutSeconds(workout, options) {
+  return plannedWorkoutTiming(workout, options).seconds
 }
 
 export const plannedWorkoutMinutes = (workout = {}, options = {}) =>

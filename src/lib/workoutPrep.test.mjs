@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildPrepQuery, normalizePrepMode, normalizeRepsOverrides,
-  parsePrepJson, prepareWorkoutExercises, previewMinutes, previewSeconds,
+  parsePrepJson, prepareWorkoutExercises, previewMinutes, previewSeconds, previewTiming,
 } from './workoutPrep.js'
 import { TEMPLATES } from '../data/splits.js'
 import { MODE_REPS, MODE_TIME } from './workoutTracking.js'
@@ -108,4 +108,11 @@ test('split timers are per set, with rest added only between sets', () => {
   const hold = TEMPLATES.lower.exercises.at(-1)
   assert.equal(hold.duration, 40)
   assert.equal(prepareWorkoutExercises([{ ...hold, duration: 180 }])[0].duration, 40)
+})
+
+test('calorie previews split work and rest using the saved plan', () => {
+  const workout = { id: 'lift', exercises: [{ sets: 3, duration: 60, rest_seconds: 30 }] }
+  assert.deepEqual(previewTiming(workout), { seconds: 240, restSeconds: 60 })
+  const prefs = { getItem: k => ({ xfit_prep_mode_lift: 'time', xfit_rests_lift: '[15]' })[k] }
+  assert.deepEqual(previewTiming(workout, prefs), { seconds: 210, restSeconds: 30 })
 })

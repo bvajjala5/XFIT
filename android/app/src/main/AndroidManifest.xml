@@ -10,6 +10,13 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
 
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="xfit" android:host="workout-action"/>
+            </intent-filter>
+
         </activity>
 
         <!-- Focus lock gate activity: covers Recents/SystemUI, which the
@@ -19,6 +26,11 @@
         <!-- Focus guard watcher (Play declaration required: specialUse). -->
         <service android:name=".focus.FocusGuardService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated focus sessions: detects when chosen distracting apps are opened and shows a lock screen until the user completes a fitness activity in Uttar Fitness."/>
+        </service>
+
+        <!-- Active workout timer shown in an ongoing notification / lock screen. -->
+        <service android:name=".workout.WorkoutNotificationService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Active workout session: shows an ongoing timer and current exercise on the lock screen while the user is training."/>
         </service>
 
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true">

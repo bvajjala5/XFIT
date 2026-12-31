@@ -20,7 +20,7 @@ export default function StatsInsight({
   const insight = useMemo(() => {
     const rangeWorkouts = logs.length;
     const rangeMinutes = workoutMinutes(logs);
-    const targets = getHomeWeeklyTargets(userData?.goals);
+    const targets = getHomeWeeklyTargets(userData?.goals, userData);
     const goalWorkouts = targets.workouts;
     const goalMinutes = targets.minutes;
     let fallback;
@@ -47,7 +47,7 @@ export default function StatsInsight({
       },
       fallback,
     };
-  }, [logs, allLogs, rangeLabel, userData?.goals, bestWeek, previousWeekWorkouts, totalMinutes]);
+  }, [logs, allLogs, rangeLabel, userData, bestWeek, previousWeekWorkouts, totalMinutes]);
 
   const { data } = useGroundedInsight({
     kind: 'insights',

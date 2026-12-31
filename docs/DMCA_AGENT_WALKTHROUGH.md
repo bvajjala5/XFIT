@@ -1,12 +1,12 @@
 # DMCA agent walkthrough — preparation only
 
-The in-app Privacy page already contains a DMCA notice with the required elements and the correct contact email: `bhanu.charan.vajjala@gmail.com`. Registering a DMCA agent is a separate legal step that needs your details and payment.
+The in-app Privacy page already contains a DMCA notice with the required elements and the correct contact email: `uttarfitness.support@gmail.com`. Registering a DMCA agent is a separate legal step that needs your details and payment.
 
 ## What is already done
 
 - Notice explains how to report alleged copyright infringement.
 - Notice lists the work, the material, the good-faith statement, the accuracy/perjury statement, and a signature.
-- Notice tells the reporter to email `bhanu.charan.vajjala@gmail.com`.
+- Notice tells the reporter to email `uttarfitness.support@gmail.com`.
 
 ## What still needs you
 

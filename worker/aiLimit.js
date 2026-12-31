@@ -19,16 +19,16 @@ export const UTTAR_PRO_GIFT_DAYS = 30;
 // write that doc (see firestore.rules), so its presence is trustworthy.
 export const PRO_PRODUCT_ID = 'uttar_pro_monthly';
 // Global circuit breaker: total AI calls across ALL users per UTC day.
-// Per-user caps alone cannot stop aggregate exhaustion of the shared
-// Gemini project quota, so free traffic stops at AI_GLOBAL_DAILY_LIMIT
-// (overridable via the AI_GLOBAL_DAILY_LIMIT env var) and Pro traffic at
-// that plus 25%. Calibrated 2026-12-15 against AI Studio free-tier limits
-// for this project: Flash models 20 RPD each (already exceeded at peaks),
-// Flash Lite 500 RPD — so the sustainable ceiling is ~520/day total and
-// the free cutoff sits at 400 with Pro headroom to 500. Raise both when
-// billing is enabled on the Gemini project. Counts live at
-// aiGlobalUsage/{yyyy-mm-dd}.
-export const AI_GLOBAL_DAILY_LIMIT = 400;
+// Per-user caps alone cannot stop a runaway bill on the shared Gemini
+// project, so Standard traffic stops at AI_GLOBAL_DAILY_LIMIT (overridable
+// via the AI_GLOBAL_DAILY_LIMIT env var) and Pro traffic gets +25% headroom.
+// Gemini billing is enabled on the project (2026-12-31). The global cap is
+// set to 300/day to match the current $5 starter budget: at roughly
+// $0.006/call that is about $1.80/day worst case if traffic hits the cap.
+// Cost is pay-as-you-go (Gemini 3.5 Flash: $1.50/1M input, $9/1M output
+// tokens). Raise this only when the Cloud Billing budget is raised too.
+// Counts live at aiGlobalUsage/{yyyy-mm-dd}.
+export const AI_GLOBAL_DAILY_LIMIT = 300;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -51,12 +51,12 @@ Play Console → **Policy and programs → App content → App access** → **Ma
 - [ ] Onboarding is already complete for that account (or the reviewer can complete it).
 - [ ] Username and password are entered in Play Console only.
 - [ ] Instructions mention that health sync is not required.
-- [ ] Privacy policy URL works without signing in: `https://xfit-bpe.pages.dev/privacy`.
+- [ ] Privacy policy URL works without signing in: `https://uttarfitness.pages.dev/privacy`.
 - [ ] Deletion instructions field points to the privacy policy and support email.
 
 ## 5. Notes
 
 - The reviewer tests the **installed APK**, not the website. Website changes do not reach the app until a new AAB.
-- The public demo at `https://xfit-bpe.pages.dev/demo` is a useful backup link, but it is not a substitute for the in-app review.
+- The public demo at `https://uttarfitness.pages.dev/demo` is a useful backup link, but it is not a substitute for the in-app review.
 - If you change the review account password later, update Play Console the same day.
 - Never reuse your Play Console owner account for review.

@@ -42,7 +42,7 @@ Anonymous daily counts and small categorical buckets are stored for feature use,
 ## Contact and legal
 
 - Privacy policy: in-app `/privacy` page
-- Support email: `bhanu.charan.vajjala@gmail.com`
+- Support email: `uttarfitness.support@gmail.com`
 - DMCA notice text is in the privacy policy; agent registration still needs legal/business details and payment.
 
 ## Suggested Play answers
@@ -51,7 +51,7 @@ Anonymous daily counts and small categorical buckets are stored for feature use,
 - **Data shared:** User content and account info are processed by service providers (Firebase, Gemini) for core features.
 - **Data not collected:** precise location, contacts, SMS, call logs, browsing history, advertising identifiers.
 - **Encryption in transit:** Yes.
-- **Deletion:** User can delete the account and data from Profile. If they cannot access the app, they can email `bhanu.charan.vajjala@gmail.com` from the account email; the privacy policy explains both paths.
+- **Deletion:** User can delete the account and data from Profile. If they cannot access the app, they can email `uttarfitness.support@gmail.com` from the account email; the privacy policy explains both paths.
 
 ---
 

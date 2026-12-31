@@ -30,7 +30,7 @@ export default function DailyCoachCard({ dismissedSignature, onSignature, onDism
     const weekLogs = thisWeekWorkoutLogs(logs);
     const workouts = weekLogs.length;
     const minutes = workoutMinutes(weekLogs);
-    const goalWorkouts = getHomeWeeklyTargets(userData?.goals).workouts;
+    const goalWorkouts = getHomeWeeklyTargets(userData?.goals, userData).workouts;
 
     const today = localDateStr();
 

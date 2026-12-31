@@ -1,5 +1,7 @@
 import { accountStorage } from './accountStorage.js'
 import { auth } from './firebase';
+import { celebrateMilestone } from './celebrations.js';
+import { localTzOffsetMinutes } from './tzOffset.js';
 
 // Client for the Worker social endpoints (Option B runtime, see
 // docs/IMPLEMENTATION_PLAN_SOCIAL_FOCUS.md). Same Worker origin as the AI
@@ -17,9 +19,17 @@ export function isSocialWorkerConfigured() {
   return WORKER_BASE.length > 0;
 }
 
+// The habits/challenge awards also carry `tzOffsetMinutes` (see tzOffset.js):
+// a day-boundary hint only. Every amount and every eligibility decision stays
+// server-side.
+
 export async function postSocial(path, data = {}) {
   const user = auth.currentUser;
   if (!user || !WORKER_BASE) return { ok: false, reason: 'unconfigured' };
+  // Local-day hint for the date-derived awards; other endpoints ignore it.
+  const payload = data?.kind === 'habits' || data?.kind === 'challenge'
+    ? { ...data, tzOffsetMinutes: data.tzOffsetMinutes ?? localTzOffsetMinutes() }
+    : data;
   try {
     const token = await user.getIdToken();
     const res = await fetch(`${WORKER_BASE}/social/${path}`, {
@@ -28,7 +38,7 @@ export async function postSocial(path, data = {}) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(data),
+      body: JSON.stringify(payload),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -41,7 +51,18 @@ export async function postSocial(path, data = {}) {
 }
 
 function pendingId(payload) {
-  return payload?.kind === 'health' ? `health:${payload.date}` : `workout:${payload.logId}`;
+  if (payload?.kind === 'health') return `health:${payload.date}`;
+  if (payload?.kind === 'habits') return `habits:${payload.date}`;
+  if (payload?.kind === 'challenge') return `challenge:${payload.date}:${payload.challengeId}`;
+  return `workout:${payload.logId}`;
+}
+
+// Each award kind has its own endpoint; every one re-reads Firestore and
+// decides the amount server-side.
+function endpointFor(payload) {
+  if (payload?.kind === 'habits') return 'award-habits';
+  if (payload?.kind === 'challenge') return 'award-weekly-challenge';
+  return 'award-after-write';
 }
 
 function readPending(uid) {
@@ -62,9 +83,13 @@ function writePending(uid, items) {
 function enqueue(uid, payload) {
   const id = pendingId(payload);
   if (!id || id.endsWith('undefined') || id.endsWith('null')) return;
-  const items = readPending(uid).filter((item) => pendingId(item) !== id);
-  items.push(payload);
+  const items = readPending(uid);
+  const index = items.findIndex(item => pendingId(item) === id);
+  if (index >= 0) items[index] = payload;
+  else items.push(payload);
   writePending(uid, items.slice(-MAX_PENDING));
+  const inFlight = sending.get(uid);
+  if (inFlight?.id === id) inFlight.updated = true;
 }
 
 function drop(uid, id) {
@@ -72,6 +97,7 @@ function drop(uid, id) {
 }
 
 const flushing = new Map();
+const sending = new Map();
 
 /** Retry queued awards. Safe to call often; concurrent calls share one drain. */
 export function flushPendingAwards() {
@@ -79,24 +105,48 @@ export function flushPendingAwards() {
   if (!uid) return Promise.resolve({ ok: false, reason: 'signed-out' });
   if (flushing.has(uid)) return flushing.get(uid);
   const task = (async () => {
-    const items = readPending(uid);
-    if (!items.length) return { ok: true, pending: 0 };
     let last = { ok: true };
-    for (const item of items) {
-      if (auth.currentUser?.uid !== uid) break;
-      const result = await postSocial('award-after-write', item);
+    // Another save can land while the first network call is in flight.
+    for (let attempt = 0; attempt < MAX_PENDING && auth.currentUser?.uid === uid; attempt++) {
+      const [item] = readPending(uid);
+      if (!item) break;
+      const request = { id: pendingId(item), updated: false };
+      sending.set(uid, request);
+      const result = await postSocial(endpointFor(item), item);
+      sending.delete(uid);
+      // A meal/check-in may have arrived after the Worker took its snapshot.
+      if (request.updated && result.ok && result.reason === 'incomplete') continue;
       if (result.ok) {
         drop(uid, pendingId(item));
         if (uid && auth.currentUser?.uid === uid && result.awarded > 0 && typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('xfit-xp-earned', {
-            detail: { uid, logId: item.logId, xp: result.awarded },
+            detail: { uid, logId: item.logId, kind: item.kind || 'workout', xp: result.awarded },
           }));
+          // Habits and challenges are not tied to a workout log, so they get
+          // their own celebration instead of decorating a session card.
+          if (item.kind === 'habits') {
+            celebrateMilestone({
+              title: 'Daily habits complete',
+              subtitle: `+${result.awarded} XP`,
+              description: 'You completed all your daily habits.',
+              icon: 'Zap',
+              kind: 'habits',
+            });
+          } else if (item.kind === 'challenge') {
+            celebrateMilestone({
+              title: 'Weekly challenge complete',
+              subtitle: `+${result.awarded} XP`,
+              description: 'Your selected challenge hit its target this week.',
+              icon: 'Trophy',
+              kind: 'challenge',
+            });
+          }
         }
         last = result;
         continue;
       }
       // Network/5xx: keep the item and stop; other answers are final.
-      if (result.reason === 'network' || (result.status && result.status >= 500)) {
+      if (result.reason === 'network' || [408, 429].includes(result.status) || (result.status && result.status >= 500)) {
         last = result;
         break;
       }
@@ -113,8 +163,9 @@ export function flushPendingAwards() {
 
 export function awardAfterWrite(payload, uid) {
   // Never throws and never blocks the caller (write paths).
-  enqueue(uid, payload);
   if (!uid || auth.currentUser?.uid !== uid) return Promise.resolve({ ok: false, reason: 'account-changed' });
+  const dated = payload.kind === 'challenge' || payload.kind === 'habits';
+  enqueue(uid, dated ? { ...payload, tzOffsetMinutes: localTzOffsetMinutes() } : payload);
   return flushPendingAwards().catch(() => ({ ok: false, reason: 'network' }));
 }
 
@@ -123,6 +174,49 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void flushPendingAwards();
   });
+}
+
+/**
+ * Daily habits bonus for one local date. Fire-and-forget: the worker re-reads
+ * the workout, check-in, meal and plan documents and only awards when the ring
+ * is genuinely full. Replays are safe (ledger id `habits:{date}`).
+ */
+export function awardDailyHabits(date, uid) {
+  if (!date) return Promise.resolve({ ok: false, reason: 'no-date' });
+  return awardAfterWrite({ kind: 'habits', date }, uid);
+}
+
+/**
+ * Selected weekly challenge bonus. The worker derives the week from the local
+ * date, checks the saved selection and counts progress itself.
+ */
+export function awardWeeklyChallenge(challengeId, date, uid) {
+  if (!challengeId || !date) return Promise.resolve({ ok: false, reason: 'missing' });
+  return awardAfterWrite({ kind: 'challenge', challengeId, date }, uid);
+}
+
+// Trigger only after a successful Firestore write. Selection is a hint to
+// avoid unnecessary requests. The Worker checks it against the stored user.
+export function checkProgressAwards(uid, date, source, profile) {
+  if (!uid || !date || uid !== auth.currentUser?.uid) return;
+  if (!profile) {
+    try { profile = JSON.parse(localStorage.getItem(`xfit_ud_cache_${uid}`)); } catch { return; }
+  }
+  if (profile?.id !== uid || profile.leaderboard_opt_in !== true) return;
+  const relevant = {
+    workout: ['workouts', 'minutes', 'days', 'run'], meal: ['meals'], checkin: ['checkins'],
+  }[source];
+  if (!relevant) return;
+  void awardDailyHabits(date, uid);
+  const selection = profile.weekly_challenges;
+  if (!Array.isArray(selection?.ids)) return;
+  const day = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(day.getTime())) return;
+  day.setUTCDate(day.getUTCDate() - day.getUTCDay());
+  if (selection.week !== day.toISOString().slice(0, 10)) return;
+  for (const id of relevant) {
+    if (selection.ids.includes(id)) void awardWeeklyChallenge(id, date, uid);
+  }
 }
 
 export function joinLeaderboardViaWorker(handle) {

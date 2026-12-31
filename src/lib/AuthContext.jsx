@@ -12,6 +12,8 @@ import {
 } from './session';
 import { isNativeApp } from './platform';
 import { needsEmailVerification, normalizeEmail, reloadCurrentUser } from './emailAuth';
+import { clearOtherProPlanCaches, refreshProPlan } from './proPlanRefresh';
+import { profileBackfillPatch } from './avatarUrl';
 
 // Load Firestore on demand. Anonymous visitors only need Auth to reach the login
 // screen, so the Firestore SDK stays out of the first-paint bundle.
@@ -121,24 +123,60 @@ export const AuthProvider = ({ children }) => {
   // only once (and reset on sign-out so a later sign-in is counted again).
   const trackedSignInRef = useRef(null);
 
+  // One listener for the whole app, including screens without the Home bell.
+  useEffect(() => {
+    const uid = user?.uid;
+    clearOtherProPlanCaches(queryClientInstance, uid);
+    if (!uid) return;
+    const refresh = () => { void refreshProPlan(queryClientInstance, uid); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    let disposed = false;
+    const handle = isNativeApp() && import('@capacitor/app').then(({ App }) =>
+      App.addListener('resume', () => {
+        if (disposed) return;
+        refresh();
+        window.dispatchEvent(new Event('xfit-native-resume'));
+      })).catch(() => null);
+    return () => {
+      disposed = true;
+      window.removeEventListener('focus', refresh);
+      if (handle) void handle.then(listener => listener?.remove()).catch(() => {});
+    };
+  }, [user?.uid]);
+
   const fetchUserData = useCallback(async (uid, firebaseUser = null) => {
     try {
-      const { db, doc, getDoc, setDoc } = await getFirestoreApi();
+      const { db, doc, getDoc, runTransaction } = await getFirestoreApi();
       const ref = doc(db, 'users', uid);
       // Firestore lite fetches can hang on flaky/offline networks; don't block app open.
       const snap = await withTimeout(getDoc(ref), 6000, 'fetchUserData');
       if (authApiReady?.auth.currentUser?.uid !== uid) return;
       if (snap.exists()) {
-        const data = snap.data();
-        // Patch missing full_name from Google auth
-        if (!data.full_name && firebaseUser?.displayName) {
-          await setDoc(ref, { full_name: firebaseUser.displayName, profile_picture: firebaseUser.photoURL || '' }, { merge: true }).catch(() => {});
-          data.full_name = firebaseUser.displayName;
+        let data = snap.data();
+        // Backfill a missing name or photo from the Google/Firebase profile.
+        // Only missing fields are written: a custom photo (or an edited name)
+        // is never overwritten, and the patch runs even when the name exists
+        // but the photo does not.
+        const backfill = profileBackfillPatch(data, firebaseUser);
+        if (backfill) {
+          // Another device may have saved a custom photo since the initial
+          // read. Check missing fields again inside the transaction.
+          const save = runTransaction(db, async transaction => {
+            const latest = await transaction.get(ref);
+            if (!latest.exists() || authApiReady?.auth.currentUser?.uid !== uid) return null;
+            const current = latest.data();
+            const patch = profileBackfillPatch(current, firebaseUser);
+            if (patch) transaction.set(ref, patch, { merge: true });
+            return { ...current, ...patch };
+          });
+          data = await withTimeout(save, 5000, 'profileBackfill').catch(() => null)
+            ?? { ...data, ...backfill };
         }
         if (authApiReady?.auth.currentUser?.uid !== uid) return;
         setUserData({ ...data, id: uid });
+        return data;
       }
-      return snap.data();
     } catch (err) {
       console.error('fetchUserData error:', err);
       if (authApiReady?.auth.currentUser?.uid === uid) {
@@ -176,7 +214,7 @@ export const AuthProvider = ({ children }) => {
       });
       trackEvent('signup_completed');
     }
-    await fetchUserData(u.uid, { ...u, displayName });
+    await fetchUserData(u.uid, { displayName, photoURL });
   }, [fetchUserData]);
 
   // Attach the Firebase auth listener. Idempotent, and deliberately lazy:
@@ -433,7 +471,7 @@ export const AuthProvider = ({ children }) => {
 
   const refreshUserData = async () => {
     if (!user) return;
-    await fetchUserData(user.uid);
+    await fetchUserData(user.uid, user);
   };
 
   // A cached profile or a delayed response must never cross an auth boundary.

@@ -22,7 +22,7 @@ import ProPaywallSheet from '@/components/profile/ProPaywallSheet';
 import { remindersEnabled, setRemindersEnabled, ensureReminderPermission, refreshReminderSchedule, cancelReminders } from '@/lib/localReminders';
 import { registerPushNotifications } from '@/lib/notifications';
 import { USER_DATA_COLLECTIONS, nestedCollectionsFor } from '@/lib/userDataInventory';
-import { avatarImageUrl } from '@/lib/avatarUrl';
+import { profileInitial, profilePhotoUrl } from '@/lib/avatarUrl';
 import { HEALTH_CONNECT_PROMPT, HEALTH_SOURCES, getHealthSourceLabel, normalizeHealthSources, readHealthSources, writeHealthSources } from '@/lib/healthConnect';
 import HealthConnectCard from '@/components/health/HealthConnectCard';
 import { isHealthSyncSupported } from '@/lib/nativeHealth';
@@ -32,10 +32,10 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import GlassCard from '@/components/shared/GlassCard';
 import BrandLoader from '@/components/brand/BrandLoader';
-import { User, LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Crown, Bell } from 'lucide-react';
+import { LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Crown, Bell } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { toast } from 'sonner';
 import { getBadgeDef } from '@/lib/badges';
+import { toast } from 'sonner';
 import { track } from '@/lib/usageAnalytics';
 
 const goalLabels = {lose_weight:'Lose Weight',build_muscle:'Build Muscle',improve_endurance:'Improve Endurance',flexibility:'Flexibility'};
@@ -127,6 +127,10 @@ function AccentPreview({ preset, color }) {
 
 export default function Profile() {
   const { user, userData, updateUserData, logout } = useAuth();
+  // Same avatar path as the Home header: stored photo, then the Google photo,
+  // then the initial. Backfilled profile photos therefore show in both places.
+  const avatarPhoto = profilePhotoUrl(userData, user);
+  const avatarInitial = profileInitial(userData, user);
   const location = useLocation();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -481,7 +485,7 @@ export default function Profile() {
       <div className="text-center space-y-3">
         <div className="relative mx-auto h-20 w-20" data-tour="pro-crown">
           <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-primary/20">
-            {userData?.profile_picture ? <img src={avatarImageUrl(userData.profile_picture)} alt="Profile" className="h-full w-full object-cover" referrerPolicy="no-referrer"/> : <User className="w-8 h-8 text-accent-ink"/>}
+            {avatarPhoto ? <img src={avatarPhoto} alt="Profile" className="h-full w-full object-cover" referrerPolicy="no-referrer"/> : <span className="text-xl font-bold text-accent-ink" aria-hidden="true">{avatarInitial}</span>}
           </div>
           {(plan?.plan === 'pro' || demoCrown) && (
             <span aria-hidden="true" title="Uttar Pro" className="pointer-events-none absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-amber-950 shadow ring-2 ring-background">
@@ -990,7 +994,7 @@ export default function Profile() {
             <div className="border-t border-border/30" />
             <Link to="/status" className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink"><span>Status &amp; reliability</span><ChevronRight className="w-4 h-4 text-muted-foreground" /></Link>
             <div className="border-t border-border/30" />
-            <a href="mailto:bhanu.charan.vajjala@gmail.com" onClick={() => track('support_contacted', { destination: 'email' })}
+            <a href="mailto:uttarfitness.support@gmail.com" onClick={() => track('support_contacted', { destination: 'email' })}
               className="-mx-2 flex min-h-[44px] items-center justify-between rounded-xl px-2 text-sm transition-colors hover:bg-secondary/40 hover:text-accent-ink">
               <span>Contact Support</span><ChevronRight className="w-4 h-4 text-muted-foreground" />
             </a>

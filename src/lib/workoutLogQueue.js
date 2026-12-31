@@ -2,7 +2,8 @@ import { db } from './firestore'
 import { doc, setDoc, Timestamp } from 'firebase/firestore/lite'
 import { track } from './usageAnalytics'
 import { coerceDate, isValidCompletedWorkout } from './workoutLogs'
-import { awardAfterWrite } from './socialAward'
+import { localDateStr } from './utils'
+import { awardAfterWrite, checkProgressAwards } from './socialAward'
 
 // Firestore's lite SDK does not keep an offline write queue, so completed
 // sessions get a durable local entry first. Writes use a client-generated id,
@@ -59,11 +60,15 @@ function makeId() {
 
 function makeEntry(uid, log, mirror) {
   const { id: _ignored, pending: _pending, ...data } = log || {}
+  // Stamp the device's local day on the session. The worker files counted
+  // sessions by this key, so an evening workout in UTC+X is not attributed to
+  // the next UTC day when the award is checked later.
+  const completed = coerceDate(data.completedAt || data.createdAt) || new Date()
   return {
     id: log?.id || makeId(),
     uid,
     queuedAt: new Date().toISOString(),
-    log: data,
+    log: { ...data, local_date: localDateStr(completed) },
     ...(mirror ? { mirror } : {}),
   }
 }
@@ -94,6 +99,7 @@ function writeEntry(entry) {
     // Server XP accrual is a separate idempotent endpoint call; the
     // Worker re-reads this log doc before awarding anything.
     void awardAfterWrite({ kind: 'workout', logId: entry.id }, entry.uid);
+    checkProgressAwards(entry.uid, entry.log.local_date || localDateStr(when), 'workout')
   })
 }
 

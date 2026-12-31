@@ -108,7 +108,7 @@ function resetsIn(now = new Date()) {
 }
 
 function aiResetMessage(now = new Date(), isPro = false) {
-  return `You've reached today's ${isPro ? 'Uttar Pro' : 'free'} AI limit. It resets in ${resetsIn(now)} (midnight UTC). Workouts, logging, and everything else still work.`;
+  return `You've reached today's ${isPro ? 'Uttar Pro' : 'Standard'} AI limit. It resets in ${resetsIn(now)} (midnight UTC). Workouts, logging, and everything else still work.`;
 }
 
 function aiGlobalResetMessage(now = new Date()) {
@@ -252,7 +252,12 @@ async function handleGenerate(request, env, cors, uid) {
     const errMsg = String(data?.error?.message || data?.error?.status || '').toLowerCase();
     const quotaHit = geminiRes.status === 429 || /quota|resource.?exhausted|rate.?limit|too many requests/.test(errMsg);
     if (quotaHit) {
-      return json({ error: aiResetMessage(new Date(), isPro), code: 'AI_DAILY_LIMIT' }, 429, cors);
+      // Provider-side rate limit/overload (paid tier has no daily free quota).
+      // Do not tell the user they hit their own daily allowance here.
+      return json({
+        error: 'Uttar AI is getting a lot of requests right now. Please try again in a moment.',
+        code: 'AI_PROVIDER_LIMITED',
+      }, 429, cors);
     }
     return json({ error: 'Uttar AI is busy right now. Please try again in a moment.', code: 'AI_PROVIDER_UNAVAILABLE' }, 502, cors);
   }

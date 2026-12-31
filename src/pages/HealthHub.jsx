@@ -1,4 +1,5 @@
-import { hydrateProfileGoals } from '@/lib/profileGoals'
+import { useCalorieProfile } from '@/hooks/useCalorieProfile';
+import { hydrateProfileGoals, resolveActiveCalorieGoal } from '@/lib/profileGoals'
 import { accountStorage, weightUnit } from '@/lib/accountStorage'
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -360,7 +361,11 @@ const HEALTH_TABS = ['overview', 'weight', 'nutrition', 'progress'];
 
 export default function HealthHub({ embedded = false } = {}) {
   const { user, userData, updateUserData } = useAuth();
+  const calorieProfile = useCalorieProfile(userData);
   const goals = hydrateProfileGoals(userData?.goals);
+  // Same profile-derived active-calorie goal Home shows, so the two screens
+  // cannot disagree about today's target.
+  const activeCalorieTarget = resolveActiveCalorieGoal(userData?.goals, calorieProfile);
   const [searchParams, setSearchParams] = useSearchParams();
   const [logTab, setLogTab] = useState(null);
   const [checkinOpen, setCheckinOpen] = useState(false);
@@ -489,7 +494,7 @@ export default function HealthHub({ embedded = false } = {}) {
     { key:'heart',   label:'Heart Rate',   icon:Heart,      color:'hsl(0,84%,60%)',    colorClass:'text-red-400',    value:todayLog.heart_rate_current||todayLog.heart_rate_resting||0, format:v=>v?`${v} bpm`:'—', subtitle:todayLog.heart_rate_resting?`Resting: ${todayLog.heart_rate_resting} bpm`:null, source:sourceFor(todayLog.heart_rate_current ? 'heart_rate_current' : 'heart_rate_resting') },
     { key:'sleep',   label:'Sleep',        icon:Moon,       color:'hsl(270,65%,60%)',  colorClass:'text-purple-400', value:todayLog.sleep_duration_hours||0,                         target:goals.sleep_hours.current,     format:v=>v?`${v}h`:'—', subtitle:todayLog.sleep_quality?`Quality: ${todayLog.sleep_quality}/5 ★\uFE0E`:null, source:sourceFor('sleep_duration_hours') },
     { key:'distance',label:'Distance',     icon:Route,      color:'hsl(150,60%,45%)',  colorClass:'text-emerald-400', value:distanceKm,                                              format:v=>v?`${formatDistance(v * 1000, distanceUnit)} ${unitConfig(distanceUnit).short.toLowerCase()}`:'—', source:sourceFor('distance_km') },
-    { key:'calories',label:'Cal Burned',   icon:Flame,      color:'hsl(35,100%,55%)',  colorClass:'text-orange-400', value:todayLog.calories_burned||0,                              target:goals.active_calories.current, format:v=>v?.toLocaleString()||'0', source:sourceFor('calories_burned') },
+    { key:'calories',label:'Cal Burned',   icon:Flame,      color:'hsl(35,100%,55%)',  colorClass:'text-orange-400', value:todayLog.calories_burned||0,                              target:activeCalorieTarget, format:v=>v?.toLocaleString()||'0', source:sourceFor('calories_burned') },
     { key:'spo2',    label:'Blood Oxygen', icon:Wind,       color:'hsl(175,70%,45%)',  colorClass:'text-teal-400',   value:todayLog.spo2||0,                                         format:v=>v?`${v}%`:'—', source:sourceFor('spo2') },
   ];
 

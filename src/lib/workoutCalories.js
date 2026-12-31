@@ -1,42 +1,103 @@
-// Workout calorie estimates.
+// Workout calorie estimates — MET model.
 //
-// The catalog number (`calories_estimate`) describes a workout at its catalog
-// duration. The player, however, can run a shortened version of that plan, so
-// calories have to scale with the time actually spent. Using the shortened plan
-// as the denominator would hand back the entire catalog estimate for a
-// one-minute session — the bug this module fixes.
+// kcal = MET * 3.5 * weightKg / 200 * minutes
+// Activity anchors from the 2024 Adult Compendium:
+// https://pacompendium.com/conditioning-exercise/ (02032 bodyweight 6,
+// 02035 moderate circuit 5, 02040 vigorous circuit 7.5, 02210–02214
+// intervals 7–11, 02101 stretching and 02150 Hatha yoga 2.3).
+// Broad app categories blend activities, e.g. strength circuits fall between
+// bodyweight and vigorous circuits. The blends, difficulty adjustments and
+// fallback rest fractions are estimates, not individual measurements.
+// Explicit rest and transitions use a separate recovery rate when known.
 import { plannedWorkoutSeconds } from './exerciseTiming.js'
 
-const DEFAULT_CALORIES_PER_MINUTE = 7
-// Doing a longer version of a workout should burn more, but not turn into an
-// unbounded number when a slider is pushed to the top.
-const MAX_DURATION_MULTIPLIER = 1.2
+/** Explicit fallback when the profile has no weight: an average adult. */
+export const DEFAULT_WEIGHT_KG = 75
+/** Nothing plausible burns faster than this, so a bad log cannot skew totals. */
+export const MAX_KCAL_PER_MINUTE = 25
+export const MIN_WEIGHT_KG = 30
+export const MAX_WEIGHT_KG = 200
+const MAX_SESSION_SECONDS = 4 * 60 * 60
+const REST_MET = 1.5
+const LB_PER_KG = 2.2046226218
 
-// Plausible burn rates in calories per minute for a roughly 75 kg adult. These
-// are deliberately broad bands: they keep obviously broken catalog values (for
-// example 220 calories for a five-minute core routine) from being shown, while
-// leaving normal entries untouched.
-const CALORIE_RATE_BY_TYPE = {
-  hiit: [7, 14],
-  cardio: [5, 12],
-  strength: [4, 9],
-  core: [4, 8],
-  mobility: [2, 5],
-  yoga: [2, 5],
-  flexibility: [2, 5],
-  recovery: [1.5, 4],
-  mindfulness: [1, 3],
+// Activity families: working MET plus
+// the share of the session spent resting/transitioning.
+const MET_PROFILES = {
+  hiit: { met: 9.5, restFraction: 0.15 },
+  cardio: { met: 8.0, restFraction: 0.08 },
+  strength: { met: 6.5, restFraction: 0.15 },
+  core: { met: 5.5, restFraction: 0.12 },
+  mobility: { met: 3.0, restFraction: 0.05 },
+  yoga: { met: 2.3, restFraction: 0.05 },
+  flexibility: { met: 2.3, restFraction: 0.05 },
+  recovery: { met: 2.5, restFraction: 0.05 },
+  mindfulness: { met: 1.5, restFraction: 0 },
+  run: { met: 9.8, restFraction: 0.02 },
+  walking: { met: 4.0, restFraction: 0.02 },
+  cycling: { met: 7.5, restFraction: 0.05 },
+  swimming: { met: 8.0, restFraction: 0.05 },
 }
 
-const FALLBACK_RATE = [3, 10]
+const FALLBACK_PROFILE = { met: 5.5, restFraction: 0.1 }
 
-function rateRange(workout) {
-  const type = String(workout?.type || '').toLowerCase()
-  const category = String(workout?.category || '').toLowerCase()
-  // Core routines are usually stored as type "strength"; their burn rate is
-  // closer to a core circuit than a heavy lifting session.
-  if (type === 'strength' && category === 'core') return CALORIE_RATE_BY_TYPE.core
-  return CALORIE_RATE_BY_TYPE[type] || FALLBACK_RATE
+// Self-reported difficulty nudges the working MET by a modest amount; it never
+// overrides the activity family.
+const INTENSITY_MULTIPLIERS = {
+  easy: 0.9, beginner: 0.9, light: 0.9,
+  moderate: 1, intermediate: 1, medium: 1,
+  hard: 1.1, advanced: 1.1, intense: 1.1, vigorous: 1.1,
+}
+
+function metProfile(workout = {}) {
+  const type = String(workout?.type || workout?.workout_type || '').toLowerCase()
+  const category = String(workout?.category || workout?.workout_category || '').toLowerCase()
+  // Core circuits are usually stored as type "strength"; price them as a core
+  // circuit instead of a heavy lifting session.
+  if (type === 'strength' && category === 'core') return MET_PROFILES.core
+  if (category === 'core' && !MET_PROFILES[type]) return MET_PROFILES.core
+  return MET_PROFILES[type] || MET_PROFILES[category] || FALLBACK_PROFILE
+}
+
+function intensityMultiplier(workout = {}) {
+  const level = String(workout?.difficulty || workout?.intensity || workout?.level || '').toLowerCase()
+  return INTENSITY_MULTIPLIERS[level] || 1
+}
+
+/** Effective session MET: working MET blended with rest/transition time. */
+export function metForWorkout(workout = {}, measuredRestFraction) {
+  const { met, restFraction } = metProfile(workout)
+  const rest = Math.min(1, Math.max(0, measuredRestFraction ?? restFraction))
+  const working = met * intensityMultiplier(workout)
+  return working * (1 - rest) + REST_MET * rest
+}
+
+/**
+ * Body weight in kg from the profile or a progress check-in, with an explicit
+ * fallback. Accepts `weight_kg`, or `weight` with `weight_unit` (lb/lbs).
+ */
+export function weightKgFromProfile(profile = {}) {
+  if (!profile || typeof profile !== 'object') return DEFAULT_WEIGHT_KG
+  const explicit = Number(profile.weight_kg ?? profile.weightKg)
+  if (Number.isFinite(explicit) && explicit > 0) {
+    return Math.min(MAX_WEIGHT_KG, Math.max(MIN_WEIGHT_KG, explicit))
+  }
+  const raw = Number(profile.weight)
+  if (Number.isFinite(raw) && raw > 0) {
+    const unit = String(profile.weight_unit || profile.weightUnit || 'kg').toLowerCase()
+    const kg = unit.startsWith('lb') ? Number((raw / LB_PER_KG).toFixed(1)) : raw
+    return Math.min(MAX_WEIGHT_KG, Math.max(MIN_WEIGHT_KG, kg))
+  }
+  return DEFAULT_WEIGHT_KG
+}
+
+function weightKgFrom(options = {}) {
+  const provided = Number(options?.weightKg)
+  if (Number.isFinite(provided) && provided > 0) {
+    return Math.min(MAX_WEIGHT_KG, Math.max(MIN_WEIGHT_KG, provided))
+  }
+  if (options?.profile) return weightKgFromProfile(options.profile)
+  return DEFAULT_WEIGHT_KG
 }
 
 /** Seconds the catalog estimate was written for. */
@@ -46,51 +107,59 @@ export function workoutReferenceSeconds(workout = {}) {
   return plannedWorkoutSeconds(workout)
 }
 
-/**
- * The catalog estimate, clamped to a realistic range for its type and catalog
- * duration. This is the number shown for the full workout.
- */
-export function catalogCalorieEstimate(workout = {}) {
-  const reference = workoutReferenceSeconds(workout)
-  const minutes = reference / 60
-  const raw = Number(workout?.calories_estimate ?? workout?.estimated_calories)
-  const [minRate, maxRate] = rateRange(workout)
-  const fallback = minutes * DEFAULT_CALORIES_PER_MINUTE
-  const base = Number.isFinite(raw) && raw > 0 ? raw : fallback
-  if (!minutes) return Math.max(0, Math.round(base))
-  return Math.round(Math.min(Math.max(base, minutes * minRate), minutes * maxRate))
+/** kcal for `seconds` of the given workout, using the MET model. */
+function metCalories(workout, seconds, weightKg, restSeconds) {
+  const safeSeconds = Math.min(MAX_SESSION_SECONDS, Math.max(0, Number(seconds) || 0))
+  if (safeSeconds <= 0) return 0
+  const minutes = safeSeconds / 60
+  const restFraction = Number.isFinite(restSeconds) ? restSeconds / seconds : undefined
+  const kcal = metForWorkout(workout, restFraction) * 3.5 * weightKg / 200 * minutes
+  return Math.round(Math.min(kcal, minutes * MAX_KCAL_PER_MINUTE))
 }
 
 /**
- * Calories for the time actually spent in the session.
- *
- * A five-minute core workout completed in one minute earns roughly a fifth of
- * its estimate instead of the whole thing.
+ * Calories shown for the whole workout at its catalog length, for the person's
+ * weight when known.
  */
-export function estimateWorkoutCalories(workout, activeSeconds) {
-  const seconds = Number(activeSeconds)
-  const reference = workoutReferenceSeconds(workout)
-  if (!Number.isFinite(seconds) || seconds <= 0 || reference <= 0) return 0
-  const base = catalogCalorieEstimate(workout)
-  return Math.round(base * Math.min(seconds / reference, MAX_DURATION_MULTIPLIER))
+export function catalogCalorieEstimate(workout = {}, options = {}) {
+  return metCalories(workout, workoutReferenceSeconds(workout), weightKgFrom(options))
 }
 
 /**
- * Sanity cap for a value read back from a saved log. Older entries were written
- * before calories scaled with time, so a one-minute core session could store
- * 208 calories. This only lowers values that exceed the top of the plausible
- * band for a known workout type; unknown/imported types keep their value.
+ * Calories for the time actually spent in the session. Priced from the real
+ * minutes at the activity's MET, so a short session is not discounted twice
+ * and a long one is not capped at a fraction of its catalog value.
  */
-export function capLoggedCalories(calories, durationSeconds, workout = {}) {
+export function estimateWorkoutCalories(workout, activeSeconds, options = {}) {
+  return metCalories(workout, activeSeconds, weightKgFrom(options), options.restSeconds)
+}
+
+/**
+ * Sanity cap for a value read back from a saved log. Older entries were
+ * written before the MET model, so a one-minute core session could store 208
+ * calories. A stored value is only lowered when it exceeds the model by more
+ * than LOG_CAP_TOLERANCE (heart-rate/wearable logs legitimately run above a
+ * population average); unknown/imported types keep their value.
+ */
+export const LOG_CAP_TOLERANCE = 1.4
+
+export function capLoggedCalories(calories, durationSeconds, workout = {}, options = {}) {
   const value = Number(calories)
+  if (!Number.isFinite(value) || value <= 0) {
+    return Math.max(0, Number.isFinite(value) ? value : 0)
+  }
   const seconds = Number(durationSeconds)
-  if (!Number.isFinite(value) || value <= 0) return Math.max(0, Number.isFinite(value) ? value : 0)
   if (!Number.isFinite(seconds) || seconds <= 0) return Math.max(0, value)
   const type = String(workout?.type || workout?.workout_type || '').toLowerCase()
-  if (!CALORIE_RATE_BY_TYPE[type]) return Math.max(0, value)
-  const [, maxRate] = rateRange({
-    type,
-    category: workout?.category || workout?.workout_category,
-  })
-  return Math.max(0, Math.min(value, Math.round((seconds / 60) * maxRate)))
+  const category = String(workout?.category || workout?.workout_category || '').toLowerCase()
+  if (workout?.calorie_model === 'met-v1') {
+    // New logs already include the user's weight and real rest time. Never
+    // re-price them at a different weight or store body weight in a log.
+    return Math.min(value, Math.round(Math.min(seconds, MAX_SESSION_SECONDS) * MAX_KCAL_PER_MINUTE / 60))
+  }
+  if (!MET_PROFILES[type] && category !== 'core') return Math.max(0, value)
+  const model = metCalories(workout, seconds, weightKgFrom(options))
+  if (model <= 0) return Math.max(0, value)
+  const cap = Math.round(model * LOG_CAP_TOLERANCE)
+  return Math.max(0, Math.min(value, cap))
 }

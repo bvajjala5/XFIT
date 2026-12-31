@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-export const SITE_URL = 'https://xfit-bpe.pages.dev'
+export const SITE_URL = 'https://uttarfitness.pages.dev'
 
 const SELECTORS = {
   title: null,

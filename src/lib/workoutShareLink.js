@@ -35,7 +35,7 @@ function portableWorkout(workout) {
 
 /** A self-contained link: the workout travels in the URL, not a public database. */
 export function buildWorkoutShareUrl(workout, origin) {
-  const base = origin || (typeof window !== 'undefined' ? window.location.origin : 'https://xfit-bpe.pages.dev');
+  const base = origin || (typeof window !== 'undefined' ? window.location.origin : 'https://uttarfitness.pages.dev');
   const payload = toBase64Url(JSON.stringify({ v: SHARE_VERSION, workout: portableWorkout(workout) }));
   return `${base}/community?share=${payload}`;
 }

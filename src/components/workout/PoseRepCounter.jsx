@@ -218,7 +218,10 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
           if (next.count > lastRepRef.current) {
             const delta = next.count - lastRepRef.current
             lastRepRef.current = next.count
-            onRepRef.current?.(delta)
+            onRepRef.current?.(delta, {
+              now, reliable: next.reliable, confidence: next.confidence, count: next.count,
+              nextMove: cfg.cueStart,
+            })
           }
         }
         frameRef.current = requestAnimationFrame(tick)
@@ -249,7 +252,7 @@ export default function PoseRepCounter({ active, movement = 'squat', onRep, onCl
       document.removeEventListener('visibilitychange', resetTracking)
       stopAll()
     }
-  }, [active, movement, stopAll, attempt])
+  }, [active, movement, cfg.cueStart, stopAll, attempt])
 
   if (!active) return null
 

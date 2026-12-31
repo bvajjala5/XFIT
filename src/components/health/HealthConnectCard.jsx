@@ -39,7 +39,7 @@ import { isHealthDeviceConnected } from '@/lib/healthDevice';
 import { track } from '@/lib/usageAnalytics';
 import { toast } from 'sonner';
 
-const PRIVACY_URL = 'https://xfit-bpe.pages.dev/privacy';
+const PRIVACY_URL = 'https://uttarfitness.pages.dev/privacy';
 
 function StatusChip({ state }) {
   if (!state) {

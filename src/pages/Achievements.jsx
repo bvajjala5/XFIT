@@ -1,5 +1,5 @@
 import { navigateBack } from '@/lib/navigateBack'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore/lite'
@@ -11,6 +11,7 @@ import { useSocialEnabled } from '@/lib/socialConfig'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import { streakStats, localDateStr } from '@/lib/utils'
 import { weekProgress } from '@/lib/progress'
+import { awardWeeklyChallenge } from '@/lib/socialAward'
 import { bestRecord, formatRecord } from '@/lib/recordComparison'
 import { shareContent } from '@/lib/shareContent'
 import { formatDistance, unitConfig } from '@/lib/distanceUnits'
@@ -25,13 +26,15 @@ function Retry({ children, onClick }) {
   return <p role="alert" className="text-sm">{children} <button className={action} onClick={onClick}>Try again</button></p>
 }
 
+const EMPTY_SELECTION = []
+
 function WeeklyChallenges({ logs, now }) {
   const { user, userData, updateUserData } = useAuth()
   const uid = user.uid
   const { quests, dates } = weekProgress(logs, now)
   const week = dates[0]
   const saved = userData?.weekly_challenges
-  const selected = saved?.week === week && Array.isArray(saved.ids) ? saved.ids : []
+  const selected = saved?.week === week && Array.isArray(saved.ids) ? saved.ids : EMPTY_SELECTION
   const [saving, setSaving] = useState(false)
   const meals = useQuery({
     staleTime: 0,
@@ -63,6 +66,27 @@ function WeeklyChallenges({ logs, now }) {
     finally { setSaving(false) }
   }
   const unit = userData?.distance_unit || 'kilometers'
+
+  // Weekly challenge XP: when a selected challenge reaches its target, ask the
+  // worker to verify the week. It re-counts sessions, meals, run metres,
+  // active days, minutes or check-ins from Firestore and awards at most once
+  // per week/challenge; the app never sends an amount or a "done" flag.
+  const awardedRef = useRef(new Set())
+  const socialOptIn = userData?.leaderboard_opt_in === true
+  const dateKey = dates.at(-1)
+  useEffect(() => {
+    if (!uid || !socialOptIn || !dateKey) return
+    for (const quest of quests) {
+      const { id, target } = quest
+      const value = id === 'meals' ? meals.data : id === 'checkins' ? checkins.data : quest.value
+      if (!selected.includes(id) || !Number.isFinite(value) || value < target) continue
+      const key = `${uid}:${week}:${id}`
+      if (awardedRef.current.has(key)) continue
+      awardedRef.current.add(key)
+      void awardWeeklyChallenge(id, dateKey, uid)
+    }
+  }, [uid, socialOptIn, week, selected, quests, meals.data, checkins.data, dateKey])
+
   return <section className={card}>
     <h2 className="font-bold">Weekly challenges</h2>
     <p className="text-xs text-muted-foreground">Pick any or skip them all. Activity since Sunday counts. A new set starts next Sunday.</p>

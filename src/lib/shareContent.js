@@ -4,7 +4,7 @@
  * button still does something useful on desktop browsers without navigator.share.
  */
 export async function shareContent({ title, text, url, files, downloadDataUrl, downloadName }) {
-  const base = typeof window !== 'undefined' ? window.location.href : 'https://xfit-bpe.pages.dev/';
+  const base = typeof window !== 'undefined' ? window.location.href : 'https://uttarfitness.pages.dev/';
   const absoluteUrl = url ? new URL(url, base).href : undefined;
 
   const shareData = { title, text };

@@ -313,13 +313,12 @@ export function createFirestoreRestClient({ env, fetchImpl = fetch }) {
       if (startAfterName) {
         structuredQuery.startAt = { values: [{ referenceValue: startAfterName }] };
       }
-      const runQueryBody = parentPath
-        ? { parent: `projects/${projectId}/databases/(default)/documents/${parentPath}`, structuredQuery }
-        : { structuredQuery };
+      // Firestore REST binds the parent to the URL, including for nested collections.
+      const parent = parentPath ? '/' + parentPath.split('/').map(encodeURIComponent).join('/') : '';
       const { res, parsed } = await request(
         'POST',
-        `/v1/projects/${projectId}/databases/(default)/documents:runQuery`,
-        runQueryBody,
+        `/v1/projects/${projectId}/databases/(default)/documents${parent}:runQuery`,
+        { structuredQuery },
       );
       if (!res.ok) {
         throw new FirestoreRestError(parsed?.error?.message || `runQuery failed (${res.status})`, {

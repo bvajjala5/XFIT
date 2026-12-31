@@ -13,6 +13,20 @@ import {
   leagueForWeeklyXp,
   DAILY_CAP,
 } from './xpEngine.js';
+import {
+  HABITS_XP,
+  WEEKLY_CHALLENGE_XP,
+  habitsEventId,
+  habitsEligibility,
+  weekStartForDateKey,
+  weekDates,
+  isValidDateKey,
+  isChallengeIdForWeek,
+  challengeEventId,
+  evaluateWeeklyChallenge,
+  normalizeTzOffsetMinutes,
+  countedWorkoutLogs,
+} from './weeklyChallenges.js';
 import { SERVER_TIMESTAMP, FirestoreRestError } from './firestoreRest.js';
 
 const RESERVED_HANDLES = new Set([
@@ -53,7 +67,7 @@ function logDateKey(log, fallbackMs) {
 function isPreconditionFailure(error) {
   return (
     error instanceof FirestoreRestError &&
-    (error.rpcStatus === 'FAILED_PRECONDITION' || error.rpcStatus === 'ABORTED')
+    (error.rpcStatus === 'FAILED_PRECONDITION' || error.rpcStatus === 'ABORTED' || error.rpcStatus === 'ALREADY_EXISTS')
   );
 }
 
@@ -75,7 +89,13 @@ function generateFriendCode() {
   return code;
 }
 
-export function createSocialHandlers(client) {
+export function createSocialHandlers(client, { now = Date.now } = {}) {
+  function recentLocalDate(date, offset) {
+    const today = now() + normalizeTzOffsetMinutes(offset) * 60000;
+    return isValidDateKey(date) && date <= dateKeyFromMs(today)
+      && date >= dateKeyFromMs(today - 7 * 86400000);
+  }
+
   async function socialEnabledFor(uid) {
     const snap = await client.getDoc('config/social');
     if (!snap.exists) return false;
@@ -84,17 +104,20 @@ export function createSocialHandlers(client) {
     return Array.isArray(cfg.allowlistUids) && cfg.allowlistUids.includes(uid);
   }
 
+  function activeAccount(profileSnap, userSnap) {
+    const profile = profileSnap.data || {};
+    const user = userSnap.data || {};
+    return profileSnap.exists && userSnap.exists && profile.public !== false && profile.suspended !== true
+      && user.status !== 'suspended' && user.suspended !== true;
+  }
+
   async function getActiveProfile(uid) {
     const [profileSnap, userSnap] = await Promise.all([
       client.getDoc(`profiles/${uid}`),
       client.getDoc(`users/${uid}`),
     ]);
-    if (!profileSnap.exists) return null;
-    const profile = profileSnap.data || {};
-    const user = userSnap.data || {};
-    if (profile.public === false || profile.suspended === true) return null;
-    if (user.status === 'suspended' || user.suspended === true) return null;
-    return { profile, user, profileSnap, userSnap };
+    if (!activeAccount(profileSnap, userSnap)) return null;
+    return { profile: profileSnap.data || {}, user: userSnap.data || {}, profileSnap, userSnap };
   }
 
   // Drives one optimistic-concurrency attempt loop. `attempt()` performs
@@ -147,7 +170,9 @@ export function createSocialHandlers(client) {
 
     if (deltaTotal > 0) {
       const newTotal = finitePositive(user.xpTotal) + deltaTotal;
-      const weekly = applyWeeklyXp(
+      // An offline retry can arrive after a newer award. Never roll back
+      // the current leaderboard week or the latest streak date.
+      const weekly = user.weekKey > weekKeyForDateKey(dateKey) ? user : applyWeeklyXp(
         { weekKey: user.weekKey || null, weekXp: user.weekXp || 0 },
         deltaTotal,
         dateKey,
@@ -161,7 +186,7 @@ export function createSocialHandlers(client) {
         fields: { xp: xpToday, updatedAt: SERVER_TIMESTAMP },
         mask: ['xp', 'updatedAt'],
       });
-      const streakDays = nextStreakDays(
+      const streakDays = user.lastXpDate > dateKey ? finitePositive(user.streakDays) : nextStreakDays(
         { streakDays: user.streakDays || 0, lastXpDate: user.lastXpDate || null },
         dateKey,
       );
@@ -174,7 +199,7 @@ export function createSocialHandlers(client) {
           xpTotal: newTotal,
           level: levelForXp(newTotal),
           streakDays,
-          lastXpDate: dateKey,
+          lastXpDate: user.lastXpDate > dateKey ? user.lastXpDate : dateKey,
           weekKey: weekly.weekKey,
           weekXp: weekly.weekXp,
         },
@@ -217,7 +242,10 @@ export function createSocialHandlers(client) {
       const log = logSnap.data || {};
       const result = computeWorkoutXp(log, { nowMs: Date.now() });
       if (result.xp <= 0) return { result: { status: 200, body: { awarded: 0, reason: result.reason } } };
-      const dateKey = logDateKey(log, Date.now());
+      const utcDay = logDateKey(log, now());
+      const dateKey = isValidDateKey(log.local_date)
+        && Math.abs(Date.parse(log.local_date) - Date.parse(utcDay)) <= 86400000
+        ? log.local_date : utcDay;
       const eventId = `workout:${logId}`;
       const [userSnap, dailySnap, ledgerSnap, profileSnap] = await Promise.all([
         client.getDoc(`users/${uid}`),
@@ -305,6 +333,203 @@ export function createSocialHandlers(client) {
         });
       }
       return { writes, result: { status: 200, body: { awarded: deltaTotal } } };
+    });
+  }
+
+  const WEEKDAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+  function weekdayKeyForDateKey(dateKey) {
+    const [year, month, day] = String(dateKey).split('-').map(Number);
+    return WEEKDAY_KEYS[new Date(year, month - 1, day).getDay()];
+  }
+
+  async function readEntries(collection, parentPath) {
+    const rows = [];
+    let startAfterName = null;
+    for (;;) {
+      const page = await client.runQuery(collection, {
+        parentPath, limit: 500, orderByName: true, startAfterName,
+      });
+      rows.push(...page);
+      if (page.length < 500) return rows;
+      const cursor = page.at(-1)?.name;
+      if (!cursor || cursor === startAfterName) throw new Error('Missing Firestore page cursor');
+      startAfterName = cursor;
+    }
+  }
+
+  async function countedWorkoutLogsFor(uid, tzOffsetMinutes) {
+    const rows = await readEntries('workouts', `users/${uid}`);
+    const entries = rows.map(row => ({ id: row.path.split('/').pop(), data: row.data }));
+    return countedWorkoutLogs(entries, { uid, tzOffsetMinutes });
+  }
+
+  // Daily habits bonus: one award per local date once the workout (unless the
+  // plan says rest), check-in and meal are all present. The worker re-reads
+  // every document; the client only names the date.
+  async function awardHabits(uid, body) {
+    const date = String(body?.date || '');
+    if (!recentLocalDate(date, body?.tzOffsetMinutes)) {
+      return { status: 400, body: { error: 'date (yyyy-mm-dd) is required' } };
+    }
+    // Local-day hint only (see normalizeTzOffsetMinutes); the award decision
+    // below is still made from the documents the worker reads itself.
+    const tzOffsetMinutes = normalizeTzOffsetMinutes(body?.tzOffsetMinutes);
+    if (!(await socialEnabledFor(uid))) return { status: 200, body: { awarded: 0, reason: 'disabled' } };
+
+    return commitWithRetry(async () => {
+      const eventId = habitsEventId(date);
+      const [checkinSnap, scheduleSnap, mealEntries, userSnap, dailySnap, ledgerSnap, profileSnap] =
+        await Promise.all([
+          client.getDoc(`users/${uid}/checkins/${date}`),
+          client.getDoc(`users/${uid}/schedule/${weekdayKeyForDateKey(date)}`),
+          client.runQuery('entries', { parentPath: `users/${uid}/foodLogs/${date}`, limit: 1 }),
+          client.getDoc(`users/${uid}`),
+          client.getDoc(`users/${uid}/xpDaily/${date}`),
+          client.getDoc(`users/${uid}/xpEvents/${eventId}`),
+          client.getDoc(`profiles/${uid}`),
+        ]);
+      if (!activeAccount(profileSnap, userSnap) || userSnap.data?.leaderboard_opt_in === false) {
+        return { result: { status: 200, body: { awarded: 0, reason: 'not_joined' } } };
+      }
+      if (ledgerSnap.exists) return { result: { status: 200, body: { awarded: 0, reason: 'already_awarded' } } };
+
+      const schedule = scheduleSnap.exists ? scheduleSnap.data || {} : {};
+      const restDay = schedule.workout_id !== 'locked-in' && schedule.is_rest_day === true;
+      // Most saves are only the first task of the day. Avoid a workout
+      // history read when the other required documents are absent.
+      if (!checkinSnap.exists && !mealEntries.length) {
+        return { result: { status: 200, body: { awarded: 0, reason: 'incomplete', missing: ['checkin', 'meal'] } } };
+      }
+      const workoutLogged = !restDay && (await countedWorkoutLogsFor(uid, tzOffsetMinutes))
+        .some((log) => log.dateKey === date);
+      const eligibility = habitsEligibility({
+        workoutLogged,
+        restDay,
+        checkinExists: checkinSnap.exists,
+        mealLogged: mealEntries.length > 0,
+      });
+      if (!eligibility.eligible) {
+        return {
+          result: {
+            status: 200,
+            body: { awarded: 0, reason: 'incomplete', missing: eligibility.missing },
+          },
+        };
+      }
+
+      const { writes, deltaTotal } = awardWrites({
+        uid,
+        dateKey: date,
+        events: [{ eventId, type: 'habits', section: null, xp: HABITS_XP }],
+        userSnap,
+        dailySnap,
+        ledgerSnaps: [ledgerSnap],
+        profileSnap,
+      });
+      return { writes, result: { status: 200, body: { awarded: deltaTotal } } };
+    });
+  }
+
+  // Weekly challenge bonus: the client names a local date and the challenge it
+  // selected. The worker derives the week from that date, checks the saved
+  // selection for the same week, and counts the progress itself.
+  async function awardWeeklyChallenge(uid, body) {
+    const date = String(body?.date || '');
+    const challengeId = String(body?.challengeId || '');
+    if (!recentLocalDate(date, body?.tzOffsetMinutes)) {
+      return { status: 400, body: { error: 'date (yyyy-mm-dd) is required' } };
+    }
+    const weekStart = weekStartForDateKey(date);
+    if (!isChallengeIdForWeek(challengeId, weekStart)) {
+      return { status: 400, body: { error: 'Unknown challenge for this week', code: 'invalid-argument' } };
+    }
+    // Local-day hint only; totals below are counted from stored documents.
+    const tzOffsetMinutes = normalizeTzOffsetMinutes(body?.tzOffsetMinutes);
+    if (!(await socialEnabledFor(uid))) return { status: 200, body: { awarded: 0, reason: 'disabled' } };
+
+    return commitWithRetry(async () => {
+      const eventId = challengeEventId(weekStart, challengeId);
+      const [userSnap, dailySnap, ledgerSnap, profileSnap] = await Promise.all([
+        client.getDoc(`users/${uid}`),
+        client.getDoc(`users/${uid}/xpDaily/${date}`),
+        client.getDoc(`users/${uid}/xpEvents/${eventId}`),
+        client.getDoc(`profiles/${uid}`),
+      ]);
+      if (!activeAccount(profileSnap, userSnap) || userSnap.data?.leaderboard_opt_in === false) {
+        return { result: { status: 200, body: { awarded: 0, reason: 'not_joined' } } };
+      }
+      if (ledgerSnap.exists) return { result: { status: 200, body: { awarded: 0, reason: 'already_awarded' } } };
+
+      const selection = userSnap.exists ? userSnap.data?.weekly_challenges : null;
+      const selected = selection
+        && selection.week === weekStart
+        && Array.isArray(selection.ids)
+        && selection.ids.includes(challengeId);
+      if (!selected) {
+        return { result: { status: 200, body: { awarded: 0, reason: 'not_selected' } } };
+      }
+
+      const dates = weekDates(weekStart, date);
+      const logs = challengeId === 'meals' || challengeId === 'checkins'
+        ? []
+        : await countedWorkoutLogsFor(uid, tzOffsetMinutes);
+      const inWeek = logs.filter((log) => dates.includes(log.dateKey));
+      const totals = {};
+      if (challengeId === 'workouts') {
+        totals.workouts = inWeek.length;
+      } else if (challengeId === 'run') {
+        totals.run = inWeek.reduce((sum, log) => {
+          if (log.data?.type !== 'run' && log.data?.workout_type !== 'run') return sum;
+          const distance = Number(log.data?.distance);
+          return sum + (Number.isFinite(distance) && distance > 0 ? distance : 0);
+        }, 0);
+      } else if (challengeId === 'days') {
+        totals.days = new Set(inWeek.map((log) => log.dateKey)).size;
+      } else if (challengeId === 'minutes') {
+        totals.minutes = Math.floor(inWeek.reduce((sum, log) => {
+          const seconds = Number(log.data?.duration_seconds ?? log.data?.duration ?? log.data?.elapsed);
+          return sum + (Number.isFinite(seconds) && seconds > 0 ? seconds : 0);
+        }, 0) / 60);
+      } else if (challengeId === 'meals') {
+        let meals = 0;
+        for (const day of dates) {
+          const entries = await readEntries('entries', `users/${uid}/foodLogs/${day}`);
+          const types = new Set(entries
+            .map((entry) => entry.data?.mealType)
+            .filter((type) => typeof type === 'string' && type.length > 0));
+          meals += types.size;
+        }
+        totals.meals = meals;
+      } else if (challengeId === 'checkins') {
+        let checkins = 0;
+        for (const day of dates) {
+          const snap = await client.getDoc(`users/${uid}/checkins/${day}`);
+          if (snap.exists) checkins += 1;
+        }
+        totals.checkins = checkins;
+      }
+
+      const evaluation = evaluateWeeklyChallenge(challengeId, totals);
+      if (!evaluation.met) {
+        return {
+          result: {
+            status: 200,
+            body: { awarded: 0, reason: 'incomplete', value: evaluation.value, target: evaluation.target },
+          },
+        };
+      }
+
+      const { writes, deltaTotal } = awardWrites({
+        uid,
+        dateKey: date,
+        events: [{ eventId, type: 'challenge', section: null, xp: WEEKLY_CHALLENGE_XP }],
+        userSnap,
+        dailySnap,
+        ledgerSnaps: [ledgerSnap],
+        profileSnap,
+      });
+      return { writes, result: { status: 200, body: { awarded: deltaTotal, value: evaluation.value } } };
     });
   }
 
@@ -1126,6 +1351,8 @@ export function createSocialHandlers(client) {
       if (pathname.endsWith('/award-after-write')) {
         return body?.kind === 'health' ? await awardHealth(uid, body) : await awardWorkout(uid, body);
       }
+      if (pathname.endsWith('/award-habits')) return await awardHabits(uid, body);
+      if (pathname.endsWith('/award-weekly-challenge')) return await awardWeeklyChallenge(uid, body);
       if (pathname.endsWith('/join')) return await joinLeaderboard(uid, body);
       if (pathname.endsWith('/change-handle')) return await changeHandle(uid, body);
       if (pathname.endsWith('/leave')) return await leaveLeaderboard(uid);

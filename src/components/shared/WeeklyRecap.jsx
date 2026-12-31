@@ -50,7 +50,7 @@ export default function WeeklyRecap({ logs = [], open, onDismiss, userData = nul
 
   let targets = { workouts: 3, minutes: 150 };
   try {
-    targets = getHomeWeeklyTargets(userData?.goals);
+    targets = getHomeWeeklyTargets(userData?.goals, userData);
   } catch { /* keep defaults */ }
 
   const types = new Set(weekLogs.map((l) => String(l.workout_type || l.type || l.category || '').toLowerCase()));

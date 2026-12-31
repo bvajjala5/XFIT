@@ -34,7 +34,8 @@ test('normalize caps a pre-fix inflated one-minute core session', () => {
     workout_category: 'core',
   });
   assert.equal(log.duration_seconds, 71);
-  assert.equal(log.calories_burned, 9);
+  // MET model: ~6.6 cal/min of core work at 75 kg, capped with tolerance.
+  assert.equal(log.calories_burned, 11);
 });
 
 test('serialized Firestore timestamps keep their original date', () => {

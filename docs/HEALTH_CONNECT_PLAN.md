@@ -128,7 +128,7 @@ Create `android/healthfitness.config.json` and commit it:
   },
   "disableBackgroundJobs": true,
   "disableReadHealthDataHistory": true,
-  "privacyPolicyUrl": "https://xfit-bpe.pages.dev/privacy"
+  "privacyPolicyUrl": "https://uttarfitness.pages.dev/privacy"
 }
 ```
 
@@ -173,7 +173,7 @@ await HealthFitness.requestHealthPermissions({
 ```
 
 The plugin rejects the request outright if a privacy policy URL is not supplied, so the URL must be
-configured before the first call. Keep `https://xfit-bpe.pages.dev/privacy`.
+configured before the first call. Keep `https://uttarfitness.pages.dev/privacy`.
 
 ### 4.1 Active calories: not synced in 1.2.0 (decided 2026-12-11)
 

@@ -1,3 +1,4 @@
+import { useCalorieProfile } from '@/hooks/useCalorieProfile';
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,7 +9,7 @@ import {
   Clock, CalendarDays, LayoutGrid, ArrowDownUp, Cable, Weight, Box, CircleDot, RectangleHorizontal,
 } from 'lucide-react';
 import {
-  goalsToPersist,
+  onboardingGoals,
   hydrateProfileGoals,
   withDerivedWeeklyMinutes,
 } from '@/lib/profileGoals';
@@ -57,7 +58,7 @@ const timeOptions = [
 const dayOptions = [2, 3, 4, 5];
 const focusGoals = [
   { id:'build', label:'Build muscle', desc:'Strength and size', icon:Dumbbell, fitnessGoal:'build_muscle', defaults:{ workouts_per_week:4, daily_calories:2500, daily_protein:160 } },
-  { id:'lose', label:'Lose weight', desc:'Fat loss and conditioning', icon:Target, fitnessGoal:'lose_weight', defaults:{ workouts_per_week:4, daily_calories:1900, daily_protein:140, active_calories:600 } },
+  { id:'lose', label:'Lose weight', desc:'Fat loss and conditioning', icon:Target, fitnessGoal:'lose_weight', defaults:{ workouts_per_week:4, daily_calories:1900, daily_protein:140 } },
   { id:'fitness', label:'Get fitter', desc:'Endurance and energy', icon:HeartPulse, fitnessGoal:'improve_endurance', defaults:{ workouts_per_week:4, weekly_minutes:180 } },
   { id:'mobility', label:'Move better', desc:'Mobility and flexibility', icon:Flower2, fitnessGoal:'flexibility', defaults:{ workouts_per_week:3, weekly_minutes:120 } },
 ];
@@ -73,6 +74,7 @@ const STEP_IDS = ['welcome', 'focus', 'level', 'days', 'time', 'types', 'equipme
 
 export default function Onboarding({ onComplete }) {
   const { userData, updateUserData } = useAuth();
+  const calorieProfile = useCalorieProfile(userData);
   const [step, setStep] = useState(0);
   const [focusGoal, setFocusGoal] = useState('');
   const [level, setLevel] = useState(() => userData?.experience_level || '');
@@ -161,13 +163,12 @@ export default function Onboarding({ onComplete }) {
         workouts_per_week: { ...goalData.workouts_per_week, current: daysPerWeek },
         mins_per_session: { ...goalData.mins_per_session, current: minutes },
       });
-      const goals = goalsToPersist(schedule, userData?.goals, [
-        ...touchedGoals.current, 'workouts_per_week', 'mins_per_session', 'weekly_minutes',
-      ]);
+      const fitnessGoal = focusGoals.find((goal) => goal.id === focusGoal)?.fitnessGoal || userData?.fitness_goal || '';
+      const goals = onboardingGoals(schedule, { ...calorieProfile, fitness_goal: fitnessGoal }, touchedGoals.current);
       // "Set up later" must not erase choices the person already saved. Only
       // replace a field when this run actually picked a value.
       await updateUserData({
-        fitness_goal: focusGoals.find((goal) => goal.id === focusGoal)?.fitnessGoal || userData?.fitness_goal || '',
+        fitness_goal: fitnessGoal,
         experience_level: level || userData?.experience_level || '',
         preferred_types: types.length > 0 ? types : (Array.isArray(userData?.preferred_types) ? userData.preferred_types : []),
         equipment_access: equipment.length > 0 ? equipment : (Array.isArray(userData?.equipment_access) ? userData.equipment_access : []),

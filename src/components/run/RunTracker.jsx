@@ -1,5 +1,6 @@
 import useScreenAwake from '@/hooks/useScreenAwake'
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { startWorkoutLiveActivity, updateWorkoutLiveActivity, endWorkoutLiveActivity } from '@/lib/workoutLiveActivity'
 import { motion } from 'framer-motion'
 import { MapContainer, TileLayer, Polyline, Circle, useMap } from 'react-leaflet'
 import { Button } from '@/components/ui/button'
@@ -225,6 +226,60 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   }, [status, distanceUnit, splitDist])
 
   useScreenAwake(status === 'running')
+
+  // Mirror active run into the OS Live Activity / ongoing notification.
+  const liveStartedRef = useRef(false)
+  const liveBusyRef = useRef(false)
+  const livePendingRef = useRef(null)
+  useEffect(() => {
+    const active = status === 'running' || status === 'paused'
+    if (!active) {
+      if (liveStartedRef.current) {
+        liveStartedRef.current = false
+        livePendingRef.current = null
+        void endWorkoutLiveActivity()
+      }
+      return
+    }
+    const dist = formatDistance(distance, distanceUnit)
+    const pace = distance > 0 && elapsed > 0 ? formatPace(elapsed, distance, distanceUnit) : '—'
+    const payload = {
+      workoutTitle: 'Run',
+      exerciseName: 'Outdoor Run',
+      detail: `${dist} · ${pace} ${paceLabel(distanceUnit)}`,
+      phase: status === 'paused' ? 'paused' : 'work',
+      isPaused: status === 'paused',
+      timerMode: 'elapsed',
+      timerSeconds: Math.max(0, elapsed),
+      timerTotalSeconds: Math.max(1, elapsed),
+      exerciseIndex: 0,
+      exerciseCount: 1,
+      setNumber: 1,
+      setCount: 1,
+    }
+    livePendingRef.current = payload
+    if (liveBusyRef.current) return
+    liveBusyRef.current = true
+    void (async () => {
+      try {
+        while (livePendingRef.current) {
+          const next = livePendingRef.current
+          livePendingRef.current = null
+          if (liveStartedRef.current) await updateWorkoutLiveActivity(next)
+          else { liveStartedRef.current = true; await startWorkoutLiveActivity(next) }
+        }
+      } finally {
+        liveBusyRef.current = false
+      }
+    })()
+  }, [status, elapsed, distance, distanceUnit])
+
+  useEffect(() => () => {
+    if (!liveStartedRef.current) return
+    liveStartedRef.current = false
+    livePendingRef.current = null
+    void endWorkoutLiveActivity()
+  }, [])
 
   function startRun() {
     void requestCompass()

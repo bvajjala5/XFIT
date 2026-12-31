@@ -5,6 +5,7 @@ import android.os.Bundle;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.uttar.fitness.focus.UttarFocusGuardPlugin;
+import com.uttar.fitness.workout.WorkoutLiveActivityPlugin;
 
 // Edge-to-edge and window insets are handled by Capacitor's SystemBars
 // plugin (capacitor.config.json: insetsHandling "css"). Do not call
@@ -20,6 +21,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(UttarFocusGuardPlugin.class);
         registerPlugin(NavModePlugin.class);
+        registerPlugin(WorkoutLiveActivityPlugin.class);
         super.onCreate(savedInstanceState);
         openFocusIfRequested(getIntent());
     }

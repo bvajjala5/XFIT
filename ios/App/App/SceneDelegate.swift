@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import GoogleSignIn
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -8,13 +9,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = CAPBridgeViewController()
+        window.rootViewController = MainViewController()
         window.makeKeyAndVisible()
         self.window = window
 
         // Cold-start deep links / universal links.
-        if let url = connectionOptions.urlContexts.first?.url {
-            _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url)
+        for context in connectionOptions.urlContexts {
+            if GIDSignIn.sharedInstance.handle(context.url) { continue }
+            _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: context.url)
         }
         if let userActivity = connectionOptions.userActivities.first, userActivity.webpageURL != nil {
             _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, continue: userActivity) { _ in }
@@ -22,8 +24,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        guard let url = URLContexts.first?.url else { return }
-        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url)
+        for context in URLContexts {
+            if GIDSignIn.sharedInstance.handle(context.url) { continue }
+            _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: context.url)
+        }
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {

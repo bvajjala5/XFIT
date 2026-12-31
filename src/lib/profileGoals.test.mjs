@@ -7,21 +7,15 @@ import {
   getHomeWeeklyTargets,
   goalCurrent,
   goalsToPersist,
+  onboardingGoals,
   hydrateProfileGoals,
   isValidGoalValue,
   normalizeGoalValue,
   nutritionTargets,
+  profileActiveCalories,
+  resolveActiveCalorieGoal,
   withDerivedWeeklyMinutes,
 } from './profileGoals.js';
-
-function fakeStorage(initial = {}) {
-  const data = new Map(Object.entries(initial));
-  return {
-    data,
-    getItem(key) { return data.has(key) ? data.get(key) : null; },
-    setItem(key, value) { data.set(key, String(value)); },
-  };
-}
 
 test('profile goals hydrate from saved userData without losing history', () => {
   const defaults = defaultProfileGoals();
@@ -93,51 +87,45 @@ test('editing workouts or session length derives weekly minutes', () => {
   assert.equal(withDerivedWeeklyMinutes(goals).weekly_minutes.current, 120);
 });
 
-test('home goals come from saved goals and ignore corrupt local values', () => {
-  const storage = fakeStorage({
-    xfit_goals_workouts_per_week: '4',
-    xfit_goals_weekly_minutes: '30',
-    xfit_goals_weekly_calories: '350000',
-    xfit_calories_goal: '50000',
-  });
+test('home goals come from the active profile, not the old device mirror', () => {
   const goals = {
     workouts_per_week: { current: 4 },
     weekly_minutes: { current: 30 },
-    active_calories: { current: 500 },
+    active_calories: { current: 450, history: [{ value: 450 }] },
   };
-  assert.deepEqual(getHomeGoals(goals, storage), {
+  assert.deepEqual(getHomeGoals(goals), {
     workouts: 4,
     minutes: 30,
-    activeCalories: 500,
+    activeCalories: 450,
   });
-  assert.deepEqual(getHomeGoals(null, storage), {
+  assert.deepEqual(getHomeGoals(null), {
     workouts: 3,
     minutes: 150,
-    activeCalories: 500,
+    activeCalories: 400,
   });
 });
 
 test('saved daily calorie target is capped before Home multiplies it by 7', () => {
-  const storage = fakeStorage({ xfit_calories_goal: '50000' });
-  assert.equal(getHomeGoals({ active_calories: { current: 50000 } }, storage).activeCalories, 2000);
+  assert.equal(getHomeGoals({ active_calories: { current: 50000 } }).activeCalories, 2000);
 });
 
 test('Home weekly targets use saved workouts and minutes, with calories times seven', () => {
-  const storage = fakeStorage({ xfit_calories_goal: '500' });
   const goals = {
     workouts_per_week: { current: 4 },
     weekly_minutes: { current: 120 },
-    active_calories: { current: 500 },
+    active_calories: { current: 450, history: [{ value: 450 }] },
   };
-  assert.deepEqual(getHomeWeeklyTargets(goals, storage), {
+  assert.deepEqual(getHomeWeeklyTargets(goals), {
     workouts: 4,
     minutes: 120,
-    calories: 3500,
+    calories: 3150,
   });
-  assert.deepEqual(getHomeWeeklyTargets(null, storage), {
+  // With no saved active-calorie goal, the weekly target follows the
+  // profile-derived daily goal.
+  assert.deepEqual(getHomeWeeklyTargets(null), {
     workouts: 3,
     minutes: 150,
-    calories: 3500,
+    calories: 2800,
   });
 });
 
@@ -145,22 +133,69 @@ test('Home derives weekly minutes when an older account has no saved total', () 
   const goals = {
     workouts_per_week: { current: 4 },
     mins_per_session: { current: 45 },
-    active_calories: { current: 400 },
+    active_calories: { current: 400, history: [{ value: 400 }] },
   };
-  assert.deepEqual(getHomeWeeklyTargets(goals, fakeStorage()), {
+  assert.deepEqual(getHomeWeeklyTargets(goals), {
     workouts: 4,
     minutes: 180,
     calories: 2800,
   });
   // An explicitly saved total still wins.
-  assert.equal(getHomeWeeklyTargets({ ...goals, weekly_minutes: { current: 120 } }, fakeStorage()).minutes, 120);
+  assert.equal(getHomeWeeklyTargets({ ...goals, weekly_minutes: { current: 120 } }).minutes, 120);
+});
+
+test('the active-calorie default follows the profile instead of a flat 500', () => {
+  const average = profileActiveCalories({});
+  assert.notEqual(average, 500);
+  assert.ok(average >= 200 && average <= 900);
+  // A heavier, higher-volume fat-loss profile burns more than a light,
+  // low-volume mobility profile.
+  const heavy = profileActiveCalories({
+    fitness_goal: 'lose_weight',
+    weight_kg: 95,
+    age: 32,
+    goals: { workouts_per_week: { current: 5 }, mins_per_session: { current: 45 }, weekly_minutes: { current: 225 } },
+  });
+  const light = profileActiveCalories({
+    fitness_goal: 'flexibility',
+    weight_kg: 55,
+    age: 32,
+    goals: { workouts_per_week: { current: 2 }, mins_per_session: { current: 15 }, weekly_minutes: { current: 30 } },
+  });
+  assert.ok(heavy > light);
+  assert.ok(heavy <= 900 && light >= 200);
+});
+
+test('younger users get a conservative calorie goal', () => {
+  const teen = profileActiveCalories({ fitness_goal: 'lose_weight', age: 15, weight_kg: 60 });
+  const adult = profileActiveCalories({ fitness_goal: 'lose_weight', age: 30, weight_kg: 60 });
+  assert.ok(teen < adult);
+  assert.ok(teen <= 600);
+  const younger = profileActiveCalories({ fitness_goal: 'lose_weight', age: 13, weight_kg: 45 });
+  assert.ok(younger >= 200 && younger <= 600);
+});
+
+test('an explicitly saved calorie goal is preserved and a legacy default is replaced', () => {
+  // Edited value (history recorded) wins over the profile.
+  assert.equal(
+    resolveActiveCalorieGoal({ active_calories: { current: 650, history: [{ value: 650 }] } }, { fitness_goal: 'lose_weight' }),
+    650,
+  );
+  // A value somebody typed but that never got history is also kept.
+  assert.equal(resolveActiveCalorieGoal({ active_calories: { current: 600 } }, {}), 600);
+  // The untouched 500 default every older account was created with is treated
+  // as unset, so the profile-derived goal applies.
+  assert.equal(
+    resolveActiveCalorieGoal({ active_calories: { current: 500, history: [] } }, { fitness_goal: 'lose_weight', weight_kg: 90 }),
+    profileActiveCalories({ fitness_goal: 'lose_weight', weight_kg: 90 }),
+  );
+  assert.notEqual(resolveActiveCalorieGoal({ active_calories: { current: 500 } }, {}), 500);
 });
 
 test('switching profiles ignores previous weekly, water and nutrition targets', () => {
-  const legacy = fakeStorage({ xfit_goals_weekly_minutes: '300', xfit_goals_workouts_per_week: '6', xfit_goals_mins_per_session: '50' });
   const alice = { daily_water: 10, daily_calories: 2300, daily_protein: { current: 120 }, workouts_per_week: 4, mins_per_session: 40 };
-  assert.equal(getHomeWeeklyTargets(alice, legacy).minutes, 160);
-  assert.equal(getHomeWeeklyTargets({}, legacy).minutes, 150);
+  assert.equal(getHomeWeeklyTargets(alice).minutes, 160);
+  assert.equal(getHomeWeeklyTargets({}).minutes, 150);
   assert.equal(hydrateProfileGoals(alice).daily_water.current, 10);
   assert.equal(hydrateProfileGoals(null).daily_water.current, 8);
   assert.deepEqual(nutritionTargets(alice), { calories: 2300, protein: 120, carbs: 250, fat: 65 });
@@ -191,4 +226,23 @@ test('brand-new setup keeps the defaults it actually chose', () => {
   assert.equal(goals.daily_protein.current, 160);
   assert.equal(goals.workouts_per_week.current, 4);
   assert.equal('active_calories' in goals, false);
+});
+
+test('onboarding uses the final schedule and preserves explicit goals and history', () => {
+  const profile = { fitness_goal: 'build_muscle', age: 34 };
+  const schedule = withDerivedWeeklyMinutes({
+    ...hydrateProfileGoals(null), workouts_per_week: { current: 4 }, mins_per_session: { current: 40 },
+  });
+  const saved = onboardingGoals(schedule, profile, []);
+  assert.equal(saved.weekly_minutes.current, 160);
+  assert.equal(saved.active_calories.current, profileActiveCalories({ ...profile, goals: schedule }));
+  assert.equal(getHomeWeeklyTargets(saved, profile).calories, saved.active_calories.current * 7);
+  assert.ok(profileActiveCalories(profile) > profileActiveCalories({ fitness_goal: 'flexibility' }));
+  assert.notEqual(profileActiveCalories(profile), saved.active_calories.current);
+  for (const entry of [500, { current: 620 }, { current: 500, history: [{ value: 425 }] }]) {
+    const prior = { ...profile, goals: { active_calories: entry } };
+    const again = onboardingGoals(schedule, prior, []);
+    assert.deepEqual(again.active_calories, entry);
+    assert.equal(resolveActiveCalorieGoal(again, prior), entry.current ?? entry);
+  }
 });

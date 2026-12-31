@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Sparkles, Send, Dumbbell, CalendarDays, RotateCcw, X,
@@ -193,7 +193,7 @@ function buildContext(userData, checkin = null, planInfo = null) {
   } else {
     parts.push('Equipment available: not specified (ask before building a workout if it matters)')
   }
-  const targets = getHomeWeeklyTargets(userData.goals)
+  const targets = getHomeWeeklyTargets(userData.goals, userData)
   parts.push(`Workout goal: ${targets.workouts} sessions per week`)
   parts.push(`Weekly time goal: ${targets.minutes} minutes`)
   parts.push(`Weekly active calorie goal: ${targets.calories} calories`)
@@ -464,18 +464,17 @@ export default function UttarAI({ onClose, prefill = null }) {
   // Plan + today's usage so the AI can answer plan/credit questions from
   // its own context instead of guessing (or denying plans exist).
   const planSummaryForContext = useProPlan()
-  const [aiUsedToday, setAiUsedToday] = useState(null)
-  useEffect(() => {
-    if (!uid) return undefined
-    let cancelled = false
-    ;(async () => {
-      try {
-        const snap = await getDoc(doc(db, 'users', uid, 'aiUsage', new Date().toISOString().slice(0, 10)))
-        if (!cancelled) setAiUsedToday(snap.exists() ? Number(snap.data()?.count || 0) : 0)
-      } catch { /* AI will simply not quote today's usage */ }
-    })()
-    return () => { cancelled = true }
-  }, [uid])
+  const utcDate = new Date().toISOString().slice(0, 10)
+  const { data: aiUsedToday } = useQuery({
+    queryKey: ['ai-usage', uid, utcDate],
+    enabled: !!uid,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    queryFn: async () => {
+      const snap = await getDoc(doc(db, 'users', uid, 'aiUsage', utcDate))
+      return snap.exists() ? Number(snap.data()?.count || 0) : 0
+    },
+  })
 
   const context = useMemo(
     () => buildContext(userData, todayCheckin, planSummaryForContext ? { summary: planSummaryForContext, usedToday: aiUsedToday } : null),

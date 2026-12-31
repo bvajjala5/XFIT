@@ -17,7 +17,7 @@ export default function WhyThisWorkout({ workout, durationMinutes }) {
     const weekLogs = thisWeekWorkoutLogs(logs);
     const workouts = weekLogs.length;
     const minutes = workoutMinutes(weekLogs);
-    const targets = getHomeWeeklyTargets(userData?.goals);
+    const targets = getHomeWeeklyTargets(userData?.goals, userData);
     const goalWorkouts = targets.workouts;
     const goalMinutes = targets.minutes;
     const type = String(workout?.type || workout?.category || 'workout').replace(/_/g, ' ').slice(0, 32);
@@ -42,7 +42,7 @@ export default function WhyThisWorkout({ workout, durationMinutes }) {
       },
       fallback,
     };
-  }, [logs, userData?.goals, workout?.type, workout?.category, workout?.exercises?.length, durationMinutes, isError]);
+  }, [logs, userData, workout?.type, workout?.category, workout?.exercises?.length, durationMinutes, isError]);
 
   const { data } = useGroundedInsight({
     kind: 'whyWorkout',

@@ -28,11 +28,14 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.googleusercontent.apps.694479131683-jme5i67dksbc4g561fpe0rrmpkuddocd</string>
+				<string>xfit</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>GIDClientID</key>
+	<string>694479131683-jme5i67dksbc4g561fpe0rrmpkuddocd.apps.googleusercontent.com</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
@@ -41,10 +44,14 @@
 	<string>Uttar Fitness reads your Apple Health data (steps, heart rate, sleep, weight, blood oxygen and distance) only after you allow it, to fill your health dashboard. Read-only.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Uttar Fitness uses your location while recording a run to track pace and distance.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Uttar Fitness uses speech recognition to count the rep numbers you say when you turn on voice counting.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Uttar Fitness uses the microphone for voice counting and voice commands during workouts.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Uttar Fitness lets you pick photos for meal logging and private progress check-ins.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -63,9 +63,10 @@ nothing is purchasable until every step below is done and tested.
   (create/update `users/{uid}/subscription/current`), returns the plan.
 - `resolveAiDailyLimit` already joins the doc (landed): Pro while
   `expiryTimeMs > now`, gift coverage and paid coverage take the max end.
-- At paid launch: enable Gemini billing (AI Studio project
-  `gen-lang-client-0675927259`), raise `AI_GLOBAL_DAILY_LIMIT` in
-  `worker/wrangler.toml`, set a Google Cloud budget alert.
+- Done 2026-12-31: Gemini billing enabled (AI Studio project
+  `gen-lang-client-0675927259`), `AI_GLOBAL_DAILY_LIMIT` raised to 300/day
+  (Pro +25%) in `worker/wrangler.toml` to fit the $5 starter budget, and website origins allowlisted. Still
+  manual: verify the Google Cloud budget alert is set for the $5/month budget.
 
 ## Testing checklist (closed track, license testers)
 

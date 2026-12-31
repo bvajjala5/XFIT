@@ -41,7 +41,7 @@ The Health apps declaration is required on **every track**, including closed tes
 - **1.2.0** requests six Insights types, all read-only: steps, distance, heart rate, sleep, oxygen saturation, weight. Each has a per-permission justification in the Console form. Active calories are omitted because the plugin only exposes total energy; active calories, resting heart rate and sleep quality stay manual.
 - Full answers, per-type justification and rationale copy: `docs/HEALTH_APPS_DECLARATION.md`.
 - Reviewer account setup: `docs/PLAY_REVIEW_ACCESS.md`.
-- Privacy policy health-data section: `https://xfit-bpe.pages.dev/privacy`.
+- Privacy policy health-data section: `https://uttarfitness.pages.dev/privacy`.
 
 ## Gate before anything native
 

@@ -5,7 +5,7 @@
   "server": {
     "androidScheme": "https",
     "allowNavigation": [
-      "xfit-bpe.pages.dev",
+      "uttarfitness.pages.dev",
       "accounts.google.com",
       "xfit-723dd.firebaseapp.com",
       "*.googleusercontent.com"

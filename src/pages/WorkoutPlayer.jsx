@@ -1,6 +1,11 @@
+import { useCalorieProfile } from '@/hooks/useCalorieProfile';
+import { cameraCue, coachCue, primeCoach, speakCoach, stopCoach } from '@/lib/workoutCoach'
+import { App } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import RecordInput from '@/components/workout/RecordInput'
 import { formatRecord, recordUnit, recordValue } from '@/lib/recordComparison'
 import useScreenAwake from '@/hooks/useScreenAwake'
+import { startWorkoutLiveActivity, updateWorkoutLiveActivity, endWorkoutLiveActivity, addWorkoutActionListener } from '@/lib/workoutLiveActivity'
 import { navigateBack } from '@/lib/navigateBack'
 import { accountStorage } from '@/lib/accountStorage'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -35,6 +40,7 @@ import { savePR } from '@/lib/personalRecords';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
 import { cacheWorkout, findCachedWorkout } from '@/lib/workoutCache';
 import { saveWorkoutLog } from '@/lib/workoutLogQueue';
+import { advanceCountdown, bootstrapCountdown, initialCountdown, resolveCountdown } from '@/lib/workoutCountdown';
 import HybridTracker from '@/components/workout/HybridTracker';
 import PlayerSettingsMenu from '@/components/workout/PlayerSettingsMenu';
 import BrandLoader from '@/components/brand/BrandLoader';
@@ -49,7 +55,7 @@ import { celebrateMilestone } from '@/lib/celebrations';
 import { noteActivityCompleted } from '@/lib/firstRun';
 import ConfettiBurst from '@/components/shared/ConfettiBurst';
 import {
-  MODE_REPS, MODE_TIME, createSession, restoreSession, persistSession, workoutSessionKey,
+  MODE_REPS, MODE_TIME, createSession, restoreSession, persistSession, workoutSessionKey, saveResume, clearResume,
   previousSet, recordSet, nextPosition, setExerciseMode, adjust, sessionProgress, flattenSets,
   signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
   DEFAULT_TRANSITION_SECONDS, transitionSeconds,
@@ -58,31 +64,6 @@ import {
 function makeCompletionId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
   return `workout-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-}
-
-// ── Voice: one natural-sounding US English coach, no voice picker ──
-const GOOD_US_VOICES = [
-  /Microsoft (Aria|Jenny|Guy|Davis|Sonia|Ryan|Libby).*Online/i, // Edge/Windows neural voices
-  /Google US English/i,
-  /Ava|Zoe|Allison|Evan|Nicky/i,                                // Apple premium voices
-  /Samantha|Daniel|Karen|Moira|Tessa|Serena/i,
-];
-function voiceScore(v) {
-  if (!/^en[-_]US$/i.test(v.lang)) return -1;
-  let score = 20;
-  if (/premium|enhanced|natural|neural|online/i.test(v.name)) score += 60;
-  const i = GOOD_US_VOICES.findIndex(r => r.test(v.name));
-  if (i >= 0) score += 40 - i * 4;
-  if (/compact|novelty|whisper|bad|bells|boing|organ|zarvox|trinoids|cellos|albert|fred|junior|ralph|kathy|bubbles|jester|hysterical/i.test(v.name)) score -= 100;
-  if (v.localService === false) score += 5;
-  return score;
-}
-function usEnglishVoices() {
-  const all = window.speechSynthesis?.getVoices?.() || [];
-  return all.map(v => ({ v, s: voiceScore(v) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.v);
-}
-function pickVoice() {
-  return usEnglishVoices()[0] || null;
 }
 
 function playBeep(freq = 440, duration = 0.1) {
@@ -100,54 +81,6 @@ function playBeep(freq = 440, duration = 0.1) {
     osc.stop(ctx.currentTime + duration);
   } catch (e) { console.warn('Audio failed', e); }
 }
-
-function cleanForSpeech(text) {
-  return text
-    .replace(/\bSpO2\b/gi, 'blood oxygen').replace(/(\d+)\s*x\s*(\d+)/gi, '$1 by $2')
-    .replace(/\blbs\b/gi, 'pounds').replace(/\breps\b/gi, 'reps').replace(/\bmin\b/gi, 'minutes').replace(/\bsec\b/gi, 'seconds')
-    .replace(/\bHIIT\b/g, 'hit').replace(/\bAMRAP\b/g, 'as many reps as possible')
-    .replace(/[—–]/g, ',').replace(/\s+/g, ' ').trim();
-}
-
-let voicesReady = null;
-let speechToken = 0;
-function whenVoicesReady() {
-  if (!voicesReady) voicesReady = new Promise((resolve) => {
-    const synth = window.speechSynthesis;
-    if (synth.getVoices().length) return resolve();
-    const done = () => { synth.removeEventListener?.('voiceschanged', done); resolve(); };
-    synth.addEventListener?.('voiceschanged', done);
-    setTimeout(resolve, 1500);
-  });
-  return voicesReady;
-}
-
-function speakText(text, enabled = true, opts = {}) {
-  if (!enabled || typeof window === 'undefined' || !window.speechSynthesis) return;
-  const synth = window.speechSynthesis;
-  // Cancel straight away and again once voices are ready. The token stops an
-  // older scheduled line from playing after a newer one has replaced it.
-  const token = ++speechToken;
-  try { synth.cancel(); } catch { /* speech may already be idle */ }
-  whenVoicesReady().then(() => {
-    if (token !== speechToken) return;
-    try { synth.cancel(); } catch { /* speech may already be idle */ }
-    const u = new SpeechSynthesisUtterance(cleanForSpeech(text));
-    const v = pickVoice();
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
-    u.rate = opts.rate ?? 0.97; u.pitch = opts.pitch ?? 1.0; u.volume = 1.0;
-    synth.speak(u);
-  });
-}
-
-// iOS/Safari only allow speech after a tap: unlock it on the first touch anywhere on the page.
-function unlockSpeech() {
-  try { window.speechSynthesis?.speak(Object.assign(new SpeechSynthesisUtterance(' '), { volume: 0 })); } catch {}
-}
-
-const PRAISE = ['Nice work.', 'Strong.', 'Good job.', 'That’s it.', 'Keep it up.', 'Well done.'];
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-
 
 // Read the live accent token so exported cards match the user's chosen colour.
 function shareCardAccent() {
@@ -242,9 +175,38 @@ function generateShareCard({ workoutTitle, duration, calories, rating, difficult
 
   // Watermark
   ctx.fillStyle = accent.watermark; ctx.font = '26px system-ui, sans-serif';
-  ctx.fillText('xfit-bpe.pages.dev', 80, size - 60);
+  ctx.fillText('uttarfitness.pages.dev', 80, size - 60);
 
   return canvas.toDataURL('image/png');
+}
+
+// Single full-screen 3-2-1 layer. Defined at module scope so its identity is
+// stable: the player renders it once, above every branch, and only the number
+// inside changes (3 -> 2 -> 1) — the layer itself never unmounts mid-count.
+// A fixed-height slot keeps the labels still as the number changes.
+function StartCountdownOverlay({ tick, exerciseName }) {
+  return (
+    <div
+      role="status"
+      aria-live="assertive"
+      className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-background px-6 text-center"
+    >
+      <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-muted-foreground">Get ready</p>
+      <div className="relative mt-3 flex h-24 w-full items-center justify-center sm:h-32">
+          <motion.div
+            key={tick}
+            initial={{ scale: 0.9, opacity: 1 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.35 }}
+            className="absolute inset-0 flex items-center justify-center text-8xl font-black leading-none tabular-nums text-accent-ink sm:text-9xl"
+          >
+            {tick}
+          </motion.div>
+      </div>
+      <p className="mt-5 max-w-xs text-sm font-semibold text-foreground">{exerciseName}</p>
+      <p className="mt-1 text-xs text-muted-foreground">Your first set starts when the count ends.</p>
+    </div>
+  );
 }
 
 export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
@@ -257,6 +219,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user, userData } = useAuth();
+  const calorieProfile = useCalorieProfile(userData);
   const prefs = useMemo(() => accountStorage(user?.uid), [user?.uid]);
   const storageKey = workoutSessionKey(user?.uid, workoutId, isCustom);
   const queryClient = useQueryClient();
@@ -323,9 +286,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const cameraPreferredRef = useRef(false);
   const [tempoEnabled, setTempoEnabled] = useState(false);
   const cameraRepsRef = useRef(0);
-  const lastCueRef = useRef(-1);
+  const nextCameraCueRef = useRef(0);
   const [isPaused, setIsPaused] = useState(false);
-  // Fresh workouts get a short visual 3–2–1 before the timer or voice starts.
+  const [liveRevision, setLiveRevision] = useState(0);
+  // Fresh workouts get a short 3–2–1 before the work timer starts.
   // Resumed sessions skip it so you pick up exactly where you left off.
   const [isStarting, setIsStarting] = useState(false);
   const [startCountdown, setStartCountdown] = useState(null);
@@ -364,7 +328,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     prefs.setItem('xfit_player_feedback', !feedbackEnabled);
   };
   const [voiceEnabled, setVoiceEnabled] = useState(() => prefs.getItem('xfit_voice_enabled') !== 'false');
-  const announcedRef = useRef({ exIndex:-1, countdown:false });
+  const announcedRef = useRef(null);
 
   const [showLogModal, setShowLogModal] = useState(false);
   const [rating, setRating] = useState(0);
@@ -416,13 +380,15 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
 
 
   useEffect(() => {
-    const on = () => { unlockSpeech(); window.removeEventListener('pointerdown', on); };
-    window.addEventListener('pointerdown', on);
-    return () => { window.removeEventListener('pointerdown', on); window.speechSynthesis?.cancel(); };
-  }, []);
+    if (!voiceEnabled) return;
+    // Direct links may still need a first tap in the player.
+    window.addEventListener('pointerdown', primeCoach, { once: true });
+    return () => { window.removeEventListener('pointerdown', primeCoach); stopCoach(); };
+  }, [voiceEnabled]);
 
   const toggleVoice = () => {
     const next = !voiceEnabled;
+    if (next) primeCoach();
     setVoiceEnabled(next);
     prefs.setItem('xfit_voice_enabled', String(next));
   };
@@ -484,7 +450,11 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   // Calories scale from the workout's catalog duration and the time actually
   // spent. Using `expectedSeconds` here was the bug: after shortening the plan
   // with the sliders, finishing the short plan still awarded the full estimate.
-  const caloriesFor = (seconds) => estimateWorkoutCalories(workout, seconds);
+  const recoverySeconds = useRef(0);
+  const [restSeconds, setRecoverySeconds] = useState(0);
+  const caloriesFor = (seconds) => estimateWorkoutCalories(workout, seconds, {
+    profile: calorieProfile, restSeconds,
+  });
 
   // Build (or restore) the session as soon as the workout's exercise list
   // arrives. Adjusting state during render avoids a frame with no active set;
@@ -499,58 +469,46 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     const resuming = Boolean(resume && !resume.done);
     const next = resuming ? saved : createSession(exercises);
     const start = resuming ? resume : { exIndex: 0, setIndex: 0 };
+    const countdownInit = bootstrapCountdown({ sessionKey, nextSessionKey, resuming, isStarting, countdownValue: startCountdown });
     setTotalTime(resuming && Number.isFinite(saved.activeSeconds) ? saved.activeSeconds : 0);
+    setRecoverySeconds(resuming ? Math.max(0, Number(saved.recoverySeconds) || 0) : 0);
     setSessionOrigin(resuming ? 'resumed' : 'started');
-    setIsStarting(!resuming);
-    setStartCountdown(resuming ? null : 3);
-    persistSession(next, storageKey);
+    setIsStarting(countdownInit.isStarting);
+    setStartCountdown(countdownInit.countdownValue);
+    const partial = resuming && saved.partial?.exIndex === start.exIndex && saved.partial?.setIndex === start.setIndex
+      ? saved.partial : null;
+    const exercise = next.exercises[start.exIndex];
     setSession(next);
     setExIndex(start.exIndex);
     setSetIndex(start.setIndex);
     setPhase('work');
-    setElapsed(0);
+    setElapsed(adjust(partial?.elapsed, 0, 0, exercise.secondsTarget));
     setRestLeft(0);
     setTransitionLeft(0);
     setPendingNext(null);
-    setActual(0);
-    setWeight(next.exercises[start.exIndex]?.weight || '');
+    setActual(adjust(partial?.actual, 0, 0, exercise.repsTarget));
+    setWeight(partial?.weight ?? exercise.weight ?? '');
     setCameraPreferred(false);
     setPoseEnabled(false);
   }
 
-  // Checkpoint completed sets and active time without counting time away.
+  const restartPending = useRef(false);
+  const resumeOwner = useRef(null);
   const secondsRef = useRef(0);
-  useEffect(() => { secondsRef.current = totalTime; }, [totalTime]);
-  const saveForLater = useCallback(() => {
-    if (!session || !user?.uid || !sessionProgress(session).done) return false;
-    const snapshot = { ...session, activeSeconds: secondsRef.current, savedAt: Date.now() };
-    if (!persistSession(snapshot, storageKey)) return false;
-    try {
-      const title = workout?.title || workout?.name || 'Workout';
-      localStorage.setItem('xfit_resume:' + user.uid, JSON.stringify({ key: storageKey, title, search: location.search }));
-      return true;
-    } catch { return false; }
-  }, [session, user, storageKey, workout, location.search]);
-
-  useEffect(() => {
-    if (!session || isComplete) return;
-    saveForLater();
-    window.addEventListener('pagehide', saveForLater);
-    return () => window.removeEventListener('pagehide', saveForLater);
-  }, [session, isComplete, saveForLater]);
+  useEffect(() => { secondsRef.current = totalTime; recoverySeconds.current = restSeconds; }, [totalTime, restSeconds]);
 
   // Ref-only resets for a freshly loaded workout (safe outside render).
   useEffect(() => {
     if (!sessionKey) return;
+    restartPending.current = false;
+    resumeOwner.current = null;
     cameraRepsRef.current = 0;
-    lastCueRef.current = -1;
+    nextCameraCueRef.current = 0;
     phaseRef.current = 'work';
-    elapsedRef.current = 0;
     restLeftRef.current = 0;
     transitionLeftRef.current = 0;
     pendingNextRef.current = null;
-    actualRef.current = 0;
-    announcedRef.current = { exIndex: -1, countdown: false };
+    announcedRef.current = null;
     cameraPreferredRef.current = false;
   }, [sessionKey]);
 
@@ -558,21 +516,42 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   // main interval means the countdown cannot consume workout time.
   useEffect(() => {
     if (!isStarting || startCountdown === null) return undefined;
-    const timer = window.setTimeout(() => {
-      if (startCountdown > 1) setStartCountdown(startCountdown - 1);
-      else {
-        setStartCountdown(null);
-        setIsStarting(false);
-      }
-    }, 1000);
-    return () => window.clearTimeout(timer);
+    // Wait for a paint before starting the second, including on a slow
+    // route load. Background webviews cannot silently consume the ticks.
+    let timer;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        timer = window.setTimeout(() => {
+          const next = advanceCountdown(startCountdown);
+          setStartCountdown(next.countdownValue);
+          setIsStarting(next.isStarting);
+        }, 1000);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [isStarting, startCountdown]);
+
+  useEffect(() => { sessionRef.current = session; }, [session]);
+  useEffect(() => { exIndexRef.current = exIndex; }, [exIndex]);
+  useEffect(() => { setIndexRef.current = setIndex; }, [setIndex]);
+  useEffect(() => { phaseRef.current = phase; }, [phase]);
+  useEffect(() => { elapsedRef.current = elapsed; }, [elapsed]);
+  useEffect(() => { restLeftRef.current = restLeft; }, [restLeft]);
+  useEffect(() => { actualRef.current = actual; }, [actual]);
+  useEffect(() => { weightRef.current = weight; }, [weight]);
 
   // A restored session counts as resumed; a fresh one as started. The ref guard
   // keeps StrictMode double-renders/effects from double-counting.
   useEffect(() => {
     if (!sessionKey || trackedSessionKeyRef.current === sessionKey) return;
     trackedSessionKeyRef.current = sessionKey;
+    const partial = sessionRef.current?.partial;
+    if (partial?.exIndex === exIndexRef.current && partial.setIndex === setIndexRef.current) {
+      cameraRepsRef.current = partial.cameraReps || 0;
+    }
     dropOffTrackedRef.current = false;
     completedRef.current = false;
     finishedRef.current = false;
@@ -584,31 +563,52 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     );
   }, [sessionKey, sessionOrigin, isCustom]);
 
-  // Announce the exercise whenever it changes.
+  // Keep the unfinished set separate from the log. Rest and transition
+  // checkpoints still resume at the next unrecorded set.
+  const saveForLater = useCallback((explicit = false) => {
+    const current = sessionRef.current;
+    if (!current || !user?.uid || !sessionKey || sessionKey !== nextSessionKey ||
+        finishedRef.current || completedRef.current) return false;
+    if (restartPending.current && !explicit && !secondsRef.current && !actualRef.current &&
+        !elapsedRef.current && !sessionProgress(current).done) return false;
+    restartPending.current = false;
+    const partial = phaseRef.current === 'work' ? {
+      exIndex: exIndexRef.current, setIndex: setIndexRef.current,
+      elapsed: elapsedRef.current, actual: actualRef.current, weight: weightRef.current,
+      cameraReps: cameraRepsRef.current,
+    } : null;
+    const title = workout?.title || workout?.name || 'Workout';
+    const saved = saveResume(user.uid, { key: storageKey, title, search: location.search },
+      { ...current, partial, recoverySeconds: recoverySeconds.current, activeSeconds: secondsRef.current }, explicit || resumeOwner.current !== sessionKey);
+    if (saved) resumeOwner.current = sessionKey;
+    return saved;
+  }, [user, sessionKey, nextSessionKey, workout, storageKey, location.search]);
+
+  // Backstop abrupt termination without serializing a workout every tick.
+  const clockCheckpoint = totalTime > 0 ? 1 + Math.floor(totalTime / 10) : 0;
   useEffect(() => {
-    if (!session?.exercises?.length || isComplete || isStarting) return;
-    const ex = session.exercises[exIndex];
-    if (!ex) return;
+    if (!session || isComplete) return;
+    saveForLater();
+  }, [session, isComplete, saveForLater, actual, clockCheckpoint]);
 
-    announcedRef.current.countdown = false;
-    if (announcedRef.current.exIndex !== exIndex) {
-      announcedRef.current.exIndex = exIndex;
-      const isLast = exIndex === session.exercises.length - 1;
-      const amount = ex.mode === MODE_REPS ? `${ex.target} reps` : `${ex.target} seconds`;
-      if (exIndex === 0) speakText(`Let’s go. First up, ${ex.name}. ${amount}.`, voiceEnabled);
-      else if (isLast) speakText(`${pick(PRAISE)} Last one. ${ex.name}. ${amount}. Give it everything.`, voiceEnabled);
-      else speakText(`${pick(PRAISE)} Next, ${ex.name}. ${amount}.`, voiceEnabled);
-    }
-  }, [exIndex, isComplete, isStarting, session, voiceEnabled]);
-
-  useEffect(() => { sessionRef.current = session; }, [session]);
-  useEffect(() => { exIndexRef.current = exIndex; }, [exIndex]);
-  useEffect(() => { setIndexRef.current = setIndex; }, [setIndex]);
-  useEffect(() => { phaseRef.current = phase; }, [phase]);
-  useEffect(() => { elapsedRef.current = elapsed; }, [elapsed]);
-  useEffect(() => { restLeftRef.current = restLeft; }, [restLeft]);
-  useEffect(() => { actualRef.current = actual; }, [actual]);
-  useEffect(() => { weightRef.current = weight; }, [weight]);
+  useEffect(() => {
+    if (!sessionKey || isComplete) return;
+    const checkpoint = () => { saveForLater(); };
+    const onVisibility = () => { if (document.hidden) checkpoint(); };
+    window.addEventListener('pagehide', checkpoint);
+    document.addEventListener('visibilitychange', onVisibility);
+    let disposed = false;
+    const listener = Capacitor.isNativePlatform() && App.addListener('appStateChange', ({ isActive }) => {
+      if (!disposed && !isActive) checkpoint();
+    }).catch(() => null);
+    return () => {
+      disposed = true;
+      checkpoint();
+      window.removeEventListener('pagehide', checkpoint);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (listener) void listener.then(handle => handle?.remove()).catch(() => {});
+    };
+  }, [sessionKey, isComplete, saveForLater]);
 
   const mountedRef = useRef(false);
   useEffect(() => {
@@ -664,10 +664,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setWeight(nextSession.exercises[pos.exIndex]?.weight || '');
     weightRef.current = nextSession.exercises[pos.exIndex]?.weight || '';
     cameraRepsRef.current = 0;
-    lastCueRef.current = -1;
-    // The transition line already introduced this exercise. Mark it announced
-    // before the exIndex effect runs so it cannot repeat an old exercise name.
-    announcedRef.current = { exIndex: pos.exIndex, countdown: false };
     setPoseEnabled(cameraPreferredRef.current);
   }, [setPendingNext, setExIndex, setSetIndex, setPhase, setElapsed, setRestLeft,
     setTransitionLeft, setActual, setWeight, setPoseEnabled]);
@@ -690,6 +686,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       setPendingNext(null);
       setTransitionLeft(0); transitionLeftRef.current = 0;
       finishedRef.current = true;
+      clearResume(user?.uid, storageKey);
       if (!completionIdRef.current) {
         completionIdRef.current = makeCompletionId();
         // Rating ask at the happiest moment (workout just finished);
@@ -697,7 +694,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         // handled by the platform sheet itself.
         window.setTimeout(() => { void maybePromptForReview(); }, 2500);
       }
-      speakText('Workout complete. You crushed it today.', voiceEnabled);
       haptic('finish');
       cameraPreferredRef.current = false;
       setCameraPreferred(false);
@@ -708,7 +704,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     if (pos.exIndex !== fromEx) {
       triggerFlash();
       const seconds = transitionSeconds(DEFAULT_TRANSITION_SECONDS);
-      const nextName = nextSession.exercises[pos.exIndex]?.name;
       pendingNextRef.current = pos;
       setPendingNext(pos);
       // Keep the camera preference across the transition; the next set restores it.
@@ -716,17 +711,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       setPhase('transition'); phaseRef.current = 'transition';
       setRestLeft(0); restLeftRef.current = 0;
       setTransitionLeft(seconds); transitionLeftRef.current = seconds;
-      // Mark the *current* exercise as announced: `setSession` above re-runs the
-      // announcement effect while exIndex is still old, and without this it
-      // says “Next, plank” after plank is already finished. commitNext marks
-      // the new exercise once the break ends.
-      announcedRef.current = { exIndex: fromEx, countdown: false };
-      speakText(`Nice work. Up next, ${nextName}. Take a ${seconds} second transition.`, voiceEnabled);
       return;
     }
     commitNext(nextSession, pos);
-    speakText(`Set ${pos.setIndex + 1}`, voiceEnabled);
-  }, [voiceEnabled, commitNext, storageKey]);
+  }, [commitNext, storageKey, user?.uid]);
 
   const finishSet = useCallback((source = 'manual') => {
     const current = sessionRef.current;
@@ -752,11 +740,10 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       }
       setPhase('rest'); phaseRef.current = 'rest';
       setRestLeft(rest); restLeftRef.current = rest;
-      speakText(`Rest for ${rest} seconds`, voiceEnabled);
     } else {
       goNext(next, exIndexRef.current, setIndexRef.current);
     }
-  }, [goNext, voiceEnabled, storageKey, setSession, setPhase, setRestLeft]);
+  }, [goNext, storageKey, setSession, setPhase, setRestLeft]);
 
   const skipRest = useCallback(() => {
     if (phaseRef.current !== 'rest' || !sessionRef.current) return;
@@ -764,58 +751,86 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     goNext(sessionRef.current, exIndexRef.current, setIndexRef.current);
   }, [goNext]);
 
+  const runTick = useCallback(() => {
+    if (!mountedRef.current) return;
+    setTotalTime(t => t + 1);
+    if (phaseRef.current === 'rest' || phaseRef.current === 'transition') setRecoverySeconds(s => s + 1);
+
+    if (phaseRef.current === 'transition') {
+      const next = transitionLeftRef.current - 1;
+      transitionLeftRef.current = next;
+      setTransitionLeft(next);
+      if (next <= 0) {
+        // skipBreak owns the completion beep so a click on the same tick
+        // cannot produce two sounds.
+        haptic('rest');
+        skipBreak();
+      }
+      return;
+    }
+
+    if (phaseRef.current === 'rest') {
+      const next = restLeftRef.current - 1;
+      restLeftRef.current = next;
+      setRestLeft(next);
+      if (next <= 0) {
+        haptic('rest');
+        skipRest();
+      }
+      return;
+    }
+
+    const ex = sessionRef.current?.exercises[exIndexRef.current];
+    if (!ex || ex.mode !== MODE_TIME) return; // rep sets advance manually
+
+    const next = Math.min(ex.target, elapsedRef.current + 1);
+    elapsedRef.current = next;
+    setElapsed(next);
+    if (tempoEnabled && ex.intervalSeconds > 0 && next % ex.intervalSeconds === 0) {
+      playBeep(660, 0.08);
+      if (next < ex.target) haptic('tap');
+    }
+    if (next >= ex.target) {
+      triggerFlash();
+      finishSet('manual');
+    }
+  }, [tempoEnabled, finishSet, skipRest, skipBreak]);
+
+  const tickRef = useRef(runTick);
+  useEffect(() => { tickRef.current = runTick; }, [runTick]);
+
   useEffect(() => {
-    if (isPaused || exitConfirming || isStarting || isComplete || !session) return undefined;
+    if (isPaused || exitConfirming || isStarting || isComplete || !session || pageHidden) return undefined;
     clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      if (!mountedRef.current) return;
-      setTotalTime(t => t + 1);
-
-      if (phaseRef.current === 'transition') {
-        const next = transitionLeftRef.current - 1;
-        transitionLeftRef.current = next;
-        setTransitionLeft(next);
-        if (next <= 0) {
-          // skipBreak owns the completion beep so a click on the same tick
-          // cannot produce two sounds.
-          haptic('rest');
-          skipBreak();
-        }
-        return;
-      }
-
-      if (phaseRef.current === 'rest') {
-        const next = restLeftRef.current - 1;
-        restLeftRef.current = next;
-        setRestLeft(next);
-        if (next <= 0) {
-          haptic('rest');
-          skipRest();
-        }
-        return;
-      }
-
-      const ex = sessionRef.current?.exercises[exIndexRef.current];
-      if (!ex || ex.mode !== MODE_TIME) return; // rep sets advance manually
-
-      const next = Math.min(ex.target, elapsedRef.current + 1);
-      elapsedRef.current = next;
-      setElapsed(next);
-      if (ex.target - next === 4 && !announcedRef.current.countdown) {
-        announcedRef.current.countdown = true;
-        speakText('3, 2, 1', voiceEnabled, { rate: 1.0 });
-      }
-      if (tempoEnabled && ex.intervalSeconds > 0 && next % ex.intervalSeconds === 0) {
-        playBeep(660, 0.08);
-        if (next < ex.target) haptic('tap');
-      }
-      if (next >= ex.target) {
-        triggerFlash();
-        finishSet('manual');
-      }
-    }, 1000);
+    timerRef.current = setInterval(() => tickRef.current(), 1000);
     return () => clearInterval(timerRef.current);
-  }, [isPaused, exitConfirming, isStarting, isComplete, session, tempoEnabled, voiceEnabled, finishSet, skipRest, skipBreak]);
+  }, [isPaused, exitConfirming, isStarting, isComplete, session, pageHidden]);
+
+  // Locking the phone suspends web timers. The native Live Activity /
+  // notification timer keeps running on its own; when the app becomes visible
+  // again, catch the in-app state up so both clocks stay aligned.
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        return;
+      }
+      const awayMs = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      if (awayMs < 1000 || !sessionRef.current) return;
+      if (isPaused || exitConfirming || isStarting || isComplete || formOpen) return;
+      // Cap simulation to avoid freezing the UI after a long lock/background.
+      const seconds = Math.min(Math.floor(awayMs / 1000), 300);
+      for (let i = 0; i < seconds; i++) {
+        if (!sessionRef.current || finishedRef.current || completedRef.current) break;
+        tickRef.current();
+      }
+      setLiveRevision(v => v + 1);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [isPaused, exitConfirming, isStarting, isComplete, formOpen]);
 
   // +/- controls nudge the underlying elapsed time or rep count. There is no
   // typed time box on the active screen: one fewer row keeps every control in
@@ -852,14 +867,17 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     sessionRef.current = next;
     persistSession(next, storageKey);
     // Keep camera/voice count preference; camera view follows support/mode automatically.
-    announcedRef.current.countdown = false;
   };
-  const handleDetectedRep = (camera) => {
+  const handleDetectedRep = (camera, pose) => {
     // Ignore late events from a completed set, an old view or a paused session.
     if (!countingActive || suspended || camera !== cameraView || document.hidden ||
         exIndex !== exIndexRef.current || setIndex !== setIndexRef.current ||
         phaseRef.current !== 'work' || finishedRef.current || actualRef.current >= exState.target) return;
-    if (camera) cameraRepsRef.current++;
+    if (camera) {
+      cameraRepsRef.current++;
+      const cue = cameraCue(pose, actualRef.current + 1, exState.target, nextCameraCueRef.current);
+      if (voiceEnabled && cue && speakCoach(cue, true)) nextCameraCueRef.current = pose.now + 12000;
+    }
     setPrimaryValue(actualRef.current + 1);
     playBeep(camera ? 720 : 780, 0.06);
     haptic('tap');
@@ -874,6 +892,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     sessionRef.current = updated;
     setSession(updated);
     persistSession(updated, storageKey);
+    setLiveRevision(v => v + 1);
   };
   const handleRestAdjust = (delta) => applyRestSeconds(restLeftRef.current + delta);
 
@@ -884,7 +903,14 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     if (!exercises.length) return;
     const fresh = createSession(exercises);
     const firstWeight = fresh.exercises[0]?.weight || '';
-    persistSession(fresh, storageKey);
+    stopCoach();
+    restartPending.current = true;
+    resumeOwner.current = null;
+    secondsRef.current = 0;
+    recoverySeconds.current = 0;
+    setRecoverySeconds(0);
+    clearResume(user?.uid, storageKey);
+    persistSession(null, storageKey);
     sessionRef.current = fresh;
     setSession(fresh);
     setExIndex(0); exIndexRef.current = 0;
@@ -899,23 +925,27 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     setWeight(firstWeight); weightRef.current = firstWeight;
     setTotalTime(0);
     setIsPaused(false);
-    setIsStarting(true);
-    setStartCountdown(3);
+    const countdownInit = initialCountdown({ resuming: false });
+    setIsStarting(countdownInit.isStarting);
+    setStartCountdown(countdownInit.countdownValue);
     setIsComplete(false);
+    // A restart is a fresh run, so the resumed-session guard must not hide the
+    // countdown or label the run as resumed.
+    setSessionOrigin('started');
     // Keep counting preferences within the same workout session.
     setPoseEnabled(cameraPreferredRef.current);
     cameraRepsRef.current = 0;
-    lastCueRef.current = -1;
-    announcedRef.current = { exIndex: -1, countdown: false };
+    nextCameraCueRef.current = 0;
+    announcedRef.current = null;
     dropOffTrackedRef.current = false;
     completedRef.current = false;
     finishedRef.current = false;
     completionIdRef.current = null;
     setRecentPR(null);
     toast.success('Workout restarted from the first set.');
-  }, [exercises, storageKey, setSession, setExIndex, setSetIndex, setPhase, setElapsed,
-    setRestLeft, setTransitionLeft, setPendingNext, setActual, setWeight, setTotalTime,
-    setIsPaused, setIsStarting, setStartCountdown, setIsComplete, setPoseEnabled,
+  }, [exercises, storageKey, user?.uid, setSession, setExIndex, setSetIndex, setPhase, setElapsed,
+    setRestLeft, setTransitionLeft, setPendingNext, setActual, setWeight, setTotalTime, setRecoverySeconds,
+    setIsPaused, setIsStarting, setStartCountdown, setIsComplete, setSessionOrigin, setPoseEnabled,
     setRecentPR]);
 
   const handleLogWorkout = async () => {
@@ -943,6 +973,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
         target_seconds: Math.round(expectedSeconds),
         planned_sets: sessionProgress(session).total,
         calories_burned: caloriesFor(totalTime),
+        calorie_model: 'met-v1',
         exercises_completed: completedExerciseCount(session),
         sets: flattenSets(session),
         rating: rating || null,
@@ -972,6 +1003,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
       loggingRef.current = false;
       setLogging(false);
     }
+    clearResume(user.uid, storageKey);
     persistSession(null, storageKey);
     navigate('/home');
   };
@@ -1059,12 +1091,41 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     expectedRep: actual + 1,
     onCount: () => handleDetectedRep(false),
   });
+  // Speak from the visible clock, never from the native catch-up loop.
+  // A phase gets one introduction and each displayed final second one cue.
+  const cuePhase = isComplete ? 'complete' : isStarting ? 'prepare' : phase;
+  const remaining = isStarting ? startCountdown : phase === 'rest' ? restLeft
+    : phase === 'transition' ? transitionLeft : exState?.mode === MODE_TIME ? exState.target - elapsed : null;
+  const listening = countingActive && voiceCounter.enabled && !cameraView;
+  useEffect(() => {
+    if (suspended || listening) stopCoach();
+  }, [suspended, listening]);
+  useEffect(() => {
+    if (suspended || !exState || !sessionKey || document.hidden) return;
+    const second = cuePhase !== 'complete' && remaining >= 1 && remaining <= 3 ? remaining : '';
+    const key = `${setKey}:${cuePhase}:${second}`;
+    const previous = announcedRef.current;
+    if (previous === key) return;
+    // Adding time during the countdown must not replay the introduction.
+    const adjusted = !second && previous?.startsWith(`${setKey}:${cuePhase}:`);
+    announcedRef.current = key;
+    if (!voiceEnabled || listening || adjusted) return;
+    const cue = coachCue({
+      phase: cuePhase, remaining, exercise: exState, setIndex,
+      nextName: visibleExercise?.name, resumed: !previous && sessionOrigin === 'resumed',
+    });
+    if (speakCoach(cue)) {
+      // Leave the introduction room to finish before a short camera set.
+      nextCameraCueRef.current = Math.max(nextCameraCueRef.current, performance.now() + 5000);
+    }
+  }, [voiceEnabled, suspended, listening, cuePhase, remaining, exState, sessionKey, setKey,
+    setIndex, visibleExercise?.name, sessionOrigin]);
+
   const toggleCounting = () => {
     if (!voiceCounter.enabled) {
       // A queued set announcement (or Safari's silent unlock utterance)
       // can hold the audio session or be heard as the next number.
-      speechToken++;
-      try { window.speechSynthesis?.cancel(); } catch { /* no active coach */ }
+      stopCoach();
     }
     voiceCounter.toggle();
   };
@@ -1088,6 +1149,153 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   useFocusTrap(logModalRef, isComplete && showLogModal, closeLogModal);
   useFocusTrap(prModalRef, isComplete && showPRModal, closePRModal);
 
+  // Mirror the active workout session into the OS Live Activity (iOS) or
+  // ongoing notification (Android). Native owns the clock between updates.
+  const liveStartedRef = useRef(false);
+  const liveBusyRef = useRef(false);
+  const livePendingRef = useRef(null);
+  useEffect(() => {
+    if (!session || !session.exercises?.length || isComplete) {
+      if (liveStartedRef.current) {
+        liveStartedRef.current = false;
+        livePendingRef.current = null;
+        void endWorkoutLiveActivity();
+      }
+      return;
+    }
+    const totalExercises = session.exercises.length;
+    const paused = isPaused || exitConfirming || formOpen;
+    let idx = exIndex;
+    let phaseName = phase;
+    let detail = '';
+    let timerMode = 'countdown';
+    let timerSeconds = 0;
+    let timerTotalSeconds = 1;
+    let setNumber = setIndex + 1;
+    let setCount = session.exercises[exIndex]?.sets || 1;
+
+    if (isStarting) {
+      phaseName = 'prepare';
+      detail = 'Get ready';
+      timerSeconds = Math.max(1, startCountdown ?? 3);
+      timerTotalSeconds = 3;
+    } else if (phase === 'transition' && pendingNext) {
+      idx = pendingNext.exIndex;
+      const next = session.exercises[idx];
+      phaseName = 'transition';
+      detail = `Up next · Set 1 of ${next?.sets || 1}`;
+      const transition = transitionLeftRef.current;
+      timerSeconds = Math.max(0, transition);
+      timerTotalSeconds = Math.max(1, transition);
+      setNumber = 1;
+      setCount = next?.sets || 1;
+    } else if (phase === 'rest') {
+      const ex = session.exercises[exIndex];
+      const nextSet = Math.min(ex?.sets || 1, setIndex + 2);
+      phaseName = 'rest';
+      detail = `Rest · Next: Set ${nextSet} of ${ex?.sets || 1}`;
+      const rest = restLeftRef.current;
+      timerSeconds = Math.max(0, rest);
+      timerTotalSeconds = Math.max(1, ex?.restSeconds || rest);
+      setNumber = nextSet;
+      setCount = ex?.sets || 1;
+    } else {
+      const ex = session.exercises[exIndex];
+      phaseName = 'work';
+      setCount = ex?.sets || 1;
+      if (ex?.mode === MODE_TIME) {
+        timerMode = 'countdown';
+        timerSeconds = Math.max(0, (ex.target || 0) - elapsedRef.current);
+        timerTotalSeconds = Math.max(1, ex.target || 1);
+        detail = `Set ${setNumber} of ${setCount}`;
+      } else {
+        timerMode = 'elapsed';
+        const activeSeconds = secondsRef.current;
+        timerSeconds = Math.max(0, activeSeconds);
+        timerTotalSeconds = Math.max(1, activeSeconds);
+        detail = `Set ${setNumber} of ${setCount} · ${actual}/${ex?.target || 0} reps`;
+      }
+    }
+
+    const visible = session.exercises[idx] || session.exercises[exIndex];
+    const payload = {
+      workoutTitle: workout?.title || workout?.name || 'Workout',
+      exerciseName: visible?.name || 'Workout',
+      detail,
+      phase: paused ? 'paused' : phaseName,
+      isPaused: paused,
+      timerMode,
+      timerSeconds: Math.max(0, Number.isFinite(timerSeconds) ? timerSeconds : 0),
+      timerTotalSeconds: Math.max(1, Number.isFinite(timerTotalSeconds) ? timerTotalSeconds : 1),
+      exerciseIndex: idx,
+      exerciseCount: totalExercises,
+      setNumber,
+      setCount: Math.max(1, setCount),
+    };
+    // Coalesce rapid updates and keep only the latest payload while a native
+    // bridge call is in flight, so a slow/stuck call can't freeze future syncs.
+    livePendingRef.current = payload;
+    if (liveBusyRef.current) return;
+    liveBusyRef.current = true;
+    void (async () => {
+      try {
+        while (livePendingRef.current) {
+          const next = livePendingRef.current;
+          livePendingRef.current = null;
+          if (liveStartedRef.current) {
+            await updateWorkoutLiveActivity(next);
+          } else {
+            liveStartedRef.current = true;
+            await startWorkoutLiveActivity(next);
+          }
+        }
+      } finally {
+        liveBusyRef.current = false;
+        // If a state change arrived just as we finished, flush it.
+        if (livePendingRef.current && sessionRef.current && !completedRef.current) {
+          setLiveRevision((v) => v + 1);
+        }
+      }
+    })();
+  }, [
+    session, sessionKey, isComplete, workout, exIndex, setIndex, phase, pendingNext,
+    isPaused, isStarting, exitConfirming, formOpen, actual, liveRevision, startCountdown,
+  ]);
+
+  // Safety net: periodic resync prevents a missed state transition from
+  // leaving the Live Activity/notification stuck on an old exercise/timer.
+  useEffect(() => {
+    if (!session || isComplete) return undefined;
+    const id = window.setInterval(() => setLiveRevision((v) => v + 1), 2000);
+    return () => window.clearInterval(id);
+  }, [session, isComplete, sessionKey]);
+
+  useEffect(() => () => {
+    if (!liveStartedRef.current) return;
+    liveStartedRef.current = false;
+    livePendingRef.current = null;
+    void endWorkoutLiveActivity();
+  }, []);
+
+  // Handle actions from Live Activity / notification buttons.
+  useEffect(() => {
+    return addWorkoutActionListener((action) => {
+      if (!sessionRef.current || completedRef.current) return;
+      if (action === 'pause') { setIsPaused(true); return; }
+      if (action === 'resume') { setIsPaused(false); return; }
+      if (action === 'toggle_pause') { setIsPaused((p) => !p); return; }
+      if (action === 'skip_rest' || action === 'skip') {
+        if (phaseRef.current === 'rest') { skipRest(); return; }
+        if (phaseRef.current === 'transition') { skipBreak(); return; }
+      }
+      if (action === 'complete' || action === 'next' || action === 'done') {
+        if (phaseRef.current === 'rest') { skipRest(); return; }
+        if (phaseRef.current === 'transition') { skipBreak(); return; }
+        if (phaseRef.current === 'work') { finishSet('manual'); return; }
+      }
+    });
+  }, [finishSet, skipRest, skipBreak]);
+
   // Android hardware back: App.jsx dispatches this for /player/* routes.
   useEffect(() => {
     const onNativeBack = () => setExitConfirming(true);
@@ -1095,14 +1303,6 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
     return () => window.removeEventListener('xfit-native-back', onNativeBack);
   }, []);
 
-
-  if (isLoading) return <div className="flex items-center justify-center min-h-dvh-screen"><BrandLoader size="lg" /></div>;
-  if (error || !workout) return <NotFound
-    title="Workout not found"
-    message="This workout doesn’t exist, was removed, or you don’t have access to it."
-    actionTo="/workouts"
-    actionLabel="Browse workouts"
-  />;
 
   // Checking form pauses the session so the timer resumes exactly where it
   // stopped when the camera sheet closes.
@@ -1131,18 +1331,59 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
   const leaveWorkout = () => {
     setExitConfirming(false);
     if (sessionRef.current) trackDropOff('back');
+    finishedRef.current = true;
+    clearResume(user?.uid, storageKey);
     persistSession(null, storageKey);
     navigateBack(navigate, '/home')
   };
 
-  const tooFast = isWorkoutTooFast(totalTime, expectedSeconds);
+  // Used by handleLogWorkout/handleShare above, so they stay outside the
+  // render branches below.
   const minimumSeconds = Math.round(expectedSeconds * MIN_WORKOUT_DURATION_RATIO);
-  const { done: savedSets, percent: overallProgress } = sessionProgress(session);
   const formatTime = s => `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`;
-  const calories = caloriesFor(totalTime);
 
-  if (isComplete) {
-    return (
+  // The countdown decision is made once, and the layer is rendered as the last
+  // child of the single root fragment at the bottom of this component — above
+  // every branch (loading, not found, preparing, complete, active). While
+  // 3 -> 2 -> 1 counts the same overlay stays mounted, so no other screen can
+  // paint over it for a frame and the layer never remounts.
+  const countdown = resolveCountdown({
+    hasSession: Boolean(session),
+    resumed: sessionOrigin === 'resumed',
+    isStarting,
+    countdownValue: startCountdown,
+    phase,
+  });
+
+  let content;
+  if (isLoading) {
+    content = (
+      <div className="min-h-dvh-screen bg-background flex flex-col items-center justify-center gap-4 px-6">
+        <BrandLoader size="lg" />
+        <p className="text-sm text-muted-foreground">Loading workout…</p>
+      </div>
+    );
+  } else if (error || !workout) {
+    content = <NotFound
+      title="Workout not found"
+      message="This workout doesn’t exist, was removed, or you don’t have access to it."
+      actionTo="/workouts"
+      actionLabel="Browse workouts"
+    />;
+  } else if (!session && !isComplete) {
+    content = (
+      <div className="min-h-dvh-screen bg-background flex flex-col items-center justify-center gap-4 px-6">
+        <BrandLoader size="lg" />
+        <p className="text-sm text-muted-foreground">Preparing workout…</p>
+      </div>
+    );
+  } else {
+    const tooFast = isWorkoutTooFast(totalTime, expectedSeconds);
+    const { percent: overallProgress } = sessionProgress(session);
+    const calories = caloriesFor(totalTime);
+
+    if (isComplete) {
+      content = (
       <div className="min-h-dvh-screen safe-p-lg flex items-center justify-center">
         <motion.div initial={{scale:0.8,opacity:0}} animate={{scale:1,opacity:1}} className="w-full max-w-md text-center space-y-6">
           <div className="relative mx-auto w-20">
@@ -1352,45 +1593,15 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
           )}
         </AnimatePresence>
       </div>
-    );
-  }
-
-  // ── ACTIVE WORKOUT ───────────────────────────────────────────────────────
-  return (
+      );
+    } else {
+      // ── ACTIVE WORKOUT ─────────────────────────────────────────────────────
+      content = (
     <div className={`player-surface h-dvh-screen flex flex-col overflow-hidden bg-background pt-[var(--safe-top)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)] ${showMedia || cameraView ? '' : 'player--no-media'}`}>
       <AnimatePresence>
         {flash && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.3 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 bg-primary pointer-events-none" />
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {isStarting && (
-          <motion.div
-            key="start-countdown"
-            role="status"
-            aria-live="assertive"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-background px-6 text-center"
-          >
-            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-muted-foreground">Get ready</p>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={startCountdown}
-                initial={{ scale: 0.6, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 1.35, opacity: 0 }}
-                transition={{ duration: 0.35 }}
-                className="mt-3 text-8xl font-black leading-none tabular-nums text-accent-ink sm:text-9xl"
-              >
-                {startCountdown}
-              </motion.div>
-            </AnimatePresence>
-            <p className="mt-5 max-w-xs text-sm font-semibold text-foreground">{currentExercise?.name}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Your first set starts when the count ends.</p>
-          </motion.div>
         )}
       </AnimatePresence>
       <div className="relative z-30 flex items-center justify-center px-4 py-1">
@@ -1515,7 +1726,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
                 <p className="text-center text-sm text-muted-foreground">Camera paused</p>
               ) : (
                 <PoseRepCounter key={setKey} active movement={movement} showCount={false} resetToken={manualRevision}
-                  onRep={() => handleDetectedRep(true)} />
+                  onRep={(_, pose) => handleDetectedRep(true, pose)} />
               )}
             </div>
           ) : showMedia && !formOpen && (
@@ -1533,19 +1744,30 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Leave this workout?</AlertDialogTitle>
             <AlertDialogDescription>
-              {savedSets > 0 ? 'Save completed sets on this device or discard this session. An unfinished set will restart.' : 'No completed sets yet. Leaving will reset this session.'}
+              Save your progress on this device for 24 hours or discard this session.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:flex-wrap">
             <AlertDialogCancel className="rounded-xl">Keep going</AlertDialogCancel>
-            {savedSets > 0 && <AlertDialogAction className="rounded-xl" onClick={() => {
-              if (saveForLater()) navigate('/home', { replace: true });
+            <AlertDialogAction className="rounded-xl" onClick={() => {
+              if (saveForLater(true)) navigate('/home', { replace: true });
               else toast.error('Couldn’t save on this device. Keep this tab open.');
-            }}>Save for later</AlertDialogAction>}
+            }}>Save for later</AlertDialogAction>
             <AlertDialogAction className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={leaveWorkout}>Discard session</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
+      );
+    }
+  }
+
+  return (
+    <>
+      {content}
+      {countdown.showOverlay && (
+        <StartCountdownOverlay key={countdown.overlayKind} tick={countdown.tick} exerciseName={currentExercise?.name} />
+      )}
+    </>
   );
 }

@@ -107,7 +107,7 @@ This screen must appear **before** the Health Connect permission dialog, with th
 > - You can allow some and decline others.
 > - You can disconnect at any time in Profile → Health data.
 >
-> [Privacy policy](https://xfit-bpe.pages.dev/privacy)
+> [Privacy policy](https://uttarfitness.pages.dev/privacy)
 
 ## 6. Build requirements for 1.2.0 (do not add before approval)
 
@@ -130,7 +130,7 @@ Do not add these permissions to a build that is going to the production track be
 
 ## 7. Alignment checklist
 
-- [x] Privacy policy at `https://xfit-bpe.pages.dev/privacy` has a **Health and Fitness Data** section.
+- [x] Privacy policy at `https://uttarfitness.pages.dev/privacy` has a **Health and Fitness Data** section.
 - [x] Data safety form matches the build: Health info and Fitness info declared collected, optional, not shared.
 - [x] No medical, diagnostic, treatment, or cure claims in the listing or app.
 - [x] App access instructions completed (see `docs/PLAY_REVIEW_ACCESS.md`).

@@ -123,7 +123,7 @@ are proven in closed testing. Sequence: leaderboard closed-test week
   saved for later / not submitted.
 - The held production draft will be discarded rather than submitted when
   vc11 is ready to promote — public users jump straight to 1.5.0.
-- **Website parity verified on the live site** (`xfit-bpe.pages.dev`
+- **Website parity verified on the live site** (`uttarfitness.pages.dev`
   serves the current `main` build; index hash matches local `dist`):
   - Leaderboard: signed-in web user sees the live Join flow on `/ranks`
     (same Worker backend; pages origin is CORS-allowed).

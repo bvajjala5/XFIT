@@ -1,3 +1,4 @@
+import { useCalorieProfile } from '@/hooks/useCalorieProfile';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import GlassCard from '@/components/shared/GlassCard';
@@ -17,6 +18,7 @@ const CATEGORY_ICONS = { workout: Dumbbell, nutrition: Utensils, sleep: Moon, ac
 
 export default function GoalsCard() {
   const { userData, updateUserData } = useAuth();
+  const calorieProfile = useCalorieProfile(userData);
   const [goalExpanded, setGoalExpanded] = useState({workout:false,nutrition:false,sleep:false,activity:false});
   const [editingGoal, setEditingGoal] = useState(null);
   const [editGoalVal, setEditGoalVal] = useState('');
@@ -38,10 +40,10 @@ export default function GoalsCard() {
   // Hydrate the editable goals whenever the profile loads (adjust state during
   // render so it lands before paint and without an extra effect pass).
   const [prevUserData, setPrevUserData] = useState(null);
-  if (userData !== prevUserData) {
-    setPrevUserData(userData);
+  if (calorieProfile !== prevUserData) {
+    setPrevUserData(calorieProfile);
     if (userData) {
-      setGoalData(hydrateProfileGoals(userData.goals));
+      setGoalData(hydrateProfileGoals(userData.goals, calorieProfile));
     }
   }
 

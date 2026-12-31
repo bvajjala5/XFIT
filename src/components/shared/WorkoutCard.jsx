@@ -1,3 +1,4 @@
+import { useCalorieProfile } from '@/hooks/useCalorieProfile';
 import { useAuth } from '@/lib/AuthContext'
 import { accountStorage } from '@/lib/accountStorage'
 import { useState } from 'react';
@@ -5,17 +6,18 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, Clock, Flame, MoreVertical, Share2, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { previewSeconds } from '@/lib/workoutPrep';
+import { previewTiming } from '@/lib/workoutPrep';
 import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 
 const label = (t = '') => t.replace(/_/g, ' ');
 
 export default function WorkoutCard({ workout, isCustom = false, note = '', onDelete, onShare, sharing = false }) {
-  const { user } = useAuth();
+  const { user, userDoc } = useAuth();
+  const calorieProfile = useCalorieProfile(userDoc);
   const [showMenu, setShowMenu] = useState(false);
-  const plannedSeconds = previewSeconds(workout, accountStorage(user?.uid));
+  const { seconds: plannedSeconds, restSeconds } = previewTiming(workout, accountStorage(user?.uid));
   const minutes = Math.max(1, Math.round(plannedSeconds / 60)) || '—';
-  const calories = estimateWorkoutCalories(workout, plannedSeconds) || '—';
+  const calories = estimateWorkoutCalories(workout, plannedSeconds, { profile: calorieProfile, restSeconds }) || '—';
   return (
     <div className="relative">
       <Link to={`/workouts/${workout.id}`}

@@ -1,3 +1,4 @@
+import { checkProgressAwards } from '@/lib/socialAward'
 import { nutritionTargets } from '@/lib/profileGoals'
 import React, { useState } from 'react'
 import { useAuth } from '@/lib/AuthContext'
@@ -113,6 +114,7 @@ export default function MealTracker({ userId }) {
       const ref = doc(collection(day, 'entries'))
       batch.set(ref, entry)
       await batch.commit()
+      checkProgressAwards(userId, dateKey, 'meal', userData)
       track('food_logged', { source: foodSourceBucket(food) })
       noteActivityCompleted(userId, 'meal')
       window.dispatchEvent(new Event('xfit-goals-changed'))

@@ -1,4 +1,6 @@
+import { useCalorieProfile } from '@/hooks/useCalorieProfile';
 import { navigateBack } from '@/lib/navigateBack'
+import { primeCoach } from '@/lib/workoutCoach'
 import { accountStorage } from '@/lib/accountStorage'
 import { useState } from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
@@ -14,7 +16,7 @@ import GlassCard from '@/components/shared/GlassCard';
 import NotFound from '@/components/shared/NotFound';
 import { findBuiltinWorkout } from '@/lib/workoutLibrary';
 import { cacheWorkout, findCachedWorkout } from '@/lib/workoutCache';
-import { firstNumber, normalizeExercise, plannedWorkoutSeconds, MIN_EXERCISE_SECONDS, MAX_EXERCISE_SECONDS } from '@/lib/exerciseTiming';
+import { firstNumber, normalizeExercise, plannedWorkoutTiming, MIN_EXERCISE_SECONDS, MAX_EXERCISE_SECONDS } from '@/lib/exerciseTiming';
 import { estimateWorkoutCalories } from '@/lib/workoutCalories';
 import { buildPrepQuery, normalizePrepMode } from '@/lib/workoutPrep';
 import { vitalDemoForExercise } from '@/lib/vitalDemos';
@@ -24,7 +26,7 @@ import { movementFromExercise } from '@/lib/poseCounter';
 import { MODE_REPS, MODE_TIME, resumeCard, resumeForWorkout } from '@/lib/workoutTracking';
 import FormCheck from '@/components/workout/FormCheck';
 import WhyThisWorkout from '@/components/workout/WhyThisWorkout';
-import BrandLoader from '@/components/brand/BrandLoader';
+
 import ShortOnTimeCard from '@/components/workout/ShortOnTimeCard';
 
 // Workout type is a tappable-looking status chip, so it follows the chosen accent
@@ -78,6 +80,7 @@ export default function WorkoutDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, userData } = useAuth();
+  const calorieProfile = useCalorieProfile(userData);
   const prefs = accountStorage(user?.uid);
   const durationKey = `xfit_durations_${id}`;
   const repsKey = `xfit_reps_${id}`;
@@ -227,15 +230,17 @@ export default function WorkoutDetail() {
     sets: workout?.exercises?.map(getSets),
     rests: workout?.exercises?.map(getRest),
   };
-  const plannedSeconds = workout ? plannedWorkoutSeconds(workout, {
+  const { seconds: plannedSeconds, restSeconds } = workout ? plannedWorkoutTiming(workout, {
     prep,
     totalOverride: workout.exercises?.length ? null : prefs.getItem(totalKey),
-  }) : 0;
+  }) : { seconds: 0 };
   const totalCustomMins = Math.max(1, Math.round(plannedSeconds / 60));
   // Calories follow the duration currently on screen, not the fixed catalog
   // number. A one-minute version of a five-minute routine should not promise
   // the full workout's burn.
-  const estimatedCalories = workout ? estimateWorkoutCalories(workout, plannedSeconds) : 0;
+  const estimatedCalories = workout
+    ? estimateWorkoutCalories(workout, plannedSeconds, { profile: calorieProfile, restSeconds })
+    : 0;
 
   const buildPlayerUrl = () => {
     if (!workout) return '#';
@@ -244,8 +249,46 @@ export default function WorkoutDetail() {
   };
 
   if (isLoading) return (
-    <div className="flex items-center justify-center min-h-dvh-screen">
-      <BrandLoader size="lg" />
+    <div className="min-h-dvh-screen bg-background">
+      <div className="max-w-4xl mx-auto pt-[calc(1.5rem+var(--safe-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-[max(2rem,env(safe-area-inset-left))] md:pr-[max(2rem,env(safe-area-inset-right))]">
+        <div className="flex items-start gap-3">
+          <div className="glass h-11 w-11 shrink-0 rounded-full animate-pulse" />
+          <div className="min-w-0 flex-1 text-center">
+            <div className="mx-auto mb-3 h-5 w-16 rounded-full bg-muted/60 animate-pulse" />
+            <div className="mx-auto h-9 w-56 max-w-full rounded-xl bg-muted/60 animate-pulse" />
+            <div className="mx-auto mt-3 h-4 w-28 rounded-lg bg-muted/40 animate-pulse" />
+          </div>
+          <div className="h-11 w-11 shrink-0" aria-hidden="true" />
+        </div>
+      </div>
+      <div className="max-w-4xl mx-auto px-4 md:px-8 py-6 space-y-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="glass rounded-2xl p-4 animate-pulse">
+              <div className="mx-auto mb-2 h-5 w-5 rounded bg-muted/60" />
+              <div className="mx-auto h-6 w-16 rounded bg-muted/60" />
+              <div className="mx-auto mt-2 h-3 w-14 rounded bg-muted/40" />
+            </div>
+          ))}
+        </div>
+        <div className="glass rounded-2xl p-5 space-y-3 animate-pulse">
+          <div className="h-5 w-28 rounded bg-muted/60" />
+          <div className="h-4 w-full rounded bg-muted/40" />
+          <div className="h-4 w-2/3 rounded bg-muted/40" />
+        </div>
+        <div className="space-y-3">
+          <div className="h-6 w-32 rounded bg-muted/60 animate-pulse" />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="glass rounded-2xl p-4 flex items-center gap-4 animate-pulse">
+              <div className="h-11 w-11 rounded-full bg-muted/60 shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-40 max-w-full rounded bg-muted/60" />
+                <div className="h-3 w-24 rounded bg-muted/40" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
   if (id === 'locked-in') return <Navigate to="/workouts" replace />;
@@ -485,7 +528,10 @@ export default function WorkoutDetail() {
         )}
 
         <Button className="w-full h-14 rounded-2xl text-lg font-bold gap-2"
-          onClick={() => navigate(resume?.url || buildPlayerUrl())}>
+          onClick={() => {
+            if (prefs.getItem('xfit_voice_enabled') !== 'false') primeCoach();
+            navigate(resume?.url || buildPlayerUrl());
+          }}>
           <Play className="w-5 h-5" fill="currentColor" />
           {resume ? 'Resume workout' : `Start Workout · ${totalCustomMins} min`}
         </Button>

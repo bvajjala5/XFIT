@@ -6,7 +6,7 @@ triggers. Do not submit the 1.5.0 AAB until these are filled in; the
 wrong/missing entry blocks the release.
 
 App: **Uttar Fitness** · package `com.uttar.fitness`
-Privacy policy: `https://xfit-bpe.pages.dev/privacy` (currently §12
+Privacy policy: `https://uttarfitness.pages.dev/privacy` (currently §12
 Leaderboards, matching 1.4.0). Add the Focus section below as §12 and
 renumber Leaderboards to §13 when vc11 is submitted.
 

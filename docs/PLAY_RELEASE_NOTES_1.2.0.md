@@ -56,7 +56,7 @@ quality stay manual.
 - Do not imply a paywall, subscription, ads or IAP — Uttar AI stays free.
 - Do not mention XP/leaderboard writes: 1.2.0 ships the XP preview only (no `xpEvents`).
 - Keep titles and the app name unchanged: **Uttar Fitness** / **Direct Your Greatness, Live Uttar**.
-- Support contact in the listing stays `bhanu.charan.vajjala@gmail.com`.
+- Support contact in the listing stays `uttarfitness.support@gmail.com`.
 
 ## 5. Publish preconditions
 

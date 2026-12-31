@@ -15,9 +15,9 @@ version numbers you actually promote.
 
 
 App: `com.uttar.fitness` — Play app ID `4974150035543646550`
-Site: `https://xfit-bpe.pages.dev` — Cloudflare Pages project `xfit`
+Site: `https://uttarfitness.pages.dev` — Cloudflare Pages project `xfit`
 AI proxy: Cloudflare Worker `xfit-ai-proxy` — Firebase project `xfit-723dd`
-Support: `bhanu.charan.vajjala@gmail.com`
+Support: `uttarfitness.support@gmail.com`
 
 ---
 
@@ -141,7 +141,7 @@ Neither is required for the launch build.
 
 **Review response, crash report:**
 > Sorry about that — this is fixed in the latest update. If it still happens after updating, email
-> bhanu.charan.vajjala@gmail.com with your device model and I'll look into it directly.
+> uttarfitness.support@gmail.com with your device model and I'll look into it directly.
 
 **Halt notice (internal):**
 > Rollout halted at X% on <date> because <signal>. Last known-good is <versionCode/versionName>. Next

@@ -20,9 +20,22 @@ Wrangler prints a URL like `https://xfit-ai-proxy.<you>.workers.dev`. Put that i
 
 ## Availability
 
-Uttar AI is included free with every account. There are no paid tiers, subscriptions,
-top-ups, or quota ledgers in this build. The Worker keeps one best-effort abuse guard
-(10 requests/min per user) and returns `{ "text": "..." }` on success.
+Uttar AI runs on the paid Gemini API tier (Gemini 3.5 Flash by default, with
+Gemini 3.1 Flash Lite as fallback). Limits:
+- per-user best-effort abuse guard: 10 requests/min
+- per-user daily allowance: 50 calls Standard, 500 calls Uttar Pro
+- global daily cost guard: `AI_GLOBAL_DAILY_LIMIT` in `wrangler.toml` (300/day,
+  Pro gets +25%), stored at `aiGlobalUsage/{yyyy-mm-dd}`
+
+Billing setup (manual, one time):
+1. Enable Cloud Billing on the Google Cloud project that owns `GEMINI_API_KEY`
+   (AI Studio → paid tier).
+2. In Google Cloud → Billing → Budgets & alerts, create a monthly budget (for
+   example $5) with email alerts at 50/90/100%. Budgets alert; they do not stop
+   spending, so the global cap is the hard application-side brake.
+3. Restrict the API key to the Generative Language API. If you rotate it, run
+   `npx wrangler secret put GEMINI_API_KEY` and redeploy.
+4. Deploy with `npx wrangler deploy` from `worker/`.
 
 ## Test
 

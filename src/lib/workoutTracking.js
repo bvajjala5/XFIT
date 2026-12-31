@@ -251,6 +251,26 @@ export function previousSet(logs, exercise, mode, set) {
   return null
 }
 
+// A single Home pointer per account. An old tab must not clear a newer workout.
+export function clearResume(uid, key) {
+  if (!uid) return
+  try {
+    const pointer = 'xfit_resume:' + uid
+    if (JSON.parse(localStorage.getItem(pointer))?.key === key) localStorage.removeItem(pointer)
+  } catch { /* storage may be unavailable */ }
+}
+
+export function saveResume(uid, { key, title, search }, session, claim = false) {
+  if (!uid || !session || firstIncomplete(session).done) return false
+  try {
+    const pointer = 'xfit_resume:' + uid
+    if (!claim && JSON.parse(localStorage.getItem(pointer))?.key !== key) return false
+    if (!persistSession({ ...session, inProgress: true, savedAt: Date.now() }, key)) return false
+    if (claim) localStorage.setItem(pointer, JSON.stringify({ key, title, search }))
+    return true
+  } catch { return false }
+}
+
 export function resumeCard(uid, storage) {
   if (!uid) return null
   try {
@@ -259,9 +279,13 @@ export function resumeCard(uid, storage) {
     const [owner, id, custom] = JSON.parse(key.slice(SESSION_KEY.length + 1))
     if (owner !== uid || !id || key !== workoutSessionKey(uid,id,custom)) return null
     const saved = JSON.parse(store.getItem(key))
-    if (!saved?.savedAt || Date.now() - saved.savedAt > 86400000) return null
+    if (!Number.isFinite(saved?.savedAt) || saved.savedAt > Date.now() || Date.now() - saved.savedAt > 86400000) return null
+    if (!Array.isArray(saved.exercises) || !saved.exercises.every(ex =>
+      Array.isArray(ex?.sets) && ex.setCount > 0 && ex.sets.length === ex.setCount)) return null
     const { done, total } = sessionProgress(saved)
-    if (!done || done >= total) return null
+    // A freshly created template is not a started workout. A checkpoint
+    // written by the player is resumable even during the opening countdown.
+    if (done >= total || (!done && !saved.inProgress && !saved.partial && !(saved.activeSeconds > 0))) return null
     return { id, custom, title, done, total, url: '/player/' + (custom ? 'custom/' : '') + encodeURIComponent(id) + (search || '') }
   } catch { return null }
 }

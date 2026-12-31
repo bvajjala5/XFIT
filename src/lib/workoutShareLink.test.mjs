@@ -42,7 +42,7 @@ test('shareContent uses the native share sheet when available', async () => {
     const result = await shareContent({ title: 'Done', text: 'Nice workout', url: '/home' })
     assert.equal(result, 'shared')
     assert.equal(calls.length, 1)
-    assert.equal(calls[0].url, 'https://xfit-bpe.pages.dev/home')
+    assert.equal(calls[0].url, 'https://uttarfitness.pages.dev/home')
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'navigator', descriptor)
     else delete globalThis.navigator
@@ -59,7 +59,7 @@ test('shareContent falls back to copying an absolute link', async () => {
   try {
     const result = await shareContent({ text: 'Nice workout', url: '/home' })
     assert.equal(result, 'copied')
-    assert.equal(copied, 'Nice workout\nhttps://xfit-bpe.pages.dev/home')
+    assert.equal(copied, 'Nice workout\nhttps://uttarfitness.pages.dev/home')
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'navigator', descriptor)
     else delete globalThis.navigator

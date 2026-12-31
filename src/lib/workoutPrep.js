@@ -1,7 +1,7 @@
 // Shared pre-workout settings: the detail page writes them, the player reads
 // them. Pure module so `node --test` can exercise it without a browser.
 import {
-  normalizeExercise, normalizeDurationOverrides, firstNumber, plannedWorkoutSeconds,
+  normalizeExercise, normalizeDurationOverrides, firstNumber, plannedWorkoutTiming,
   MIN_EXERCISE_SECONDS, MAX_EXERCISE_SECONDS,
 } from './exerciseTiming.js'
 import {
@@ -93,21 +93,25 @@ export function parsePrepJson(value) {
 
 // Prefer the actual saved settings to totals cached by older versions.
 // An unsaved AI draft has no id and must never pick up another workout's edits.
-export function previewSeconds(workout, prefs, id = workout.id) {
-  if (!id || !prefs) return plannedWorkoutSeconds(workout)
+export function previewTiming(workout, prefs, id = workout.id) {
+  if (!id || !prefs) return plannedWorkoutTiming(workout)
   const mode = normalizePrepMode(prefs.getItem(`xfit_prep_mode_${id}`))
   if (!workout.exercises?.length) {
-    return plannedWorkoutSeconds(workout, { totalOverride: prefs.getItem(`xfit_total_duration_${id}`) })
+    return plannedWorkoutTiming(workout, { totalOverride: prefs.getItem(`xfit_total_duration_${id}`) })
   }
-  if (!mode && !prefs.getItem(`xfit_total_duration_${id}`)) return plannedWorkoutSeconds(workout)
+  if (!mode && !prefs.getItem(`xfit_total_duration_${id}`)) return plannedWorkoutTiming(workout)
   const read = key => parsePrepJson(prefs.getItem(`xfit_${key}_${id}`))
-  return plannedWorkoutSeconds(workout, { prep: {
+  return plannedWorkoutTiming(workout, { prep: {
     mode,
     durations: read('durations'),
     sets: read('sets'),
     rests: read('rests'),
     reps: read('reps'),
   } })
+}
+
+export function previewSeconds(workout, prefs, id) {
+  return previewTiming(workout, prefs, id).seconds
 }
 
 export function previewMinutes(workout, prefs, id) {

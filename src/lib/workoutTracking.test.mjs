@@ -4,7 +4,7 @@ import {
   MODE_REPS, MODE_TIME, DEFAULT_REST_SECONDS, DEFAULT_TRANSITION_SECONDS, transitionSeconds,
   detectMode, targetFor, createSession, setExerciseMode, adjust,
   parseQuantity, recordSet, nextPosition, sessionProgress, flattenSets,
-  resumeCard, resumeForWorkout, previousSet, workoutSessionKey, persistSession, restoreSession,
+  saveResume, clearResume, resumeCard, resumeForWorkout, previousSet, workoutSessionKey, persistSession, restoreSession,
   signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
 } from './workoutTracking.js'
 import { normalizeExercise } from './exerciseTiming.js'
@@ -271,6 +271,41 @@ test('only the matching workout resumes with its saved player settings', () => {
     assert.equal(resumeForWorkout(resumeCard('bob', storage), 'lift', custom), null)
     session.exercises[0].sets[0] = null
     assert.equal(resumeForWorkout(resumeCard('alice', storage), 'lift', custom), null)
+  }
+})
+
+test('zero-set checkpoints preserve partial progress without logging or displacing a newer workout', () => {
+  const previous = globalThis.localStorage
+  const store = new Map()
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }
+  try {
+    const uid = 'alice'
+    const current = { key: workoutSessionKey(uid, 'morning', false), title: 'Morning', search: '?mode=time' }
+    const later = { key: workoutSessionKey(uid, 'custom 2', true), title: 'Later', search: '?mode=reps' }
+    const session = createSession(exercises)
+    assert.ok(saveResume(uid, current, session, true))
+    assert.deepEqual(resumeCard(uid), { id: 'morning', custom: false, title: 'Morning', done: 0, total: 5, url: '/player/morning?mode=time' })
+    session.partial = { exIndex: 0, setIndex: 0, actual: 2 }
+    assert.ok(saveResume(uid, current, session))
+    const saved = restoreSession(exercises, current.key)
+    assert.deepEqual(saved.partial, session.partial)
+    assert.deepEqual(flattenSets(saved), [])
+    assert.equal(resumeCard('bob'), null)
+    assert.ok(saveResume(uid, later, session, true))
+    clearResume(uid, current.key)
+    assert.equal(saveResume(uid, current, session), false)
+    assert.equal(resumeCard(uid).url, '/player/custom/custom%202?mode=reps')
+    clearResume(uid, later.key)
+    assert.equal(saveResume(uid, later, session), false)
+    assert.equal(resumeCard(uid), null)
+    assert.ok(restoreSession(exercises, current.key))
+    assert.equal(saveResume(uid, current, createSession([]), true), false)
+    const complete = recordSet(createSession([{ name: 'Plank' }]), 0, 0, { seconds: 30 })
+    assert.equal(saveResume(uid, current, complete, true), false)
+    assert.equal(resumeCard(uid), null)
+  } finally {
+    if (previous === undefined) delete globalThis.localStorage
+    else globalThis.localStorage = previous
   }
 })
 

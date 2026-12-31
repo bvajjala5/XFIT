@@ -8,7 +8,7 @@ import useFocusTrap from '@/hooks/useFocusTrap';
 import { FREE_DAILY_AI_LIMIT, UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan';
 import { track } from '@/lib/usageAnalytics';
 
-const CONTACT_EMAIL = 'bhanu.charan.vajjala@gmail.com';
+const CONTACT_EMAIL = 'uttarfitness.support@gmail.com';
 
 const BENEFITS = [
   `${UTTAR_PRO_DAILY_LIMIT} AI credits a day (Standard plan: ${FREE_DAILY_AI_LIMIT})`,

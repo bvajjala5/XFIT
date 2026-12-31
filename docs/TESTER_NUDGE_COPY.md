@@ -8,7 +8,7 @@ Use this wording only after you decide to message testers. Do not change tester 
 
 ## Google Group welcome / reminder
 
-> Thanks for joining the Uttar Fitness closed test. Install from the Play Store listing or the closed-test opt-in link, then use the Google account that joined this Google Group. Need help? Reply here or email `bhanu.charan.vajjala@gmail.com`.
+> Thanks for joining the Uttar Fitness closed test. Install from the Play Store listing or the closed-test opt-in link, then use the Google account that joined this Google Group. Need help? Reply here or email `uttarfitness.support@gmail.com`.
 
 ## Short direct reminder
 
@@ -24,7 +24,7 @@ Use this wording only after you decide to message testers. Do not change tester 
 >
 > Use the Google account that joined the tester Google Group. If that account is still in internal testing, leave internal testing first, then join the closed test. Don’t switch accounts after opting in.
 >
-> Uttar AI is free. There are no ads, subscriptions, or paywalls. Questions can go to `bhanu.charan.vajjala@gmail.com`.
+> Uttar AI is free. There are no ads, subscriptions, or paywalls. Questions can go to `uttarfitness.support@gmail.com`.
 
 ## Links
 

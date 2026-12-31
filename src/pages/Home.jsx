@@ -1,6 +1,7 @@
+import { useCalorieProfile } from '@/hooks/useCalorieProfile';
 import FitName from '@/components/shared/FitName'
 import { accountStorage } from '@/lib/accountStorage'
-import { Fragment, useState, useEffect } from 'react';
+import { Fragment, useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/AuthContext'
 import useDailyProgress from '@/hooks/useDailyProgress'
 import { useQuery } from '@tanstack/react-query'
@@ -12,6 +13,7 @@ import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
 import { SlidersHorizontal, Sparkles, ChevronRight, Play, Trophy, Check, Zap, CalendarDays, AlertTriangle } from 'lucide-react'
 import TermsModal from '@/components/shared/TermsModal'
+import { primeCoach } from '@/lib/workoutCoach'
 import { resumeCard, resumeForWorkout } from '@/lib/workoutTracking'
 import { nextBadge } from '@/lib/progress'
 import NotificationSetup from '@/components/shared/NotificationSetup'
@@ -21,6 +23,7 @@ import { loadLayout, saveLayout, watchLayout } from '@/lib/homeLayout'
 import { haptic } from '@/lib/haptics'
 import NotificationsButton from '@/components/home/NotificationsButton'
 import { seedWorkouts } from '@/lib/seedWorkouts'
+import { awardDailyHabits } from '@/lib/socialAward'
 import { fetchCustomWorkouts, fetchWorkoutLibrary } from '@/lib/workoutCache'
 import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import DailyCheckIn from '@/components/home/DailyCheckIn'
@@ -73,6 +76,7 @@ function computeNextPopup(after, uid) {
 
 export default function Home() {
   const { user, userDoc, refreshUserDoc, updateUserData } = useAuth()
+  const calorieProfile = useCalorieProfile(userDoc);
   const uid = user?.uid
   const [layout, setLayout] = useState(() => loadLayout(uid))
   const [editing, setEditing] = useState(false)
@@ -285,6 +289,27 @@ export default function Home() {
 
   const todayStr = localDateStr()
   const { data: daily, isError: dailyError, refetch: retryDaily } = useDailyProgress(user?.uid)
+
+  // Daily habits XP: once the ring is full, ask the worker to check today's
+  // documents. The app only sends the local date — the worker re-reads the
+  // workout, check-in, meal and plan docs and decides whether XP is owed, so
+  // nothing here can award an amount the server did not verify.
+  const habitsRingComplete = (() => {
+    const entry = schedule?.[getLocalWeekday()]
+    const restToday = entry?.workout_id !== 'locked-in' && entry?.is_rest_day === true
+    const workoutToday = logs.some((log) => log.completedDate && localDateStr(log.completedDate) === todayStr)
+    const checkinToday = checkinDate === todayStr || !!daily?.checkinToday
+    return (restToday || workoutToday) && checkinToday && !!daily?.mealLogged
+  })()
+  const habitsAwardedRef = useRef(null)
+  useEffect(() => {
+    if (!uid || !habitsRingComplete || !userDoc?.leaderboard_opt_in) return
+    const key = `${uid}:${todayStr}`
+    if (habitsAwardedRef.current === key) return
+    habitsAwardedRef.current = key
+    void awardDailyHabits(todayStr, uid)
+  }, [habitsRingComplete, todayStr, uid, userDoc?.leaderboard_opt_in])
+
   if (showOnboarding) {
     return <Onboarding onComplete={async () => { setShowOnboarding(false); await refreshUserDoc() }} />
   }
@@ -337,7 +362,7 @@ export default function Home() {
   const quote = getDailyQuote()
   // Workouts and minutes are saved as weekly goals; only daily active calories
   // are multiplied by 7. All three follow whatever the user saved in My Goals.
-  const weeklyTargets = getHomeWeeklyTargets(userDoc?.goals)
+  const weeklyTargets = getHomeWeeklyTargets(userDoc?.goals, calorieProfile)
   const goalWorkouts = weeklyTargets.workouts
   const goalMinutes = weeklyTargets.minutes
   const cardCls = 'glass rounded-3xl'
@@ -403,10 +428,12 @@ export default function Home() {
 
   const sections = {
     resume: (
-      resume && <Link to={resume.url} className={`${cardCls} flex items-center gap-3 p-4`}>
+      resume && <Link to={resume.url} onClick={() => {
+        if (accountStorage(user?.uid).getItem('xfit_voice_enabled') !== 'false') primeCoach()
+      }} className={`${cardCls} flex items-center gap-3 p-4`}>
         <Play size={18} className="shrink-0 text-accent-ink"/>
         <span className="min-w-0"><span className="block truncate font-semibold">Resume {resume.title}</span>
-          <span className="text-xs text-muted-foreground">{resume.done} of {resume.total} sets saved on this device</span>
+          <span className="text-xs text-muted-foreground">{resume.done ? `${resume.done} of ${resume.total} sets saved on this device` : 'In progress · Saved on this device'}</span>
         </span>
       </Link>
     ),
