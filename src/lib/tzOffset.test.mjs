@@ -24,5 +24,6 @@ test('a broken clock reports UTC instead of NaN', () => {
 
 test('the real clock matches Date.getTimezoneOffset', () => {
   const now = new Date();
-  assert.equal(localTzOffsetMinutes(now), -Math.trunc(now.getTimezoneOffset()));
+  // UTC returns -0 from negating 0; normalize so both 0 and -0 compare equal.
+  assert.equal(localTzOffsetMinutes(now), -Math.trunc(now.getTimezoneOffset()) || 0);
 });

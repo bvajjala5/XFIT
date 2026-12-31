@@ -8,6 +8,7 @@
 // a status or a "done" flag sent by the app.
 export const HABITS_XP = 15;
 export const WEEKLY_CHALLENGE_XP = 25;
+export const GROUP_CHALLENGE_XP = 50;
 
 // Home ring tasks: a workout (unless the plan says rest), a check-in and a meal.
 export const HABIT_TASKS = Object.freeze(['workout', 'checkin', 'meal']);
@@ -103,6 +104,11 @@ export function challengeEventId(weekStart, id) {
 
 export function habitsEventId(dateKey) {
   return `habits:${dateKey}`;
+}
+
+/** Event id for the ledger: one group consistency challenge award per user. */
+export function groupChallengeEventId(challengeId) {
+  return `group-challenge:${String(challengeId || '')}`;
 }
 
 /**

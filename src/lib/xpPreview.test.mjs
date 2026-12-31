@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  XP_BONUS_RULES,
+  XP_BONUS_XP,
   XP_PREVIEW_DAILY_CAP,
   XP_PREVIEW_NOTE,
   XP_SECTION_CAPS,
@@ -139,4 +141,13 @@ test('empty log produces an all-zero preview', () => {
   assert.equal(preview.total, 0);
   assert.equal(preview.capped, false);
   assert.equal(preview.sections.length, 4);
+});
+
+test('bonus XP rules list daily habits, weekly challenges and group challenges', () => {
+  assert.deepEqual(XP_BONUS_XP, { habits: 15, weeklyChallenge: 25, groupChallenge: 50 });
+  assert.deepEqual(
+    XP_BONUS_RULES.map((rule) => [rule.key, rule.xp]),
+    [['habits', 15], ['weeklyChallenge', 25], ['groupChallenge', 50]],
+  );
+  assert.deepEqual(computeXpPreview({}).bonuses, XP_BONUS_RULES);
 });

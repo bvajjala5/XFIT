@@ -33,6 +33,8 @@ import { useAuth } from '@/lib/AuthContext';
 import { db } from '@/lib/firestore';
 import { HEALTH_CONNECT_PROMPT, readHealthSources } from '@/lib/healthConnect';
 import { useSocialEnabled } from '@/lib/socialConfig';
+import { XP_BONUS_XP } from '@/lib/xpPreview';
+import { celebrateMilestone } from '@/lib/celebrations';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
@@ -476,7 +478,23 @@ export default function Ranks() {
     try {
       const result = await syncChallengeViaWorker(challengeId);
       if (!result.ok) throw new Error(result.error || 'Could not refresh that challenge.');
-      toast.success(result.status === 'ended' ? 'Challenge ended — final scores saved' : 'Challenge scores updated');
+      if (result.awarded > 0) {
+        celebrateMilestone({
+          title: 'Consistency challenge complete',
+          subtitle: `+${result.awarded} XP`,
+          description: 'You reached the target in your group consistency challenge.',
+          icon: 'Trophy',
+          kind: 'challenge',
+        });
+        if (uid) {
+          window.dispatchEvent(new CustomEvent('xfit-xp-earned', {
+            detail: { uid, kind: 'consistency_challenge', xp: result.awarded },
+          }));
+        }
+        toast.success(`Challenge complete — +${result.awarded} XP`);
+      } else {
+        toast.success(result.status === 'ended' ? 'Challenge ended — final scores saved' : 'Challenge scores updated');
+      }
       await loadGroup();
     } catch (error) {
       toast.error(error?.message || 'Could not refresh that challenge.');
@@ -666,11 +684,15 @@ export default function Ranks() {
         <h2 className="text-sm font-bold">How XP works</h2>
       </div>
       <ul className="space-y-2 text-xs leading-relaxed text-muted-foreground">
-        <li>• Full workout completions earn the most XP; partial sessions earn reduced XP.</li>
+        <li>• Full workout completions earn XP; partial sessions earn reduced XP.</li>
+        <li>• Daily habits: finish your workout (or scheduled rest day), check-in and meal log for +{XP_BONUS_XP.habits} XP once a day.</li>
+        <li>• Weekly challenges: each selected challenge you complete in Achievements earns +{XP_BONUS_XP.weeklyChallenge} XP once per week.</li>
+        <li>• Group consistency challenges: reach the target in a group challenge for +{XP_BONUS_XP.groupChallenge} XP once per challenge.</li>
         <li>• Steps earn 1 XP per 1,000 steps (max 20), so a walk under 1,000 steps is 0 XP.</li>
         <li>• Verified steps and activity from your health app earn XP when you sync.</li>
         <li>• Manually entered steps, calories, weight, sleep and food never earn XP.</li>
         <li>• XP is calculated on our servers from your saved logs, not on your device.</li>
+        <li>• All XP shares a 100 XP daily cap.</li>
       </ul>
     </GlassCard>
   );
@@ -730,7 +752,8 @@ export default function Ranks() {
               </Button>
             </div>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Full workout completions earn XP; partial sessions earn reduced XP. Manual entries never earn XP.
+              Workouts, daily habits, weekly challenges, group consistency challenges and synced health all earn XP.
+              Partial sessions earn reduced XP; manual entries never earn XP.
             </p>
           </GlassCard>
         ) : (
@@ -1082,6 +1105,7 @@ export default function Ranks() {
                   </div>
                   <p className="text-[10px] leading-relaxed text-muted-foreground">
                     {CHALLENGE_TYPE_OPTIONS.find((option) => option.value === challengeForm.type)?.hint}.
+                    Each member who reaches the target earns +{XP_BONUS_XP.groupChallenge} XP once per challenge.
                     Manual entries never count.
                   </p>
                   <Button className="h-11 w-full rounded-xl text-xs font-semibold" onClick={createChallenge} disabled={challengeBusy === 'create'}>
@@ -1105,13 +1129,13 @@ export default function Ranks() {
                           <p className="text-[10px] text-muted-foreground">
                             {challengeLabel(challenge.type)} · {Number(challenge.target).toLocaleString()} {unit} ·{' '}
                             {challenge.startsOn} → {challenge.endsOn}
-                            {challenge.status === 'ended' ? ' · ended' : ' · active'}
+                            {challenge.status === 'ended' ? ' · ended' : ' · active'} · +{XP_BONUS_XP.groupChallenge} XP
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => syncChallenge(challenge.id)}
-                          disabled={!!challengeBusy || challenge.status !== 'active'}
+                          disabled={!!challengeBusy}
                           aria-label="Refresh challenge scores"
                           className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
                         >
@@ -1155,8 +1179,9 @@ export default function Ranks() {
                       })}
                       {challenge.status === 'active' && (
                         <p className="text-[9px] leading-relaxed text-muted-foreground">
-                          Tap refresh to update scores. Counted from saved workouts and health-synced
-                          steps only — manual entries never count.
+                          Tap refresh to update scores and claim +{XP_BONUS_XP.groupChallenge} XP when you reach
+                          the target. Counted from saved workouts and health-synced steps only — manual entries
+                          never count.
                         </p>
                       )}
                     </div>

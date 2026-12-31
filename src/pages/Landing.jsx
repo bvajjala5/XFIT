@@ -167,7 +167,7 @@ const FEATURES = [
   {
     icon: Flame,
     title: 'Consistency challenges',
-    copy: 'Run a 7, 14, or 30-day target inside your group — workouts, active days, or health-synced steps. Scores are counted on our servers from saved workouts and synced health data; manual entries never count.',
+    copy: 'Run a 7, 14, or 30-day target inside your group — workouts, active days, or health-synced steps. Reach the target to earn +50 XP once per challenge. Scores are counted on our servers from saved workouts and synced health data; manual entries never count.',
     detail: 'Tap refresh to update the board',
   },
   {
@@ -254,6 +254,10 @@ const FAQS = [
   {
     q: 'Why did a short walk earn 0 XP?',
     a: 'Steps earn 1 XP per 1,000 steps (max 20), so a walk under 1,000 steps is 0 XP. That is by design, not a bug — and manually entered values never earn XP.',
+  },
+  {
+    q: 'How else can I earn XP?',
+    a: 'Complete all daily habits for +15 XP once a day, finish a selected weekly challenge for +25 XP per challenge, and reach the target in a group consistency challenge for +50 XP once per challenge. All XP is verified on our servers and shares a 100 XP daily cap.',
   },
   {
     q: 'Can I use it on my phone?',

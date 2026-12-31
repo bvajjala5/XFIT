@@ -239,9 +239,19 @@ function XpPreviewCard({ preview }) {
         <span className="text-muted-foreground">Today</span>
         <span className="font-bold">{preview.total} / {preview.cap} XP</span>
       </div>
+      <ul className="space-y-1 rounded-xl border border-border/40 bg-secondary/20 px-3 py-2 text-[10px] text-muted-foreground">
+        <li className="font-semibold text-foreground">More ways to earn XP</li>
+        {preview.bonuses.map((bonus) => (
+          <li key={bonus.key} className="flex items-center justify-between gap-2">
+            <span>{bonus.label} <span className="text-muted-foreground/80">({bonus.detail})</span></span>
+            <span className="shrink-0 font-bold text-foreground">+{bonus.xp} XP</span>
+          </li>
+        ))}
+      </ul>
       <p className="text-[10px] leading-relaxed text-muted-foreground">
         Only synced health values earn health XP — manual entries never do. Steps earn 1 XP per
-        1,000 steps (max 20), so a short walk under 1,000 steps is still 0 XP. {preview.note}
+        1,000 steps (max 20), so a short walk under 1,000 steps is still 0 XP. Health XP is capped
+        at {preview.cap} XP/day; all XP shares a 100 XP daily cap. {preview.note}
       </p>
     </GlassCard>
   );

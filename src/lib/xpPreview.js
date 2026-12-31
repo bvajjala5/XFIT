@@ -23,6 +23,20 @@ export const XP_SECTION_CAPS = Object.freeze({
 export const XP_PREVIEW_NOTE =
   'Synced health values earn XP automatically once you join the leaderboard. Manual entries never do.';
 
+// Non-health XP bonuses awarded by the Worker. Keep these in sync with
+// HABITS_XP / WEEKLY_CHALLENGE_XP / GROUP_CHALLENGE_XP in the worker.
+export const XP_BONUS_XP = Object.freeze({
+  habits: 15,
+  weeklyChallenge: 25,
+  groupChallenge: 50,
+});
+
+export const XP_BONUS_RULES = Object.freeze([
+  { key: 'habits', label: 'Daily habits', detail: 'once a day', xp: XP_BONUS_XP.habits },
+  { key: 'weeklyChallenge', label: 'Weekly challenge', detail: 'each, once a week', xp: XP_BONUS_XP.weeklyChallenge },
+  { key: 'groupChallenge', label: 'Group consistency challenge', detail: 'once per challenge', xp: XP_BONUS_XP.groupChallenge },
+]);
+
 function isHealthSourced(source) {
   return source === HEALTH_CONNECT_SOURCE;
 }
@@ -121,6 +135,7 @@ export function computeXpPreview({ log = {}, sleepGoalHours = 8 } = {}) {
     total,
     cap: XP_PREVIEW_DAILY_CAP,
     capped: rawTotal > XP_PREVIEW_DAILY_CAP,
+    bonuses: XP_BONUS_RULES,
     note: XP_PREVIEW_NOTE,
   };
 }

@@ -5,6 +5,16 @@ import usePageMeta from '@/hooks/usePageMeta';
 
 const RELEASES = [
   {
+    date: '2026-12-31',
+    title: 'XP bonuses now shown clearly for habits and challenges',
+    items: [
+      'Daily habits now pay +15 XP once a day when your workout (or rest day), check-in and meal are complete.',
+      'Weekly challenges in Achievements pay +25 XP for each selected challenge you complete that week.',
+      'Group consistency challenges now pay +50 XP when you reach the target — once per challenge.',
+      'The How XP works guide, Health XP preview and group challenge screens now list these bonuses and the 100 XP daily cap. Everything stays server-verified, and manual health entries never earn XP.',
+    ],
+  },
+  {
     date: '2026-12-14',
     title: 'Cleaner setup, steadier tour, more native Android feel',
     items: [

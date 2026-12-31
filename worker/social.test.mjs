@@ -15,6 +15,7 @@ import {
   _resetTokenCache,
 } from './social/firestoreRest.js';
 import { createSocialHandlers } from './social/handlers.js';
+import { GROUP_CHALLENGE_XP } from './social/weeklyChallenges.js';
 
 function preconditionError() {
   return new FirestoreRestError('precondition failed', { rpcStatus: 'FAILED_PRECONDITION', httpStatus: 400 });
@@ -579,6 +580,49 @@ test('consistency challenges count workouts and health-synced steps only', async
     groupId, type: 'workouts', target: 1, durationDays: 7,
   }, 'carol');
   assert.equal(outsider.status, 403);
+});
+
+test('consistency challenge completion pays XP once per member and respects the daily cap', async () => {
+  const fake = new FakeFirestore();
+  seedGroupFixture(fake);
+  const handlers = createSocialHandlers(fake);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const created = await handlers.handleSocial('/social/group-create', { name: 'Finish Line' }, 'alice');
+  const groupId = created.body.groupId;
+  await handlers.handleSocial('/social/group-join', { code: created.body.code }, 'bob');
+  const challenge = await handlers.handleSocial('/social/challenge-create', {
+    groupId, type: 'workouts', target: 1, durationDays: 7,
+  }, 'alice');
+  const challengeId = challenge.body.challengeId;
+  fake.seed('users/alice/workouts/w1', {
+    duration_seconds: 600, type: 'strength', completedAt: new Date().toISOString(),
+  });
+
+  const bobSync = await handlers.handleSocial('/social/challenge-sync', { challengeId }, 'bob');
+  assert.equal(bobSync.body.awarded, 0);
+  assert.equal(fake.docs.get('profiles/bob').data.xpTotal, 10);
+
+  const aliceSync = await handlers.handleSocial('/social/challenge-sync', { challengeId }, 'alice');
+  assert.equal(aliceSync.body.awarded, GROUP_CHALLENGE_XP, JSON.stringify(aliceSync.body));
+  assert.equal(fake.docs.get('users/alice').data.xpTotal, GROUP_CHALLENGE_XP);
+  assert.equal(fake.docs.get('profiles/alice').data.xpTotal, GROUP_CHALLENGE_XP);
+  assert.ok(fake.docs.has(`users/alice/xpEvents/group-challenge:${challengeId}`));
+
+  const replay = await handlers.handleSocial('/social/challenge-sync', { challengeId }, 'alice');
+  assert.equal(replay.body.awarded, 0);
+  assert.equal(fake.docs.get('users/alice').data.xpTotal, GROUP_CHALLENGE_XP);
+
+  // A second challenge still respects the shared 100 XP daily cap.
+  const second = await handlers.handleSocial('/social/challenge-create', {
+    groupId, type: 'workouts', target: 1, durationDays: 7,
+  }, 'alice');
+  fake.seed(`users/alice/xpDaily/${today}`, { xp: 90 });
+  const capped = await handlers.handleSocial('/social/challenge-sync', {
+    challengeId: second.body.challengeId,
+  }, 'alice');
+  assert.equal(capped.body.awarded, 10, JSON.stringify(capped.body));
+  assert.equal(fake.docs.get(`users/alice/xpDaily/${today}`).data.xp, 100);
 });
 
 test('late joiner enters active challenges; removed creator cannot delete', async () => {

@@ -6,12 +6,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  XP_BONUS_XP,
   stepsXp,
   distanceXp,
   caloriesXp,
   sleepXp,
 } from './xpPreview.js';
 import * as engine from '../../worker/social/xpEngine.js';
+import * as bonusRules from '../../worker/social/weeklyChallenges.js';
 
 const HEALTH = 'health_connect';
 
@@ -45,4 +47,10 @@ test('sleep parity including goal tolerance', () => {
       sleepXp({ hours: 8, source: HEALTH, goalHours: goal }),
     );
   }
+});
+
+test('bonus XP amounts match between the UI and Worker', () => {
+  assert.equal(XP_BONUS_XP.habits, bonusRules.HABITS_XP);
+  assert.equal(XP_BONUS_XP.weeklyChallenge, bonusRules.WEEKLY_CHALLENGE_XP);
+  assert.equal(XP_BONUS_XP.groupChallenge, bonusRules.GROUP_CHALLENGE_XP);
 });

@@ -16,7 +16,9 @@ import {
 import {
   HABITS_XP,
   WEEKLY_CHALLENGE_XP,
+  GROUP_CHALLENGE_XP,
   habitsEventId,
+  groupChallengeEventId,
   habitsEligibility,
   weekStartForDateKey,
   weekDates,
@@ -1269,11 +1271,47 @@ export function createSocialHandlers(client, { now = Date.now } = {}) {
     return rows;
   }
 
+  // A consistency challenge pays each member once when their own verified
+  // row reaches the target. The Worker computes the row itself and writes the
+  // ledger entry in the same commit as the challenge refresh.
+  async function consistencyChallengeAwardWrites(uid, challengeId, value, target, tzOffsetMinutes) {
+    const numericTarget = Number(target);
+    const numericValue = Number(value) || 0;
+    if (!Number.isFinite(numericTarget) || numericTarget <= 0 || numericValue < numericTarget) {
+      return { writes: [], awarded: 0 };
+    }
+    const eventId = groupChallengeEventId(challengeId);
+    const offset = normalizeTzOffsetMinutes(tzOffsetMinutes);
+    const dateKey = dateKeyFromMs(now() + offset * 60000);
+    const [userSnap, dailySnap, ledgerSnap, profileSnap] = await Promise.all([
+      client.getDoc(`users/${uid}`),
+      client.getDoc(`users/${uid}/xpDaily/${dateKey}`),
+      client.getDoc(`users/${uid}/xpEvents/${eventId}`),
+      client.getDoc(`profiles/${uid}`),
+    ]);
+    if (ledgerSnap.exists) return { writes: [], awarded: 0 };
+    if (!(await socialEnabledFor(uid))) return { writes: [], awarded: 0 };
+    if (!activeAccount(profileSnap, userSnap) || userSnap.data?.leaderboard_opt_in === false) {
+      return { writes: [], awarded: 0 };
+    }
+    const { writes, deltaTotal } = awardWrites({
+      uid,
+      dateKey,
+      events: [{ eventId, type: 'consistency_challenge', section: null, xp: GROUP_CHALLENGE_XP }],
+      userSnap,
+      dailySnap,
+      ledgerSnaps: [ledgerSnap],
+      profileSnap,
+    });
+    return { writes, awarded: deltaTotal };
+  }
+
   async function syncChallenge(uid, body) {
     const challengeId = String(body?.challengeId || '');
     if (!GROUP_ID_RE.test(challengeId)) {
       return { status: 400, body: { error: 'challengeId is required', code: 'invalid-argument' } };
     }
+    const tzOffsetMinutes = normalizeTzOffsetMinutes(body?.tzOffsetMinutes);
     return commitWithRetry(async () => {
       const snap = await client.getDoc(`challenges/${challengeId}`);
       if (!snap.exists) {
@@ -1284,11 +1322,11 @@ export function createSocialHandlers(client, { now = Date.now } = {}) {
       if (!members.includes(uid)) {
         return { result: { status: 403, body: { error: 'You are not in this group.', code: 'permission-denied' } } };
       }
-      if (challenge.status !== 'active') {
-        return { result: { status: 200, body: { ok: true, status: challenge.status, rows: challenge.rows || [] } } };
-      }
-      const today = dateKeyFromMs(Date.now());
-      const status = today > challenge.endsOn ? 'ended' : 'active';
+      const today = dateKeyFromMs(now());
+      const status = challenge.status === 'ended' || today > challenge.endsOn ? 'ended' : 'active';
+      // Recompute even for an already-ended challenge so a member can still
+      // claim XP for a log that landed before the end date after another
+      // member's refresh marked the challenge ended.
       const computed = await challengeRows(challenge);
       const previous = new Map(
         (Array.isArray(challenge.rows) ? challenge.rows : []).map((row) => [row.uid, row]),
@@ -1307,14 +1345,21 @@ export function createSocialHandlers(client, { now = Date.now } = {}) {
         };
       }));
       profiles.sort((a, b) => (b.value - a.value) || String(a.handle).localeCompare(String(b.handle)));
+      const mine = profiles.find((row) => row.uid === uid);
+      const award = await consistencyChallengeAwardWrites(
+        uid, challengeId, mine?.value, challenge.target, tzOffsetMinutes,
+      );
       return {
-        writes: [{
-          op: 'update', path: `challenges/${challengeId}`,
-          precondition: { updateTime: snap.updateTime },
-          mask: ['rows', 'status', 'updatedAt'],
-          fields: { rows: profiles, status, updatedAt: SERVER_TIMESTAMP },
-        }],
-        result: { status: 200, body: { ok: true, status, rows: profiles } },
+        writes: [
+          {
+            op: 'update', path: `challenges/${challengeId}`,
+            precondition: { updateTime: snap.updateTime },
+            mask: ['rows', 'status', 'updatedAt'],
+            fields: { rows: profiles, status, updatedAt: SERVER_TIMESTAMP },
+          },
+          ...award.writes,
+        ],
+        result: { status: 200, body: { ok: true, status, rows: profiles, awarded: award.awarded } },
       };
     });
   }

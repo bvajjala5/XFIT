@@ -12,6 +12,7 @@ import useWorkoutLogs from '@/hooks/useWorkoutLogs'
 import { streakStats, localDateStr } from '@/lib/utils'
 import { weekProgress } from '@/lib/progress'
 import { awardWeeklyChallenge } from '@/lib/socialAward'
+import { XP_BONUS_XP } from '@/lib/xpPreview'
 import { bestRecord, formatRecord } from '@/lib/recordComparison'
 import { shareContent } from '@/lib/shareContent'
 import { formatDistance, unitConfig } from '@/lib/distanceUnits'
@@ -88,8 +89,11 @@ function WeeklyChallenges({ logs, now }) {
   }, [uid, socialOptIn, week, selected, quests, meals.data, checkins.data, dateKey])
 
   return <section className={card}>
-    <h2 className="font-bold">Weekly challenges</h2>
-    <p className="text-xs text-muted-foreground">Pick any or skip them all. Activity since Sunday counts. A new set starts next Sunday.</p>
+    <div className="flex items-baseline justify-between gap-2">
+      <h2 className="font-bold">Weekly challenges</h2>
+      <span className="text-xs font-semibold text-accent-ink">+{XP_BONUS_XP.weeklyChallenge} XP each</span>
+    </div>
+    <p className="text-xs text-muted-foreground">Pick any or skip them all. Activity since Sunday counts. Each selected challenge you complete earns +{XP_BONUS_XP.weeklyChallenge} XP once that week. A new set starts next Sunday.</p>
     {quests.map(q => {
       const joined = selected.includes(q.id)
       const query = q.id === 'meals' ? meals : q.id === 'checkins' ? checkins : null

@@ -131,7 +131,7 @@ export const PAGE_TOUR_STEPS = {
     {
       selector: '[data-tour="how-xp"]',
       title: 'How XP works',
-      text: 'Full workouts earn the most XP, manual entries never earn any, and steps earn 1 XP per 1,000 synced steps.',
+      text: 'Workouts, synced steps, daily habits (+15 XP), weekly challenges (+25 XP) and group consistency challenges (+50 XP) earn XP. Manual entries never earn any.',
     },
   ],
   profile: [

@@ -1,6 +1,7 @@
 import { collection, getDocs, limit, query, where } from 'firebase/firestore/lite';
 import { db } from './firestore';
 import { postSocial } from './socialAward';
+import { localTzOffsetMinutes } from './tzOffset';
 
 // Friend groups and consistency challenges (1.6.0). Group creation, joining,
 // membership changes and challenge progress all run in the Worker so the
@@ -48,7 +49,7 @@ export function createChallengeViaWorker({ groupId, type, target, durationDays, 
 }
 
 export function syncChallengeViaWorker(challengeId) {
-  return postSocial('challenge-sync', { challengeId });
+  return postSocial('challenge-sync', { challengeId, tzOffsetMinutes: localTzOffsetMinutes() });
 }
 
 export function deleteChallengeViaWorker(challengeId) {
