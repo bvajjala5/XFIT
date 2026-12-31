@@ -12,7 +12,7 @@ import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
 import { SlidersHorizontal, Sparkles, ChevronRight, Play, Trophy, Check, Zap, CalendarDays, AlertTriangle } from 'lucide-react'
 import TermsModal from '@/components/shared/TermsModal'
-import { resumeCard } from '@/lib/workoutTracking'
+import { resumeCard, resumeForWorkout } from '@/lib/workoutTracking'
 import { nextBadge } from '@/lib/progress'
 import NotificationSetup from '@/components/shared/NotificationSetup'
 import ProfileAvatarLink from '@/components/layout/ProfileAvatarLink'
@@ -371,6 +371,7 @@ export default function Home() {
   const todayPrimary = scheduled
     ? {
         id: scheduled.workout_id || scheduledWorkout?.id,
+        isCustom: scheduledWorkout?.isCustom,
         title: scheduled.workout_title || scheduledWorkout?.title || scheduledWorkout?.name || 'Planned workout',
         minutes: scheduledMinutes,
         type: scheduled.workout_type || scheduledWorkout?.type,
@@ -389,6 +390,7 @@ export default function Home() {
       : !plannedToday && primaryCustom
         ? {
             id: primaryCustom.workout.id,
+            isCustom: true,
             title: primaryCustom.workout.title || primaryCustom.workout.name,
             minutes: durationOf(primaryCustom.workout),
             type: primaryCustom.workout.type,
@@ -396,7 +398,8 @@ export default function Home() {
             kicker: 'Your workout',
           }
         : null
-  const todayHref = todayPrimary?.id ? `/workouts/${todayPrimary.id}` : '/workouts'
+  const todayResume = resumeForWorkout(resume, todayPrimary?.id, todayPrimary?.isCustom)
+  const todayHref = todayResume?.url || (todayPrimary?.id ? `/workouts/${todayPrimary.id}` : '/workouts')
 
   const sections = {
     resume: (
@@ -562,7 +565,7 @@ export default function Home() {
                 </p>
               )}
               <span className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
-                <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Start workout
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" /> {todayResume ? 'Resume workout' : 'Start workout'}
               </span>
             </Link>
             <Link to="/workouts" onClick={() => hapticImpactLight()} className="mt-2 flex min-h-10 w-full items-center justify-center gap-1 rounded-xl text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground">

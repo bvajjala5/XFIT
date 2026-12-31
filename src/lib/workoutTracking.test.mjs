@@ -4,7 +4,7 @@ import {
   MODE_REPS, MODE_TIME, DEFAULT_REST_SECONDS, DEFAULT_TRANSITION_SECONDS, transitionSeconds,
   detectMode, targetFor, createSession, setExerciseMode, adjust,
   parseQuantity, recordSet, nextPosition, sessionProgress, flattenSets,
-  resumeCard, previousSet, workoutSessionKey, persistSession, restoreSession,
+  resumeCard, resumeForWorkout, previousSet, workoutSessionKey, persistSession, restoreSession,
   signatureFor, firstIncomplete, setRestSeconds, completedExerciseCount,
 } from './workoutTracking.js'
 import { normalizeExercise } from './exerciseTiming.js'
@@ -254,6 +254,24 @@ test('resume is account-specific and only shown for partial, recent sessions', (
   saved.savedAt = Date.now()
   saved.exercises[0].sets[1] = {actual:6}
   assert.equal(resumeCard('alice', storage),null)
+})
+
+test('only the matching workout resumes with its saved player settings', () => {
+  for (const custom of [false, true]) {
+    const key = workoutSessionKey('alice', 'lift', custom)
+    const session = recordSet(createSession([{ name: 'Squat', sets: 2 }]), 0, 0, { actual: 8 })
+    session.savedAt = Date.now()
+    const search = '?mode=reps&reps=%5B8%5D'
+    const pointer = { key, title: 'Strength', search }
+    const storage = { getItem: k => JSON.stringify(k === key ? session : pointer) }
+    const resume = resumeCard('alice', storage)
+    assert.equal(resumeForWorkout(resume, 'lift', custom).url, `/player/${custom ? 'custom/' : ''}lift${search}`)
+    assert.equal(resumeForWorkout(resume, 'lift', !custom), null)
+    assert.equal(resumeForWorkout(resume, 'different', custom), null)
+    assert.equal(resumeForWorkout(resumeCard('bob', storage), 'lift', custom), null)
+    session.exercises[0].sets[0] = null
+    assert.equal(resumeForWorkout(resumeCard('alice', storage), 'lift', custom), null)
+  }
 })
 
 test('last set compares the same exercise, set and tracking mode', () => {

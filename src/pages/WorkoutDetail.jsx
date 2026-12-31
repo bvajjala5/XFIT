@@ -21,7 +21,7 @@ import { vitalDemoForExercise } from '@/lib/vitalDemos';
 import { workoutEquipmentLabel, workoutEquipmentStatus } from '@/lib/workoutPersonalization';
 import WorkoutModeToggle from '@/components/workout/WorkoutModeToggle';
 import { movementFromExercise } from '@/lib/poseCounter';
-import { MODE_REPS, MODE_TIME } from '@/lib/workoutTracking';
+import { MODE_REPS, MODE_TIME, resumeCard, resumeForWorkout } from '@/lib/workoutTracking';
 import FormCheck from '@/components/workout/FormCheck';
 import WhyThisWorkout from '@/components/workout/WhyThisWorkout';
 import BrandLoader from '@/components/brand/BrandLoader';
@@ -125,6 +125,7 @@ export default function WorkoutDetail() {
     enabled: !!id,
   });
   const isCustom = !!workout?.isCustom;
+  const resume = resumeForWorkout(resumeCard(user?.uid), workout?.id, isCustom);
   const isRepsMode = prepMode === MODE_REPS;
 
   // Load the saved slider values once the workout resolves (and when navigating
@@ -484,9 +485,9 @@ export default function WorkoutDetail() {
         )}
 
         <Button className="w-full h-14 rounded-2xl text-lg font-bold gap-2"
-          onClick={() => navigate(buildPlayerUrl())}>
+          onClick={() => navigate(resume?.url || buildPlayerUrl())}>
           <Play className="w-5 h-5" fill="currentColor" />
-          Start Workout · {totalCustomMins} min
+          {resume ? 'Resume workout' : `Start Workout · ${totalCustomMins} min`}
         </Button>
       </div>
 

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { previewMinutes } from '@/lib/workoutPrep'
+import { resumeCard, resumeForWorkout } from '@/lib/workoutTracking'
 import { accountStorage } from '@/lib/accountStorage'
 import { useAuth } from '@/lib/AuthContext'
 import { equipmentLabel } from '@/lib/equipment';
@@ -302,7 +303,7 @@ function AdjustmentNotice({ notice }) {
   )
 }
 
-function WorkoutCard({ message, prefs, saving, onSave, onStart }) {
+function WorkoutCard({ message, prefs, saving, onSave, onStart, resume }) {
   const workout = message.payload
   return (
     <GlassCard className="overflow-hidden border-primary/25 p-0">
@@ -338,11 +339,11 @@ function WorkoutCard({ message, prefs, saving, onSave, onStart }) {
 
       <div className="space-y-1.5 border-t border-border/40 p-3">
         <p className="text-center text-[10px] leading-relaxed text-muted-foreground">
-          {message.savedId ? 'Ready to start whenever you are.' : 'Saving adds this workout to My workouts.'}
+          {resume ? `${resume.done} of ${resume.total} sets saved on this device` : message.savedId ? 'Ready to start whenever you are.' : 'Saving adds this workout to My workouts.'}
         </p>
         {message.savedId ? (
-          <Button className="w-full gap-2 rounded-xl" onClick={() => onStart(message.savedId)}>
-            <Play className="h-4 w-4 fill-current" /> Start workout
+          <Button className="w-full gap-2 rounded-xl" onClick={() => onStart(resume?.url || `/workouts/${message.savedId}`)}>
+            <Play className="h-4 w-4 fill-current" /> {resume ? 'Resume workout' : 'Start workout'}
           </Button>
         ) : (
           <Button className="w-full gap-2 rounded-xl" onClick={() => onSave(message)} disabled={saving}>
@@ -422,6 +423,7 @@ export default function UttarAI({ onClose, prefill = null }) {
   const isSheet = typeof onClose === 'function'
 
   const prefs = accountStorage(user?.uid)
+  const resume = useMemo(() => resumeCard(user?.uid), [user?.uid])
   const storageKey = user ? `xfit_uttar_ai_v1_${user.uid}` : null
   const [messages, setMessages] = useState(() => loadStoredMessages(storageKey))
   const [input, setInput] = useState(() => (typeof prefill?.prompt === 'string' ? prefill.prompt : ''))
@@ -849,7 +851,8 @@ export default function UttarAI({ onClose, prefill = null }) {
                       prefs={prefs}
                       saving={savingId === message.id}
                       onSave={handleSaveWorkout}
-                      onStart={(id) => goTo(`/workouts/${id}`)}
+                      resume={resumeForWorkout(resume, message.savedId, true)}
+                      onStart={goTo}
                     />
                   ) : message.kind === 'plan' ? (
                     <PlanCard

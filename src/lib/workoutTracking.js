@@ -262,8 +262,13 @@ export function resumeCard(uid, storage) {
     if (!saved?.savedAt || Date.now() - saved.savedAt > 86400000) return null
     const { done, total } = sessionProgress(saved)
     if (!done || done >= total) return null
-    return { title, done, total, url: '/player/' + (custom ? 'custom/' : '') + encodeURIComponent(id) + search }
+    return { id, custom, title, done, total, url: '/player/' + (custom ? 'custom/' : '') + encodeURIComponent(id) + (search || '') }
   } catch { return null }
+}
+
+// Use the same saved URL as Home so unsaved prep settings survive a resume.
+export function resumeForWorkout(resume, id, custom = false) {
+  return resume && resume.id === id && resume.custom === custom ? resume : null
 }
 
 export function persistSession(session, key = SESSION_KEY) {
