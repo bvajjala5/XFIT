@@ -16,10 +16,10 @@
     </style>
 
 
+    <!-- statusBarColor/navigationBarColor are deprecated on Android 15+;
+         bars are transparent edge-to-edge and colored by the app background. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
-        <item name="android:statusBarColor">#141414</item>
-        <item name="android:navigationBarColor">#141414</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
@@ -27,8 +27,6 @@
     <!-- Focus Mode lock gate (native activity, platform theme on purpose). -->
     <style name="AppTheme.FocusLock" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#141414</item>
-        <item name="android:statusBarColor">#141414</item>
-        <item name="android:navigationBarColor">#141414</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

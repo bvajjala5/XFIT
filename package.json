@@ -1,7 +1,7 @@
 {
   "name": "xfit",
   "private": true,
-  "version": "1.6.16",
+  "version": "1.6.17",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -27,7 +27,6 @@
     "@capacitor/health-fitness": "^1.0.4",
     "@capacitor/ios": "^8.7.1",
     "@capacitor/local-notifications": "^8.3.1",
-    "@capacitor/status-bar": "^8.0.4",
     "@capgo/capacitor-health": "^9.0.1",
     "@mediapipe/tasks-vision": "^1.2.3",
     "@radix-ui/react-alert-dialog": "^1.1.6",

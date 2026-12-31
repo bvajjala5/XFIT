@@ -17,7 +17,6 @@ def capacitor_pods
   pod 'CapacitorHaptics', :path => '../../node_modules/@capacitor/haptics'
   pod 'CapacitorHealthFitness', :path => '../../node_modules/@capacitor/health-fitness'
   pod 'CapacitorLocalNotifications', :path => '../../node_modules/@capacitor/local-notifications'
-  pod 'CapacitorStatusBar', :path => '../../node_modules/@capacitor/status-bar'
   pod 'CapgoCapacitorHealth', :path => '../../node_modules/@capgo/capacitor-health'
 end
 

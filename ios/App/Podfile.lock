@@ -36,8 +36,6 @@ PODS:
     - IONHealthFitnessLib (~> 2.0.0)
   - CapacitorLocalNotifications (8.3.1):
     - Capacitor
-  - CapacitorStatusBar (8.0.4):
-    - Capacitor
   - CapgoCapacitorHealth (9.0.1):
     - Capacitor
   - FirebaseAppCheckInterop (12.19.0)
@@ -108,7 +106,6 @@ DEPENDENCIES:
   - "CapacitorHaptics (from `../../node_modules/@capacitor/haptics`)"
   - "CapacitorHealthFitness (from `../../node_modules/@capacitor/health-fitness`)"
   - "CapacitorLocalNotifications (from `../../node_modules/@capacitor/local-notifications`)"
-  - "CapacitorStatusBar (from `../../node_modules/@capacitor/status-bar`)"
   - "CapgoCapacitorHealth (from `../../node_modules/@capgo/capacitor-health`)"
 
 SPEC REPOS:
@@ -147,8 +144,6 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/health-fitness"
   CapacitorLocalNotifications:
     :path: "../../node_modules/@capacitor/local-notifications"
-  CapacitorStatusBar:
-    :path: "../../node_modules/@capacitor/status-bar"
   CapgoCapacitorHealth:
     :path: "../../node_modules/@capgo/capacitor-health"
 
@@ -163,7 +158,6 @@ SPEC CHECKSUMS:
   CapacitorHaptics: 296f771ecd89c7a1bd92a7b6826a7d268e2e70f5
   CapacitorHealthFitness: f129e8eae7c8ecc4d663078f86f5806e5e300cdf
   CapacitorLocalNotifications: e0747a329ddde3074d52dc74a003688af90e42be
-  CapacitorStatusBar: ff844df1f126da6c4fbc4028272425fa3a91e7e3
   CapgoCapacitorHealth: e817fd89af8fa3a3d16ae42664b2cf39fb0b6dd0
   FirebaseAppCheckInterop: bd4b791ffaed7ae719304af6369d243ddee5e4a0
   FirebaseAuth: 8c38236f67e5e3dd6aacf3e0c46b3eed31e9c820
@@ -180,6 +174,6 @@ SPEC CHECKSUMS:
   PromisesSwift: 217dea0fd5d2ad65222a109c48698add13cc1c5b
   RecaptchaInterop: 11e0b637842dfb48308d242afc3f448062325aba
 
-PODFILE CHECKSUM: 90aa1227d0d863ab55666e00fea9846e2bca1105
+PODFILE CHECKSUM: 524386423eac19f3f66836db0f2467adbf9f0d16
 
 COCOAPODS: 1.17.0

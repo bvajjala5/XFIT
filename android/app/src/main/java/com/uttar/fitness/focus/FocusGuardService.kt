@@ -441,13 +441,19 @@ class FocusGuardService : Service() {
             } else {
                 WindowManager.LayoutParams.TYPE_PHONE
             }
+            @Suppress("DEPRECATION")
+            val legacyFullscreenFlags =
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                } else {
+                    0
+                }
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
                 type,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                legacyFullscreenFlags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.TOP or Gravity.START

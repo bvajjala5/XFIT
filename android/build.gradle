@@ -7,8 +7,11 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        // Kotlin 2.2 metadata requires R8 8.10.21 or newer.
-        classpath 'com.android.tools:r8:8.10.21'
+        // Kotlin 2.2 metadata requires R8 8.10.21 or newer. Use a patched
+        // R8 release (>= 8.13.4) so Play Console reads the bundle's r8.json
+        // optimization stats instead of ignoring them and falling back to
+        // DEX heuristics (which report ~1% obfuscation).
+        classpath 'com.android.tools:r8:8.13.25'
         // AGP 8.9.1+ is required to compile against Android 16 (API 36).
         classpath 'com.android.tools.build:gradle:8.9.1'
         classpath 'com.google.gms:google-services:4.4.2'

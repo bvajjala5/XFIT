@@ -1,51 +1,10 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { haptic } from './haptics.js';
-import { StatusBar, Style } from '@capacitor/status-bar';
-
-const isNative = () => {
-  try { return Capacitor.isNativePlatform(); } catch { return false; }
-};
 
 const isAndroid = () => {
   try { return Capacitor.getPlatform() === 'android'; } catch { return false; }
 };
-
-function resolvedThemeIsDark() {
-  if (typeof document === 'undefined') return true;
-  const root = document.documentElement;
-  if (root.classList.contains('dark')) return true;
-  if (root.classList.contains('theme-alabaster') || root.dataset.theme === 'alabaster') return false;
-  return root.dataset.theme !== 'alabaster';
-}
-
-async function syncStatusBar() {
-  if (!isNative()) return;
-  try {
-    const dark = resolvedThemeIsDark();
-    // Match the app's real background so the top bar doesn't look mismatched.
-    // Keep overlay on: the web layout already handles safe-area insets.
-    await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light });
-    if (isAndroid()) {
-      await StatusBar.setBackgroundColor({ color: dark ? '#141414' : '#FFFFFF' });
-      await StatusBar.setOverlaysWebView({ overlay: true });
-    }
-  } catch {
-    // Web/unsupported plugin context.
-  }
-}
-
-export async function initNativeApp() {
-  if (!isNative()) return;
-  await syncStatusBar();
-
-  // Keep the status bar aligned when the user switches theme.
-  if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
-    const root = document.documentElement;
-    const obs = new MutationObserver(() => { void syncStatusBar(); });
-    obs.observe(root, { attributes: true, attributeFilter: ['class', 'data-theme'] });
-  }
-}
 
 export function initNativeBackButton(navigate, getLocation) {
   if (!isAndroid()) return () => {};
