@@ -1,16 +1,20 @@
 // Vital Animations exercise demos (480p package).
 //
 // Full exercise catalog from the purchased Vital Animations 480p pack.
-// Videos are served locally from /vital-demos/480 and posters from
-// /vital-demos/posters. Metadata comes from src/data/vitalExercises.js
-// (merged from VA.json package metadata) so names/targets/equipment stay accurate.
+// Videos/posters are served locally on web and from the hosted site on native
+// apps (to keep the mobile bundle small). Metadata comes from
+// src/data/vitalExercises.js (merged from VA.json package metadata).
 
+import { Capacitor } from '@capacitor/core';
 import VITAL_EXERCISES from '../data/vitalExercises.js';
 import { equipmentLabel } from './equipment.js';
 
 export const VITAL_DEMO_QUALITY = '480';
-const VIDEO_BASE = `/vital-demos/${VITAL_DEMO_QUALITY}`;
-const POSTER_BASE = '/vital-demos/posters';
+const REMOTE_DEMO_ORIGIN = 'https://uttarfitness.pages.dev';
+const isNative = (() => { try { return Capacitor.isNativePlatform(); } catch { return false; } })();
+const DEMO_ORIGIN = isNative ? REMOTE_DEMO_ORIGIN : '';
+const VIDEO_BASE = `${DEMO_ORIGIN}/vital-demos/${VITAL_DEMO_QUALITY}`;
+const POSTER_BASE = `${DEMO_ORIGIN}/vital-demos/posters`;
 
 const EQUIPMENT_MAP = {
   'dumbbell': { ids: ['dumbbells'], label: 'Dumbbells' },
