@@ -424,10 +424,31 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* ── Store screenshots ─────────────────────────────────── */}
-        <section aria-label="App screenshots" className="mx-auto max-w-6xl px-4 pb-6 sm:px-6">
+        {/* ── App preview ──────────────────────────────────────── */}
+        <section aria-label="App preview" className="mx-auto max-w-6xl px-4 pb-6 sm:px-6">
           <Reveal>
-            <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="mx-auto max-w-3xl text-center">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent-ink">See it in action</p>
+              <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">A quick look at Uttar Fitness</h2>
+              <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">From planning workouts to tracking progress, everything is built to feel simple and clear.</p>
+            </div>
+            <div className="mx-auto mt-6 max-w-4xl overflow-hidden rounded-2xl border border-border/50 bg-black shadow-xl shadow-black/10">
+              <div className="aspect-video">
+                <iframe
+                  className="h-full w-full"
+                  src="https://www.youtube-nocookie.com/embed/O6sR44NceGc?rel=0&modestbranding=1"
+                  title="Uttar Fitness app preview"
+                  loading="lazy"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+              </div>
+            </div>
+          </Reveal>
+
+          <Reveal delay={0.05}>
+            <div className="mt-6 -mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <div className="flex w-max gap-3 sm:gap-4">
                 {STORE_SHOTS.map(({ src, alt }) => (
                   <img
