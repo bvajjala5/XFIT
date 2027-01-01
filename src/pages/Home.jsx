@@ -69,6 +69,7 @@ function computeNextPopup(after, uid) {
     // not bring it back until tomorrow.
     if (s === 'checkin'
       && localStorage.getItem('xfit_checkin_date:' + uid) !== localDateStr()
+      && localStorage.getItem('xfit_checkin_done_date:' + uid) !== localDateStr()
       && localStorage.getItem('xfit_checkin_shown_date:' + uid) !== localDateStr()) return 'checkin';
   }
   return null;

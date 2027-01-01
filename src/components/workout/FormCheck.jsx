@@ -21,15 +21,24 @@ export default function FormCheck({ open, onClose, exerciseName }) {
   const busyRef = useRef(false)
   const lastCheckRef = useRef(0)
   const sessionRef = useRef(0)
+  const countdownTimerRef = useRef(null)
 
   const [phase, setPhase] = useState('starting') // starting | ready | error
   useScreenAwake(open && phase === 'ready')
   const [feedback, setFeedback] = useState('')
-  const [checks, setChecks] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [cueError, setCueError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [countdown, setCountdown] = useState(null)
+
+  const clearCountdown = useCallback(() => {
+    if (countdownTimerRef.current) {
+      clearInterval(countdownTimerRef.current)
+      countdownTimerRef.current = null
+    }
+    setCountdown(null)
+  }, [])
 
   const stopCamera = useCallback(() => {
     const stream = streamRef.current
@@ -45,6 +54,10 @@ export default function FormCheck({ open, onClose, exerciseName }) {
     sessionRef.current += 1
     busyRef.current = false
     lastCheckRef.current = 0
+    if (countdownTimerRef.current) {
+      clearInterval(countdownTimerRef.current)
+      countdownTimerRef.current = null
+    }
 
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -52,10 +65,10 @@ export default function FormCheck({ open, onClose, exerciseName }) {
     const start = async () => {
       setPhase('starting')
       setFeedback('')
-      setChecks(0)
       setBusy(false)
       setError('')
       setCueError('')
+      setCountdown(null)
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported')
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -94,10 +107,11 @@ export default function FormCheck({ open, onClose, exerciseName }) {
       cancelled = true
       // Ignore responses from a check that was still in flight when the sheet closed.
       sessionRef.current += 1
+      clearCountdown()
       stopCamera()
       document.body.style.overflow = previousOverflow
     }
-  }, [open, attempt, stopCamera])
+  }, [open, attempt, stopCamera, clearCountdown])
 
   /** Grab a small JPEG frame without interrupting the live preview. */
   const grabFrame = useCallback(() => {
@@ -116,7 +130,7 @@ export default function FormCheck({ open, onClose, exerciseName }) {
   }, [])
 
   const capture = useCallback(async () => {
-    if (busyRef.current || phase !== 'ready' || document.visibilityState !== 'visible') return
+    if (busyRef.current || countdownTimerRef.current || phase !== 'ready' || document.visibilityState !== 'visible') return
 
     const now = Date.now()
     if (now - lastCheckRef.current < MIN_GAP_MS) {
@@ -139,7 +153,6 @@ export default function FormCheck({ open, onClose, exerciseName }) {
       const text = await analyzeForm(exerciseName, dataUrl)
       if (session !== sessionRef.current) return
       setFeedback(text)
-      setChecks((n) => n + 1)
       track('form_check_capture')
     } catch (err) {
       if (session !== sessionRef.current) return
@@ -152,8 +165,36 @@ export default function FormCheck({ open, onClose, exerciseName }) {
     }
   }, [exerciseName, grabFrame, phase])
 
+  const captureRef = useRef(capture)
+  useEffect(() => { captureRef.current = capture }, [capture])
+
+  const startCountdown = useCallback(() => {
+    if (busyRef.current || phase !== 'ready' || countdownTimerRef.current) return
+    const now = Date.now()
+    if (now - lastCheckRef.current < MIN_GAP_MS) {
+      setCueError('Wait a moment before capturing another frame.')
+      return
+    }
+    setCueError('')
+    setCountdown(3)
+    countdownTimerRef.current = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev === null) return null
+        if (prev <= 1) {
+          clearInterval(countdownTimerRef.current)
+          countdownTimerRef.current = null
+          // Capture on next tick so state is clean.
+          setTimeout(() => { void captureRef.current?.() }, 0)
+          return null
+        }
+        return prev - 1
+      })
+    }, 1000)
+  }, [phase])
+
   const retry = () => setAttempt((n) => n + 1)
   const close = () => {
+    clearCountdown()
     stopCamera()
     onClose()
   }
@@ -220,6 +261,14 @@ export default function FormCheck({ open, onClose, exerciseName }) {
             </div>
           )}
 
+          {showFrame && countdown !== null && (
+            <div className="pointer-events-none flex flex-col items-center gap-2">
+              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-black/55 text-5xl font-black tabular-nums text-white ring-4 ring-white/60 backdrop-blur-md">
+                {countdown}
+              </div>
+              <p className="rounded-full bg-black/55 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-md">Get into position…</p>
+            </div>
+          )}
         </div>
 
         {showFrame && (
@@ -236,23 +285,33 @@ export default function FormCheck({ open, onClose, exerciseName }) {
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               Capture sends one image to Gemini for review. Uttar Fitness doesn’t store it.
             </p>
-              <div className="mx-auto flex w-full max-w-sm gap-2">
+              <div className="mx-auto flex w-full max-w-sm flex-col gap-2">
                 <button
                   type="button"
-                  onClick={capture}
+                  onClick={countdown !== null ? clearCountdown : startCountdown}
                   disabled={busy}
-                  className="flex flex-[1.4] items-center justify-center gap-2 rounded-full bg-white px-3 py-3.5 text-sm font-bold text-black transition-transform active:scale-[0.98] disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-3 py-3.5 text-sm font-bold text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-60"
                 >
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-                  {busy ? 'Reviewing…' : checks ? 'Capture again' : 'Capture & review'}
+                  {countdown !== null ? `Cancel timer (${countdown})` : busy ? 'Reviewing…' : '3s timer & review'}
                 </button>
-                <button
-                  type="button"
-                  onClick={close}
-                  className="flex-1 rounded-full bg-white/12 px-3 py-3.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
-                >
-                  Done
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { clearCountdown(); capture(); }}
+                    disabled={busy || countdown !== null}
+                    className="flex flex-[1.2] items-center justify-center gap-2 rounded-full bg-white px-3 py-3 text-sm font-semibold text-black transition-transform active:scale-[0.98] disabled:opacity-60"
+                  >
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                    {busy ? 'Reviewing…' : 'Capture now'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={close}
+                    className="flex-1 rounded-full bg-white/12 px-3 py-3 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
           </div>
         )}
