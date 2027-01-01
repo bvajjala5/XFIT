@@ -4,7 +4,7 @@ import { PRO_PRODUCT_ID } from '@/lib/proPlan';
 
 const Billing = registerPlugin('UttarBilling');
 
-const API_BASE = (import.meta.env.VITE_WORKER_URL || 'https://xfit-ai.bvajjala.workers.dev').replace(/\/$/, '');
+const API_BASE = (import.meta.env.VITE_AI_PROXY_URL || '').replace(/\/$/, '');
 
 async function postVerify(purchase) {
   const user = auth.currentUser;

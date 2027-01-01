@@ -60,15 +60,17 @@ async function getAccessToken(saJson, { fetchImpl = fetch, nowMs = Date.now() } 
 
 export function _resetPlayTokenCache() { cached = null; }
 
-function tokenDocId(purchaseToken) {
-  // Firestore doc IDs can't contain '/'. Base64url is safe.
-  return stringToB64url(purchaseToken).slice(0, 120);
+async function tokenDocId(purchaseToken) {
+  // Hash the token so long tokens never collide when used as a Firestore doc ID.
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(purchaseToken)));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function isEntitledState(state) {
-  // Active, in grace period, or on hold/canceled but still within paid period is decided by expiry.
+  // Active, in grace period, or canceled-but-still-in-paid-period (expiry decides).
   return state === 'SUBSCRIPTION_STATE_ACTIVE'
-    || state === 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD';
+    || state === 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD'
+    || state === 'SUBSCRIPTION_STATE_CANCELED';
 }
 
 function parseExpiryMs(subscription) {
@@ -122,13 +124,8 @@ export async function verifyPlaySubscription({
   const acknowledged = body?.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
 
   // Bind token to a uid to prevent token replay on another account.
-  const tokenId = tokenDocId(purchaseToken);
+  const tokenId = await tokenDocId(purchaseToken);
   const tokenPath = `billingTokens/${tokenId}`;
-  const existing = await firestore.getDoc(tokenPath).catch(() => null);
-  const existingUid = existing?.exists ? existing.data?.uid : null;
-  if (existingUid && existingUid !== uid) {
-    throw new Error('Purchase token belongs to another account');
-  }
 
   // Acknowledge if needed (best effort, only for entitled/valid purchases).
   if (!acknowledged && entitled) {
@@ -144,7 +141,6 @@ export async function verifyPlaySubscription({
     source: 'play_billing',
     productId: PRO_PRODUCT_ID,
     packageName,
-    purchaseToken,
     subscriptionState: state,
     expiryTimeMs,
     entitled,
@@ -160,11 +156,54 @@ export async function verifyPlaySubscription({
     purchaseToken,
     updatedAt: SERVER_TIMESTAMP,
   };
+  const subPath = `users/${uid}/subscription/current`;
 
-  await firestore.commit([
-    { type: 'set', document: `users/${uid}/subscription/current`, data: subDoc, merge: false },
-    { type: 'set', document: tokenPath, data: tokenDoc, merge: true },
-  ]);
-
-  return { ok: true, entitled, expiryTimeMs, state, source: 'play_billing', productId: PRO_PRODUCT_ID };
+  // Atomic bind + entitlement write with optimistic concurrency. If a
+  // concurrent request binds the same token to another account, the
+  // precondition fails and the retry rejects.
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const [existing, subExisting] = await Promise.all([
+      firestore.getDoc(tokenPath),
+      firestore.getDoc(subPath),
+    ]);
+    if (existing?.exists && existing.data?.uid && existing.data.uid !== uid) {
+      throw new Error('Purchase token belongs to another account');
+    }
+    const tokenWrite = existing?.exists
+      ? {
+        op: 'update',
+        path: tokenPath,
+        precondition: { updateTime: existing.updateTime },
+        mask: ['uid', 'productId', 'packageName', 'purchaseToken', 'updatedAt'],
+        fields: tokenDoc,
+      }
+      : {
+        op: 'create',
+        path: tokenPath,
+        precondition: { exists: false },
+        fields: tokenDoc,
+      };
+    const subWrite = subExisting?.exists
+      ? {
+        op: 'update',
+        path: subPath,
+        precondition: { updateTime: subExisting.updateTime },
+        fields: subDoc,
+      }
+      : {
+        op: 'create',
+        path: subPath,
+        precondition: { exists: false },
+        fields: subDoc,
+      };
+    try {
+      await firestore.commit([subWrite, tokenWrite]);
+      return { ok: true, entitled, expiryTimeMs, state, source: 'play_billing', productId: PRO_PRODUCT_ID };
+    } catch (error) {
+      lastError = error;
+      if (!/already exists|updateTime|precondition|FAILED_PRECONDITION/i.test(String(error?.message || ''))) throw error;
+    }
+  }
+  throw lastError || new Error('Could not update subscription');
 }
