@@ -41,14 +41,14 @@ const SECONDARY_BUTTON = 'inline-flex h-12 items-center justify-center gap-2 rou
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.uttar.fitness&pcampaignid=web_share&utm_source=website&utm_medium=landing&utm_campaign=launch_dec2026'
 
 const STORE_SHOTS = [
-  { src: '/store/01-daily-goals.jpg', alt: 'Uttar Fitness home screen with daily goals, streak and weekly progress' },
-  { src: '/store/02-guided-workouts.jpg', alt: 'Uttar Fitness guided workouts library with suggested sessions' },
-  { src: '/store/03-ask-uttar-ai.jpg', alt: 'Uttar AI coach chat inside Uttar Fitness' },
-  { src: '/store/04-health-readiness.jpg', alt: 'Health readiness score, steps, heart rate and sleep in Uttar Fitness' },
-  { src: '/store/05-calories-nutrition.jpg', alt: 'Meal and macro tracking in Uttar Fitness' },
-  { src: '/store/06-weekly-progress.jpg', alt: 'Weekly progress summary and stats in Uttar Fitness' },
-  { src: '/store/07-progress-checkins.jpg', alt: 'Private progress check-ins with measurements and photos in Uttar Fitness' },
-  { src: '/store/08-body-weight.jpg', alt: 'Body weight trends in Uttar Fitness' },
+  { src: '/store/01-uttar-ai.webp', alt: 'Uttar AI builds a 15-minute dumbbell workout with five exercises' },
+  { src: '/store/02-guided-workout.webp', alt: 'Guided goblet squat with an exercise demo and rep counter' },
+  { src: '/store/03-training-history.webp', alt: 'Training history with weekly minutes and recent workouts' },
+  { src: '/store/04-nutrition.webp', alt: 'Breakfast log with daily calories, protein, carbs and fat' },
+  { src: '/store/05-workout-library.webp', alt: 'Workout library filtered to short beginner workouts' },
+  { src: '/store/06-home.webp', alt: 'Home dashboard with daily habits, streak and weekly goals' },
+  { src: '/store/07-readiness.webp', alt: 'Readiness chart with steps, heart rate and sleep' },
+  { src: '/store/08-achievements.webp', alt: 'Achievements with badges, personal records and recent milestones' },
 ]
 
 /** Store badges on Android/desktop; iPhone visitors get the live web-app path. */
