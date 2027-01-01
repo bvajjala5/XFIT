@@ -67,7 +67,7 @@ purchase on a sideloaded 1.6.20 build. Web/Stripe checkout is still pending.
 
 ## Testing checklist (closed track, license testers)
 
-- [x] Buy with test card → Pro in app, crown + 500/day (verified 2026-12-31 on sideloaded 1.6.20, license tester)
+- [x] Buy with test card → Pro in app, crown + 500/day (verified 2026-12-31 on sideloaded 1.6.20 (1.6.21 adds automatic refresh on app start), license tester)
 - [x] Worker verification writes server entitlement (Profile refreshed to Pro, ends 1 Jan 2027 for test purchase)
 - [ ] Kill/restart app → restored, still Pro (no re-buy prompt)
 - [ ] Restore purchases after reinstall
@@ -79,7 +79,7 @@ purchase on a sideloaded 1.6.20 build. Web/Stripe checkout is still pending.
 
 ## Deploy order remaining
 
-1. Upload `1.6.20 / vc32` AAB to Play Console closed testing (replaces vc31,
+1. Upload `1.6.21 / vc33` AAB to Play Console closed testing (replaces vc31,
    which called the wrong Worker host).
 2. Finish license-tester checklist on the uploaded build.
 3. Promote to production; complete payments profile bank/tax for real payouts.

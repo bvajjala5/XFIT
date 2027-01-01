@@ -1,4 +1,4 @@
-# Play release notes — 1.6.20 (versionCode 32)
+# Play release notes — 1.6.21 (versionCode 33)
 
 Paste into Play Console → Closed testing → Release notes (≤500 chars):
 
@@ -8,4 +8,4 @@ Uttar Pro subscriptions are now available on Android via Google Play (cancel any
 
 Character count: 400 (within Play's 500-char limit).
 
-Note: 1.6.20 replaces the 1.6.19/vc31 build because vc31 called the wrong Worker host for purchase verification.
+Note: 1.6.21 replaces the 1.6.19/vc31 build because vc31 called the wrong Worker host for purchase verification. It also silently refreshes Play purchases on app start so renewals and restores update the server entitlement.

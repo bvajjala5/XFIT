@@ -7,6 +7,9 @@ import ScrollToTop from '@/components/layout/ScrollToTop'
 import NotFound from '@/components/shared/NotFound'
 import ProfileSheet from '@/components/layout/ProfileSheet'
 import { TourHost } from '@/components/home/GuidedTour';
+import { useQueryClient } from '@tanstack/react-query'
+import { restoreProPurchases, isPlayBillingAvailable } from '@/lib/playBilling'
+import { refreshProPlan } from '@/lib/proPlanRefresh'
 import BadgeWatcher from '@/components/shared/BadgeWatcher';
 import CelebrationHost from '@/components/shared/CelebrationHost';
 import Login from '@/pages/Login'
@@ -110,6 +113,31 @@ function HealthAutoSync() {
   return null
 }
 
+/**
+ * Re-verify Google Play purchases on app start/login so renewals, restores,
+ * and subscriptions bought on another device keep the server entitlement fresh.
+ */
+function ProPurchaseSync() {
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  const startedFor = useRef(null)
+  const uid = user?.uid
+  const gated = !uid || user?.isOfflineStub || needsEmailVerification(user) || !isPlayBillingAvailable()
+  useEffect(() => {
+    if (gated) { startedFor.current = null; return }
+    if (startedFor.current === uid) return
+    startedFor.current = uid
+    let cancelled = false
+    restoreProPurchases()
+      .then((result) => {
+        if (!cancelled && result?.restored && result?.verified) void refreshProPlan(queryClient, uid)
+      })
+      .catch(() => { if (!cancelled) startedFor.current = null })
+    return () => { cancelled = true }
+  }, [uid, queryClient, gated])
+  return null
+}
+
 function PageLoader() {
   return (
     <div className="flex items-center justify-center h-64">
@@ -163,6 +191,7 @@ export default function App() {
     <Fragment key={user?.uid}>
       <NativeBackHandler />
       <ScrollToTop />
+      <ProPurchaseSync />
       <HealthAutoSync />
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<PublicHome />} />
