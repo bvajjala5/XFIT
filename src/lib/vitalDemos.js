@@ -1,9 +1,9 @@
 // Vital Animations exercise demos (480p package).
 //
-// Full 300-exercise catalog from the purchased Vital Animations 480p pack.
+// Full exercise catalog from the purchased Vital Animations 480p pack.
 // Videos are served locally from /vital-demos/480 and posters from
-// /vital-demos/posters. Metadata comes from src/data/vitalExercises.json
-// (VA.json from the package) so names/targets/equipment stay accurate.
+// /vital-demos/posters. Metadata comes from src/data/vitalExercises.js
+// (merged from VA.json package metadata) so names/targets/equipment stay accurate.
 
 import VITAL_EXERCISES from '../data/vitalExercises.js';
 import { equipmentLabel } from './equipment.js';
@@ -25,7 +25,18 @@ const EQUIPMENT_MAP = {
   'sled machine': { ids: ['sled_machine'], label: 'Sled / Leg Press Machine' },
   'stability ball': { ids: ['stability_ball'], label: 'Stability Ball' },
   'band': { ids: ['band'], label: 'Resistance Band' },
+  'resistance band': { ids: ['band'], label: 'Resistance Band' },
   'dumbbell (used as handles for deeper range)': { ids: ['dumbbells'], label: 'Dumbbells' },
+  'ez barbell': { ids: ['ez_barbell'], label: 'EZ Barbell' },
+  'weight plate': { ids: ['weight_plate'], label: 'Weight Plate' },
+  'foam roller': { ids: ['foam_roller'], label: 'Foam Roller' },
+  'suspension trainer': { ids: ['suspension_trainer'], label: 'Suspension Trainer' },
+  'treadmill': { ids: ['treadmill'], label: 'Treadmill' },
+  'stationary bike': { ids: ['stationary_bike'], label: 'Stationary Bike' },
+  'elliptical machine': { ids: ['elliptical'], label: 'Elliptical Machine' },
+  // Generic machine entries (non-leverage) still require a gym machine.
+  'machine': { ids: ['leverage_machine'], label: 'Machine' },
+  'cardio machine': { ids: [], label: 'Cardio Machine' },
 };
 
 function equipmentFor(raw) {
@@ -153,21 +164,25 @@ const ALIASES = [
   [/\bdead bug\b/gi, 'lying knee raise'],
   [/\bhollow body holds?\b/gi, 'lying knee raise'],
   [/\b(?:flutter|scissor) kicks?\b/gi, 'prone alternating leg raise'],
-  [/\bhigh knees\b/gi, 'run'],
-  [/\bjogging\b|\bjog\b/gi, 'run'],
-  [/\bmarch(?:ing)?(?: in place)?\b/gi, 'run'],
-  [/\bwarm[\s-]?ups?\b/gi, 'step back overhead reach'],
-  [/\barm circles?\b/gi, 'standing horizontal chest swing'],
-  [/\bcat[\s-]?cow\b/gi, 'spine twist'],
+  [/\bhigh knees\b/gi, 'standing high knee march'],
+  [/\bjogging\b|\bjog\b/gi, 'treadmill running'],
+  [/\bmarch(?:ing)?(?: in place)?\b/gi, 'standing high knee march'],
+  [/\bwarm[\s-]?ups?\b/gi, 'standing march with overhead reach'],
+  [/\barm circles?\b/gi, 'standing chest opener stretch'],
+  [/\bcat[\s-]?cow\b/gi, 'quadruped cat stretch'],
   [/\bleg swings?\b/gi, 'forward lunge'],
-  [/\bbox jumps?\b/gi, 'half squat jump'],
-  [/\bjumping jacks?\b/gi, 'half squat jump'],
-  [/\bburpees?\b/gi, 'half squat jump'],
-  [/\bmountain climbers?\b/gi, 'prone alternating leg raise'],
-  [/\bwall sits?\b/gi, 'supported deep squat'],
+  [/\bbox jumps?\b/gi, 'jump squat'],
+  [/\bjumping jacks?\b/gi, 'jumping jacks'],
+  [/\bburpees?\b/gi, 'half burpee'],
+  [/\bmountain climbers?\b/gi, 'mountain climber'],
+  [/\bsupported deep squat\b/gi, 'bodyweight squat'],
+  [/\bwall sits?\b/gi, 'wall sit hold'],
   [/\bstep[\s-]?ups?\b/gi, 'forward lunge'],
   [/\bv[\s-]?ups?\b/gi, 'sit up'],
-  [/\bplanks?\b/gi, 'side plank'],
+  [/\bplanks?\b/gi, 'forearm plank hold'],
+  [/\bclose[\s-]*grip push[\s-]*up on knees\b/gi, 'kneeling close grip tricep push up'],
+  [/\bpush[\s-]*ups? on knees\b/gi, 'kneeling push up'],
+  [/\bkneeling push[\s-]*ups?\b/gi, 'kneeling push up'],
   [/\bpush[\s-]*ups?\b/gi, 'push up'],
   [/\bdecline push[\s-]*ups?\b/gi, 'push up'],
   [/\bpull[\s-]*ups?\b/gi, 'pull up'],

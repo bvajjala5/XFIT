@@ -10,7 +10,7 @@ test('equipment taxonomy reflects Vital Animations equipment with unique ids', (
   assert.equal(new Set(EQUIPMENT_OPTIONS.map((o) => o.id)).size, EQUIPMENT_OPTIONS.length);
   assert.deepEqual(
     EQUIPMENT_OPTIONS.map((o) => o.id),
-    ['none', 'dumbbells', 'barbell', 'bench', 'pull_up_bar', 'dip_bars', 'cable_pulley', 'leverage_machine', 'smith_machine', 'kettlebell', 'band', 'stability_ball', 'sled_machine'],
+    ['none', 'dumbbells', 'barbell', 'bench', 'pull_up_bar', 'dip_bars', 'cable_pulley', 'leverage_machine', 'smith_machine', 'kettlebell', 'band', 'stability_ball', 'sled_machine', 'ez_barbell', 'weight_plate', 'foam_roller', 'suspension_trainer', 'treadmill', 'stationary_bike', 'elliptical'],
   );
 });
 

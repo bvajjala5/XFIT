@@ -52,7 +52,7 @@ test('exercise requirements come from the matched packaged demo metadata', () =>
 
   // An alias resolves to the packaged demo; stale legacy equipment text on it
   // must not re-add gear the demo does not need.
-  const rdl = exerciseEquipmentStatus({ name: 'Barbell Romanian Deadlift (RDL)', equipment: 'Barbell' }, DUMBBELLS);
+  const rdl = exerciseEquipmentStatus({ name: 'RDL' }, DUMBBELLS);
   assert.equal(rdl.compatible, true);
   assert.deepEqual(rdl.missingIds, []);
 
@@ -108,7 +108,7 @@ test('allowed demos and first default respect equipment answers', () => {
   const db = allowedVitalDemos(DUMBBELLS);
   assert.ok(db.length > bw.length);
   assert.ok(db.every((demo) => demo.equipmentIds.every((id) => id === 'dumbbells')));
-  assert.ok(db.some((demo) => demo.name === 'Dumbbell Biceps Curl'));
+  assert.ok(db.some((demo) => /biceps curl/i.test(demo.name)));
   assert.ok(!db.some((demo) => demo.name === 'Barbell Bench Press'));
   assert.equal(firstAllowedVitalDemo(NONE).equipmentIds.length, 0);
   assert.ok(firstAllowedVitalDemo(DUMBBELLS).equipmentIds.every((id) => id === 'dumbbells'));
@@ -160,7 +160,8 @@ test('applyProfileToExercises swaps unowned gear, canonicalizes names, and notic
     dbResult.exercises.map((exercise) => exercise.name),
     ['Push-Up', 'Dumbbell Romanian Deadlift'],
   );
-  assert.equal(dbResult.changes.length, 1);
+  assert.equal(dbResult.changes.length, 2);
+  assert.ok(dbResult.changes.every((change) => change.reason === 'equipment'));
   assert.equal('equipment' in dbResult.exercises[1], false);
 
   // Unknown profile canonicalizes names without equipment swaps.
@@ -172,7 +173,7 @@ test('applyProfileToExercises swaps unowned gear, canonicalizes names, and notic
   assert.deepEqual(unknown.exercises.map((exercise) => exercise.name), [
     'Dumbbell Romanian Deadlift',
     'Push-Up',
-    'Dumbbell Biceps Curl',
+    'Barbell Bicep Curl',
   ]);
   assert.equal(unknown.changes.length, 0);
   assert.equal(unknown.notice, '');

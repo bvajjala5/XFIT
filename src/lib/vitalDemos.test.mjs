@@ -15,8 +15,8 @@ const validEquipment = new Set([
 
 test('480p demo pack exposes all exercises with local files', () => {
   assert.equal(VITAL_DEMO_QUALITY, '480');
-  assert.equal(VITAL_DEMOS.length, 300);
-  assert.equal(new Set(VITAL_DEMOS.map((e) => e.id)).size, 300);
+  assert.equal(VITAL_DEMOS.length, 804);
+  assert.equal(new Set(VITAL_DEMOS.map((e) => e.id)).size, 804);
   assert.equal(new Set(VITAL_DEMOS.map((e) => e.slug)).size, VITAL_DEMOS.length);
   for (const entry of VITAL_DEMOS) {
     assert.equal(entry.video, `/vital-demos/480/${entry.id}.mp4`);
@@ -31,7 +31,7 @@ test('480p demo pack exposes all exercises with local files', () => {
 
 test('Vital demo lookup matches names, slugs and punctuation variants', () => {
   assert.equal(vitalDemoForExercise('Lever Lying Leg Curl')?.id, '0028');
-  assert.equal(vitalDemoForExercise('barbell clean grip front squat')?.id, '0085');
+  assert.equal(vitalDemoForExercise('barbell clean grip front squat')?.id, '0213');
   assert.equal(vitalDemoForExercise('close grip push up on knees')?.id, '0194');
   assert.equal(vitalDemoForExercise('triceps-dip')?.id, '0262');
   // A plain self-shot name that is not in the Vital pack.
@@ -40,33 +40,33 @@ test('Vital demo lookup matches names, slugs and punctuation variants', () => {
 
 test('common AI and legacy exercise names resolve to packaged demos', () => {
   const cases = {
-    'Barbell Romanian Deadlift (RDL)': 'Dumbbell Romanian Deadlift',
+    'Barbell Romanian Deadlift (RDL)': 'Barbell Romanian Deadlift',
     'RDL': 'Dumbbell Romanian Deadlift',
-    'Reverse Flyes': 'Dumbbell Rotating Reverse Fly',
-    'Plank': 'Side Plank',
-    'Dead Bug': 'Lying Knee Raise',
-    'Hollow Body Hold': 'Lying Knee Raise',
-    'Mountain Climbers': 'Prone Alternating Leg Raise',
-    'Bicycle Crunches': 'Lying Bicycle Crunch',
-    'Glute Bridges': 'Feet-Elevated Glute Bridge',
-    'Bicep Curls': 'Dumbbell Biceps Curl',
-    'Walking Lunges': 'Forward Lunge',
-    'Bulgarian Split Squats': 'Dumbbell Single Leg Split Squat',
-    'High Knees': 'Run',
-    'Jumping Jacks': 'Half-Squat Jump',
-    'Burpees': 'Half-Squat Jump',
-    'Wall Sit': 'Supported Deep Squat',
-    'Step Ups': 'Forward Lunge',
-    'V-Ups': 'Sit-Up',
-    'Warm-Up': 'Step-Back Overhead Reach',
-    'Arm Circles': 'Standing Horizontal Chest Swing',
-    'Cat-Cow': 'Spine Twist',
-    'Leg Swings': 'Forward Lunge',
-    'March': 'Run',
-    'Jog': 'Run',
-    'Box Jumps': 'Half-Squat Jump',
+    'Reverse Flyes': 'Double Machine Reverse Fly',
+    'Plank': 'Forearm Plank Hold',
+    'Dead Bug': 'Dead Bug',
+    'Hollow Body Hold': 'Hollow Body Hold',
+    'Mountain Climbers': 'Mountain Climber',
+    'Bicycle Crunches': 'Bicycle Crunch',
+    'Glute Bridges': 'Glute Bridge',
+    'Bicep Curls': 'Barbell Bicep Curl',
+    'Walking Lunges': 'Bodyweight Forward Lunge',
+    'Bulgarian Split Squats': 'Barbell Bulgarian Split Squat',
+    'High Knees': 'High Knees',
+    'Jumping Jacks': 'Jumping Jacks',
+    'Burpees': 'Half Burpee',
+    'Wall Sit': 'Wall Sit Hold',
+    'Step Ups': 'Bodyweight Forward Lunge',
+    'V-Ups': 'Butterfly Sit-Up',
+    'Warm-Up': 'Standing March With Overhead Reach',
+    'Arm Circles': 'Standing Chest Opener Stretch',
+    'Cat-Cow': 'Quadruped Cat Stretch',
+    'Leg Swings': 'Bodyweight Forward Lunge',
+    'March': 'Standing High Knee March',
+    'Jog': 'Treadmill Running',
+    'Box Jumps': 'Jump Squat',
     'Decline Push Ups': 'Push-Up',
-    'Jump Squats': 'Half-Squat Jump',
+    'Jump Squats': 'Jump Squat',
   };
   for (const [query, expected] of Object.entries(cases)) {
     assert.equal(vitalDemoForExercise(query)?.name, expected, `${query} should resolve to ${expected}`);

@@ -17,6 +17,13 @@ export const EQUIPMENT_OPTIONS = Object.freeze([
   { id: 'band', label: 'Resistance Band' },
   { id: 'stability_ball', label: 'Stability Ball' },
   { id: 'sled_machine', label: 'Sled / Leg Press Machine' },
+  { id: 'ez_barbell', label: 'EZ Barbell' },
+  { id: 'weight_plate', label: 'Weight Plate' },
+  { id: 'foam_roller', label: 'Foam Roller' },
+  { id: 'suspension_trainer', label: 'Suspension Trainer' },
+  { id: 'treadmill', label: 'Treadmill' },
+  { id: 'stationary_bike', label: 'Stationary Bike' },
+  { id: 'elliptical', label: 'Elliptical Machine' },
 ]);
 
 const CANONICAL_IDS = new Set(EQUIPMENT_OPTIONS.map((option) => option.id));
@@ -41,7 +48,6 @@ const LEGACY_LABELS = Object.freeze({
   medicine_ball: 'Medicine Ball / Slam Ball',
   // Requirement-only ids inferred from exercise names (not in the checklist).
   captain_chair: "Captain's Chair",
-  treadmill: 'Treadmill',
 });
 
 /** Display label for a canonical or legacy equipment id. */
