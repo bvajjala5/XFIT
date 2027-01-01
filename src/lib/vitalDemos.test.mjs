@@ -51,7 +51,7 @@ test('common AI and legacy exercise names resolve to packaged demos', () => {
     'Glute Bridges': 'Glute Bridge',
     'Bicep Curls': 'Barbell Bicep Curl',
     'Walking Lunges': 'Bodyweight Forward Lunge',
-    'Bulgarian Split Squats': 'Barbell Bulgarian Split Squat',
+    'Bulgarian Split Squats': 'Dumbbell Bulgarian Split Squat',
     'High Knees': 'High Knees',
     'Jumping Jacks': 'Jumping Jacks',
     'Burpees': 'Half Burpee',

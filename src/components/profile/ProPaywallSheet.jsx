@@ -15,6 +15,8 @@ import { useAuth } from '@/lib/AuthContext';
 
 const CONTACT_EMAIL = 'uttarfitness.support@gmail.com';
 const PRICE_LABEL = '$4.99/month';
+// Temporarily hidden until payments/legal setup is ready.
+const PURCHASES_ENABLED = false;
 
 const BENEFITS = [
   `${UTTAR_PRO_DAILY_LIMIT} AI credits a day (Standard plan: ${FREE_DAILY_AI_LIMIT})`,
@@ -194,8 +196,10 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
             <p className="mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-muted-foreground">
               {isPro ? (
                 <>You&rsquo;re on Pro until <span className="font-semibold text-foreground">{formatProEndsOn(proUntil)}</span> · {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left.</>
-              ) : (
+              ) : PURCHASES_ENABLED ? (
                 <>{priceLabel}. Cancel anytime in Google Play. No payment is taken until you confirm the purchase.</>
+              ) : (
+                <>Uttar Pro is coming soon. We&rsquo;re finishing setup before opening subscriptions.</>
               )}
             </p>
           </div>
@@ -237,17 +241,17 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
           </GlassCard>
 
           <div className="space-y-2.5 pt-1">
-            {!isPro && playBilling && (
+            {PURCHASES_ENABLED && !isPro && playBilling && (
               <Button type="button" className="min-h-[48px] w-full rounded-xl" disabled={!!busy} onClick={handleSubscribe}>
                 {busy === 'buy' ? <><Loader2 className="h-4 w-4 animate-spin" /> Processing…</> : `Subscribe — ${priceLabel}`}
               </Button>
             )}
-            {!isPro && !playBilling && (
+            {PURCHASES_ENABLED && !isPro && !playBilling && (
               <Button type="button" disabled className="min-h-[48px] w-full rounded-xl">
                 Subscribe in the Android app
               </Button>
             )}
-            {playBilling && !isPro && (
+            {PURCHASES_ENABLED && playBilling && !isPro && (
               <Button type="button" variant="secondary" className="min-h-[48px] w-full rounded-xl" disabled={!!busy} onClick={handleRestore}>
                 {busy === 'restore' ? <><Loader2 className="h-4 w-4 animate-spin" /> Restoring…</> : 'Restore purchases'}
               </Button>
@@ -257,17 +261,24 @@ export default function ProPaywallSheet({ open, onClose, email = '', isPro = fal
                 Manage subscription
               </Button>
             )}
+            {!PURCHASES_ENABLED && !isPro && (
+              <div className="rounded-xl border border-amber-300/50 bg-amber-50 px-4 py-3 text-center text-sm text-amber-900">
+                Subscriptions aren&rsquo;t available yet. We&rsquo;ll announce when Pro is ready.
+              </div>
+            )}
             <a href={mailto} onClick={() => track('pro_paywall_email_clicked', { isPro })}
               className="flex min-h-[48px] w-full items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition-colors hover:bg-secondary/70">
-              {isPro ? 'Contact support' : 'Request a 30-day gift by email'}
+              {isPro ? 'Contact support' : 'Contact us'}
             </a>
             <Button type="button" variant="secondary" className="min-h-[48px] w-full rounded-xl" onClick={handleShowFeatures}>
               <Sparkles className="h-4 w-4" /> Show me the Pro features
             </Button>
             <p className="px-1 text-center text-[11px] leading-relaxed text-muted-foreground">
-              {playBilling
+              {isPro && playBilling
                 ? <>Subscriptions renew automatically unless cancelled in Google Play. Manage or cancel anytime in Google Play subscriptions.</>
-                : <>Web purchases are coming soon. You can subscribe in the Android app, or email {CONTACT_EMAIL} for a 30-day gift.</>}
+                : PURCHASES_ENABLED
+                  ? <>Web purchases are coming soon. You can subscribe in the Android app, or email {CONTACT_EMAIL} for a 30-day gift.</>
+                  : <>Pro features are listed here for preview. Subscription purchases are temporarily unavailable.</>}
             </p>
           </div>
         </div>
