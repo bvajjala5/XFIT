@@ -1626,6 +1626,32 @@ export function createSocialHandlers(client, { now = Date.now } = {}) {
       startAfterName = docs[docs.length - 1].name;
       if (docs.length < 500) break;
     }
+
+    // Release Play purchase-token bindings whose Firebase uid no longer exists
+    // (for example when account deletion's pre-delete unbind call failed offline).
+    let tokenStartAfter = null;
+    for (;;) {
+      const tokens = await client.runQuery('billingTokens', {
+        orderByName: true,
+        limit: 500,
+        startAfterName: tokenStartAfter,
+      });
+      if (!tokens.length) break;
+      for (const tokenDoc of tokens) {
+        const tokenUid = tokenDoc.data?.uid;
+        if (tokenUid) {
+          const userSnap = await client.getDoc(`users/${tokenUid}`);
+          if (userSnap.exists) continue;
+        }
+        await client.commit([{
+          op: 'delete',
+          path: tokenDoc.path,
+          ...(tokenDoc.updateTime ? { precondition: { updateTime: tokenDoc.updateTime } } : {}),
+        }]);
+      }
+      tokenStartAfter = tokens[tokens.length - 1].name;
+      if (tokens.length < 500) break;
+    }
   }
 
   return { handleSocial, weeklyRollover, orphanSweep };

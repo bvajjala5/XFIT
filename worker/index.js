@@ -8,7 +8,7 @@
 import { verifyFirebaseToken } from './auth.js';
 import { createFirestoreRestClient } from './social/firestoreRest.js';
 import { createSocialHandlers } from './social/handlers.js';
-import { verifyPlaySubscription } from './billing.js';
+import { unbindPlayPurchases, verifyPlaySubscription } from './billing.js';
 import {
   AI_GLOBAL_DAILY_LIMIT,
   consumeAiQuota,
@@ -335,6 +335,17 @@ export default {
         const status = Number(error?.status) || (msg.includes('not configured') ? 503 : 400);
         console.error('Play billing verify error', msg || 'unknown');
         return json({ error: status >= 500 ? 'Billing verification unavailable' : (msg || 'Billing verification failed') }, status >= 500 ? 502 : 400, cors);
+      }
+    }
+
+    if (url.pathname === '/api/billing/play/unbind') {
+      try {
+        const client = createFirestoreRestClient({ env });
+        const result = await unbindPlayPurchases({ uid, firestore: client });
+        return json(result, 200, cors);
+      } catch (error) {
+        console.error('Play billing unbind error', error?.message || 'unknown');
+        return json({ error: 'Could not detach Google Play purchases' }, 502, cors);
       }
     }
 

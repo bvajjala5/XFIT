@@ -63,3 +63,21 @@ export async function restoreProPurchases() {
 export async function openManageSubscription() {
   await Billing.openManageSubscriptions({ productId: PRO_PRODUCT_ID });
 }
+
+// Called before account deletion so the Play purchase token is no longer tied
+// to the old Firebase uid. The Google Play subscription itself is unaffected
+// and must be cancelled by the user in Play Store.
+export async function unbindPlayPurchases() {
+  if (!isPlayBillingAvailable()) return { deleted: 0 };
+  const user = auth.currentUser;
+  if (!user) return { deleted: 0 };
+  const token = await user.getIdToken();
+  const res = await fetch(`${API_BASE}/api/billing/play/unbind`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: '{}',
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body?.error || 'Could not detach Google Play purchases');
+  return body;
+}

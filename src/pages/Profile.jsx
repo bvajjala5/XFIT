@@ -19,6 +19,7 @@ import { UTTAR_PRO_DAILY_LIMIT, formatProEndsOn } from '@/lib/proPlan';
 import { buildInsightsCsv } from '@/lib/advancedInsightsCalc';
 import useProPlan from '@/hooks/useProPlan';
 import ProPaywallSheet from '@/components/profile/ProPaywallSheet';
+import { isPlayBillingAvailable, openManageSubscription, unbindPlayPurchases } from '@/lib/playBilling';
 import { remindersEnabled, setRemindersEnabled, ensureReminderPermission, refreshReminderSchedule, cancelReminders } from '@/lib/localReminders';
 import { registerPushNotifications } from '@/lib/notifications';
 import { USER_DATA_COLLECTIONS, nestedCollectionsFor } from '@/lib/userDataInventory';
@@ -32,7 +33,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import GlassCard from '@/components/shared/GlassCard';
 import BrandLoader from '@/components/brand/BrandLoader';
-import { LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Crown, Bell } from 'lucide-react';
+import { LogOut, Settings, Dumbbell, Clock, Flame, Trash2, Palette, Trophy, ChevronRight, Check, Moon, Sun, Layers, Download, Database, FileSpreadsheet, HeartPulse, Shield, Crown, Bell, AlertTriangle } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { getBadgeDef } from '@/lib/badges';
 import { toast } from 'sonner';
@@ -144,6 +145,8 @@ export default function Profile() {
   const [deleteReasonNote, setDeleteReasonNote] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
+  const [deletePlayAck, setDeletePlayAck] = useState(false);
+  const playBilling = isPlayBillingAvailable();
   const isPasswordAccount = Boolean(user?.providerData?.some((provider) => provider.providerId === 'password'));
   const [leaderboardConfirmOpen, setLeaderboardConfirmOpen] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
@@ -256,6 +259,14 @@ export default function Profile() {
     navigate('/', { replace: true });
   };
 
+  const handleOpenPlaySubscriptions = async () => {
+    try {
+      await openManageSubscription();
+    } catch (err) {
+      toast.error(err?.message || 'Could not open Google Play subscriptions.');
+    }
+  };
+
   const handleDeleteAccount = async () => {
     const account = auth.currentUser;
     if (!account || account.uid !== user?.uid) {
@@ -317,6 +328,15 @@ export default function Profile() {
       setDeletingAccount(false);
       toast.error('Your sign-in changed. Account not deleted.');
       return;
+    }
+    // Best effort: release Play purchase-token bindings before deleting the
+    // uid. The daily orphan sweep is the backstop if the Worker is unreachable.
+    if (playBilling) {
+      try {
+        await unbindPlayPurchases();
+      } catch (unbindError) {
+        console.warn('Could not detach Google Play purchases before deletion:', unbindError?.message || unbindError);
+      }
     }
     try {
       for (const c of USER_DATA_COLLECTIONS) {
@@ -1093,12 +1113,37 @@ export default function Profile() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={deleteConfirmOpen} onOpenChange={(open) => { if (!deletingAccount) { setDeleteConfirmOpen(open); if (!open) setDeletePassword(''); } }}>
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={(open) => { if (!deletingAccount) { setDeleteConfirmOpen(open); if (!open) { setDeletePassword(''); setDeletePlayAck(false); } } }}>
         <AlertDialogContent className="bg-card border-border">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete account permanently?</AlertDialogTitle>
             <AlertDialogDescription>This will permanently delete your account and all data. This cannot be undone.</AlertDialogDescription>
           </AlertDialogHeader>
+          {playBilling && (
+            <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-left text-xs leading-relaxed text-foreground">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+                <div className="space-y-1">
+                  <p className="font-semibold">Deleting this account does not cancel Google Play billing</p>
+                  <p className="text-muted-foreground">An active Uttar Pro subscription is managed by Google Play and will keep renewing. Cancel it first in Google Play → Payments &amp; subscriptions → Subscriptions.</p>
+                </div>
+              </div>
+              <Button type="button" variant="secondary" className="h-9 w-full rounded-xl text-xs" onClick={handleOpenPlaySubscriptions} disabled={deletingAccount}>
+                Open Google Play subscriptions
+              </Button>
+              <label htmlFor="delete-account-play-ack" className="flex cursor-pointer items-start gap-2 text-foreground">
+                <input
+                  id="delete-account-play-ack"
+                  type="checkbox"
+                  checked={deletePlayAck}
+                  onChange={(event) => setDeletePlayAck(event.target.checked)}
+                  disabled={deletingAccount}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500"
+                />
+                <span>I understand my Google Play subscription is not cancelled by deleting my account.</span>
+              </label>
+            </div>
+          )}
           {isPasswordAccount && (
             <div className="space-y-1.5">
               <label htmlFor="delete-account-password" className="text-xs font-medium text-foreground">Confirm your password</label>
@@ -1119,7 +1164,7 @@ export default function Profile() {
             <AlertDialogAction
               className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={handleDeleteAccount}
-              disabled={deletingAccount || (isPasswordAccount && !deletePassword)}
+              disabled={deletingAccount || (isPasswordAccount && !deletePassword) || (playBilling && !deletePlayAck)}
             >
               Delete Forever
             </AlertDialogAction>

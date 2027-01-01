@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { _resetPlayTokenCache, verifyPlaySubscription } from './billing.js';
+import { _resetPlayTokenCache, unbindPlayPurchases, verifyPlaySubscription } from './billing.js';
 import { PRO_PRODUCT_ID } from './aiLimit.js';
 
 const { privateKey } = generateKeyPairSync('rsa', {
@@ -34,6 +34,23 @@ function makeFirestore(initial = {}) {
       const doc = docs.get(path);
       if (!doc) return { exists: false, data: null, updateTime: null };
       return { exists: true, data: doc.data, updateTime: doc.updateTime };
+    },
+    async runQuery(collectionId, { filters = [], limit = 500, startAfterName = null } = {}) {
+      let entries = [...docs.entries()]
+        .filter(([path]) => path.startsWith(`${collectionId}/`) && !path.slice(collectionId.length + 1).includes('/'))
+        .map(([path, doc]) => ({
+          path,
+          name: `projects/test/databases/(default)/documents/${path}`,
+          data: doc.data,
+          updateTime: doc.updateTime,
+          exists: true,
+        }));
+      for (const filter of filters) {
+        if (filter.op === '==') entries = entries.filter((entry) => entry.data?.[filter.field] === filter.value);
+      }
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+      if (startAfterName) entries = entries.filter((entry) => entry.name > startAfterName);
+      return entries.slice(0, limit);
     },
     async commit(writes) {
       commits.push(writes);
@@ -195,6 +212,31 @@ test('expired, on-hold, and mismatched-product purchases are not entitled', asyn
       nowMs: NOW,
     }),
     /product mismatch/,
+  );
+});
+
+test('unbindPlayPurchases removes only token bindings owned by the deleted uid', async () => {
+  const firestore = makeFirestore({
+    'billingTokens/a': { data: { uid: 'uid-alice', purchaseToken: 'ta' }, updateTime: 't1' },
+    'billingTokens/b': { data: { uid: 'uid-bob', purchaseToken: 'tb' }, updateTime: 't2' },
+    'billingTokens/c': { data: { uid: 'uid-alice', purchaseToken: 'tc' }, updateTime: 't3' },
+  });
+
+  const result = await unbindPlayPurchases({ uid: 'uid-alice', firestore });
+
+  assert.deepEqual(result, { ok: true, deleted: 2 });
+  assert.equal(firestore.docs.has('billingTokens/a'), false);
+  assert.equal(firestore.docs.has('billingTokens/c'), false);
+  assert.equal(firestore.docs.get('billingTokens/b').data.uid, 'uid-bob');
+  const deletes = firestore.commits.flat();
+  assert.equal(deletes.length, 2);
+  assert.ok(deletes.every((write) => write.op === 'delete' && write.precondition?.updateTime));
+});
+
+test('unbindPlayPurchases requires a uid', async () => {
+  await assert.rejects(
+    unbindPlayPurchases({ uid: '', firestore: makeFirestore() }),
+    /Missing uid/,
   );
 });
 

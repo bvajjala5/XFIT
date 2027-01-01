@@ -62,6 +62,14 @@ purchase on a sideloaded 1.6.20 build. Web/Stripe checkout is still pending.
   and `SUBSCRIPTION_STATE_CANCELED` while `expiryTimeMs > now`.
 - `resolveAiDailyLimit` joins the subscription doc; gift and paid coverage
   take the max end date.
+- Account deletion on Android: the delete dialog warns that Google Play
+  billing is not cancelled and requires acknowledging it (with an Open Google
+  Play subscriptions button). Before deleting the Firebase uid the client calls
+  authenticated `POST /api/billing/play/unbind`, which deletes that uid's
+  `billingTokens/*` bindings so a future account on the same Google Play
+  profile can restore the subscription. The daily orphan sweep is the backstop
+  for bindings whose uid no longer exists. The Google Play subscription itself
+  still must be cancelled by the user in Play Store.
 - Stripe/web checkout will write the same server-only subscription doc; extend
   `worker/aiLimit.js` and `src/lib/proPlan.js` to accept `source: 'stripe'`.
 

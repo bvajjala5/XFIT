@@ -207,3 +207,34 @@ export async function verifyPlaySubscription({
   }
   throw lastError || new Error('Could not update subscription');
 }
+
+// Remove Play purchase-token bindings owned by a deleted account so a future
+// account on the same Google Play profile can restore the subscription.
+export async function unbindPlayPurchases({ uid, firestore }) {
+  if (!uid) throw new Error('Missing uid');
+  let deleted = 0;
+  let startAfterName = null;
+  for (let page = 0; page < 20; page += 1) {
+    const docs = await firestore.runQuery('billingTokens', {
+      filters: [{ field: 'uid', op: '==', value: uid }],
+      orderByName: true,
+      limit: 200,
+      ...(startAfterName ? { startAfterName } : {}),
+    });
+    if (!docs.length) break;
+    const writes = docs
+      .filter((doc) => doc?.path && doc?.data?.uid === uid)
+      .map((doc) => ({
+        op: 'delete',
+        path: doc.path,
+        ...(doc.updateTime ? { precondition: { updateTime: doc.updateTime } } : {}),
+      }));
+    if (writes.length) {
+      await firestore.commit(writes);
+      deleted += writes.length;
+    }
+    if (docs.length < 200) break;
+    startAfterName = docs[docs.length - 1].name;
+  }
+  return { ok: true, deleted };
+}
