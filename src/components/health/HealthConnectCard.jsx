@@ -33,6 +33,7 @@ import {
   connectHealth,
   disconnectHealthForUser,
   loadHealthLog,
+  readHealthLastSyncMs,
   replaceManualMetric,
   syncHealthForUser,
 } from '@/lib/healthSyncRunner';
@@ -58,6 +59,17 @@ function StatusChip({ state }) {
       {HEALTH_STATUS_COPY[state] || state}
     </span>
   );
+}
+
+function formatLastSync(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return 'Never synced yet';
+  const diff = Date.now() - ms;
+  if (diff < 60 * 1000) return 'Just now';
+  if (diff < 60 * 60 * 1000) return `${Math.max(1, Math.round(diff / 60000))} min ago`;
+  const d = new Date(ms);
+  const sameDay = new Date().toDateString() === d.toDateString();
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return sameDay ? `Today, ${time}` : d.toLocaleDateString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 /**
@@ -92,6 +104,8 @@ export default function HealthConnectCard({ className = '' } = {}) {
       .catch(() => { if (!cancelled) setTodayLog(null); });
     return () => { cancelled = true; };
   }, [user?.uid]);
+
+  const lastSyncMs = user?.uid ? readHealthLastSyncMs(user.uid) : null;
 
   if (!isHealthSyncSupported()) return null;
   const iosHealth = isIosHealthSupported();
@@ -364,6 +378,16 @@ export default function HealthConnectCard({ className = '' } = {}) {
 
       {connected && (
         <>
+          <div className="rounded-xl border border-border/40 bg-secondary/20 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Source</p>
+              <p className="text-[11px] font-semibold">{storeName}</p>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Last synced</p>
+              <p className="text-[11px] font-semibold text-foreground">{formatLastSync(lastSyncMs)}</p>
+            </div>
+          </div>
           <ul className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/40 bg-secondary/20">
             {metrics.map((metric) => (
               <li key={metric.key} className="flex items-center justify-between gap-2 px-3 py-2">

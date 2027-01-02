@@ -502,7 +502,7 @@ export default function Home() {
           {[
             ['Workouts', weekWorkouts, goalWorkouts],
             ['Minutes', weekMinutes, goalMinutes],
-            ['Cal burned', weekCalories, weeklyTargets.calories],
+            ['Workout cals', weekCalories, weeklyTargets.calories],
           ].map(([label, val, goal], i) => (
             <div key={label} className={i === 0 ? 'pr-2 sm:pr-4' : i === 1 ? 'px-2 sm:px-4' : 'pl-2 sm:pl-4'}>
               <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{logsReady && !logsError ? fmt(val) : "–"}</p>
@@ -521,6 +521,7 @@ export default function Home() {
             </div>
           ))}
         </div>
+        <p className="mt-3 text-[11px] text-muted-foreground">Workout calories count logged workouts only.</p>
         <Link to="/achievements" className="mt-4 flex min-h-11 items-center gap-3 border-t border-border/60 pt-3">
           <Trophy className="h-5 w-5 shrink-0 text-accent-ink"/>
           <div className="min-w-0 flex-1">

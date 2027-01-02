@@ -10,6 +10,7 @@ import { track } from '@/lib/usageAnalytics'
 import { VITAL_DEMOS } from '@/lib/vitalDemos'
 import { activeSeconds, trackFix, paceFromWindow, splitTimes } from '@/lib/runTracking'
 import { estimateRunCalories } from '@/lib/workoutCalories'
+import { isNativeRunTrackingAvailable, startNativeRunTracking, stopNativeRunTracking, addNativeRunLocationListener, addNativeRunErrorListener } from '@/lib/nativeRunTracking'
 import 'leaflet/dist/leaflet.css'
 
 const RUN_DEMO = VITAL_DEMOS.find((d) => String(d.name || '').toLowerCase() === 'run') || null
@@ -59,11 +60,13 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   const [calories, setCalories] = useState(0)
   const [gpsError, setGpsError] = useState(null)
   const [gpsAccuracy, setGpsAccuracy] = useState(null)
+  const [gpsStale, setGpsStale] = useState(false)
   const [currentPace, setCurrentPace] = useState(0) // min/km
   const [heading, setHeading] = useState(null) // degrees from north, clockwise
 
   const activeMsRef = useRef(0)
   const sinceRef = useRef(null)
+  const lastFixAtRef = useRef(0)
   const stepCountRef = useRef(0)
   const lastStepTimeRef = useRef(0)
   const splitDistRef = useRef(0)
@@ -173,63 +176,103 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   useEffect(() => {
     let cancelled = false
     let segmentStart = true
+    const handlePos = (pos) => {
+      if (cancelled || sinceRef.current == null) return
+      const accuracy = Number(pos?.coords?.accuracy)
+      if (Number.isFinite(accuracy)) setGpsAccuracy(accuracy)
+      // Skip very inaccurate fixes; they create fake distance jumps.
+      if (Number.isFinite(accuracy) && accuracy > 60) {
+        segmentStart = true
+        setGpsError(`Weak GPS signal (±${Math.round(accuracy)}m). Move to open sky for better tracking.`)
+        return
+      }
+      setGpsError(null)
+      const previous = positionsRef.current.at(-1)
+      const point = trackFix(previous, pos, segmentStart, activeSeconds(activeMsRef.current, sinceRef.current, Date.now()))
+      if (!point) {
+        // We got a GPS fix but it was filtered (stationary/duplicate). Treat as fresh signal.
+        lastFixAtRef.current = Date.now()
+        setGpsStale(false)
+        if (segmentStart || distanceRef.current === 0) setCurrentPace(0)
+        return
+      }
+      segmentStart = false
+      lastFixAtRef.current = Date.now()
+      setGpsStale(false)
+      const d = point.meters
+      const newDist = distanceRef.current + d
+      distanceRef.current = newDist
+      const newCalories = runCalories(elapsedRef.current, newDist)
+      caloriesRef.current = newCalories
+      setDistance(newDist)
+      setCalories(newCalories)
+
+      // Splits, measured in the user's preferred distance unit.
+      const { times, remaining } = splitTimes(splitDistRef.current, d, splitDist, previous?.elapsed, point.elapsed)
+      splitDistRef.current = remaining
+      if (times.length) {
+        setSplits((sp) => [...sp, ...times.map((time, offset) => {
+          const index = sp.length + offset + 1
+          return { index, meters: splitDist, label: splitLabel(index, distanceUnit), time }
+        })])
+      }
+
+      const next = [...positionsRef.current, point]
+      positionsRef.current = next
+      setPositions(next)
+      setCurrentPos(point.pos)
+      setCurrentPace(paceFromWindow(next))
+    }
+    const handleErr = (err) => {
+      if (cancelled) return
+      setCurrentPace(0)
+      setGpsStale(true)
+      if (err?.code === 1) {
+        const started = positionsRef.current.length > 0
+        setGpsError(started
+          ? 'Location permission is blocked. Set location to “While Using” (or “Always” for background tracking), then resume.'
+          : 'Location is blocked. Allow location in site settings, then try again.')
+        if (started) pauseRun()
+        else setStatus('idle')
+      } else {
+        segmentStart = true
+        setGpsError('GPS signal lost. Move to open sky. Tracking will retry automatically.')
+      }
+    }
+
     if (status === 'running') {
+      // Prefer native foreground-service/plugin on Android/iOS for screen-off tracking.
+      if (isNativeRunTrackingAvailable()) {
+        let locationHandle = null
+        let errorHandle = null
+        void (async () => {
+          locationHandle = await addNativeRunLocationListener((data) => {
+            handlePos({
+              coords: {
+                latitude: data?.lat,
+                longitude: data?.lng,
+                accuracy: data?.accuracy,
+                altitude: data?.altitude,
+                speed: data?.speed,
+              },
+              timestamp: data?.timestamp || Date.now(),
+            })
+          })
+          errorHandle = await addNativeRunErrorListener(() => {
+            handleErr({ code: 2 })
+          })
+        })()
+        return () => {
+          cancelled = true
+          void locationHandle?.remove?.()
+          void errorHandle?.remove?.()
+        }
+      }
+
       if (!navigator.geolocation) return
       const watchId = navigator.geolocation.watchPosition(
-        (pos) => {
-          if (cancelled || sinceRef.current == null) return
-          const accuracy = Number(pos?.coords?.accuracy)
-          if (Number.isFinite(accuracy)) setGpsAccuracy(accuracy)
-          // Skip very inaccurate fixes; they create fake distance jumps.
-          if (Number.isFinite(accuracy) && accuracy > 60) {
-            segmentStart = true
-            setGpsError(`Weak GPS signal (±${Math.round(accuracy)}m). Move to open sky for better tracking.`)
-            return
-          }
-          setGpsError(null)
-          const previous = positionsRef.current.at(-1)
-          const point = trackFix(previous, pos, segmentStart, activeSeconds(activeMsRef.current, sinceRef.current, Date.now()))
-          if (!point) return
-          segmentStart = false
-          const d = point.meters
-          const newDist = distanceRef.current + d
-          distanceRef.current = newDist
-          const newCalories = runCalories(elapsedRef.current, newDist)
-          caloriesRef.current = newCalories
-          setDistance(newDist)
-          setCalories(newCalories)
-
-          // Splits, measured in the user's preferred distance unit.
-          const { times, remaining } = splitTimes(splitDistRef.current, d, splitDist, previous?.elapsed, point.elapsed)
-          splitDistRef.current = remaining
-          if (times.length) {
-            setSplits((sp) => [...sp, ...times.map((time, offset) => {
-              const index = sp.length + offset + 1
-              return { index, meters: splitDist, label: splitLabel(index, distanceUnit), time }
-            })])
-          }
-
-          const next = [...positionsRef.current, point]
-          positionsRef.current = next
-          setPositions(next)
-          setCurrentPos(point.pos)
-          setCurrentPace(paceFromWindow(next))
-        },
-        (err) => {
-          if (cancelled) return
-          setCurrentPace(0)
-          if (err?.code === 1) {
-            const started = positionsRef.current.length > 0
-            setGpsError(started
-              ? 'Run paused. Allow location in site settings, then resume.'
-              : 'Location is blocked. Allow location in site settings, then try again.')
-            if (started) pauseRun()
-            else setStatus('idle')
-          } else {
-            segmentStart = true
-            setGpsError('GPS signal lost. Move to open sky. Tracking will retry automatically.')
-          }
-        },
+        handlePos,
+        handleErr,
         { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
       )
       return () => {
@@ -240,6 +283,18 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   }, [status, distanceUnit, splitDist, runCalories])
 
   useScreenAwake(status === 'running')
+
+  // Mark GPS as stale when no fresh fix arrives while running.
+  useEffect(() => {
+    if (status !== 'running') return undefined
+    const id = window.setInterval(() => {
+      const last = lastFixAtRef.current
+      const stale = !last || (Date.now() - last) > 15000
+      setGpsStale(stale)
+      if (stale) setCurrentPace(0)
+    }, 3000)
+    return () => window.clearInterval(id)
+  }, [status])
 
   // Mirror active run into the OS Live Activity / ongoing notification.
   const liveStartedRef = useRef(false)
@@ -297,11 +352,11 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
 
   function startRun() {
     void requestCompass()
-    if (!navigator.geolocation) {
+    if (!navigator.geolocation && !isNativeRunTrackingAvailable()) {
       setGpsError('Location tracking is unavailable. Open this site in a browser with location access.')
       return
     }
-    track('run_started', { source: 'gps' })
+    track('run_started', { source: isNativeRunTrackingAvailable() ? 'native_gps' : 'gps' })
     startTimeRef.current = Date.now()
     positionsRef.current = []
     distanceRef.current = 0
@@ -310,6 +365,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     elapsedRef.current = 0
     splitDistRef.current = 0
     stepCountRef.current = 0
+    lastFixAtRef.current = Date.now()
     setCurrentPos(null)
     setPositions([])
     setDistance(0)
@@ -320,7 +376,9 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     setCurrentPace(0)
     setGpsAccuracy(null)
     setGpsError(null)
+    setGpsStale(false)
     setStatus('running')
+    void startNativeRunTracking()
   }
 
   function pauseRun() {
@@ -330,14 +388,19 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     elapsedRef.current = activeSeconds(activeMsRef.current, null, Date.now())
     setElapsed(elapsedRef.current)
     setStatus('paused')
+    void stopNativeRunTracking()
   }
 
   function resumeRun() {
+    lastFixAtRef.current = Date.now()
+    setGpsStale(false)
     setStatus('running')
+    void startNativeRunTracking()
   }
 
   function finishRun() {
     setStatus('done')
+    void stopNativeRunTracking()
     const finalDistance = distanceRef.current
     const finalElapsed = activeSeconds(activeMsRef.current, sinceRef.current, Date.now())
     const finalCalories = runCalories(finalElapsed, finalDistance)
@@ -409,6 +472,9 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
         <p className="max-w-[280px] text-[11px] leading-relaxed text-muted-foreground">
           For best accuracy, run outdoors with location on. Weak GPS points are filtered out automatically.
         </p>
+        <p className="max-w-[280px] text-[11px] leading-relaxed text-amber-500/90">
+          Background tracking may pause if location is set to “While Using”. For screen-off runs, allow “Always” location when prompted.
+        </p>
       </div>
     )
   }
@@ -435,6 +501,11 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           {gpsError}
         </div>
       )}
+      {!gpsError && status === 'running' && gpsStale && (
+        <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[calc(6.25rem+var(--safe-top))] z-20 rounded-xl bg-card border border-amber-500/50 px-3 py-2 text-sm text-foreground">
+          GPS paused / waiting for signal. Distance and pace won’t update until GPS returns.
+        </div>
+      )}
       {/* Map */}
       <div className={`${fullScreen ? 'absolute inset-0 z-0' : 'h-[400px] rounded-2xl overflow-hidden relative z-0'}`}>
         {currentPos ? (
@@ -453,8 +524,16 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           <div className="h-full w-full bg-secondary/30 flex items-center justify-center">
             <div className="text-center text-muted-foreground">
               <Navigation className="w-8 h-8 mx-auto mb-2 animate-pulse" />
-              <p className="text-sm">{status === 'paused' ? 'Run paused' : gpsError ? 'No location yet' : 'Finding your location…'}</p>
-              {status === 'running' && !gpsError && <p className="mt-1 px-4 text-xs" role="status">Allow location access. Distance starts at the first GPS fix.</p>}
+              <p className="text-sm">
+                {status === 'paused'
+                  ? 'Run paused'
+                  : gpsError
+                    ? 'No location yet'
+                    : gpsStale
+                      ? 'GPS paused / waiting for signal…'
+                      : 'Finding your location…'}
+              </p>
+              {status === 'running' && !gpsError && <p className="mt-1 px-4 text-xs" role="status">{gpsStale ? 'Move to open sky. Distance/pace will resume when GPS returns.' : 'Allow location access. Distance starts at the first GPS fix.'}</p>}
             </div>
           </div>
         )}

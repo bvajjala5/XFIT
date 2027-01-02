@@ -5,5 +5,6 @@ class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(WorkoutLiveActivityPlugin())
+        bridge?.registerPluginInstance(RunTrackingPlugin())
     }
 }

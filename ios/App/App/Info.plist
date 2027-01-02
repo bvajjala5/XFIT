@@ -44,6 +44,12 @@
 	<string>Uttar Fitness reads your Apple Health data (steps, heart rate, sleep, weight, blood oxygen and distance) only after you allow it, to fill your health dashboard. Read-only.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Uttar Fitness uses your location while recording a run to track pace and distance.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Uttar Fitness uses your location to keep tracking your run when the screen is locked.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Uttar Fitness uses speech recognition to count the rep numbers you say when you turn on voice counting.</string>
 	<key>NSMicrophoneUsageDescription</key>

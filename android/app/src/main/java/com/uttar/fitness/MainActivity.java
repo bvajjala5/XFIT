@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NavModePlugin.class);
         registerPlugin(WorkoutLiveActivityPlugin.class);
         registerPlugin(UttarBillingPlugin.class);
+        registerPlugin(RunTrackingPlugin.class);
         super.onCreate(savedInstanceState);
         WindowCompat.enableEdgeToEdge(getWindow());
         getWindow().getDecorView().requestApplyInsets();

@@ -342,6 +342,7 @@ export default function WorkoutDetail() {
             </GlassCard>
           ))}
         </div>
+        <p className="text-[11px] text-muted-foreground -mt-2">Calories are an estimate based on your profile and workout.</p>
 
         {gearStatus.missingLabels.length > 0 && (
           <div role="note" className="flex items-start gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-3 text-xs leading-relaxed text-amber-700 dark:text-amber-300">

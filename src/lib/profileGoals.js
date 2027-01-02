@@ -322,10 +322,16 @@ export function getHomeWeeklyTargets(savedGoals, profile = null) {
   const session = Number(goalCurrent(savedGoals, 'mins_per_session', NaN));
   const count = Number(goalCurrent(savedGoals, 'workouts_per_week', NaN));
   const derive = !Number.isFinite(savedMinutes) && Number.isFinite(count * session) && count > 0 && session > 0;
+  const weeklyMinutes = derive ? clampGoalValue('weekly_minutes', count * session) : minutes;
+  // Home tracks calories burned from logged workouts this week. Keep the goal
+  // achievable by basing it on planned training time (users also burn calories
+  // outside the app that aren't logged here).
+  const weightFactor = clampBetween(0.8, 1.35, weightKgFromProfile(profile) / 75);
+  const workoutCalorieGoal = Math.round((weeklyMinutes * 8 * weightFactor) / 25) * 25;
   return {
     workouts,
-    minutes: derive ? clampGoalValue('weekly_minutes', count * session) : minutes,
-    calories: activeCalories * 7,
+    minutes: weeklyMinutes,
+    calories: Math.max(200, workoutCalorieGoal || activeCalories * 7),
   };
 }
 

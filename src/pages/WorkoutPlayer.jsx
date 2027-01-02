@@ -1429,6 +1429,7 @@ export default function WorkoutPlayer({ isCustom: isCustomRoute = false }) {
             <GlassCard className="px-2 py-3 text-center sm:px-4"><div className="text-lg font-bold sm:text-xl">{calories}</div><div className="text-[10px] text-muted-foreground">Calories</div></GlassCard>
             <GlassCard className="px-2 py-3 text-center sm:px-4"><div className="text-lg font-bold sm:text-xl">{exercises.length}</div><div className="text-[10px] text-muted-foreground">Exercises</div></GlassCard>
           </div>
+          <p className="text-[11px] text-muted-foreground -mt-2">Calories are an estimate.</p>
           {tooFast && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-left">
               <p className="flex items-center gap-2 text-xs font-semibold text-amber-500">
