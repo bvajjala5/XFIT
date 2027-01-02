@@ -461,11 +461,12 @@ export const AuthProvider = ({ children }) => {
 
   const updateUserData = async (updates) => {
     if (!user) return;
+    const safeUpdates = Object.fromEntries(Object.entries(updates || {}).filter(([, v]) => v !== undefined));
     const { db, doc, setDoc } = await getFirestoreApi();
     const ref = doc(db, 'users', user.uid);
-    await setDoc(ref, updates, { merge: true });
+    await setDoc(ref, safeUpdates, { merge: true });
     if (authApiReady?.auth.currentUser?.uid === user.uid) {
-      setUserData(prev => ({ ...(prev?.id === user.uid ? prev : {}), ...updates, id: user.uid }));
+      setUserData(prev => ({ ...(prev?.id === user.uid ? prev : {}), ...safeUpdates, id: user.uid }));
     }
   };
 

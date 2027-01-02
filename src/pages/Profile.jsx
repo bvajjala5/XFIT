@@ -261,13 +261,14 @@ export default function Profile() {
       const weightKg = Number.isFinite(rawWeight) && rawWeight > 0
         ? Math.round((form.weight_unit === 'kg' ? rawWeight : rawWeight / 2.2046226218) * 10) / 10
         : null;
+      const payload = { ...form };
+      delete payload.height_value;
+      delete payload.weight_value;
       await updateUserData({
-        ...form,
+        ...payload,
         birthday: normalizeBirthday(form.birthday || ''),
-        height_cm: heightCm,
+        height_cm: heightCm ?? null,
         weight_kg: weightKg,
-        height_value: undefined,
-        weight_value: undefined,
       });
       accountStorage(user?.uid).setItem('xfit_weight_unit', form.weight_unit === 'kg' ? 'kg' : 'lbs');
       setEditing(false);
