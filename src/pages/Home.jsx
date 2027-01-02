@@ -41,8 +41,13 @@ import { equipmentCardNote, workoutEquipmentStatus } from '@/lib/workoutPersonal
 import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
 import { hapticImpactLight } from '@/lib/nativeApp'
+import { isBirthdayToday } from '@/lib/profileBio'
 
-function getGreeting() {
+function getGreeting(userData) {
+  if (isBirthdayToday(userData?.birthday)) {
+    const name = userData?.full_name?.split(' ')[0] || 'there'
+    return `Happy birthday, ${name}`
+  }
   const h = new Date().getHours()
   if (h < 12) return 'Good morning'
   if (h < 17) return 'Good afternoon'
@@ -650,7 +655,7 @@ export default function Home() {
           leaves a composited layer on iOS Safari and softens the top text. */}
       <header className="flex items-start justify-between gap-4 pb-5 pt-3 md:pt-8">
         <div className="min-w-0 flex-1">
-          <p className="text-muted-foreground text-sm">{getGreeting()}</p>
+          <p className="text-muted-foreground text-sm">{getGreeting(userDoc)}</p>
           <FitName className="text-3xl font-extrabold tracking-tight">{firstName}</FitName>
           {personal && (
             <p className="mt-1.5 inline-flex max-w-full items-center rounded-full border border-border/60 bg-card px-2.5 py-1 text-[11px] font-semibold leading-tight text-muted-foreground">

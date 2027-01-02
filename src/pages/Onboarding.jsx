@@ -1,12 +1,14 @@
 import { useCalorieProfile } from '@/hooks/useCalorieProfile';
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/lib/AuthContext';
 import {
   ArrowRight, ArrowLeft, Target, Gauge, Heart, Dumbbell,
   Flower2, Zap, HeartPulse, PersonStanding, Sparkles, Home, TrendingUp, User,
   Clock, CalendarDays, LayoutGrid, ArrowDownUp, Cable, Weight, Box, CircleDot, RectangleHorizontal,
+  Ruler, Scale, Cake,
 } from 'lucide-react';
 import {
   onboardingGoals,
@@ -16,6 +18,11 @@ import {
 import { toast } from 'sonner';
 import { HEALTH_CONNECT_PROMPT } from '@/lib/healthConnect';
 import { EQUIPMENT_OPTIONS, normalizeEquipmentIds } from '@/lib/equipment';
+import { accountStorage, weightUnit } from '@/lib/accountStorage';
+import { db } from '@/lib/firestore';
+import { doc, setDoc } from 'firebase/firestore/lite';
+import { localDateStr } from '@/lib/utils';
+import { ageFromBirthday, heightCmFromInput, heightInputFromCm, normalizeBirthday } from '@/lib/profileBio';
 
 const levels = [
   {id:'beginner',label:'Beginner',desc:'New to working out'},
@@ -70,10 +77,10 @@ const tour = [
   {icon:User,title:'Profile',desc:'Theme, accent, data tools and your account.'},
 ];
 
-const STEP_IDS = ['welcome', 'focus', 'level', 'days', 'time', 'types', 'equipment', 'review', 'tour'];
+const STEP_IDS = ['welcome', 'about', 'focus', 'level', 'days', 'time', 'types', 'equipment', 'review', 'tour'];
 
 export default function Onboarding({ onComplete }) {
-  const { userData, updateUserData } = useAuth();
+  const { userData, user, updateUserData } = useAuth();
   const calorieProfile = useCalorieProfile(userData);
   const [step, setStep] = useState(0);
   const [focusGoal, setFocusGoal] = useState('');
@@ -82,6 +89,17 @@ export default function Onboarding({ onComplete }) {
   const [types, setTypes] = useState(() => Array.isArray(userData?.preferred_types) ? userData.preferred_types : []);
   const [equipment, setEquipment] = useState(() => normalizeEquipmentIds(Array.isArray(userData?.equipment_access) ? userData.equipment_access : []));
   const [minutes, setMinutes] = useState(() => userData?.session_minutes || 30);
+  const [sex, setSex] = useState(() => userData?.sex || '');
+  const [birthday, setBirthday] = useState(() => normalizeBirthday(userData?.birthday || ''));
+  const [heightUnit, setHeightUnit] = useState(() => (userData?.height_unit === 'in' ? 'in' : 'cm'));
+  const [heightValue, setHeightValue] = useState(() => heightInputFromCm(userData?.height_cm, userData?.height_unit === 'in' ? 'in' : 'cm'));
+  const initialWeightUnit = weightUnit(user?.uid, userData?.weight_unit);
+  const [weightUnitChoice, setWeightUnitChoice] = useState(() => initialWeightUnit);
+  const [weightValue, setWeightValue] = useState(() => {
+    const w = Number(userData?.weight_kg);
+    if (!Number.isFinite(w) || w <= 0) return '';
+    return String(Math.round((initialWeightUnit === 'lbs' ? w * 2.2046226218 : w) * 10) / 10);
+  });
   const [goalData, setGoalData] = useState(() => hydrateProfileGoals(userData?.goals));
   // Goals this run actually changed. Untouched defaults are not written back:
   // otherwise re-running setup silently resets a saved goal (for example
@@ -146,11 +164,13 @@ export default function Onboarding({ onComplete }) {
     updateGoal('mins_per_session', value, true);
   };
 
+  const birthdayAge = ageFromBirthday(birthday);
   const canNext =
     current === 'focus' ? !!focusGoal :
     current === 'level' ? !!level :
     current === 'types' ? types.length > 0 :
     current === 'equipment' ? equipment.length > 0 :
+    current === 'about' ? (!!sex && !!birthday && birthdayAge != null && birthdayAge >= 13) :
     current === 'welcome' || current === 'review' || current === 'tour' ? true :
     !!daysPerWeek && !!minutes;
 
@@ -165,6 +185,12 @@ export default function Onboarding({ onComplete }) {
       });
       const fitnessGoal = focusGoals.find((goal) => goal.id === focusGoal)?.fitnessGoal || userData?.fitness_goal || '';
       const goals = onboardingGoals(schedule, { ...calorieProfile, fitness_goal: fitnessGoal }, touchedGoals.current);
+      const heightCm = heightCmFromInput(heightValue, heightUnit);
+      const rawWeight = Number(weightValue);
+      const weightKg = Number.isFinite(rawWeight) && rawWeight > 0
+        ? (weightUnitChoice === 'kg' ? rawWeight : rawWeight / 2.2046226218)
+        : null;
+      const normalizedWeight = weightKg && weightKg >= 30 && weightKg <= 250 ? Math.round(weightKg * 10) / 10 : null;
       // "Set up later" must not erase choices the person already saved. Only
       // replace a field when this run actually picked a value.
       await updateUserData({
@@ -174,9 +200,36 @@ export default function Onboarding({ onComplete }) {
         equipment_access: equipment.length > 0 ? equipment : (Array.isArray(userData?.equipment_access) ? userData.equipment_access : []),
         session_minutes: minutes || userData?.session_minutes || 30,
         training_days: daysPerWeek || userData?.training_days || 3,
+        sex: sex || userData?.sex || '',
+        birthday: normalizeBirthday(birthday) || userData?.birthday || '',
+        height_cm: heightCm ?? userData?.height_cm ?? null,
+        height_unit: heightUnit,
+        weight_kg: normalizedWeight ?? userData?.weight_kg ?? null,
+        weight_unit: weightUnitChoice,
         goals,
         onboarding_complete: true,
       });
+
+      // Persist weight unit preference locally so Insights/weight UI matches.
+      accountStorage(user?.uid).setItem('xfit_weight_unit', weightUnitChoice);
+
+      // Save the onboarding weight as the first weight check-in when provided.
+      if (normalizedWeight && user?.uid) {
+        const date = localDateStr();
+        const value = weightUnitChoice === 'kg'
+          ? normalizedWeight
+          : Math.round(normalizedWeight * 2.2046226218 * 10) / 10;
+        try {
+          await setDoc(doc(db, 'users', user.uid, 'weightLogs', `onboarding_${date}`), {
+            value,
+            unit: weightUnitChoice,
+            date,
+            source: 'onboarding',
+          }, { merge: true });
+        } catch {
+          // Non-blocking: profile weight was already saved.
+        }
+      }
       onComplete();
     } catch {
       toast.error('Could not save your setup. Please try again.');
@@ -201,6 +254,77 @@ export default function Onboarding({ onComplete }) {
           <div className="glass rounded-2xl p-4 text-left">
             <p className="text-xs font-semibold text-accent-ink">Health data</p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{HEALTH_CONNECT_PROMPT}</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (current === 'about') {
+      const maxDob = localDateStr();
+      return (
+        <div className="space-y-4">
+          <div className="mb-6 text-center">
+            <User className="mx-auto mb-3 h-10 w-10 text-accent-ink" />
+            <h2 className="text-2xl font-bold">About you</h2>
+            <p className="mt-1 text-sm text-muted-foreground">This helps personalize calories and training targets.</p>
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">Sex</p>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Sex">
+                {[{id:'female',label:'Female'},{id:'male',label:'Male'},{id:'prefer_not_to_say',label:'Prefer not to say'}].map((opt) => (
+                  <button key={opt.id} type="button" onClick={() => setSex(opt.id)}
+                    className={`glass rounded-xl px-2 py-3 text-xs font-semibold transition-all ${sex === opt.id ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-secondary/50'}`}>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="onboarding-birthday" className="text-xs font-medium text-muted-foreground flex items-center gap-1.5"><Cake className="h-3.5 w-3.5" /> Birthday</label>
+              <Input id="onboarding-birthday" type="date" max={maxDob} value={birthday} onChange={(e) => setBirthday(e.target.value)}
+                className="h-12 rounded-xl bg-secondary/40 border-0" />
+              <p className="text-[11px] text-muted-foreground">We use this for age-appropriate calorie estimates and a birthday greeting.</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label htmlFor="onboarding-height" className="text-xs font-medium text-muted-foreground flex items-center gap-1.5"><Ruler className="h-3.5 w-3.5" /> Height</label>
+                <div className="flex gap-1">
+                  <Input id="onboarding-height" type="number" min="0" inputMode="decimal" value={heightValue}
+                    onChange={(e) => setHeightValue(e.target.value)} placeholder={heightUnit === 'cm' ? '170' : '67'}
+                    className="h-12 rounded-xl bg-secondary/40 border-0" />
+                  <button type="button" onClick={() => {
+                    const next = heightUnit === 'cm' ? 'in' : 'cm';
+                    const cm = heightCmFromInput(heightValue, heightUnit);
+                    setHeightUnit(next);
+                    setHeightValue(cm ? heightInputFromCm(cm, next) : heightValue);
+                  }} className="soft-button h-12 min-w-[44px] px-3 text-xs text-muted-foreground">{heightUnit}</button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="onboarding-weight" className="text-xs font-medium text-muted-foreground flex items-center gap-1.5"><Scale className="h-3.5 w-3.5" /> Weight</label>
+                <div className="flex gap-1">
+                  <Input id="onboarding-weight" type="number" min="0" inputMode="decimal" value={weightValue}
+                    onChange={(e) => setWeightValue(e.target.value)} placeholder={weightUnitChoice === 'kg' ? '70' : '154'}
+                    className="h-12 rounded-xl bg-secondary/40 border-0" />
+                  <button type="button" onClick={() => {
+                    const next = weightUnitChoice === 'kg' ? 'lbs' : 'kg';
+                    const raw = Number(weightValue);
+                    if (Number.isFinite(raw) && raw > 0) {
+                      const kg = weightUnitChoice === 'kg' ? raw : raw / 2.2046226218;
+                      const converted = next === 'kg' ? kg : kg * 2.2046226218;
+                      setWeightValue(String(Math.round(converted * 10) / 10));
+                    }
+                    setWeightUnitChoice(next);
+                  }} className="soft-button h-12 min-w-[44px] px-3 text-xs text-muted-foreground">{weightUnitChoice}</button>
+                </div>
+              </div>
+            </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">Your weight is saved as your first weight check-in and can be updated anytime in Insights.</p>
           </div>
         </div>
       );
@@ -331,6 +455,9 @@ export default function Onboarding({ onComplete }) {
 
     if (current === 'review') {
       const goalLabel = focusGoals.find((goal) => goal.id === focusGoal)?.label || 'Your goal';
+      const heightCm = heightCmFromInput(heightValue, heightUnit);
+      const weightDisplay = weightValue ? `${weightValue} ${weightUnitChoice}` : 'Not set';
+      const sexLabel = ({female:'Female',male:'Male',prefer_not_to_say:'Prefer not to say'})[sex] || 'Not set';
       return (
         <div className="space-y-4">
           <div className="mb-6 text-center">
@@ -340,6 +467,10 @@ export default function Onboarding({ onComplete }) {
           </div>
           <div className="glass space-y-3 rounded-2xl p-4 text-sm">
             <p className="flex justify-between gap-3"><span className="text-muted-foreground">Goal</span><span className="font-semibold">{goalLabel}</span></p>
+            <p className="flex justify-between gap-3"><span className="text-muted-foreground">Sex</span><span className="font-semibold">{sexLabel}</span></p>
+            <p className="flex justify-between gap-3"><span className="text-muted-foreground">Birthday</span><span className="font-semibold">{birthday || 'Not set'}</span></p>
+            <p className="flex justify-between gap-3"><span className="text-muted-foreground">Height</span><span className="font-semibold">{heightCm ? `${heightCm} cm` : 'Not set'}</span></p>
+            <p className="flex justify-between gap-3"><span className="text-muted-foreground">Weight</span><span className="font-semibold">{weightDisplay}</span></p>
             <p className="flex justify-between gap-3"><span className="text-muted-foreground">Days</span><span className="font-semibold">{daysPerWeek} per week</span></p>
             <p className="flex justify-between gap-3"><span className="text-muted-foreground">Session</span><span className="font-semibold">{minutes} min</span></p>
             <p className="flex justify-between gap-3"><span className="text-muted-foreground">Style</span><span className="font-semibold capitalize">{types.join(', ') || 'Mixed'}</span></p>

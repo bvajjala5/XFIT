@@ -5,6 +5,7 @@ import { db } from '@/lib/firestore';
 import { getAgeBracket } from '@/lib/ageGate';
 import { weightUnit } from '@/lib/accountStorage';
 import { weightKgFromProfile } from '@/lib/workoutCalories';
+import { ageFromBirthday } from '@/lib/profileBio';
 
 // Share Health's existing per-account query. Never copy measurements or the
 // device age gate into the auth cache, workout log or AI context.
@@ -23,9 +24,10 @@ export function useCalorieProfile(profile) {
     const latest = data?.at(-1);
     const logged = Number(latest?.value) > 0
       ? { weight: latest.value, weight_unit: latest.unit || weightUnit(uid, profile?.weight_unit) } : null;
+    const birthdayAge = ageFromBirthday(profile?.birthday);
     return {
       ...profile,
-      age: profile?.age || (getAgeBracket() === '13-17' ? 17 : undefined),
+      age: birthdayAge ?? (Number(profile?.age) > 0 ? Number(profile.age) : (getAgeBracket() === '13-17' ? 17 : undefined)),
       weight_kg: weightKgFromProfile(logged || profile),
     };
   }, [profile, data, uid]);

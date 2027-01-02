@@ -1,5 +1,6 @@
 import FitName from '@/components/shared/FitName'
-import { accountStorage } from '@/lib/accountStorage'
+import { accountStorage, weightUnit } from '@/lib/accountStorage'
+import { ageFromBirthday, heightCmFromInput, heightInputFromCm, normalizeBirthday } from '@/lib/profileBio'
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { auth, googleProvider } from '@/lib/firebase';
@@ -7,6 +8,7 @@ import { db } from '@/lib/firestore';
 import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup } from 'firebase/auth';
 import { collection, getDocs, getDoc, deleteDoc, updateDoc, doc, limit, orderBy, query, where } from 'firebase/firestore/lite';
 import { useAuth } from '@/lib/AuthContext';
+import { Input } from '@/components/ui/input';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
 import { clearAppCaches, clearUserLocalData } from '@/lib/cache';
 import { queryClientInstance } from '@/lib/query-client';
@@ -230,12 +232,21 @@ export default function Profile() {
   if (userData !== prevUserData) {
     setPrevUserData(userData);
     if (userData) {
+      const hUnit = userData.height_unit === 'in' ? 'in' : 'cm';
+      const wUnit = weightUnit(user?.uid, userData.weight_unit);
+      const wKg = Number(userData.weight_kg);
       setForm({
         fitness_goal: userData.fitness_goal || '',
         experience_level: userData.experience_level || '',
         preferred_types: userData.preferred_types || [],
         equipment_access: normalizeEquipmentIds(Array.isArray(userData.equipment_access) ? userData.equipment_access : []),
         distance_unit: userData.distance_unit || 'miles',
+        sex: userData.sex || '',
+        birthday: normalizeBirthday(userData.birthday || ''),
+        height_unit: hUnit,
+        height_value: heightInputFromCm(userData.height_cm, hUnit),
+        weight_unit: wUnit,
+        weight_value: Number.isFinite(wKg) && wKg > 0 ? String(Math.round((wUnit === 'kg' ? wKg : wKg * 2.2046226218) * 10) / 10) : '',
       });
     }
   }
@@ -245,7 +256,20 @@ export default function Profile() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await updateUserData(form);
+      const heightCm = heightCmFromInput(form.height_value, form.height_unit);
+      const rawWeight = Number(form.weight_value);
+      const weightKg = Number.isFinite(rawWeight) && rawWeight > 0
+        ? Math.round((form.weight_unit === 'kg' ? rawWeight : rawWeight / 2.2046226218) * 10) / 10
+        : null;
+      await updateUserData({
+        ...form,
+        birthday: normalizeBirthday(form.birthday || ''),
+        height_cm: heightCm,
+        weight_kg: weightKg,
+        height_value: undefined,
+        weight_value: undefined,
+      });
+      accountStorage(user?.uid).setItem('xfit_weight_unit', form.weight_unit === 'kg' ? 'kg' : 'lbs');
       setEditing(false);
     } catch {
       toast.error('Could not save your profile. Check your connection and try again.');
@@ -636,6 +660,14 @@ export default function Profile() {
           <div className="space-y-4">
             <div className="space-y-2"><span className="text-sm font-medium">Fitness Goal</span><Select value={form.fitness_goal} onValueChange={v=>setForm({...form,fitness_goal:v})}><SelectTrigger className="rounded-xl bg-secondary/50 border-0"><SelectValue placeholder="Select goal"/></SelectTrigger><SelectContent><SelectItem value="lose_weight">Lose Weight</SelectItem><SelectItem value="build_muscle">Build Muscle</SelectItem><SelectItem value="improve_endurance">Improve Endurance</SelectItem><SelectItem value="flexibility">Flexibility</SelectItem></SelectContent></Select></div>
             <div className="space-y-2"><span className="text-sm font-medium">Experience Level</span><Select value={form.experience_level} onValueChange={v=>setForm({...form,experience_level:v})}><SelectTrigger className="rounded-xl bg-secondary/50 border-0"><SelectValue placeholder="Select level"/></SelectTrigger><SelectContent><SelectItem value="beginner">Beginner</SelectItem><SelectItem value="intermediate">Intermediate</SelectItem><SelectItem value="advanced">Advanced</SelectItem></SelectContent></Select></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2"><span className="text-sm font-medium">Sex</span><Select value={form.sex || ''} onValueChange={v=>setForm({...form,sex:v})}><SelectTrigger className="rounded-xl bg-secondary/50 border-0"><SelectValue placeholder="Select"/></SelectTrigger><SelectContent><SelectItem value="female">Female</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="prefer_not_to_say">Prefer not to say</SelectItem></SelectContent></Select></div>
+              <div className="space-y-2"><label htmlFor="profile-birthday" className="text-sm font-medium">Birthday</label><Input id="profile-birthday" type="date" value={form.birthday || ''} onChange={e=>setForm({...form,birthday:e.target.value})} className="rounded-xl bg-secondary/50 border-0 h-10" /></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2"><span className="text-sm font-medium">Height</span><div className="flex gap-1"><Input type="number" min="0" inputMode="decimal" value={form.height_value || ''} onChange={e=>setForm({...form,height_value:e.target.value})} placeholder={form.height_unit === 'in' ? '67' : '170'} className="rounded-xl bg-secondary/50 border-0 h-10" /><button type="button" onClick={()=>{ const next=form.height_unit==='cm'?'in':'cm'; const cm=heightCmFromInput(form.height_value, form.height_unit); setForm(f=>({...f,height_unit:next,height_value:cm?heightInputFromCm(cm,next):f.height_value})); }} className="soft-button h-10 min-w-[44px] px-2 text-xs text-muted-foreground">{form.height_unit || 'cm'}</button></div></div>
+              <div className="space-y-2"><span className="text-sm font-medium">Weight</span><div className="flex gap-1"><Input type="number" min="0" inputMode="decimal" value={form.weight_value || ''} onChange={e=>setForm({...form,weight_value:e.target.value})} placeholder={form.weight_unit === 'kg' ? '70' : '154'} className="rounded-xl bg-secondary/50 border-0 h-10" /><button type="button" onClick={()=>{ const next=form.weight_unit==='kg'?'lbs':'kg'; const raw=Number(form.weight_value); const kg = Number.isFinite(raw)&&raw>0 ? (form.weight_unit==='kg'?raw:raw/2.2046226218) : null; setForm(f=>({...f,weight_unit:next,weight_value:kg!=null?String(Math.round((next==='kg'?kg:kg*2.2046226218)*10)/10):f.weight_value})); }} className="soft-button h-10 min-w-[44px] px-2 text-xs text-muted-foreground">{form.weight_unit || 'lbs'}</button></div></div>
+            </div>
             <div className="space-y-2">
               <span className="text-sm font-medium">Preferred workouts</span>
               <p className="text-[11px] leading-relaxed text-muted-foreground">What you enjoy — used to suggest sessions and shape your week.</p>
@@ -699,6 +731,10 @@ export default function Profile() {
           <div className="space-y-3 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">Goal</span><span className="capitalize">{goalLabels[userData?.fitness_goal]||'Not set'}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Level</span><span className="capitalize">{userData?.experience_level||'Not set'}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Sex</span><span className="capitalize">{({female:'Female',male:'Male',prefer_not_to_say:'Prefer not to say'})[userData?.sex] || 'Not set'}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Birthday</span><span>{userData?.birthday || 'Not set'}{ageFromBirthday(userData?.birthday) != null ? ` (${ageFromBirthday(userData?.birthday)})` : ''}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Height</span><span>{userData?.height_cm ? `${userData.height_cm} cm` : 'Not set'}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Weight</span><span>{userData?.weight_kg ? `${userData.weight_kg} kg` : 'Not set'}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Preferred</span><span className="capitalize">{(userData?.preferred_types||[]).join(', ')||'Not set'}</span></div>
             <div className="flex justify-between gap-4"><span className="text-muted-foreground shrink-0">Equipment</span><span className="text-right capitalize">{(userData?.equipment_access||[]).map((id) => EQUIPMENT_OPTIONS.find((o)=>o.id===id)?.label || id).join(', ') || 'Not set'}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Distance Unit</span><span className="capitalize">{userData?.distance_unit||'miles'}</span></div>

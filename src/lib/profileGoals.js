@@ -1,4 +1,5 @@
 import { weightKgFromProfile } from './workoutCalories.js';
+import { ageFromBirthday } from './profileBio.js';
 
 // Shared definitions for the numeric goals shown on the Insights page.
 // Onboarding and GoalsCard both use this, so new accounts and later edits
@@ -183,7 +184,9 @@ function clampBetween(min, max, value) {
 export function profileActiveCalories(profile = {}) {
   const safeProfile = profile && typeof profile === 'object' ? profile : {};
   const goals = safeProfile.goals && typeof safeProfile.goals === 'object' ? safeProfile.goals : {};
-  const age = Number(safeProfile.age);
+  const age = Number.isFinite(Number(safeProfile.age)) && Number(safeProfile.age) > 0
+    ? Number(safeProfile.age)
+    : ageFromBirthday(safeProfile.birthday);
   const isMinor = Number.isFinite(age) && age > 0 && age < 18;
 
   const fitnessGoal = String(safeProfile.fitness_goal || '');
