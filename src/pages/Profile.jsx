@@ -1,6 +1,6 @@
 import FitName from '@/components/shared/FitName'
 import { accountStorage, weightUnit } from '@/lib/accountStorage'
-import { ageFromBirthday, heightCmFromInput, heightInputFromCm, normalizeBirthday } from '@/lib/profileBio'
+import { ageFromBirthday, heightCmFromInput, heightInputFromCm, isBirthdayToday, normalizeBirthday } from '@/lib/profileBio'
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { auth, googleProvider } from '@/lib/firebase';
@@ -134,6 +134,7 @@ export default function Profile() {
   // then the initial. Backfilled profile photos therefore show in both places.
   const avatarPhoto = profilePhotoUrl(userData, user);
   const avatarInitial = profileInitial(userData, user);
+  const birthdayToday = isBirthdayToday(userData?.birthday);
   const location = useLocation();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -256,6 +257,12 @@ export default function Profile() {
   const handleSave = async () => {
     setSaving(true);
     try {
+      const birthday = normalizeBirthday(form.birthday || '');
+      const age = ageFromBirthday(birthday);
+      if (birthday && age != null && age < 13) {
+        toast.error('Uttar Fitness is for ages 13+. Please enter a valid birthday.');
+        return;
+      }
       const heightCm = heightCmFromInput(form.height_value, form.height_unit);
       const rawWeight = Number(form.weight_value);
       const weightKg = Number.isFinite(rawWeight) && rawWeight > 0
@@ -266,7 +273,7 @@ export default function Profile() {
       delete payload.weight_value;
       await updateUserData({
         ...payload,
-        birthday: normalizeBirthday(form.birthday || ''),
+        birthday,
         height_cm: heightCm ?? null,
         weight_kg: weightKg,
       });
@@ -529,9 +536,10 @@ export default function Profile() {
     <div className="overflow-x-hidden p-4 md:p-8 max-w-2xl mx-auto space-y-6">
       <div className="text-center space-y-3">
         <div className="relative mx-auto h-20 w-20" data-tour="pro-crown">
-          <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-primary/20">
+          <div className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-primary/20 ${birthdayToday ? 'ring-2 ring-pink-400/30 border border-pink-400/50' : ''}`}>
             {avatarPhoto ? <img src={avatarPhoto} alt="Profile" className="h-full w-full object-cover" referrerPolicy="no-referrer"/> : <span className="text-xl font-bold text-accent-ink" aria-hidden="true">{avatarInitial}</span>}
           </div>
+          {birthdayToday && <span aria-hidden="true" title="Happy birthday!" className="pointer-events-none absolute -left-2 -top-3 text-2xl leading-none drop-shadow-sm">🎈</span>}
           {(plan?.plan === 'pro' || demoCrown) && (
             <span aria-hidden="true" title="Uttar Pro" className="pointer-events-none absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-amber-950 shadow ring-2 ring-background">
               <Crown className="h-4 w-4" fill="currentColor" strokeWidth={1.5} />

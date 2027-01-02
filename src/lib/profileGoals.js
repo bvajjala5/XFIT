@@ -107,7 +107,9 @@ export function hydrateProfileGoals(saved, profile = null) {
     }
   });
   result.active_calories.current = resolveActiveCalorieGoal(saved, profile);
-  if (isAutomatic(saved.active_calories)) result.active_calories.automatic = true;
+  if (isAutomatic(saved.active_calories, LEGACY_DEFAULT_ACTIVE_CALORIES)) result.active_calories.automatic = true;
+  result.daily_calories.current = resolveDailyCalorieGoal(saved, profile);
+  if (isAutomatic(saved.daily_calories, LEGACY_DEFAULT_DAILY_CALORIES)) result.daily_calories.automatic = true;
   return result;
 }
 
@@ -169,72 +171,112 @@ export const LEGACY_DEFAULT_ACTIVE_CALORIES = 500;
 
 // Roughly how many active calories a minute of training costs at 75 kg
 // (the MET model in workoutCalories.js lands at 6-8 for most sessions).
-const ACTIVE_CALORIES_PER_TRAINING_MINUTE = 7;
+const ACTIVE_CALORIES_PER_TRAINING_MINUTE = 8;
+const LEGACY_DEFAULT_DAILY_CALORIES = 2200;
 function clampBetween(min, max, value) {
   return Math.min(max, Math.max(min, value));
 }
 
-/**
- * Daily active-calorie goal derived from the profile instead of a flat 500:
- * the fitness goal sets the base, then weekly training volume, body weight,
- * age and sex scale it. Younger users get a deliberately conservative target
- * (no aggressive deficit default), and the result is rounded to 25 and kept
- * inside 200-900 so it stays realistic for everyone.
- */
-export function profileActiveCalories(profile = {}) {
+function profileStats(profile = {}) {
   const safeProfile = profile && typeof profile === 'object' ? profile : {};
   const goals = safeProfile.goals && typeof safeProfile.goals === 'object' ? safeProfile.goals : {};
   const age = Number.isFinite(Number(safeProfile.age)) && Number(safeProfile.age) > 0
     ? Number(safeProfile.age)
     : ageFromBirthday(safeProfile.birthday);
-  const isMinor = Number.isFinite(age) && age > 0 && age < 18;
-
-  const fitnessGoal = String(safeProfile.fitness_goal || '');
-  let base = { lose_weight: 450, build_muscle: 425, improve_endurance: 450, flexibility: 350 }[fitnessGoal];
-  if (!base) base = 400;
-  // A calorie-burn target is not a weight-loss lever; keep teenagers at a
-  // moderate default rather than the adult fat-loss base.
-  if (isMinor) base = Math.min(base, 350);
-
+  const sex = String(safeProfile.sex || safeProfile.gender || '').toLowerCase();
+  const weightKg = weightKgFromProfile(safeProfile);
+  const height = Number(safeProfile.height_cm ?? safeProfile.heightCm ?? safeProfile.height);
+  const heightCm = Number.isFinite(height) && height >= 120 && height <= 230 ? height : 170;
   const weeklyMinutesSaved = Number(goalCurrent(goals, 'weekly_minutes', NaN));
   const workouts = Number(goalCurrent(goals, 'workouts_per_week', safeProfile.training_days));
   const session = Number(goalCurrent(goals, 'mins_per_session', safeProfile.session_minutes));
   const weeklyMinutes = Number.isFinite(weeklyMinutesSaved) && weeklyMinutesSaved > 0
     ? weeklyMinutesSaved
     : (Number.isFinite(workouts * session) && workouts > 0 && session > 0 ? workouts * session : 150);
-  const volume = clampBetween(0.85, 1.15, weeklyMinutes / 150);
-
-  const weight = clampBetween(0.85, 1.2, weightKgFromProfile(profile) / 75);
-
-  const ageFactor = isMinor ? 0.9
-    : Number.isFinite(age) && age >= 60 ? 0.85
-      : Number.isFinite(age) && age >= 45 ? 0.92
-        : 1;
-  const sex = String(safeProfile.sex || safeProfile.gender || '').toLowerCase();
-  const sexFactor = sex.startsWith('f') ? 0.95 : 1;
-
-  const dailyTraining = weeklyMinutes / 7 * ACTIVE_CALORIES_PER_TRAINING_MINUTE * volume * weight * ageFactor * sexFactor;
-  // At 150 weekly minutes the training portion is 150/day. The remainder
-  // of the focus-specific baseline represents everyday activity.
-  const total = dailyTraining + (base - 150) * volume * weight * ageFactor;
-  const rounded = Math.round(total / 25) * 25;
-  return clampBetween(200, isMinor ? 600 : 900, rounded);
+  return { age: Number.isFinite(age) ? age : null, sex, weightKg, heightCm, weeklyMinutes, isMinor: Number.isFinite(age) && age > 0 && age < 18 };
 }
 
-function isAutomatic(entry) {
+// Mifflin-St Jeor BMR. Neutral sex uses the average of male/female constants.
+export function profileBmr(profile = {}) {
+  const { age, sex, weightKg, heightCm } = profileStats(profile);
+  const a = Number.isFinite(age) ? age : 30;
+  const sexConst = sex.startsWith('f') ? -161 : sex.startsWith('m') ? 5 : -78;
+  return (10 * weightKg) + (6.25 * heightCm) - (5 * a) + sexConst;
+}
+
+export function profileTdee(profile = {}) {
+  const { weeklyMinutes } = profileStats(profile);
+  const bmr = profileBmr(profile);
+  const activity = weeklyMinutes >= 300 ? 1.725
+    : weeklyMinutes >= 150 ? 1.55
+      : weeklyMinutes >= 75 ? 1.375
+        : 1.2;
+  return bmr * activity;
+}
+
+export function profileDailyCalories(profile = {}) {
+  const safeProfile = profile && typeof profile === 'object' ? profile : {};
+  const { isMinor, sex } = profileStats(safeProfile);
+  const tdee = profileTdee(safeProfile);
+  const fitnessGoal = String(safeProfile.fitness_goal || '');
+  let target = tdee;
+  if (fitnessGoal === 'lose_weight') target = tdee * 0.85;
+  else if (fitnessGoal === 'build_muscle') target = tdee * 1.1;
+  else if (fitnessGoal === 'improve_endurance') target = tdee * 1.05;
+  // Minors should not get aggressive deficit targets.
+  if (isMinor) target = Math.max(target, tdee * 0.95);
+  const min = isMinor ? 1600 : (sex.startsWith('f') ? 1400 : 1600);
+  const max = sex.startsWith('f') ? 3200 : 3800;
+  return clampGoalValue('daily_calories', Math.round(clampBetween(min, max, target) / 50) * 50);
+}
+
+/**
+ * Daily active-calorie goal (movement/exercise calories, not total TDEE).
+ * Uses training volume plus a baseline activity allowance scaled by body/profile.
+ */
+export function profileActiveCalories(profile = {}) {
+  const safeProfile = profile && typeof profile === 'object' ? profile : {};
+  const { weeklyMinutes, weightKg, age, sex, isMinor } = profileStats(safeProfile);
+  const fitnessGoal = String(safeProfile.fitness_goal || '');
+
+  const weightFactor = clampBetween(0.8, 1.35, weightKg / 75);
+  const ageFactor = isMinor ? 0.9
+    : Number.isFinite(age) && age >= 60 ? 0.85
+      : Number.isFinite(age) && age >= 45 ? 0.93
+        : 1;
+  const sexFactor = sex.startsWith('f') ? 0.9 : 1;
+  const baseline = ({ lose_weight: 280, build_muscle: 260, improve_endurance: 320, flexibility: 220 }[fitnessGoal] || 260);
+
+  // Training calories spread across the week + daily movement baseline.
+  const dailyTraining = (weeklyMinutes / 7) * ACTIVE_CALORIES_PER_TRAINING_MINUTE;
+  const movementBaseline = 350;
+  const total = (dailyTraining + baseline + movementBaseline) * weightFactor * ageFactor * sexFactor;
+  const rounded = Math.round(total / 25) * 25;
+  return clampGoalValue('active_calories', clampBetween(250, isMinor ? 800 : 1400, rounded));
+}
+
+function isAutomatic(entry, legacyDefault = LEGACY_DEFAULT_ACTIVE_CALORIES) {
   if (entry == null) return true;
   if (typeof entry !== 'object') return false;
   if (entry.history?.length) return false;
   return entry.automatic === true || entry.current == null
-    || (Number(entry.current) === LEGACY_DEFAULT_ACTIVE_CALORIES && !entry.updatedAt && !entry.edited);
+    || (Number(entry.current) === legacyDefault && !entry.updatedAt && !entry.edited);
 }
 
 export function resolveActiveCalorieGoal(savedGoals, profile = null) {
   const value = Number(goalCurrent(savedGoals, 'active_calories', NaN));
-  if (!isAutomatic(savedGoals?.active_calories) && Number.isFinite(value) && value > 0) {
+  if (!isAutomatic(savedGoals?.active_calories, LEGACY_DEFAULT_ACTIVE_CALORIES) && Number.isFinite(value) && value > 0) {
     return clampGoalValue('active_calories', value);
   }
   return profileActiveCalories({ ...profile, goals: savedGoals ?? profile?.goals });
+}
+
+export function resolveDailyCalorieGoal(savedGoals, profile = null) {
+  const value = Number(goalCurrent(savedGoals, 'daily_calories', NaN));
+  if (!isAutomatic(savedGoals?.daily_calories, LEGACY_DEFAULT_DAILY_CALORIES) && Number.isFinite(value) && value > 0) {
+    return clampGoalValue('daily_calories', value);
+  }
+  return profileDailyCalories({ ...profile, goals: savedGoals ?? profile?.goals });
 }
 
 // Only the final schedule is authoritative. Keep the exact saved history
@@ -243,13 +285,21 @@ export function onboardingGoals(schedule, profile, touched) {
   const goals = goalsToPersist(schedule, profile?.goals, [
     ...touched, 'workouts_per_week', 'mins_per_session', 'weekly_minutes',
   ]);
-  const previous = profile?.goals?.active_calories;
-  if (isAutomatic(previous)) {
+  const previousActive = profile?.goals?.active_calories;
+  if (isAutomatic(previousActive, LEGACY_DEFAULT_ACTIVE_CALORIES)) {
     goals.active_calories = {
       current: profileActiveCalories({ ...profile, goals }), history: [], automatic: true,
     };
   } else {
-    goals.active_calories = previous;
+    goals.active_calories = previousActive;
+  }
+  const previousDaily = profile?.goals?.daily_calories;
+  if (isAutomatic(previousDaily, LEGACY_DEFAULT_DAILY_CALORIES)) {
+    goals.daily_calories = {
+      current: profileDailyCalories({ ...profile, goals }), history: [], automatic: true,
+    };
+  } else {
+    goals.daily_calories = previousDaily;
   }
   return goals;
 }
@@ -279,8 +329,8 @@ export function getHomeWeeklyTargets(savedGoals, profile = null) {
   };
 }
 
-export function nutritionTargets(savedGoals) {
-  const goals = hydrateProfileGoals(savedGoals);
+export function nutritionTargets(savedGoals, profile = null) {
+  const goals = hydrateProfileGoals(savedGoals, profile);
   return {
     calories: goals.daily_calories.current,
     protein: goals.daily_protein.current,

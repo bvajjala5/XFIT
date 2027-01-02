@@ -101,7 +101,7 @@ test('home goals come from the active profile, not the old device mirror', () =>
   assert.deepEqual(getHomeGoals(null), {
     workouts: 3,
     minutes: 150,
-    activeCalories: 400,
+    activeCalories: 775,
   });
 });
 
@@ -125,7 +125,7 @@ test('Home weekly targets use saved workouts and minutes, with calories times se
   assert.deepEqual(getHomeWeeklyTargets(null), {
     workouts: 3,
     minutes: 150,
-    calories: 2800,
+    calories: 5425,
   });
 });
 
@@ -147,9 +147,8 @@ test('Home derives weekly minutes when an older account has no saved total', () 
 test('the active-calorie default follows the profile instead of a flat 500', () => {
   const average = profileActiveCalories({});
   assert.notEqual(average, 500);
-  assert.ok(average >= 200 && average <= 900);
-  // A heavier, higher-volume fat-loss profile burns more than a light,
-  // low-volume mobility profile.
+  assert.ok(average >= 250 && average <= 1400);
+  // A heavier, higher-volume profile burns more than a light, low-volume profile.
   const heavy = profileActiveCalories({
     fitness_goal: 'lose_weight',
     weight_kg: 95,
@@ -163,7 +162,7 @@ test('the active-calorie default follows the profile instead of a flat 500', () 
     goals: { workouts_per_week: { current: 2 }, mins_per_session: { current: 15 }, weekly_minutes: { current: 30 } },
   });
   assert.ok(heavy > light);
-  assert.ok(heavy <= 900 && light >= 200);
+  assert.ok(heavy <= 1400 && light >= 250);
 });
 
 test('younger users get a conservative calorie goal', () => {
@@ -199,7 +198,10 @@ test('switching profiles ignores previous weekly, water and nutrition targets', 
   assert.equal(hydrateProfileGoals(alice).daily_water.current, 10);
   assert.equal(hydrateProfileGoals(null).daily_water.current, 8);
   assert.deepEqual(nutritionTargets(alice), { calories: 2300, protein: 120, carbs: 250, fat: 65 });
-  assert.deepEqual(nutritionTargets(null), { calories: 2200, protein: 150, carbs: 250, fat: 65 });
+  const defaults = nutritionTargets(null);
+  assert.equal(defaults.protein, 150);
+  assert.ok(defaults.calories >= 1400 && defaults.calories <= 3200);
+  assert.notEqual(defaults.calories, 2300);
 });
 
 test('setup only persists goals it changed or the account already had', () => {

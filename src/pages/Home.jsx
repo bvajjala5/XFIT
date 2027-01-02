@@ -42,12 +42,10 @@ import { useUttarAI } from '@/components/ai/UttarAIContext'
 import { toast } from 'sonner'
 import { hapticImpactLight } from '@/lib/nativeApp'
 import { isBirthdayToday } from '@/lib/profileBio'
+import BirthdayCelebration from '@/components/shared/BirthdayCelebration'
 
 function getGreeting(userData) {
-  if (isBirthdayToday(userData?.birthday)) {
-    const name = userData?.full_name?.split(' ')[0] || 'there'
-    return `Happy birthday, ${name}`
-  }
+  if (isBirthdayToday(userData?.birthday)) return 'Happy birthday,'
   const h = new Date().getHours()
   if (h < 12) return 'Good morning'
   if (h < 17) return 'Good afternoon'
@@ -86,6 +84,7 @@ export default function Home() {
   const uid = user?.uid
   const [layout, setLayout] = useState(() => loadLayout(uid))
   const [editing, setEditing] = useState(false)
+  const [birthdayCelebration, setBirthdayCelebration] = useState(false)
   const [dismissedFocus, setDismissedFocus] = useState(() => {
     try { return localStorage.getItem(`xfit_daily_coach_dismissed_${uid}`) } catch { return null }
   })
@@ -132,6 +131,16 @@ export default function Home() {
     if (currentPopup !== 'checkin') return
     try { localStorage.setItem('xfit_checkin_shown_date:' + user?.uid, localDateStr()) } catch {}
   }, [currentPopup, user?.uid])
+
+  useEffect(() => {
+    if (!uid || !userDoc?.birthday || !isBirthdayToday(userDoc.birthday)) return
+    const key = `xfit_birthday_seen_${uid}_${localDateStr()}`
+    try {
+      if (localStorage.getItem(key)) return
+      localStorage.setItem(key, '1')
+      window.setTimeout(() => setBirthdayCelebration(true), 0)
+    } catch {}
+  }, [uid, userDoc?.birthday])
 
   // The first-run show-around waits while the check-in sheet is open, then
   // continues from the next stop once the person finishes or skips it.
@@ -638,6 +647,7 @@ export default function Home() {
 
   return (
     <div className="relative z-10 max-w-2xl mx-auto px-4 pb-2 md:pb-8">
+      <BirthdayCelebration show={birthdayCelebration} name={firstName} onDone={() => setBirthdayCelebration(false)} />
       <TermsModal userId={user?.uid} onDismiss={() => advancePopup('terms')} />
       <DailyCheckIn key={todayStr} userId={user?.uid} guided={!tourDone} open={manualCheckin || currentPopup === 'checkin'} onDismiss={handleCheckinDismiss} onComplete={() => setCheckinDate(localDateStr())} />
       {currentPopup === null && !showOnboarding && !editing && (
