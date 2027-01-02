@@ -20,7 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { localDateStr } from '@/lib/utils';
+import { localDateStr, getLocalWeekday } from '@/lib/utils';
 import { formatDistance, unitConfig } from '@/lib/distanceUnits';
 import { computeXpPreview } from '@/lib/xpPreview';
 import { hasHealthConnection, displayWeight, manualHealthPatch } from '@/lib/healthSync';
@@ -505,9 +505,20 @@ export default function HealthHub({ embedded = false } = {}) {
 
   const { data: daily } = useDailyProgress(user?.uid);
   const { logs } = useWorkoutLogs();
+  const { data: todaySchedule = null } = useQuery({
+    queryKey: ['schedule-day', user?.uid, getLocalWeekday()],
+    queryFn: async () => {
+      if (!user) return null;
+      const snap = await getDoc(doc(db, 'users', user.uid, 'schedule', getLocalWeekday()));
+      return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+    },
+    enabled: !!user,
+    staleTime: 60_000,
+  });
   const activeSessionInProgress = Boolean(user?.uid && resumeCard(user.uid));
   const todayLogged = logs.some((l) => localDateStr(l.completedDate) === logDate);
-  const workoutCompleteToday = todayLogged && !activeSessionInProgress;
+  const restToday = todaySchedule?.workout_id !== 'locked-in' && todaySchedule?.is_rest_day === true;
+  const workoutCompleteToday = !activeSessionInProgress && (todayLogged || restToday);
 
   const storeName = isIosHealthSupported() ? 'Apple Health' : 'Health Connect';
   const [syncing, setSyncing] = useState(false);
