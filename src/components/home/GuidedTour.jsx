@@ -270,18 +270,26 @@ export function PageTour({ steps, onClose, onStepChange }) {
   }, [steps, stepIndex]);
 
   useEffect(() => {
+    let raf = 0;
     const sync = () => {
-      const paused = blocked();
-      if (paused) notFoundSince.current.delete(stepIndex);
-      setPausedForOverlay(paused);
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        const paused = blocked();
+        if (paused) notFoundSince.current.delete(stepIndex);
+        setPausedForOverlay((prev) => (prev === paused ? prev : paused));
+      });
     };
     sync();
-    const obs = new MutationObserver(() => sync());
+    const obs = new MutationObserver(sync);
     obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state', 'style', 'class', 'aria-modal', 'open', 'data-checkin-open'] });
     window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
     return () => {
+      if (raf) window.cancelAnimationFrame(raf);
       obs.disconnect();
       window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
     };
   }, [blocked, stepIndex]);
 
@@ -344,8 +352,12 @@ export function PageTour({ steps, onClose, onStepChange }) {
       let clickedAny = false;
       const clickedSet = clickedForStep.current.get(stepIndex) || new Set();
       for (const sel of activates) {
-        const el = document.querySelector(sel);
+        const el = findVisible(sel)?.el || document.querySelector(sel);
         if (!el) continue;
+        const style = window.getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        const visible = style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+        if (!visible) continue;
         const expanded = el.getAttribute('aria-expanded');
         const selected = el.getAttribute('aria-selected');
         // Already active/open — don't toggle it closed.
@@ -396,15 +408,31 @@ export function PageTour({ steps, onClose, onStepChange }) {
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(measure);
+    let poll = 0;
     const onChange = () => measure();
+    const startPoll = () => {
+      if (poll || document.hidden) return;
+      poll = window.setInterval(measure, 800);
+    };
+    const stopPoll = () => {
+      if (!poll) return;
+      window.clearInterval(poll);
+      poll = 0;
+    };
+    const onVisibility = () => {
+      if (document.hidden) stopPoll();
+      else { measure(); startPoll(); }
+    };
     window.addEventListener('resize', onChange);
     window.addEventListener('scroll', onChange, { capture: true, passive: true });
-    const poll = window.setInterval(measure, 300);
+    document.addEventListener('visibilitychange', onVisibility);
+    startPoll();
     return () => {
       window.cancelAnimationFrame(raf);
+      stopPoll();
       window.removeEventListener('resize', onChange);
       window.removeEventListener('scroll', onChange, { capture: true });
-      window.clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [measure]);
 

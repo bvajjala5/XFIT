@@ -92,7 +92,7 @@ export default function NotificationsButton() {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };
-    const poll = window.setInterval(onVisible, 30000);
+    const poll = window.setInterval(onVisible, 60000);
     window.addEventListener('xfit-native-resume', load);
     window.addEventListener('focus', load);
     document.addEventListener('visibilitychange', onVisible);

@@ -22,12 +22,21 @@ export function trackFix(previous, fix, segmentStart, elapsed) {
     || (previous && timestamp <= previous.timestamp)) return null
 
   const pos = [latitude, longitude]
-  if (segmentStart || !previous) return { pos, timestamp, elapsed, segmentStart: true, meters: 0, pace: 0 }
+  if (segmentStart || !previous) {
+    return { pos, timestamp, elapsed, segmentStart: true, meters: 0, pace: 0, accuracy }
+  }
   const meters = haversine(previous.pos, pos)
   const seconds = (timestamp - previous.timestamp) / 1000
+  const prevAccuracy = Number.isFinite(previous.accuracy) ? previous.accuracy : accuracy
+  // Ignore movement inside the uncertainty of the fix: a stationary phone
+  // jitters by a few metres per reading and would otherwise add up to a fake
+  // distance. More accurate fixes use a tighter deadband.
+  const deadband = Math.max(3, Math.min(10, Math.min(accuracy, prevAccuracy) * 0.5))
   const speed = meters / seconds
-  if (meters < 2 || speed > 18 || (meters > 80 && speed > 12)) return null
-  return { pos, timestamp, elapsed, meters, pace: 1000 / (60 * speed) }
+  // Anything slower than a very slow walk (~0.5 m/s) with a small step is
+  // stationary GPS drift, not travel. Reject it instead of accumulating it.
+  if (meters < deadband || speed < 0.5 || speed > 18 || (meters > 80 && speed > 12)) return null
+  return { pos, timestamp, elapsed, meters, pace: 1000 / (60 * speed), accuracy }
 }
 
 export function paceFromWindow(points, windowMs = 20000) {
@@ -40,7 +49,11 @@ export function paceFromWindow(points, windowMs = 20000) {
     ms = age
     meters += points[i].meters
   }
-  return ms >= 5000 && meters >= 5 ? ms / (60 * meters) : 0
+  if (ms < 5000 || meters < 5) return 0
+  // A mostly stationary window can still collect a couple of small accepted
+  // steps; treat sub-walking speed as no current pace.
+  if (meters / (ms / 1000) < 0.5) return 0
+  return ms / (60 * meters)
 }
 
 // Split times are cumulative active seconds. A delayed fix can cross multiple lines.

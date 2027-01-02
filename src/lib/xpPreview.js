@@ -46,6 +46,59 @@ function finitePositive(value) {
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
+/** Same level curve as worker/social/xpEngine.js `levelForXp`. */
+export function levelForXp(xpTotal) {
+  return 1 + Math.floor(Math.sqrt(finitePositive(xpTotal) / 100));
+}
+
+/** Total XP, level and progress toward the next level (integers only). */
+export function xpLevelProgress(xpTotal) {
+  const total = Math.floor(finitePositive(xpTotal));
+  const level = levelForXp(total);
+  const levelStartXp = 100 * (level - 1) ** 2;
+  const nextLevelXp = 100 * level ** 2;
+  const span = nextLevelXp - levelStartXp;
+  const intoLevel = total - levelStartXp;
+  return {
+    xpTotal: total,
+    level,
+    levelStartXp,
+    nextLevelXp,
+    xpIntoLevel: intoLevel,
+    xpForLevel: span,
+    xpToNext: Math.max(0, nextLevelXp - total),
+    progress: span > 0 ? Math.min(1, Math.max(0, intoLevel / span)) : 0,
+  };
+}
+
+export const XP_HABIT_ITEMS = Object.freeze([
+  { key: 'checkin', label: 'Daily check-in' },
+  { key: 'workout', label: 'Workout' },
+  { key: 'meal', label: 'Meal logged' },
+]);
+
+function buildHabitItems(habits) {
+  if (!habits || typeof habits !== 'object') return [];
+  const activeSession = habits.activeSession === true;
+  return XP_HABIT_ITEMS.map((item) => {
+    if (item.key === 'workout' && activeSession) {
+      return {
+        ...item,
+        completed: false,
+        inProgress: true,
+        state: 'in_progress',
+      };
+    }
+    const completed = habits[item.key] === true;
+    return {
+      ...item,
+      completed,
+      inProgress: false,
+      state: completed ? 'completed' : 'pending',
+    };
+  });
+}
+
 export function stepsXp({ steps, source } = {}) {
   if (!isHealthSourced(source)) return 0;
   const floor = Math.floor(finitePositive(steps) / 1000);
@@ -79,7 +132,12 @@ export function sleepXp({ hours, source, goalHours = 8 } = {}) {
  * @param {object} options.log           healthLogs/{date} data
  * @param {number} [options.sleepGoalHours]
  */
-export function computeXpPreview({ log = {}, sleepGoalHours = 8 } = {}) {
+export function computeXpPreview({
+  log = {},
+  sleepGoalHours = 8,
+  xpTotal = 0,
+  habits = null,
+} = {}) {
   const sources = log?.sources || {};
   // Legacy documents may carry steps_source instead of sources.steps.
   const sourceFor = (field) =>
@@ -126,16 +184,52 @@ export function computeXpPreview({ log = {}, sleepGoalHours = 8 } = {}) {
     },
   ];
 
-  const rawTotal = sections.reduce((sum, section) => sum + section.xp, 0);
+  const enrichedSections = sections.map((section) => ({
+    ...section,
+    completed: section.xp > 0,
+    state: section.xp > 0 ? 'completed' : section.eligible ? 'pending' : 'ineligible',
+  }));
+
+  const rawTotal = enrichedSections.reduce((sum, section) => sum + section.xp, 0);
   const total = Math.min(XP_PREVIEW_DAILY_CAP, rawTotal);
+  const habitItems = buildHabitItems(habits);
+  const habitsComplete = habitItems.length > 0 && habitItems.every((item) => item.completed);
+  const habitXp = habitsComplete ? XP_BONUS_XP.habits : 0;
+  const completedItems = [
+    ...enrichedSections
+      .filter((section) => section.completed)
+      .map((section) => ({
+        key: `health:${section.key}`,
+        label: section.label,
+        xp: section.xp,
+        kind: 'health',
+      })),
+    ...habitItems
+      .filter((item) => item.completed)
+      .map((item) => ({
+        key: `habit:${item.key}`,
+        label: item.label,
+        xp: 0,
+        kind: 'habit',
+      })),
+  ];
 
   return {
-    sections,
+    sections: enrichedSections,
     rawTotal,
     total,
     cap: XP_PREVIEW_DAILY_CAP,
     capped: rawTotal > XP_PREVIEW_DAILY_CAP,
     bonuses: XP_BONUS_RULES,
     note: XP_PREVIEW_NOTE,
+    level: xpLevelProgress(xpTotal),
+    totalXp: Math.floor(finitePositive(xpTotal)),
+    habits: {
+      items: habitItems,
+      complete: habitsComplete,
+      activeSession: habits?.activeSession === true,
+      xp: habitXp,
+    },
+    completedItems,
   };
 }

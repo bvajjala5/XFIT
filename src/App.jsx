@@ -101,6 +101,7 @@ function PublicHome() {
  */
 function HealthAutoSync() {
   const { user, userData, updateUserData } = useAuth()
+  const queryClient = useQueryClient()
   const startedFor = useRef(null)
   const uid = user?.uid
   const gated = !uid || user?.isOfflineStub || needsEmailVerification(user) || userData?.id !== uid || !hasHealthConnection(userData)
@@ -108,8 +109,15 @@ function HealthAutoSync() {
     if (gated) { startedFor.current = null; return }
     if (startedFor.current === uid) return
     startedFor.current = uid
-    void maybeAutoSyncHealth(uid, { updateUser: updateUserData }).catch(() => { startedFor.current = null })
-  }, [uid, updateUserData, gated])
+    void maybeAutoSyncHealth(uid, { updateUser: updateUserData })
+      .then((result) => {
+        if (result?.status !== 'written') return
+        queryClient.invalidateQueries({ queryKey: ['health-log-today', uid] })
+        queryClient.invalidateQueries({ queryKey: ['goal-context', uid] })
+        queryClient.invalidateQueries({ queryKey: ['weight-logs', uid] })
+      })
+      .catch(() => { startedFor.current = null })
+  }, [uid, updateUserData, gated, queryClient])
   return null
 }
 

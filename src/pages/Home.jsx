@@ -291,6 +291,11 @@ export default function Home() {
   const todayStr = localDateStr()
   const { data: daily, isError: dailyError, refetch: retryDaily } = useDailyProgress(user?.uid)
 
+  // An unfinished session saved on this device means a workout is in
+  // progress. Do not show or award daily completion while it is running.
+  const resume = resumeCard(user?.uid)
+  const activeSessionInProgress = Boolean(resume)
+
   // Daily habits XP: once the ring is full, ask the worker to check today's
   // documents. The app only sends the local date — the worker re-reads the
   // workout, check-in, meal and plan docs and decides whether XP is owed, so
@@ -300,7 +305,7 @@ export default function Home() {
     const restToday = entry?.workout_id !== 'locked-in' && entry?.is_rest_day === true
     const workoutToday = logs.some((log) => log.completedDate && localDateStr(log.completedDate) === todayStr)
     const checkinToday = checkinDate === todayStr || !!daily?.checkinToday
-    return (restToday || workoutToday) && checkinToday && !!daily?.mealLogged
+    return !activeSessionInProgress && (restToday || workoutToday) && checkinToday && !!daily?.mealLogged
   })()
   const habitsAwardedRef = useRef(null)
   useEffect(() => {
@@ -336,12 +341,12 @@ export default function Home() {
     .map((e) => e && e.workout_id !== 'locked-in' ? e.workout_id : null)
     .filter(Boolean))
   const checkinDoneToday = checkinDate === todayStr || !!daily?.checkinToday
-  const resume = resumeCard(user?.uid)
   const badge = nextBadge(logs, user?.uid)
   const focus = { build_muscle: 'Build muscle', lose_weight: 'Lose weight', improve_endurance: 'Get fitter', flexibility: 'Move better' }[userDoc?.fitness_goal]
   const level = userDoc?.experience_level
   const personal = [focus, level && level.charAt(0).toUpperCase() + level.slice(1)].filter(Boolean).join(' · ')
   const todayLogged = weekLogs.some(l => localDateStr(l.completedDate) === todayStr)
+  const todayWorkoutComplete = todayLogged && !activeSessionInProgress
 
   const startableCustom = (customWorkouts || [])
     .filter((w) => !w.is_split_template && !plannedIds.has(w.id))
@@ -376,9 +381,9 @@ export default function Home() {
     ? (customWorkouts.find((w) => w.id === scheduled.workout_id) || workouts.find((w) => w.id === scheduled.workout_id) || null)
     : null
   const scheduledMinutes = scheduledWorkout ? durationOf(scheduledWorkout) : (Number(scheduled?.workout_duration) || null)
-  const rest = todaySchedule?.is_rest_day && !todayLogged
+  const rest = todaySchedule?.is_rest_day && !todayWorkoutComplete
   const tasks = [
-    ...(!rest ? [{ label: 'Workout', done: todayLogged, path: scheduled ? scheduledLink : '/workouts' }] : []),
+    ...(!rest ? [{ label: 'Workout', done: todayWorkoutComplete, path: scheduled ? scheduledLink : '/workouts' }] : []),
     { label: 'Check-in', done: checkinDoneToday },
     { label: 'Meal', done: daily?.mealLogged, path: '/insights?tab=nutrition' },
   ]
@@ -453,7 +458,7 @@ export default function Home() {
         <div className="flex-1 min-w-0">
           <p className="font-semibold">Daily habits</p>
           <p className="text-sm text-muted-foreground leading-snug">{habitsText}</p>
-          {!hasAnyPlan && !todayLogged && <Link to="/plan" onClick={() => hapticImpactLight()} className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
+          {!hasAnyPlan && !todayWorkoutComplete && <Link to="/plan" onClick={() => hapticImpactLight()} className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent-ink hover:underline">Set up your weekly split</Link>}
         </div>
         </div>
         <div className="mt-3 flex gap-1.5">
@@ -526,13 +531,13 @@ export default function Home() {
         recommendedMinutes={recommended ? durationOf(recommended) : null}
         scheduled={scheduled}
         scheduledMinutes={scheduledMinutes}
-        todayLogged={todayLogged}
+        todayLogged={todayWorkoutComplete}
         logsUnavailable={logsError}
       />
     ),
     start: (
       <section data-tour="start" className={`${cardCls} overflow-hidden`}>
-        {todayLogged ? (
+        {todayWorkoutComplete ? (
           <div className="flex items-center gap-3 p-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/12 text-accent-ink">
               <Check className="h-5 w-5" aria-hidden="true" />

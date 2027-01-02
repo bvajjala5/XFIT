@@ -19,8 +19,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
-import { HEALTH_METRICS, MANUAL_SOURCE, metricForField, syncableMetrics } from '@/lib/healthMetrics';
+import { HEALTH_METRICS, isManualField, metricForField, syncableMetrics } from '@/lib/healthMetrics';
 import { HEALTH_STATUS_COPY, hasHealthConnection, localDateKey } from '@/lib/healthSync';
 import {
   HEALTH_CONNECT_STORE_URL,
@@ -66,6 +67,7 @@ function StatusChip({ state }) {
  */
 export default function HealthConnectCard({ className = '' } = {}) {
   const { user, userData, updateUserData, refreshUserData } = useAuth();
+  const queryClient = useQueryClient();
   const [rationaleOpen, setRationaleOpen] = useState(false);
   const [working, setWorking] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
@@ -103,11 +105,33 @@ export default function HealthConnectCard({ className = '' } = {}) {
   const connected = accountConnected && deviceConnected;
   const metrics = syncableMetrics();
   const manualConflictFields = metrics
-    .filter((metric) => (todayLog?.sources || {})[metric.field] === MANUAL_SOURCE)
+    .filter((metric) => isManualField({
+      field: metric.field,
+      sources: todayLog?.sources || {},
+      legacyStepsSource: todayLog?.steps_source,
+    }))
     .map((metric) => metric);
   const replaceLabel = replaceConfirm
     ? metricForField(replaceConfirm.field)?.label
     : null;
+
+  const invalidateHealthQueries = () => {
+    if (!user?.uid) return;
+    for (const key of ['health-log-today', 'goal-context', 'weight-logs']) {
+      queryClient.invalidateQueries({ queryKey: [key, user.uid] });
+    }
+  };
+
+  const reloadTodayLog = async () => {
+    if (!user?.uid) return;
+    try {
+      const log = await loadHealthLog(user.uid, localDateKey());
+      setTodayLog(log || null);
+      return log;
+    } catch {
+      return null;
+    }
+  };
 
   const connect = async () => {
     if (!user) return;
@@ -123,6 +147,8 @@ export default function HealthConnectCard({ className = '' } = {}) {
       if (result.ok) {
         setDeviceConnected(true);
         track('health_permission_granted', { provider });
+        await reloadTodayLog();
+        invalidateHealthQueries();
         if (result.sync?.status === 'written') {
           track('health_sync_completed', { provider });
           toast.success(`${brandName} connected`);
@@ -153,8 +179,9 @@ export default function HealthConnectCard({ className = '' } = {}) {
     }
   };
 
-  const syncNow = async () => {
-    if (!user) return;
+  const syncNow = async (options = null) => {
+    const quiet = options?.quiet === true;
+    if (!user) return null;
     setWorking(true);
     try {
       const existingLog = await loadHealthLog(user.uid, localDateKey());
@@ -164,20 +191,26 @@ export default function HealthConnectCard({ className = '' } = {}) {
         reason: 'manual',
         updateUser: updateUserData,
       });
+      await reloadTodayLog();
+      invalidateHealthQueries();
 
-      if (result.status === 'written') {
-        track('health_sync_completed', { provider });
-        toast.success('Health data synced');
-      } else if (result.status === 'empty') {
-        toast('Nothing new to sync');
-      } else if (result.status === 'unavailable') {
-        toast.error(`${storeName} is not available`);
-      } else {
-        toast.error('Sync skipped');
+      if (!quiet) {
+        if (result.status === 'written') {
+          track('health_sync_completed', { provider });
+          toast.success('Health data synced');
+        } else if (result.status === 'empty') {
+          toast('Nothing new to sync');
+        } else if (result.status === 'unavailable') {
+          toast.error(`${storeName} is not available`);
+        } else {
+          toast.error('Sync skipped');
+        }
       }
+      return result;
     } catch (error) {
       console.error('Health sync failed:', error);
-      toast.error('Could not sync health data');
+      if (!quiet) toast.error('Could not sync health data');
+      return null;
     } finally {
       setWorking(false);
     }
@@ -186,27 +219,36 @@ export default function HealthConnectCard({ className = '' } = {}) {
   const confirmReplace = async () => {
     if (!user || !replaceConfirm) return;
     const field = replaceConfirm.field;
+    const label = replaceLabel;
     setReplaceConfirm(null);
+    setWorking(true);
     try {
       const result = await replaceManualMetric({
         uid: user.uid,
         date: localDateKey(),
         field,
       });
-      if (result.ok) {
-        toast.success(
-          replaceLabel
-            ? `Replaced your manual ${replaceLabel} entry — the next sync writes the ${storeName} value.`
-            : 'Replaced your manual entry.',
-        );
-        const log = await loadHealthLog(user.uid, localDateKey());
-        setTodayLog(log || null);
-      } else {
+      if (!result.ok) {
         toast.error('Nothing to replace');
+        return;
+      }
+      const synced = await syncNow({ quiet: true });
+      if (synced?.status === 'written') {
+        toast.success(
+          label ? `Using ${storeName} for ${label}` : `Using ${storeName}`,
+        );
+      } else {
+        toast(
+          label
+            ? `Removed your manual ${label} entry — the next sync writes the ${storeName} value.`
+            : 'Removed your manual entry — the next sync writes the health value.',
+        );
       }
     } catch (error) {
       console.error('Could not replace manual entry:', error);
       toast.error('Could not replace the manual entry');
+    } finally {
+      setWorking(false);
     }
   };
 
@@ -220,6 +262,8 @@ export default function HealthConnectCard({ className = '' } = {}) {
         refreshUser: refreshUserData,
       });
       setDeviceConnected(false);
+      await reloadTodayLog();
+      invalidateHealthQueries();
       toast.success(
         result.healthLogsCleaned > 0
           ? `Disconnected. Removed health data from ${result.healthLogsCleaned} day(s).`

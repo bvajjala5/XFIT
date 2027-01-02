@@ -9,6 +9,7 @@ import { Play, Pause, Square, Navigation, Footprints, Flame } from 'lucide-react
 import { track } from '@/lib/usageAnalytics'
 import { VITAL_DEMOS } from '@/lib/vitalDemos'
 import { activeSeconds, trackFix, paceFromWindow, splitTimes } from '@/lib/runTracking'
+import { estimateRunCalories } from '@/lib/workoutCalories'
 import 'leaflet/dist/leaflet.css'
 
 const RUN_DEMO = VITAL_DEMOS.find((d) => String(d.name || '').toLowerCase() === 'run') || null
@@ -44,7 +45,7 @@ function compassHeading(event) {
   return null
 }
 
-export default function RunTracker({ onComplete, onStatusChange, fullScreen = false, unit = 'miles' }) {
+export default function RunTracker({ onComplete, onStatusChange, fullScreen = false, unit = 'miles', calorieProfile = null }) {
   const distanceUnit = normalizeDistanceUnit(unit)
   const splitDist = splitMeters(distanceUnit)
 
@@ -120,6 +121,13 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
   const paceStr = formatPace(elapsed, distance, distanceUnit)
   const livePaceStr = currentPace > 0 ? formatPace(currentPace * 60, 1000, distanceUnit) : '—'
 
+  const calorieProfileRef = useRef(calorieProfile)
+  useEffect(() => { calorieProfileRef.current = calorieProfile }, [calorieProfile])
+  const runCalories = useCallback(
+    (seconds, meters) => estimateRunCalories(meters, seconds, { profile: calorieProfileRef.current }),
+    [],
+  )
+
   // Step detection via DeviceMotion
   const handleMotion = useCallback((e) => {
     if (status !== 'running') return
@@ -146,15 +154,21 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     const tick = () => {
       elapsedRef.current = activeSeconds(activeMsRef.current, sinceRef.current, Date.now())
       setElapsed(elapsedRef.current)
+      const nextCalories = runCalories(elapsedRef.current, distanceRef.current)
+      if (nextCalories !== caloriesRef.current) {
+        caloriesRef.current = nextCalories
+        setCalories(nextCalories)
+      }
       if (Date.now() - positionsRef.current.at(-1)?.timestamp > 20000) setCurrentPace(0)
     }
+    tick()
     const timer = setInterval(tick, 1000)
     return () => {
       clearInterval(timer)
       if (sinceRef.current != null) activeMsRef.current += Date.now() - sinceRef.current
       sinceRef.current = null
     }
-  }, [status])
+  }, [status, runCalories])
 
   useEffect(() => {
     let cancelled = false
@@ -180,7 +194,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
           const d = point.meters
           const newDist = distanceRef.current + d
           distanceRef.current = newDist
-          const newCalories = Math.round((newDist / 1000) * 62) // rough running estimate
+          const newCalories = runCalories(elapsedRef.current, newDist)
           caloriesRef.current = newCalories
           setDistance(newDist)
           setCalories(newCalories)
@@ -223,7 +237,7 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
         navigator.geolocation.clearWatch(watchId)
       }
     }
-  }, [status, distanceUnit, splitDist])
+  }, [status, distanceUnit, splitDist, runCalories])
 
   useScreenAwake(status === 'running')
 
@@ -326,11 +340,13 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     setStatus('done')
     const finalDistance = distanceRef.current
     const finalElapsed = activeSeconds(activeMsRef.current, sinceRef.current, Date.now())
+    const finalCalories = runCalories(finalElapsed, finalDistance)
+    caloriesRef.current = finalCalories
     const summary = {
       distance: finalDistance,
       elapsed: finalElapsed,
       steps: stepCountRef.current,
-      calories: caloriesRef.current,
+      calories: finalCalories,
       pace: finalDistance > 0 && finalElapsed > 0 ? (finalElapsed / 60) / (finalDistance / 1000) : 0, // stored as min/km
       distanceUnit,
       splits,

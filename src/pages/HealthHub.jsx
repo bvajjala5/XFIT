@@ -25,8 +25,11 @@ import { formatDistance, unitConfig } from '@/lib/distanceUnits';
 import { computeXpPreview } from '@/lib/xpPreview';
 import { hasHealthConnection, displayWeight, manualHealthPatch } from '@/lib/healthSync';
 import { isHealthSyncSupported, isIosHealthSupported } from '@/lib/nativeHealth';
-import { connectHealth, readHealthLastSyncMs } from '@/lib/healthSyncRunner';
+import { connectHealth, readHealthLastSyncMs, syncHealthForUser } from '@/lib/healthSyncRunner';
 import { isHealthDeviceConnected } from '@/lib/healthDevice';
+import useDailyProgress from '@/hooks/useDailyProgress';
+import useWorkoutLogs from '@/hooks/useWorkoutLogs';
+import { resumeCard } from '@/lib/workoutTracking';
 import { toast } from 'sonner';
 import useFocusTrap from '@/hooks/useFocusTrap';
 import { hapticImpactLight } from '@/lib/nativeApp';
@@ -213,32 +216,83 @@ function HealthMetricCard({ metric, onClick }) {
 // Local arithmetic only. Nothing here is written; 1.3.0's server ledger will
 // recompute the same formula before anything is awarded.
 function XpPreviewCard({ preview }) {
+  const { level, habits } = preview;
   return (
     <GlassCard className="space-y-3">
       <div className="flex items-center gap-2">
         <Trophy className="h-4 w-4 text-accent-ink" />
-        <p className="text-sm font-semibold">XP preview</p>
+        <p className="text-sm font-semibold">XP progress</p>
         <span className="ml-auto rounded-full bg-secondary/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-          Health-synced only
+          Level {level.level}
         </span>
       </div>
-      <ul className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/40 bg-secondary/20">
-        {preview.sections.map((section) => (
-          <li key={section.key} className="flex items-center justify-between gap-2 px-3 py-2">
-            <span className="text-[11px] font-semibold">{section.label}</span>
-            <span className="flex items-center gap-1.5 text-[11px]">
-              <span className={`font-bold ${section.xp > 0 ? 'text-green-500' : 'text-muted-foreground'}`}>
-                {section.xp}
+
+      {/* Total XP + level progress */}
+      <div className="rounded-xl border border-border/40 bg-secondary/20 p-3 space-y-2">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <p className="text-2xl font-black leading-none tabular-nums">{preview.totalXp}</p>
+            <p className="mt-1 text-[10px] text-muted-foreground">Total XP</p>
+          </div>
+          <div className="text-right text-[10px] leading-relaxed text-muted-foreground">
+            <p className="font-semibold text-foreground">Level {level.level}</p>
+            <p>{level.xpToNext > 0 ? `${level.xpToNext} XP to level ${level.level + 1}` : 'Max level progress'}</p>
+          </div>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.round(level.progress * 100)}%` }} />
+        </div>
+        <p className="text-[10px] text-muted-foreground tabular-nums">
+          {level.xpIntoLevel} / {level.xpForLevel} XP in level {level.level}
+        </p>
+      </div>
+
+      {/* Completed today */}
+      <div className="space-y-1.5">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Today&rsquo;s checklist</p>
+        <ul className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/40 bg-secondary/20">
+          {habits.items.map((item) => (
+            <li key={item.key} className="flex items-center justify-between gap-2 px-3 py-2">
+              <span className="flex items-center gap-2 text-[11px] font-semibold">
+                <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold ${item.completed ? 'bg-primary/15 text-accent-ink' : item.inProgress ? 'bg-amber-500/15 text-amber-500' : 'bg-secondary text-muted-foreground'}`}>
+                  {item.completed ? '✓' : item.inProgress ? '…' : ''}
+                </span>
+                {item.label}
               </span>
-              <span className="text-[10px] text-muted-foreground">/ {section.cap} XP</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+              <span className={`text-[10px] font-semibold ${item.completed ? 'text-green-500' : item.inProgress ? 'text-amber-500' : 'text-muted-foreground'}`}>
+                {item.completed ? 'Done' : item.inProgress ? 'In progress' : 'Not yet'}
+              </span>
+            </li>
+          ))}
+          {preview.sections.map((section) => (
+            <li key={section.key} className="flex items-center justify-between gap-2 px-3 py-2">
+              <span className="flex items-center gap-2 text-[11px] font-semibold">
+                <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold ${section.completed ? 'bg-primary/15 text-accent-ink' : 'bg-secondary text-muted-foreground'}`}>
+                  {section.completed ? '✓' : ''}
+                </span>
+                {section.label}
+              </span>
+              <span className="flex items-center gap-1.5 text-[11px]">
+                <span className={`font-bold ${section.xp > 0 ? 'text-green-500' : 'text-muted-foreground'}`}>
+                  {section.xp}
+                </span>
+                <span className="text-[10px] text-muted-foreground">/ {section.cap} XP</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <div className="flex items-center justify-between text-[11px]">
-        <span className="text-muted-foreground">Today</span>
+        <span className="text-muted-foreground">Health XP today</span>
         <span className="font-bold">{preview.total} / {preview.cap} XP</span>
       </div>
+      {preview.completedItems.length > 0 && (
+        <p className="text-[10px] leading-relaxed text-muted-foreground">
+          Completed today: {preview.completedItems.map((item) => item.label).join(', ')}.
+          {habits.complete ? ` Daily habits bonus +${habits.xp} XP.` : habits.activeSession ? ' Workout stays in progress until the current session is finished.' : ''}
+        </p>
+      )}
       <ul className="space-y-1 rounded-xl border border-border/40 bg-secondary/20 px-3 py-2 text-[10px] text-muted-foreground">
         <li className="font-semibold text-foreground">More ways to earn XP</li>
         {preview.bonuses.map((bonus) => (
@@ -449,7 +503,21 @@ export default function HealthHub({ embedded = false } = {}) {
     onError: () => toast.error('Could not save health data. Check your connection and try again.')
   });
 
+  const { data: daily } = useDailyProgress(user?.uid);
+  const { logs } = useWorkoutLogs();
+  const activeSessionInProgress = Boolean(user?.uid && resumeCard(user.uid));
+  const todayLogged = logs.some((l) => localDateStr(l.completedDate) === logDate);
+  const workoutCompleteToday = todayLogged && !activeSessionInProgress;
+
   const storeName = isIosHealthSupported() ? 'Apple Health' : 'Health Connect';
+  const [syncing, setSyncing] = useState(false);
+
+  const invalidateHealthQueries = () => {
+    if (!user?.uid) return;
+    queryClient.invalidateQueries({ queryKey: ['health-log-today', user.uid] });
+    queryClient.invalidateQueries({ queryKey: ['goal-context', user.uid] });
+  };
+
   const connectNow = async () => {
     if (!user || connecting) return;
     setConnecting(true);
@@ -461,9 +529,9 @@ export default function HealthHub({ embedded = false } = {}) {
       });
       if (result.ok) {
         setDeviceConnected(true);
+        invalidateHealthQueries();
         if (result.sync?.status === 'written') {
           toast.success(storeName + ' connected and synced');
-          queryClient.invalidateQueries({ queryKey: ['health-log-today', user.uid] });
         } else {
           toast(storeName + ' connected', { description: 'No readings synced yet. Check metric access in ' + storeName + ' and refresh Insights.' });
         }
@@ -483,6 +551,29 @@ export default function HealthHub({ embedded = false } = {}) {
       toast.error('Could not connect ' + storeName);
     } finally {
       setConnecting(false);
+    }
+  };
+
+  const syncNow = async () => {
+    if (!user || syncing) return;
+    setSyncing(true);
+    try {
+      const result = await syncHealthForUser({
+        uid: user.uid,
+        existingLog: todayLog,
+        reason: 'manual',
+        updateUser: updateUserData,
+      });
+      invalidateHealthQueries();
+      if (result.status === 'written') toast.success('Health data synced');
+      else if (result.status === 'empty') toast('Nothing new to sync');
+      else if (result.status === 'unavailable') toast.error(storeName + ' is not available');
+      else toast.error('Sync skipped');
+    } catch (error) {
+      console.error('Health sync failed:', error);
+      toast.error('Could not sync health data');
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -511,6 +602,13 @@ export default function HealthHub({ embedded = false } = {}) {
   const xpPreview = computeXpPreview({
     log: todayLog,
     sleepGoalHours: goals.sleep_hours.current,
+    xpTotal: userData?.xpTotal || 0,
+    habits: {
+      checkin: !!daily?.checkinToday,
+      workout: workoutCompleteToday,
+      meal: !!daily?.mealLogged,
+      activeSession: activeSessionInProgress,
+    },
   });
 
   // Match the Profile card exactly: this device must be connectable *and*
@@ -568,28 +666,46 @@ export default function HealthHub({ embedded = false } = {}) {
       </div>}
       {!isError && !isLoading && <XpPreviewCard preview={xpPreview} />}
       {isHealthSyncSupported() && (
-        <GlassCard data-tour="sync-card" className="flex items-center gap-3 py-3">
-          <Activity className="text-accent-ink h-4 w-4 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold">
-              {healthConnected ? 'Health auto-sync' : 'Connect health sync'}
-            </p>
-            <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
-              {healthConnected
-                ? `Read-only access. Permitted metrics sync to your account — ${lastSyncLabel.toLowerCase()}.`
-                : 'Access is granted per device. Allow health access on this phone and your metrics sync automatically from then on.'}
-            </p>
+        <GlassCard data-tour="sync-card" className="space-y-3 py-3">
+          <div className="flex items-center gap-3">
+            <Activity className="text-accent-ink h-4 w-4 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold">
+                {healthConnected ? 'Health auto-sync' : 'Connect health sync'}
+              </p>
+              <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+                {healthConnected
+                  ? `Read-only access. Permitted metrics sync to your account — ${lastSyncLabel.toLowerCase()}.`
+                  : 'Access is granted per device. Allow health access on this phone and your metrics sync automatically from then on.'}
+              </p>
+            </div>
+            {!healthConnected ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={connectNow}
+                disabled={connecting}
+                className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs"
+              >
+                {connecting ? 'Connecting…' : 'Connect'}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={syncNow}
+                disabled={syncing}
+                className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs"
+              >
+                {syncing ? 'Syncing…' : 'Sync now'}
+              </Button>
+            )}
           </div>
-          {!healthConnected && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={connectNow}
-              disabled={connecting}
-              className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs"
-            >
-              {connecting ? 'Connecting…' : 'Connect'}
-            </Button>
+          {healthConnected && (
+            <p className="text-[10px] leading-relaxed text-muted-foreground">
+              Connected health steps replace manual step entries when you sync. To manage access, use Profile &gt; Health data.
+            </p>
           )}
         </GlassCard>
       )}

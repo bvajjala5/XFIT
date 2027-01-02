@@ -4,6 +4,7 @@ import { Footprints, X, ChevronLeft } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { useAuth } from '@/lib/AuthContext'
+import { useCalorieProfile } from '@/hooks/useCalorieProfile'
 import RunTracker from '@/components/run/RunTracker'
 import RunSummary from '@/components/run/RunSummary'
 import CsvImportDialog from '@/components/run/CsvImportDialog'
@@ -11,6 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 
 export default function Run() {
   const { user, userData } = useAuth()
+  const calorieProfile = useCalorieProfile(userData)
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const [summary, setSummary] = useState(null)
@@ -98,7 +100,7 @@ export default function Run() {
           </motion.div>
         ) : (
           <motion.div key="tracker" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex-1 w-full h-full relative">
-            <RunTracker onComplete={handleComplete} onStatusChange={handleStatusChange} fullScreen={true} unit={distanceUnit} />
+            <RunTracker onComplete={handleComplete} onStatusChange={handleStatusChange} fullScreen={true} unit={distanceUnit} calorieProfile={calorieProfile} />
           </motion.div>
         )}
       </AnimatePresence>

@@ -20,26 +20,30 @@ export const MAX_WEIGHT_KG = 200
 const MAX_SESSION_SECONDS = 4 * 60 * 60
 const REST_MET = 1.5
 const LB_PER_KG = 2.2046226218
+const DEFAULT_HEIGHT_CM = 170
+const DEFAULT_AGE = 30
 
-// Activity families: working MET plus
-// the share of the session spent resting/transitioning.
+// Activity families: working MET plus the share of the session spent
+// resting/transitioning. Values sit at the upper-middle of the Compendium
+// ranges so a typical class includes the effort of the working intervals
+// rather than pricing the whole session like a light workout.
 const MET_PROFILES = {
-  hiit: { met: 9.5, restFraction: 0.15 },
-  cardio: { met: 8.0, restFraction: 0.08 },
-  strength: { met: 6.5, restFraction: 0.15 },
-  core: { met: 5.5, restFraction: 0.12 },
-  mobility: { met: 3.0, restFraction: 0.05 },
-  yoga: { met: 2.3, restFraction: 0.05 },
-  flexibility: { met: 2.3, restFraction: 0.05 },
+  hiit: { met: 10.5, restFraction: 0.14 },
+  cardio: { met: 8.5, restFraction: 0.08 },
+  strength: { met: 7.0, restFraction: 0.14 },
+  core: { met: 6.0, restFraction: 0.12 },
+  mobility: { met: 3.2, restFraction: 0.05 },
+  yoga: { met: 2.5, restFraction: 0.05 },
+  flexibility: { met: 2.5, restFraction: 0.05 },
   recovery: { met: 2.5, restFraction: 0.05 },
   mindfulness: { met: 1.5, restFraction: 0 },
-  run: { met: 9.8, restFraction: 0.02 },
-  walking: { met: 4.0, restFraction: 0.02 },
-  cycling: { met: 7.5, restFraction: 0.05 },
-  swimming: { met: 8.0, restFraction: 0.05 },
+  run: { met: 10.0, restFraction: 0.02 },
+  walking: { met: 4.3, restFraction: 0.02 },
+  cycling: { met: 7.8, restFraction: 0.05 },
+  swimming: { met: 8.3, restFraction: 0.05 },
 }
 
-const FALLBACK_PROFILE = { met: 5.5, restFraction: 0.1 }
+const FALLBACK_PROFILE = { met: 5.8, restFraction: 0.1 }
 
 // Self-reported difficulty nudges the working MET by a modest amount; it never
 // overrides the activity family.
@@ -100,6 +104,34 @@ function weightKgFrom(options = {}) {
   return DEFAULT_WEIGHT_KG
 }
 
+/**
+ * Small profile adjustment on top of body weight, from the same
+ * Mifflin-St Jeor terms used for resting energy: sex, age and height shift
+ * the effective mass modestly at the same body weight. Missing fields are
+ * neutral, and under-18 profiles stay conservative (never above the neutral
+ * estimate). The factor is clamped so a typo cannot inflate a burn estimate.
+ */
+export function profileMetFactor(profile = {}) {
+  if (!profile || typeof profile !== 'object') return 1
+  const sexRaw = String(profile.sex || profile.gender || '').toLowerCase()
+  const height = Number(profile.height_cm ?? profile.heightCm ?? profile.height)
+  const age = Number(profile.age)
+  const hasSex = sexRaw.startsWith('f') || sexRaw.startsWith('m')
+  const hasHeight = Number.isFinite(height) && height >= 120 && height <= 220
+  const hasAge = Number.isFinite(age) && age >= 13 && age <= 100
+  if (!hasSex && !hasHeight && !hasAge) return 1
+
+  const h = hasHeight ? height : DEFAULT_HEIGHT_CM
+  const a = hasAge ? age : DEFAULT_AGE
+  const sexConst = sexRaw.startsWith('f') ? -161 : hasSex ? 5 : 0
+  const weight = weightKgFromProfile(profile)
+  const base = 6.25 * h - 5 * a + sexConst
+  const reference = 6.25 * DEFAULT_HEIGHT_CM - 5 * DEFAULT_AGE + 5
+  let factor = (10 * weight + base) / (10 * weight + reference)
+  if (hasAge && a < 18) factor = Math.min(1, factor * 0.95)
+  return Math.min(1.2, Math.max(0.82, factor))
+}
+
 /** Seconds the catalog estimate was written for. */
 export function workoutReferenceSeconds(workout = {}) {
   const minutes = Number(workout?.duration ?? workout?.estimated_duration)
@@ -108,12 +140,13 @@ export function workoutReferenceSeconds(workout = {}) {
 }
 
 /** kcal for `seconds` of the given workout, using the MET model. */
-function metCalories(workout, seconds, weightKg, restSeconds) {
+function metCalories(workout, seconds, weightKg, restSeconds, profile) {
   const safeSeconds = Math.min(MAX_SESSION_SECONDS, Math.max(0, Number(seconds) || 0))
   if (safeSeconds <= 0) return 0
   const minutes = safeSeconds / 60
   const restFraction = Number.isFinite(restSeconds) ? restSeconds / seconds : undefined
-  const kcal = metForWorkout(workout, restFraction) * 3.5 * weightKg / 200 * minutes
+  const effectiveWeight = weightKg * profileMetFactor(profile)
+  const kcal = metForWorkout(workout, restFraction) * 3.5 * effectiveWeight / 200 * minutes
   return Math.round(Math.min(kcal, minutes * MAX_KCAL_PER_MINUTE))
 }
 
@@ -122,7 +155,7 @@ function metCalories(workout, seconds, weightKg, restSeconds) {
  * weight when known.
  */
 export function catalogCalorieEstimate(workout = {}, options = {}) {
-  return metCalories(workout, workoutReferenceSeconds(workout), weightKgFrom(options))
+  return metCalories(workout, workoutReferenceSeconds(workout), weightKgFrom(options), undefined, options.profile)
 }
 
 /**
@@ -131,7 +164,19 @@ export function catalogCalorieEstimate(workout = {}, options = {}) {
  * and a long one is not capped at a fraction of its catalog value.
  */
 export function estimateWorkoutCalories(workout, activeSeconds, options = {}) {
-  return metCalories(workout, activeSeconds, weightKgFrom(options), options.restSeconds)
+  return metCalories(workout, activeSeconds, weightKgFrom(options), options.restSeconds, options.profile)
+}
+
+/**
+ * Calories for a GPS run from the moving time and distance recorded. Ensures
+ * no burn is shown until the run has actually moved, and uses the same
+ * profile-aware MET model as the workout player.
+ */
+export function estimateRunCalories(distanceMeters, activeSeconds, options = {}) {
+  const meters = Number(distanceMeters)
+  const seconds = Number(activeSeconds)
+  if (!Number.isFinite(meters) || meters <= 0 || !Number.isFinite(seconds) || seconds <= 0) return 0
+  return estimateWorkoutCalories({ type: 'run' }, seconds, options)
 }
 
 /**
@@ -158,7 +203,7 @@ export function capLoggedCalories(calories, durationSeconds, workout = {}, optio
     return Math.min(value, Math.round(Math.min(seconds, MAX_SESSION_SECONDS) * MAX_KCAL_PER_MINUTE / 60))
   }
   if (!MET_PROFILES[type] && category !== 'core') return Math.max(0, value)
-  const model = metCalories(workout, seconds, weightKgFrom(options))
+  const model = metCalories(workout, seconds, weightKgFrom(options), undefined, options.profile)
   if (model <= 0) return Math.max(0, value)
   const cap = Math.round(model * LOG_CAP_TOLERANCE)
   return Math.max(0, Math.min(value, cap))

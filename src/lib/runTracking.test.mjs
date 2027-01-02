@@ -18,8 +18,12 @@ test('resume anchors without counting paused travel or using old pace', () => {
   assert.equal(paceFromWindow([a, b, c]), 0)
   const d = trackFix(c, fix(160, 86), false, 16)
   assert.ok(Math.abs(paceFromWindow([a, b, c, d]) - 10) < 0.01)
+  // A tiny move over a long time is stationary GPS drift, not a real pace.
   const e = trackFix(d, fix(170, 160), false, 90)
-  assert.equal(paceFromWindow([d, e]), 0)
+  assert.equal(e, null)
+  // No new point was accepted; the last real movement pace remains computable
+  // from accepted points, but the tracker clears stale pace in the UI.
+  assert.ok(Math.abs(paceFromWindow([a, b, c, d]) - 10) < 0.01)
 })
 
 test('GPS rejects jitter, bad timestamps, inaccurate fixes and impossible speeds', () => {
@@ -29,6 +33,16 @@ test('GPS rejects jitter, bad timestamps, inaccurate fixes and impossible speeds
     assert.equal(trackFix(a, bad, false, 5), null)
   }
   assert.ok(trackFix(a, fix(10, 12, 60), false, 2))
+})
+
+test('stationary jitter inside accuracy does not accumulate distance', () => {
+  const a = trackFix(null, fix(0, 0, 12), true, 0)
+  // Phone reports 3-4m wobble while standing still.
+  assert.equal(trackFix(a, fix(3, 5, 12), false, 5), null)
+  assert.equal(trackFix(a, fix(4, 10, 12), false, 10), null)
+  // Real movement should still count.
+  const b = trackFix(a, fix(20, 10, 8), false, 10)
+  assert.ok(b && b.meters > 0)
 })
 
 test('delayed fixes interpolate cumulative splits and preserve residual meters', () => {

@@ -21,7 +21,7 @@ import { db } from './firestore';
 import {
   HEALTH_CONNECT_SOURCE,
   HEALTH_METRICS,
-  MANUAL_SOURCE,
+  isManualField,
   syncableMetrics,
 } from './healthMetrics';
 import { normalizeHealthSources } from './healthConnect';
@@ -100,7 +100,12 @@ export async function replaceManualMetric({ uid, date, field }) {
   const snap = await getDoc(logRef);
   if (!snap.exists()) return { ok: false, reason: 'no_log' };
   const data = snap.data();
-  if ((data.sources || {})[field] !== MANUAL_SOURCE) {
+  const manual = isManualField({
+    field,
+    sources: data.sources || {},
+    legacyStepsSource: data.steps_source,
+  });
+  if (!manual) {
     return { ok: false, reason: 'not_manual' };
   }
   // A merge preserves omitted nested keys. Remove this source explicitly.
