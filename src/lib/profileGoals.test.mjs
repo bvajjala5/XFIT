@@ -109,24 +109,23 @@ test('saved daily calorie target is capped before Home multiplies it by 7', () =
   assert.equal(getHomeGoals({ active_calories: { current: 50000 } }).activeCalories, 2000);
 });
 
-test('Home weekly targets use saved workouts/minutes and an achievable logged-workout calorie goal', () => {
+test('Home weekly targets use saved workouts and minutes, with calories times seven', () => {
   const goals = {
     workouts_per_week: { current: 4 },
     weekly_minutes: { current: 120 },
     active_calories: { current: 450, history: [{ value: 450 }] },
   };
-  // Weekly calories are based on planned training minutes (what the app logs),
-  // not daily active calories * 7 (which includes burn outside the app).
   assert.deepEqual(getHomeWeeklyTargets(goals), {
     workouts: 4,
     minutes: 120,
-    calories: 950,
+    calories: 3150,
   });
-  // With no saved goals, the default weekly target is still training-based.
+  // With no saved active-calorie goal, the weekly target follows the
+  // profile-derived daily goal.
   assert.deepEqual(getHomeWeeklyTargets(null), {
     workouts: 3,
     minutes: 150,
-    calories: 1200,
+    calories: 5425,
   });
 });
 
@@ -139,7 +138,7 @@ test('Home derives weekly minutes when an older account has no saved total', () 
   assert.deepEqual(getHomeWeeklyTargets(goals), {
     workouts: 4,
     minutes: 180,
-    calories: 1450,
+    calories: 2800,
   });
   // An explicitly saved total still wins.
   assert.equal(getHomeWeeklyTargets({ ...goals, weekly_minutes: { current: 120 } }).minutes, 120);
@@ -239,8 +238,7 @@ test('onboarding uses the final schedule and preserves explicit goals and histor
   const saved = onboardingGoals(schedule, profile, []);
   assert.equal(saved.weekly_minutes.current, 160);
   assert.equal(saved.active_calories.current, profileActiveCalories({ ...profile, goals: schedule }));
-  // Weekly calories target is based on planned training minutes (achievable from logged workouts).
-  assert.equal(getHomeWeeklyTargets(saved, profile).calories, 1275);
+  assert.equal(getHomeWeeklyTargets(saved, profile).calories, saved.active_calories.current * 7);
   assert.ok(profileActiveCalories(profile) > profileActiveCalories({ fitness_goal: 'flexibility' }));
   assert.notEqual(profileActiveCalories(profile), saved.active_calories.current);
   for (const entry of [500, { current: 620 }, { current: 500, history: [{ value: 425 }] }]) {

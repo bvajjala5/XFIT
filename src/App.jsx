@@ -113,6 +113,7 @@ function HealthAutoSync() {
       .then((result) => {
         if (result?.status !== 'written') return
         queryClient.invalidateQueries({ queryKey: ['health-log-today', uid] })
+        queryClient.invalidateQueries({ queryKey: ['health-logs-week', uid] })
         queryClient.invalidateQueries({ queryKey: ['goal-context', uid] })
         queryClient.invalidateQueries({ queryKey: ['weight-logs', uid] })
       })

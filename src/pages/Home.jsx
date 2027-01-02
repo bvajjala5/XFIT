@@ -9,6 +9,8 @@ import { collection, getDocs } from 'firebase/firestore/lite'
 import { db } from '@/lib/firestore'
 import { calcStreak, localDateStr, getLocalWeekday, startOfLocalWeek } from '@/lib/utils'
 import { getHomeWeeklyTargets } from '@/lib/profileGoals'
+import { weightKgFromProfile } from '@/lib/workoutCalories'
+import { loadHealthLogsForDates } from '@/lib/healthSyncRunner'
 import Onboarding from './Onboarding'
 import { Link, useNavigate } from 'react-router-dom'
 import { SlidersHorizontal, Sparkles, ChevronRight, Play, Trophy, Check, Zap, CalendarDays, AlertTriangle } from 'lucide-react'
@@ -304,6 +306,21 @@ export default function Home() {
 
   const todayStr = localDateStr()
   const { data: daily, isError: dailyError, refetch: retryDaily } = useDailyProgress(user?.uid)
+  const { data: weekHealthLogs = [] } = useQuery({
+    queryKey: ['health-logs-week', user?.uid, localDateStr(startOfLocalWeek(now))],
+    queryFn: () => {
+      const start = startOfLocalWeek(now)
+      const dates = []
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start)
+        d.setDate(start.getDate() + i)
+        dates.push(localDateStr(d))
+      }
+      return loadHealthLogsForDates(user?.uid, dates)
+    },
+    enabled: !!user?.uid,
+    staleTime: 60 * 1000,
+  })
 
   // An unfinished session saved on this device means a workout is in
   // progress. Do not show or award daily completion while it is running.
@@ -343,7 +360,10 @@ export default function Home() {
   })
   const weekWorkouts = weekLogs.length
   const weekMinutes = Math.round(weekLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60)
-  const weekCalories = weekLogs.reduce((s, l) => s + (l.calories_burned || 0), 0)
+  const weekWorkoutCalories = weekLogs.reduce((s, l) => s + (l.calories_burned || 0), 0)
+  const weekSteps = weekHealthLogs.reduce((sum, log) => sum + (Number(log?.steps) || 0), 0)
+  const stepCalPerStep = 0.04 * (weightKgFromProfile(userDoc) / 70)
+  const weekCalories = Math.round(weekWorkoutCalories + (weekSteps * stepCalPerStep))
 
   const today = getLocalWeekday()
   const rawToday = schedule[today]
@@ -502,7 +522,7 @@ export default function Home() {
           {[
             ['Workouts', weekWorkouts, goalWorkouts],
             ['Minutes', weekMinutes, goalMinutes],
-            ['Workout cals', weekCalories, weeklyTargets.calories],
+            ['Cal burned', weekCalories, weeklyTargets.calories],
           ].map(([label, val, goal], i) => (
             <div key={label} className={i === 0 ? 'pr-2 sm:pr-4' : i === 1 ? 'px-2 sm:px-4' : 'pl-2 sm:pl-4'}>
               <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none">{logsReady && !logsError ? fmt(val) : "–"}</p>
@@ -521,7 +541,6 @@ export default function Home() {
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[11px] text-muted-foreground">Workout calories count logged workouts only.</p>
         <Link to="/achievements" className="mt-4 flex min-h-11 items-center gap-3 border-t border-border/60 pt-3">
           <Trophy className="h-5 w-5 shrink-0 text-accent-ink"/>
           <div className="min-w-0 flex-1">

@@ -131,7 +131,7 @@ export default function HealthConnectCard({ className = '' } = {}) {
 
   const invalidateHealthQueries = () => {
     if (!user?.uid) return;
-    for (const key of ['health-log-today', 'goal-context', 'weight-logs']) {
+    for (const key of ['health-log-today', 'health-logs-week', 'goal-context', 'weight-logs']) {
       queryClient.invalidateQueries({ queryKey: [key, user.uid] });
     }
   };

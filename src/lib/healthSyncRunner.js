@@ -71,6 +71,19 @@ export async function loadHealthLog(uid, date) {
   return snap.exists() ? snap.data() : {};
 }
 
+export async function loadHealthLogsForDates(uid, dates = []) {
+  if (!uid || !Array.isArray(dates) || dates.length === 0) return [];
+  const rows = await Promise.all(dates.map(async (date) => {
+    try {
+      const snap = await getDoc(doc(db, 'users', uid, 'healthLogs', date));
+      return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+    } catch {
+      return null;
+    }
+  }));
+  return rows.filter(Boolean);
+}
+
 /** Map per-metric sync outcomes to the persisted permission state. */
 export function mapPermissionStates(metricStates = {}) {
   const map = {};
