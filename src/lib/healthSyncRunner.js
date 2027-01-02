@@ -34,9 +34,11 @@ import {
   isHealthConnectSupported,
   isHealthSyncSupported,
   readMetric,
+  readHealthWorkouts,
   requestHealthPermissions,
   revokeHealthPermissions,
 } from './nativeHealth';
+import { buildExternalWorkoutDoc } from './externalWorkouts';
 import { awardAfterWrite } from './socialAward';
 import {
   clearHealthDeviceConnected,
@@ -128,6 +130,41 @@ export async function replaceManualMetric({ uid, date, field }) {
   return { ok: true };
 }
 
+async function syncExternalWorkouts(uid, now = new Date()) {
+  if (!uid || !isHealthSyncSupported()) return { ok: false, imported: 0 };
+  const endDate = new Date(now);
+  const startDate = new Date(now);
+  startDate.setDate(startDate.getDate() - 30);
+
+  const workoutsRes = await readHealthWorkouts({ startDate, endDate, limit: 100 });
+  if (!workoutsRes.ok) return { ok: false, imported: 0, reason: workoutsRes.reason || workoutsRes.code };
+  const rawWorkouts = Array.isArray(workoutsRes.workouts) ? workoutsRes.workouts : [];
+  if (rawWorkouts.length === 0) return { ok: true, imported: 0 };
+
+  // Native Uttar logs for overlap dedup.
+  let nativeLogs = [];
+  try {
+    const snap = await getDocs(collection(db, 'users', uid, 'workoutLogs'));
+    nativeLogs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch {
+    nativeLogs = [];
+  }
+
+  const source = isHealthConnectSupported() ? 'health_connect' : 'apple_health';
+  let imported = 0;
+  for (const raw of rawWorkouts) {
+    const docData = buildExternalWorkoutDoc(raw, source, nativeLogs);
+    if (!docData.date || !docData.sourceWorkoutId) continue;
+    const id = docData.sourceWorkoutId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 180);
+    await setDoc(doc(db, 'users', uid, 'externalWorkouts', id), {
+      ...docData,
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    imported++;
+  }
+  return { ok: true, imported };
+}
+
 export async function syncHealthForUser({
   uid,
   existingLog = {},
@@ -173,6 +210,11 @@ export async function syncHealthForUser({
   if (result.status === 'written' || readSucceeded) {
     markHealthDeviceConnected(uid);
     markHealthSyncNow(uid);
+    try {
+      result.externalWorkouts = await syncExternalWorkouts(uid, now);
+    } catch (e) {
+      result.externalWorkouts = { ok: false, reason: e?.message || 'error' };
+    }
   }
 
   if (result.status === 'written') {

@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { Link } from 'react-router-dom';
 import useWorkoutLogs from '@/hooks/useWorkoutLogs';
+import { useQuery } from '@tanstack/react-query';
+import { collection, getDocs } from 'firebase/firestore/lite';
+import { db } from '@/lib/firestore';
 import { AreaChart, Area, BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { Trophy, Flame, Calendar, Clock, TrendingUp, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -52,14 +55,31 @@ const CustomTooltip = ({ active, payload }) => {
 
 
 export default function Stats({ embedded = false } = {}) {
-  const { userData } = useAuth();
+  const { user, userData } = useAuth();
   const [range, setRange] = useState('week');
   const [metric, setMetric] = useState('workouts');
 
   const { logs, isError: logsError, isLoading, refetch } = useWorkoutLogs();
+  const { data: externalWorkouts = [] } = useQuery({
+    queryKey: ['external-workouts', user?.uid],
+    queryFn: async () => {
+      const snap = await getDocs(collection(db, 'users', user.uid, 'externalWorkouts'));
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    },
+    enabled: !!user?.uid,
+    staleTime: 60 * 1000,
+  });
 
   const rangeLabel = STATS_RANGES.find(r => r.key === range)?.label || 'This week';
   const rangeLogs = useMemo(() => filterWorkoutLogsByRange(logs, range), [logs, range]);
+  const rangeExternal = useMemo(() => {
+    return externalWorkouts.filter((w) => {
+      if (w?.status !== 'counted') return false;
+      const d = w?.startAt ? new Date(w.startAt) : (w?.date ? new Date(`${w.date}T00:00:00`) : null);
+      if (!d || Number.isNaN(d.getTime())) return false;
+      return filterWorkoutLogsByRange([{ completedDate: d }], range).length > 0;
+    });
+  }, [externalWorkouts, range]);
   // Current streak is always live, not a range statistic.
   const streak = calcStreak(logs);
   const now = new Date();
@@ -76,15 +96,42 @@ export default function Stats({ embedded = false } = {}) {
   // tiles and daily activity chart). Empty weeks render as zero bars.
   const weeklyData = buildRecentWeeks(logs, 8);
   const hasWeeklyVolume = weeklyData.some(w => w.workouts > 0);
-  const totalMins = Math.round(rangeLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60);
-  const totalCals = rangeLogs.reduce((s, l) => s + (l.calories_burned || 0), 0);
+  const totalMins = Math.round(rangeLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60) + Math.round(rangeExternal.reduce((s, w) => s + (Number(w.durationSeconds) || 0), 0) / 60);
+  const totalCals = rangeLogs.reduce((s, l) => s + (l.calories_burned || 0), 0) + rangeExternal.reduce((s, w) => s + (Number(w.activeCalories) || 0), 0);
   const bestWeek = Math.max(...allWeeklyData.map(w => w.workouts), 0);
   const previousWeekWorkouts = previousWeekWorkoutLogs(logs).length;
 
   const typeCounts = {};
   rangeLogs.forEach(l => { const t = l.workout_type || 'other'; typeCounts[t] = (typeCounts[t] || 0) + 1; });
+  rangeExternal.forEach(l => { const t = l.mappedType || 'other'; typeCounts[t] = (typeCounts[t] || 0) + 1; });
   const typeEntries = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
   const maxTypeCount = Math.max(...typeEntries.map(e => e[1]), 1);
+
+  const recentExternal = useMemo(() => {
+    return externalWorkouts
+      .filter((w) => {
+        const d = w?.startAt ? new Date(w.startAt) : (w?.date ? new Date(`${w.date}T00:00:00`) : null);
+        if (!d || Number.isNaN(d.getTime())) return false;
+        return filterWorkoutLogsByRange([{ completedDate: d }], range).length > 0;
+      })
+      .map((w) => ({
+        id: `ext_${w.id}`,
+        _external: true,
+        _status: w.status || 'counted',
+        _reason: w.reason || null,
+        _source: w.source === 'apple_health' ? 'Apple Health' : w.source === 'health_connect' ? 'Health Connect' : 'Health app',
+        workout_title: (w.mappedType || 'Workout').replace('_', ' '),
+        workout_type: w.mappedType || 'other',
+        completedDate: w.startAt ? new Date(w.startAt) : (w.date ? new Date(`${w.date}T00:00:00`) : new Date()),
+        duration_seconds: Number(w.durationSeconds) || 0,
+        calories_burned: Number(w.activeCalories) || 0,
+      }));
+  }, [externalWorkouts, range]);
+
+  const recentMerged = useMemo(() => {
+    const native = rangeLogs.map((l) => ({ ...l, _external: false, _status: 'counted', completedDate: l.completedDate || (l.completedAt?.toDate ? l.completedAt.toDate() : new Date(l.completedAt || 0)) }));
+    return [...native, ...recentExternal].sort((a,b)=> (b.completedDate?.getTime?.()||0) - (a.completedDate?.getTime?.()||0)).slice(0,6);
+  }, [rangeLogs, recentExternal]);
 
   if (isLoading) return <p className="p-5 text-sm" role="status">Loading workout stats…</p>
   const content = (
@@ -117,7 +164,7 @@ export default function Stats({ embedded = false } = {}) {
 
       <div data-tour="stats-overview" className="grid grid-cols-3 gap-3">
         {[
-          { label: 'Workouts', value: rangeLogs.length, color: 'text-accent-ink',    icon: Calendar },
+          { label: 'Workouts', value: rangeLogs.length + rangeExternal.length, color: 'text-accent-ink',    icon: Calendar },
           { label: 'Streak',   value: streak,           color: 'text-orange-400', icon: Flame    },
           { label: 'Best Week',value: bestWeek,      color: 'text-green-400',  icon: Trophy   },
         ].map(({ label, value, color, icon: Icon }) => (
@@ -250,21 +297,34 @@ export default function Stats({ embedded = false } = {}) {
       )}
 
       {/* Recent workouts */}
-      {rangeLogs.slice(0,5).length > 0 && (
+      {recentMerged.length > 0 && (
         <div className="glass rounded-3xl p-5 space-y-3">
           <h3 className="font-bold text-sm">Recent Workouts</h3>
           <div className="space-y-2">
-            {rangeLogs.slice(0,5).map(log => {
-              const date = log.completedAt?.toDate ? log.completedAt.toDate() : new Date(log.completedAt||0);
+            {recentMerged.map(log => {
+              const date = log.completedDate instanceof Date ? log.completedDate : (log.completedAt?.toDate ? log.completedAt.toDate() : new Date(log.completedAt||0));
+              const muted = log._external && log._status !== 'counted';
+              const reasonLabel = log._reason === 'under_10_min' ? 'Under 10 min minimum'
+                : log._reason === 'duplicate_native' ? 'Already logged in Uttar'
+                : log._reason === 'manual_entry' ? 'Manual entry not counted'
+                : log._reason === 'passive_activity' ? 'Passive activity'
+                : log._reason === 'low_signal' ? 'Low activity signal'
+                : null;
               return (
-                <div key={log.id} className="flex items-center gap-3 py-1">
+                <div key={log.id} className={`flex items-center gap-3 py-1 ${muted ? 'opacity-55' : ''}`}>
                   <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                     style={{backgroundColor:(TYPE_COLORS[log.workout_type]||'#94a3b8')+'25'}}>
                     <Zap className="w-4 h-4" style={{color:TYPE_COLORS[log.workout_type]||'#94a3b8'}}/>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold truncate">{log.workout_title||'Workout'}</p>
-                    <p className="text-[11px] text-muted-foreground">{date.toLocaleDateString('en',{month:'short',day:'numeric'})}</p>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <p className={`text-sm font-semibold truncate ${muted ? 'text-muted-foreground' : ''}`}>{log.workout_title||'Workout'}</p>
+                      {log._external && <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[9px] font-semibold text-muted-foreground">{log._source}</span>}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {date.toLocaleDateString('en',{month:'short',day:'numeric'})}
+                      {reasonLabel ? ` · ${reasonLabel}` : (log._external ? ' · Imported' : '')}
+                    </p>
                   </div>
                   <div className="text-right text-xs shrink-0">
                     <p className="font-semibold">{Math.round((log.duration_seconds||0)/60)} min</p>

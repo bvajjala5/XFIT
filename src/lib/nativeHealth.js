@@ -80,7 +80,9 @@ export async function requestHealthPermissions() {
       // the first sync's reads reveal what was actually allowed, same
       // as Android. Without the HealthKit entitlement (free signing)
       // this call rejects and failure() maps it to a classified reason.
-      await CapgoHealth.requestAuthorization({ read: iosReadTypes(syncableMetrics()) });
+      const read = iosReadTypes(syncableMetrics());
+      if (!read.includes('workouts')) read.push('workouts');
+      await CapgoHealth.requestAuthorization({ read });
       return { ok: true };
     } catch (error) {
       return failure(error);
@@ -208,6 +210,28 @@ export async function openHealthConnectSettings() {
   } catch (error) {
     return failure(error);
   }
+}
+
+/** Read workout sessions from the platform health store. */
+export async function readHealthWorkouts({ startDate, endDate, limit = 100 } = {}) {
+  if (isIosHealthSupported()) {
+    try {
+      const result = await withHealthTimeout(
+        CapgoHealth.queryWorkouts({
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+          limit,
+          ascending: false,
+        }),
+        HEALTH_READ_TIMEOUT_MS,
+      );
+      return { ok: true, workouts: Array.isArray(result?.workouts) ? result.workouts : [] };
+    } catch (error) {
+      return { ...failure(error), workouts: [] };
+    }
+  }
+  // Android HealthFitness plugin currently has no workout-session query.
+  return { ok: false, code: 'unsupported', reason: 'unsupported', workouts: [] };
 }
 
 /**

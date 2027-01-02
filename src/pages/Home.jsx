@@ -321,6 +321,15 @@ export default function Home() {
     enabled: !!user?.uid,
     staleTime: 60 * 1000,
   })
+  const { data: externalWorkouts = [] } = useQuery({
+    queryKey: ['external-workouts', user?.uid],
+    queryFn: async () => {
+      const snap = await getDocs(collection(db, 'users', user.uid, 'externalWorkouts'));
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    },
+    enabled: !!user?.uid,
+    staleTime: 60 * 1000,
+  })
 
   // An unfinished session saved on this device means a workout is in
   // progress. Do not show or award daily completion while it is running.
@@ -358,12 +367,18 @@ export default function Home() {
   const weekLogs = logs.filter(l => {
     return l.completedDate && l.completedDate >= weekStart && l.completedDate <= new Date()
   })
-  const weekWorkouts = weekLogs.length
-  const weekMinutes = Math.round(weekLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) / 60)
+  const weekExternalCounted = externalWorkouts.filter((w) => {
+    if (w?.status !== 'counted') return false;
+    const d = w?.startAt ? new Date(w.startAt) : (w?.date ? new Date(`${w.date}T00:00:00`) : null);
+    return d && !Number.isNaN(d.getTime()) && d >= weekStart && d <= new Date();
+  });
+  const weekWorkouts = weekLogs.length + weekExternalCounted.length
+  const weekMinutes = Math.round((weekLogs.reduce((s, l) => s + (l.duration_seconds || 0), 0) + weekExternalCounted.reduce((s,w)=>s+(Number(w.durationSeconds)||0),0)) / 60)
   const weekWorkoutCalories = weekLogs.reduce((s, l) => s + (l.calories_burned || 0), 0)
   const weekSteps = weekHealthLogs.reduce((sum, log) => sum + (Number(log?.steps) || 0), 0)
   const stepCalPerStep = 0.04 * (weightKgFromProfile(userDoc) / 70)
-  const weekCalories = Math.round(weekWorkoutCalories + (weekSteps * stepCalPerStep))
+  const weekExternalCalories = weekExternalCounted.reduce((sum, w) => sum + (Number(w.activeCalories) || 0), 0)
+  const weekCalories = Math.round(weekWorkoutCalories + (weekSteps * stepCalPerStep) + weekExternalCalories)
 
   const today = getLocalWeekday()
   const rawToday = schedule[today]
