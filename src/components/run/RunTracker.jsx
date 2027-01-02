@@ -10,7 +10,8 @@ import { track } from '@/lib/usageAnalytics'
 import { VITAL_DEMOS } from '@/lib/vitalDemos'
 import { activeSeconds, trackFix, paceFromWindow, splitTimes } from '@/lib/runTracking'
 import { estimateRunCalories } from '@/lib/workoutCalories'
-import { isNativeRunTrackingAvailable, startNativeRunTracking, stopNativeRunTracking, addNativeRunLocationListener, addNativeRunErrorListener } from '@/lib/nativeRunTracking'
+import { isNativeRunTrackingAvailable, startNativeRunTracking, pauseNativeRunTracking, resumeNativeRunTracking, stopNativeRunTracking, getNativeRunState, addNativeRunStateListener, addNativeRunLocationListener, addNativeRunErrorListener } from '@/lib/nativeRunTracking'
+import { profileMetFactor, weightKgFromProfile } from '@/lib/workoutCalories'
 import 'leaflet/dist/leaflet.css'
 
 const RUN_DEMO = VITAL_DEMOS.find((d) => String(d.name || '').toLowerCase() === 'run') || null
@@ -173,9 +174,53 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     }
   }, [status, runCalories])
 
+  // Restore native run state if the app was reopened while a run was active.
+  useEffect(() => {
+    if (!isNativeRunTrackingAvailable()) return
+    let cancelled = false
+    void (async () => {
+      const s = await getNativeRunState()
+      if (cancelled || !s) return
+      if (s.status === 'running' || s.status === 'paused') {
+        distanceRef.current = Number(s.distanceMeters) || 0
+        caloriesRef.current = Number(s.calories) || 0
+        elapsedRef.current = Number(s.elapsedSeconds) || 0
+        setDistance(distanceRef.current)
+        setCalories(caloriesRef.current)
+        setElapsed(elapsedRef.current)
+        setCurrentPace(Number(s.currentPaceMinPerKm) || 0)
+        if (s.status === 'paused') {
+          setStatus('paused')
+        } else {
+          lastFixAtRef.current = Date.now()
+          setStatus('running')
+        }
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     let segmentStart = true
+
+    const applyNativeState = (s) => {
+      if (cancelled || !s) return
+      const dist = Number(s.distanceMeters) || 0
+      const secs = Number(s.elapsedSeconds) || 0
+      const cal = Number(s.calories) || 0
+      const pace = Number(s.currentPaceMinPerKm) || 0
+      distanceRef.current = dist
+      elapsedRef.current = secs
+      caloriesRef.current = cal
+      setDistance(dist)
+      setElapsed(secs)
+      setCalories(cal)
+      setCurrentPace(pace)
+      if (s.lastFixEpochMs) lastFixAtRef.current = Number(s.lastFixEpochMs)
+      if (s.status === 'running') setGpsStale(!s.lastFixEpochMs || (Date.now() - Number(s.lastFixEpochMs) > 15000))
+    }
+
     const handlePos = (pos) => {
       if (cancelled || sinceRef.current == null) return
       const accuracy = Number(pos?.coords?.accuracy)
@@ -243,27 +288,32 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     if (status === 'running') {
       // Prefer native foreground-service/plugin on Android/iOS for screen-off tracking.
       if (isNativeRunTrackingAvailable()) {
+        let stateHandle = null
         let locationHandle = null
         let errorHandle = null
         void (async () => {
+          stateHandle = await addNativeRunStateListener((s) => {
+            applyNativeState(s)
+          })
           locationHandle = await addNativeRunLocationListener((data) => {
-            handlePos({
-              coords: {
-                latitude: data?.lat,
-                longitude: data?.lng,
-                accuracy: data?.accuracy,
-                altitude: data?.altitude,
-                speed: data?.speed,
-              },
-              timestamp: data?.timestamp || Date.now(),
-            })
+            // map marker only; stats come from native stateUpdate
+            if (cancelled) return
+            const lat = Number(data?.lat); const lng = Number(data?.lng)
+            if (Number.isFinite(lat) && Number.isFinite(lng)) setCurrentPos([lat, lng])
+            const acc = Number(data?.accuracy)
+            if (Number.isFinite(acc)) setGpsAccuracy(acc)
+            lastFixAtRef.current = Date.now()
           })
           errorHandle = await addNativeRunErrorListener(() => {
             handleErr({ code: 2 })
           })
+          // Pull latest state immediately (covers time spent screen-off).
+          const s = await getNativeRunState()
+          if (!cancelled && s) applyNativeState(s)
         })()
         return () => {
           cancelled = true
+          void stateHandle?.remove?.()
           void locationHandle?.remove?.()
           void errorHandle?.remove?.()
         }
@@ -378,32 +428,38 @@ export default function RunTracker({ onComplete, onStatusChange, fullScreen = fa
     setGpsError(null)
     setGpsStale(false)
     setStatus('running')
-    void startNativeRunTracking()
+    void startNativeRunTracking({ weightKg: weightKgFromProfile(calorieProfile), profileFactor: profileMetFactor(calorieProfile) })
   }
 
   function pauseRun() {
     setCurrentPace(0)
-    if (sinceRef.current != null) activeMsRef.current += Date.now() - sinceRef.current
-    sinceRef.current = null
-    elapsedRef.current = activeSeconds(activeMsRef.current, null, Date.now())
-    setElapsed(elapsedRef.current)
+    if (!isNativeRunTrackingAvailable()) {
+      if (sinceRef.current != null) activeMsRef.current += Date.now() - sinceRef.current
+      sinceRef.current = null
+      elapsedRef.current = activeSeconds(activeMsRef.current, null, Date.now())
+      setElapsed(elapsedRef.current)
+    }
     setStatus('paused')
-    void stopNativeRunTracking()
+    void pauseNativeRunTracking()
   }
 
   function resumeRun() {
     lastFixAtRef.current = Date.now()
     setGpsStale(false)
     setStatus('running')
-    void startNativeRunTracking()
+    void resumeNativeRunTracking({ weightKg: weightKgFromProfile(calorieProfile), profileFactor: profileMetFactor(calorieProfile) })
   }
 
   function finishRun() {
     setStatus('done')
     void stopNativeRunTracking()
     const finalDistance = distanceRef.current
-    const finalElapsed = activeSeconds(activeMsRef.current, sinceRef.current, Date.now())
-    const finalCalories = runCalories(finalElapsed, finalDistance)
+    const finalElapsed = isNativeRunTrackingAvailable()
+      ? (elapsedRef.current || 0)
+      : activeSeconds(activeMsRef.current, sinceRef.current, Date.now())
+    const finalCalories = isNativeRunTrackingAvailable()
+      ? (caloriesRef.current || 0)
+      : runCalories(finalElapsed, finalDistance)
     caloriesRef.current = finalCalories
     const summary = {
       distance: finalDistance,

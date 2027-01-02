@@ -1,10 +1,7 @@
 package com.uttar.fitness;
 
-import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
-import android.location.Location;
-import android.os.Build;
 
 import androidx.core.content.ContextCompat;
 
@@ -13,15 +10,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.Permission;
 
-@CapacitorPlugin(
-        name = "RunTracking",
-        permissions = {
-                @Permission(strings = { Manifest.permission.ACCESS_FINE_LOCATION }, alias = "location"),
-                @Permission(strings = { Manifest.permission.ACCESS_COARSE_LOCATION }, alias = "coarseLocation")
-        }
-)
+@CapacitorPlugin(name = "RunTracking")
 public class RunTrackingPlugin extends Plugin {
     private static RunTrackingPlugin instance;
 
@@ -37,84 +27,77 @@ public class RunTrackingPlugin extends Plugin {
         super.handleOnDestroy();
     }
 
-    public static void emitLocation(Location loc) {
+    public static void emitState(String json) {
         RunTrackingPlugin p = instance;
-        if (p == null || loc == null) return;
-        JSObject data = new JSObject();
-        data.put("lat", loc.getLatitude());
-        data.put("lng", loc.getLongitude());
-        if (loc.hasAccuracy()) data.put("accuracy", loc.getAccuracy());
-        if (loc.hasAltitude()) data.put("altitude", loc.getAltitude());
-        if (loc.hasSpeed()) data.put("speed", loc.getSpeed());
-        data.put("timestamp", loc.getTime());
-        try { p.notifyListeners("locationUpdate", data); } catch (Exception ignored) {}
+        if (p == null || json == null) return;
+        try {
+            JSObject data = new JSObject(json);
+            p.notifyListeners("stateUpdate", data);
+        } catch (Exception ignored) {}
     }
 
-    @PluginMethod
-    public void start(PluginCall call) {
+    public static void emitLocation(double lat, double lng, double accuracy, long timestamp) {
+        RunTrackingPlugin p = instance;
+        if (p == null) return;
+        try {
+            JSObject data = new JSObject();
+            data.put("lat", lat);
+            data.put("lng", lng);
+            data.put("accuracy", accuracy);
+            data.put("timestamp", timestamp);
+            p.notifyListeners("locationUpdate", data);
+        } catch (Exception ignored) {}
+    }
+
+    private void startServiceAction(String action, PluginCall call) {
         Context ctx = getContext();
         if (ctx == null) { call.reject("No context"); return; }
         try {
-            // Clear old points for a fresh run session.
-            RunTrackingService.clearStoredPoints(ctx);
             Intent intent = new Intent(ctx, RunTrackingService.class);
-            intent.setAction(RunTrackingService.ACTION_START);
+            intent.setAction(action);
+            if (call != null) {
+                if (call.getData().has("weightKg")) intent.putExtra(RunTrackingService.EXTRA_WEIGHT_KG, call.getDouble("weightKg", 75.0));
+                if (call.getData().has("profileFactor")) intent.putExtra(RunTrackingService.EXTRA_PROFILE_FACTOR, call.getDouble("profileFactor", 1.0));
+            }
             ContextCompat.startForegroundService(ctx, intent);
-            JSObject ret = new JSObject();
-            ret.put("ok", true);
-            call.resolve(ret);
-        } catch (Exception e) {
-            call.reject("Could not start run tracking: " + e.getMessage(), e);
-        }
-    }
-
-    @PluginMethod
-    public void stop(PluginCall call) {
-        Context ctx = getContext();
-        if (ctx == null) { call.reject("No context"); return; }
-        try {
-            Intent intent = new Intent(ctx, RunTrackingService.class);
-            intent.setAction(RunTrackingService.ACTION_STOP);
-            ctx.startService(intent);
-            JSObject ret = new JSObject();
-            ret.put("ok", true);
-            call.resolve(ret);
-        } catch (Exception e) {
-            call.reject("Could not stop run tracking: " + e.getMessage(), e);
-        }
-    }
-
-    @PluginMethod
-    public void updateNotification(PluginCall call) {
-        Context ctx = getContext();
-        if (ctx == null) { call.reject("No context"); return; }
-        try {
-            Intent intent = new Intent(ctx, RunTrackingService.class);
-            intent.setAction(RunTrackingService.ACTION_UPDATE);
-            intent.putExtra(RunTrackingService.EXTRA_TITLE, call.getString("title", "Run in progress"));
-            intent.putExtra(RunTrackingService.EXTRA_TEXT, call.getString("text", "Tracking your route"));
-            ctx.startService(intent);
             call.resolve(new JSObject().put("ok", true));
         } catch (Exception e) {
-            call.reject("Could not update notification: " + e.getMessage(), e);
+            call.reject("Run tracking failed: " + e.getMessage(), e);
         }
     }
+
+    @PluginMethod
+    public void start(PluginCall call) { startServiceAction(RunTrackingService.ACTION_START, call); }
+
+    @PluginMethod
+    public void pause(PluginCall call) { startServiceAction(RunTrackingService.ACTION_PAUSE, call); }
+
+    @PluginMethod
+    public void resume(PluginCall call) { startServiceAction(RunTrackingService.ACTION_RESUME, call); }
+
+    @PluginMethod
+    public void stop(PluginCall call) { startServiceAction(RunTrackingService.ACTION_STOP, call); }
+
+    @PluginMethod
+    public void updateNotification(PluginCall call) { startServiceAction(RunTrackingService.ACTION_UPDATE, call); }
 
     @PluginMethod
     public void getState(PluginCall call) {
         Context ctx = getContext();
         if (ctx == null) { call.reject("No context"); return; }
-        JSObject ret = new JSObject();
-        ret.put("running", RunTrackingService.isRunning(ctx));
-        ret.put("pointsJson", RunTrackingService.getStoredPointsJson(ctx));
-        call.resolve(ret);
+        try {
+            JSObject ret = new JSObject(RunTrackingService.getStateJson(ctx));
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("status", "idle"));
+        }
     }
 
     @PluginMethod
     public void clear(PluginCall call) {
         Context ctx = getContext();
         if (ctx == null) { call.reject("No context"); return; }
-        RunTrackingService.clearStoredPoints(ctx);
+        RunTrackingService.clearState(ctx);
         call.resolve(new JSObject().put("ok", true));
     }
 }
