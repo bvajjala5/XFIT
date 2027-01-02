@@ -1,33 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { vitalDemoForExercise } from '@/lib/vitalDemos';
 
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(
-    () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
-  );
-  useEffect(() => {
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!mq) return;
-    const on = (e) => setReduced(e.matches);
-    mq.addEventListener?.('change', on);
-    return () => mq.removeEventListener?.('change', on);
-  }, []);
-  return reduced;
-}
-
 /**
- * Exercise demo from the bundled 480p animation pack.
+ * Exercise demo from the Vital Animations 480p pack.
  * In the workout player, pass `paused` so the animation follows the timer.
  */
 export default function ExerciseDemo({ exerciseName = '', compact = false, paused }) {
-  const reduced = usePrefersReducedMotion();
   const playingEffective = !paused;
-
-  if (!exerciseName) return null;
-
-  const vital = vitalDemoForExercise(exerciseName);
+  const videoRef = useRef(null);
+  const vital = exerciseName ? vitalDemoForExercise(exerciseName) : null;
   const src = vital?.video || null;
   const name = vital?.name || exerciseName;
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return undefined;
+    // Essential instructional animation: keep it playing even when the OS has
+    // "reduce motion" enabled (e.g. Android emulators with animator scale 0).
+    el.muted = true;
+    el.defaultMuted = true;
+    if (!playingEffective) {
+      el.pause();
+      return undefined;
+    }
+    const tryPlay = () => {
+      const result = el.play();
+      if (result?.catch) result.catch(() => {});
+    };
+    tryPlay();
+    el.addEventListener('canplay', tryPlay);
+    el.addEventListener('loadeddata', tryPlay);
+    return () => {
+      el.removeEventListener('canplay', tryPlay);
+      el.removeEventListener('loadeddata', tryPlay);
+    };
+  }, [src, playingEffective]);
+
+  if (!exerciseName) return null;
 
   return (
     <div className={`mx-auto ${compact ? 'w-[var(--player-demo,210px)] max-w-full space-y-[var(--player-gap,8px)]' : 'w-full max-w-sm space-y-3'}`}>
@@ -37,19 +46,15 @@ export default function ExerciseDemo({ exerciseName = '', compact = false, pause
         {src ? (
           <video
             key={src}
+            ref={videoRef}
             src={src}
             poster={vital?.poster || undefined}
             className="absolute inset-0 h-full w-full object-contain bg-[#F7F7F8]"
-            autoPlay={!reduced && playingEffective}
+            autoPlay={playingEffective}
             muted
             loop
             playsInline
-            preload="metadata"
-            ref={(el) => {
-              if (!el) return;
-              if (!reduced && playingEffective) el.play().catch(() => {});
-              else el.pause();
-            }}
+            preload="auto"
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center px-6 text-center">
